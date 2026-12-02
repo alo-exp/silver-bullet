@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "run": {
+    "id": "",
+    "question": "",
+    "category": "",
+    "question_type": "landscape",
+    "use_case": "own-business",
+    "reference_product": "",
+    "snapshot_date": "",
+    "mode": "standard",
+    "lane": "A"
+  },
+  "levels": {
+    "native": 3,
+    "partial": 2,
+    "integration": 1,
+    "none": 0,
+    "unverified": 0
+  },
+  "weights": {
+    "must": 3,
+    "should": 2,
+    "nice": 1
+  },
+  "evidence": {
+    "quote_max_words": 30,
+    "page_snapshot_required": true
+  },
+  "primary_predicate": {
+    "required_items": [],
+    "min_level": "partial"
+  },
+  "families": {},
+  "connectors": {
+    "rule": "A connector counts only if it is documented by the project or vendor, covers the data or event the item needs, is maintained, and supports the pinned versions of both products.",
+    "pairs": []
+  },
+  "engine_local_items": [],
+  "combination": {
+    "enabled": false,
+    "max_size": 4,
+    "member_cap_level": "integration",
+    "variants": [
+      "strict",
+      "lenient",
+      "raw"
+    ],
+    "require_primary": true,
+    "api_item": null,
+    "api_min_level": "partial",
+    "search_limit": 100000
+  },
+  "beat_margin": 3.0,
+  "tie_tolerance": 0.5,
+  "maturity": {
+    "min_age_months": 12,
+    "established_age_months": 24,
+    "release_window_months": 6,
+    "min_contributors_with_commits": 3,
+    "contributor_min_commits": 10,
+    "top_contributor_max_share": 0.8,
+    "commit_window_days": 90,
+    "release_window_days": 180,
+    "adoption_min_signals": 2,
+    "adoption_stars": 500,
+    "adoption_outside_authors": 20,
+    "adoption_package_pulls": 10000,
+    "established_min_active_contributors": 10,
+    "gate_tier": "Maintained",
+    "tier_order": [
+      "Dormant",
+      "Early",
+      "Maintained",
+      "Established"
+    ]
+  },
+  "licence": {
+    "enabled": true,
+    "admitted_classes": {
+      "own-business": [
+        "O",
+        "P",
+        "I"
+      ],
+      "client-services": [
+        "O",
+        "P"
+      ],
+      "resale-or-saas": [
+        "O"
+      ]
+    },
+    "class_definitions": {
+      "O": "OSI-approved licence.",
+      "P": "Any commercial use except a competing offering; attribution or branding terms; source-available licences whose grant permits production use.",
+      "I": "Internal business use only.",
+      "Fail": "Volume caps the user could reach, paid-only, revocable or terminable grants, binaries with non-public code, discretionary contact-us terms, no public commercial grant."
+    },
+    "scan_sublicences": true,
+    "read_at": "pinned-ref"
+  },
+  "edition_rule": {
+    "count": "community-or-self-hosted edition only",
+    "paid_or_gated_is": "none",
+    "addon_flag": true,
+    "free_tier_rule": "Rate the free tier at the level it delivers and note the cap. Rate none only if the item wording needs the capped part."
+  },
+  "availability_rule": {
+    "counts": [
+      "generally available",
+      "public beta",
+      "released or on the default branch and documented"
+    ],
+    "does_not_count": [
+      "early access",
+      "closed or private beta",
+      "alpha or experimental by default",
+      "roadmap or coming soon",
+      "open pull request",
+      "deprecated or removed"
+    ]
+  },
+  "calibration": {
+    "reference_slug": "",
+    "items": [],
+    "max_disagreement_share": 0.3
+  },
+  "discovery": {
+    "angles": [],
+    "saturation_rule": "Stop an angle when the last 20 queries add no new relevant candidate.",
+    "min_angles": 4
+  },
+  "sensitivity": {
+    "rater_verifier_swap": true,
+    "weight_schemes": [
+      "must-only",
+      "uniform"
+    ]
+  },
+  "variants": [],
+  "mode_gates": {
+    "quick": [
+      "G0",
+      "G1",
+      "G5",
+      "G7",
+      "G8"
+    ],
+    "standard": [
+      "G0",
+      "G1",
+      "G2",
+      "G3",
+      "G5",
+      "G6",
+      "G7",
+      "G8"
+    ],
+    "rigorous": [
+      "G0",
+      "G1",
+      "G2",
+      "G3",
+      "G4",
+      "G5",
+      "G6",
+      "G7",
+      "G8",
+      "G9",
+      "G10",
+      "G11"
+    ]
+  },
+  "adjudication_over_confirmed": "apply"
+}

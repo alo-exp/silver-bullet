@@ -1,0 +1,31 @@
+{
+  "name": "solution-research",
+  "version": "0.1.0",
+  "description": "Landscape research and rigorous comparison of candidate solutions: discovery ledger, evidence-quoted feature matrix, rubric scores, licence and maturity gates, best-of combinations.",
+  "author": {
+    "name": "Alo Labs",
+    "email": "info@alolabs.dev"
+  },
+  "homepage": "https://github.com/alo-exp/silver-bullet/tree/main/plugins/solution-research",
+  "repository": "https://github.com/alo-exp/silver-bullet",
+  "license": "BUSL-1.1",
+  "keywords": [
+    "research",
+    "comparison",
+    "feature-matrix",
+    "vendor-selection"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Solution Research",
+    "shortDescription": "Landscape research and rigorous comparison of candidate solutions: discovery ledger, evidence-quoted feature matrix, rubric scores, licence and maturity gates, best-of combinations.",
+    "longDescription": "Landscape research and rigorous comparison of candidate solutions: discovery ledger, evidence-quoted feature matrix, rubric scores, licence and maturity gates, best-of combinations. Uses deep-research, hyperresearch and a multi-model review panel for the landscape, and a stdlib checker (sr.py) to enforce evidence, licence, maturity and combination gates.",
+    "developerName": "Alo Labs",
+    "category": "Research",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/alo-exp/silver-bullet/tree/main/plugins/solution-research"
+  }
+}
