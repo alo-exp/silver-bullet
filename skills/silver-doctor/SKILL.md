@@ -92,6 +92,7 @@ bash "${PLUGIN_ROOT}/scripts/sb-doctor.sh" --fix=all      # bounded dependency-o
 | D10-routes drift | `--fix=host` or `bash "${PLUGIN_ROOT}/scripts/optimize-five-tool-stack.sh" --host claude --project-root "$(pwd)"` |
 | D13 manifest paths | Host install script for active runtime |
 | D20 stack mutex | `--fix` clears mutex + scaffolds agentmemory export root |
+| D23 Optimax | none: the doctor prints the install or update command and `/optimax:context-stack` (Codex: `$context-stack`) for the user to run |
 
 Log friction in `${SB_RUNTIME_STATE_DIR}/sb-friction-log.md` when doctor surfaces hook or install issues.
 
@@ -101,7 +102,7 @@ Log friction in `${SB_RUNTIME_STATE_DIR}/sb-friction-log.md` when doctor surface
 bash "${PLUGIN_ROOT}/scripts/sb-doctor.sh" && echo "doctor PASS"
 ```
 
-## Check catalog (D1–D20 + D10-*)
+## Check catalog (D1–D20, D23 + D10-*)
 
 - D1 `jq` on PATH
 - D2 plugin registry version ≥ project template `config_version`
@@ -120,6 +121,7 @@ bash "${PLUGIN_ROOT}/scripts/sb-doctor.sh" && echo "doctor PASS"
 - D16 repo install surface
 - D17 host-agnostic SB core
 - D20 stack compression mutex
+- D23 Optimax context stack (read-only: detect, minimum version 0.7.5, `stack.py verify`; WARN when missing, too old or failing, INFO when the CLI is unavailable or the host is not Claude Code or Codex; `--fix` never installs it; see `docs/OPTIMAX.md`)
 
 ```bash
 bash "${PLUGIN_ROOT}/scripts/validate-host-install-surface.sh"

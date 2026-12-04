@@ -190,7 +190,25 @@ Installed via the active host's package manager / marketplace (silver-bullet@alo
 [View full changelog](https://github.com/alo-exp/silver-bullet/blob/main/CHANGELOG.md)
 ```
 
-### Step 8: Recommended-tools consent and install retry (project-level)
+### Step 8: Ensure Optimax
+
+Run this before the legacy recommended-tools steps below. It never fails the update; see `docs/OPTIMAX.md`.
+
+```bash
+SB_HOST="${SILVER_BULLET_RUNTIME:-claude}"
+source "${PLUGIN_ROOT}/scripts/lib/optimax.sh"
+sb_optimax_detect "$SB_HOST"        # JSON; .state is installed|missing|below_floor|unknown|unsupported
+```
+
+- `installed`: run `sb_optimax_stack_verify "$SB_HOST"` (read-only) and report it; on `failed` or `unverified` give its `hint`.
+- `missing` or `below_floor`: ask the user (the questions UI) whether to install or update Optimax. On yes run `sb_optimax_install "$SB_HOST" --yes` (or with `--update`), then tell the user to run `/optimax:context-stack` (Codex: `$context-stack`). On no, print `sb_optimax_command_text "$SB_HOST"` and continue.
+- `unknown`: say so in one line and continue. `unsupported` (Optimax runs only on Claude Code and Codex): say so in one line, install nothing, continue.
+
+Never pass `--yes` to an Optimax stack command and never run a mutating `stack.py` command from Silver Bullet.
+
+**Supersession.** When Optimax is `installed` at or above the minimum (`sb_optimax_floor`), it replaces the Silver Bullet five-tool consent flows: skip Step 8a through Step 8f (Graphify, agentmemory, RTK, stack optimization, Context Mode, LeanCTX consent and install retries), ask no five-tool consent question and write no `recommended_tools.*.enabled_by_user` value. Run them only when Optimax is `missing` (declined), `below_floor` (declined), `unknown` or `unsupported`.
+
+### Step 8a: Recommended-tools consent and install retry (project-level)
 
 After the plugin update succeeds, check the **project's** `.silver-bullet.json` (if present)
 for Graphify consent and suspension state. This mirrors Phase 1.1a of `/sb:init`.
@@ -233,7 +251,7 @@ On failure, keep suspension and update `install_failure_reason`. Do not block th
 
 ### Step 8b: agentmemory consent and install retry
 
-After Step 8 (Graphify), check `.silver-bullet.json` for agentmemory consent and suspension:
+After Step 8a (Graphify), check `.silver-bullet.json` for agentmemory consent and suspension:
 
 ```bash
 test -f .silver-bullet.json && jq -r '.recommended_tools.agentmemory.enabled_by_user // "null"' .silver-bullet.json

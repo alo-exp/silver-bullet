@@ -103,7 +103,40 @@ Then use ask the user directly:
 If A: re-run `command -v jq`. If it still fails, repeat the prompt once more, then STOP with: `❌ jq still not found. Please install it and re-run /sb:init.`
 If B: STOP.
 
+### 1.1o Ensure Optimax (context stack)
+
+Optimax owns the context stack (Graphify, agentmemory, LeanCTX): installing, wiring and verifying it
+is `/optimax:context-stack` on Claude Code and `$context-stack` on Codex. Silver Bullet only detects
+Optimax, offers it, and verifies it. This step never fails or blocks `/sb:init`; see `docs/OPTIMAX.md`.
+
+```bash
+SB_HOST="${SILVER_BULLET_RUNTIME:-claude}"
+source "${PLUGIN_ROOT}/scripts/lib/optimax.sh"
+sb_optimax_detect "$SB_HOST"        # JSON; .state is installed|missing|below_floor|unknown|unsupported
+```
+
+| State | Do |
+|-------|----|
+| `installed` | Run `sb_optimax_stack_verify "$SB_HOST"` (read-only). `status: ok`: report "Optimax <version>, context stack verified". `failed` or `unverified`: report its `hint` and tell the user to run `/optimax:context-stack` (Codex: `$context-stack`). |
+| `missing` | Ask the user (the questions UI): "Silver Bullet delegates the context stack to Optimax. Install it now?" A. Yes, install it. B. Not now. On A run `sb_optimax_install "$SB_HOST" --yes` (the answer is the consent) and tell the user to run `/optimax:context-stack` (Codex: `$context-stack`, then trust the two Optimax hooks in `/hooks`). On B continue and print the install commands from `sb_optimax_command_text "$SB_HOST"`. |
+| `below_floor` | Same as `missing`, but offer the update: `sb_optimax_install "$SB_HOST" --update --yes`. The minimum is `sb_optimax_floor` (0.7.5). |
+| `unknown` | The host CLI is unavailable or its output was unreadable. Say so in one line and continue. |
+| `unsupported` | Optimax supports only Claude Code and Codex. Say so in one line, make no install attempt, and continue with the legacy flows below. |
+
+Rules: never pass `--yes` to an Optimax stack command, and never run a mutating `stack.py` command
+(`apply`, `install`, `repair`) from Silver Bullet. Only the read-only `status`, `plan`, `verify` and
+`doctor` commands run, through `sb_optimax_stack_verify`. The user's consent is asked in this step,
+never assumed.
+
+**Supersession.** When Optimax is `installed` at or above the minimum version, the Optimax context
+stack replaces the Silver Bullet five-tool consent flows: skip §1.1a through §1.1g and §1.2 below, ask
+no Graphify, agentmemory, RTK, Context Mode or LeanCTX consent question, and write no
+`recommended_tools.*.enabled_by_user` value. Run those sections only when Optimax is `missing`,
+`below_floor` and declined, `unknown`, or `unsupported`.
+
 ### 1.1a Graphify (recommended tool — opt-in)
+
+> **Superseded by Optimax** when Optimax is installed (see §1.1o): skip this section and §1.1b–§1.1g.
 
 Graphify powers SB's retrieval-oriented project memory. SB **asks for explicit permission**
 before enabling mandatory enforcement. Consent is stored in `.silver-bullet.json` under
@@ -503,6 +536,8 @@ time.
 Execute consent flow from `references/recommended-tools-opt-in.md` §1.1g. LeanCTX is part of the executable five-tool stack — not reference-only.
 
 ### 1.2 Reconcile recommended tools (canonical engine)
+
+> **Superseded by Optimax** when Optimax is installed (see §1.1o): skip this section.
 
 After Phase 1.1a–§1.1g consent is gathered, **delegate all install/verify/repair** to the reconciler. Do not run per-tool install pseudocode when the reconciler is available.
 
