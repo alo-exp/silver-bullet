@@ -1,7 +1,8 @@
 """Golden regression: the sr tools against the 2026-11-29 OSS-vs-union run.
 
-The old run folder is read only; every output goes to a temporary folder. The test is skipped when the old run is not
-on this machine (set SR_GOLDEN_RUN to its folder, for example <research-dir>/2026-11-29-oss-vs-union).
+The old run folder is read only; every output goes to a temporary folder. The tests are skipped when SR_GOLDEN_RUN is
+unset. When it is set (to the old run's folder, for example <research-dir>/2026-11-29-oss-vs-union) the folder must
+exist and be complete, otherwise GoldenRunConfiguration fails: a mistyped path never passes as a skip.
 The adapter in _golden.py only restructures the old inputs (see its docstring); it changes no level, quote or ruling.
 
 Result with adjudication_over_confirmed = "ignore" (the old compile's behaviour): the resolved level of every cell of
@@ -24,6 +25,7 @@ from the old matrix) and the old plugin-version freshness cut-off.
 """
 import os
 import shutil
+import tempfile
 import unittest
 import _bootstrap  # noqa: F401
 import _fixtures as fx
@@ -74,7 +76,33 @@ class Compiled:
         return lv
 
 
-@unittest.skipUnless(golden.available(), "the 2026-11-29 run is not on this machine")
+class GoldenRunConfiguration(unittest.TestCase):
+    """SR_GOLDEN_RUN unset skips the golden tests; set but missing, unreadable or incomplete is a failure."""
+
+    def setUp(self):
+        self.saved = golden.GOLDEN
+        self.addCleanup(setattr, golden, "GOLDEN", self.saved)
+
+    def test_the_configured_run_is_usable(self):
+        self.assertIsNone(golden.problem(), "SR_GOLDEN_RUN is set but does not name a usable old run")
+
+    def test_unset_is_not_a_problem_and_skips(self):
+        golden.GOLDEN = ""
+        self.assertIsNone(golden.problem())
+        self.assertFalse(golden.available())
+
+    def test_a_missing_folder_is_a_problem(self):
+        golden.GOLDEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "no-such-golden-run")
+        self.assertIn("no-such-golden-run", golden.problem())
+
+    def test_an_incomplete_folder_is_a_problem(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        golden.GOLDEN = d
+        self.assertIn("checklist_union.json", golden.problem())
+
+
+@unittest.skipUnless(golden.available(), "SR_GOLDEN_RUN is not set")
 class GoldenIgnoreMode(Compiled, unittest.TestCase):
     def test_resolved_levels_match_the_old_matrix_for_every_cell(self):
         for name in self.matrix:
@@ -129,7 +157,7 @@ class GoldenIgnoreMode(Compiled, unittest.TestCase):
         self.assertEqual(provenance.stale(self.root), [])
 
 
-@unittest.skipUnless(golden.available(), "the 2026-11-29 run is not on this machine")
+@unittest.skipUnless(golden.available(), "SR_GOLDEN_RUN is not set")
 class GoldenApplyMode(Compiled, unittest.TestCase):
     mode = "apply"
     IGNORED = {("erxes", "D2"): ("partial", "integration"), ("erxes", "I6"): ("native", "partial")}

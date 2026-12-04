@@ -8,9 +8,14 @@ the decisions in "Lead decisions" below. This file is the contract for the build
 ## Layout
 
 ```
-plugins/solution-research/
-  dev/DESIGN.md                   this file (not shipped; dev/ sits beside skills/, outside the skill)
-  skills/solution-research/       the skill dir (symlinked into ~/.claude/skills, copied to ~/.codex/skills, zipped)
+dev/solution-research/             development files, outside the plugin root so a plugin install never carries them
+  DESIGN.md                       this file (not shipped)
+  tests/                          not shipped
+  build.sh                        builds dist/solution-research.skill (zip, skill dir at root, no tests/__pycache__)
+  install.sh                      Claude Code symlink; Codex copy with content-sha stamp; --check detects drift
+  dist/solution-research.skill    (ignored by the repository)
+plugins/solution-research/skills/solution-research/
+                                  the skill dir (symlinked into ~/.claude/skills, copied to ~/.codex/skills, zipped)
     SKILL.md                      router, 220-300 lines, < 500
     references/
       environments.md             capability probe -> lane A (Claude Code) / B (Codex) / C (Claude.ai) / D (ChatGPT = C rules)
@@ -31,10 +36,6 @@ plugins/solution-research/
     scripts/
       sr.py                       single CLI entry (stdlib only, Python 3.9+)
       sr/{__init__,config,schema,ledger,checklist,licence,maturity,rubric,resolve,combo,sensitivity,quotes,manifest,figures,brief,estimate,gate}.py
-  dev/tests/                      not shipped
-  dev/build.sh                    builds dist/solution-research.skill (zip, skill dir at root, no tests/__pycache__)
-  dev/install.sh                  Claude Code symlink; Codex copy with content-sha stamp; --check detects drift
-  dev/dist/solution-research.skill   (ignored by the repository)
 ```
 
 ## Stages (stage file -> gate)

@@ -7,7 +7,7 @@
 #   build.sh --list [DIR]     print the shipped files of a skill folder (default: the skill folder), one per line
 #   build.sh --sha256 [DIR]   print the content hash of a skill folder (the value install.sh stamps into a Codex copy)
 #
-# The skill folder is ../skills/solution-research next to this dev folder, or $SR_SKILL_DIR when set (tests use it).
+# The skill folder is plugins/solution-research/skills/solution-research in this repository, or $SR_SKILL_DIR when set (tests use it).
 # The package is a zip with one top-level folder, solution-research/. Shipped files are every file under the skill
 # folder except: tests/ and __pycache__/ folders, .git/, *.pyc, .DS_Store, DESIGN.md and .content-sha256.
 # The content hash is sha256 over the shipped files sorted by relative path; for each file it takes the relative path,
@@ -17,7 +17,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 NAME="solution-research"
-SKILL="${SR_SKILL_DIR:-$ROOT/../skills/$NAME}"
+SKILL="${SR_SKILL_DIR:-$ROOT/../../plugins/$NAME/skills/$NAME}"
 OUT="$ROOT/dist/$NAME.skill"
 SKIP_TESTS=0
 MODE=build

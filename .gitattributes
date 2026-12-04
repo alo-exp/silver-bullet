@@ -10,5 +10,5 @@ graphify-out/graph.json merge=graphify
 /.planning/scripts -export-ignore
 /.agentmemory/ export-ignore
 /graphify-out/graph.json export-ignore
-/plugins/solution-research/dev/ export-ignore
+/dev/ export-ignore
 *.bak export-ignore

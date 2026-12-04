@@ -31,6 +31,20 @@ NEEDED = ("checklist_union.json", "results/oss_scores.json", "results/combos.jso
           "results/ledger.json", "assess", "verify", "adjudicate")
 
 
+def problem():
+    """None when SR_GOLDEN_RUN is unset (the golden tests skip) or names a complete old run; else what is wrong."""
+    if not GOLDEN:
+        return None
+    if not os.path.isdir(GOLDEN):
+        return f"SR_GOLDEN_RUN is set but {GOLDEN} is not a readable folder"
+    needed = [p for p in NEEDED if not os.path.exists(os.path.join(GOLDEN, p))]
+    needed += [] if os.path.exists(os.path.join(GOLDEN, MAUTIC_RELATIVE, "final_cells_swept.json")) \
+        else [os.path.join(MAUTIC_RELATIVE, "final_cells_swept.json")]
+    if needed:
+        return f"SR_GOLDEN_RUN {GOLDEN} is missing: " + ", ".join(needed)
+    return None
+
+
 def available():
     return os.path.isdir(GOLDEN) and all(os.path.exists(os.path.join(GOLDEN, p)) for p in NEEDED) and \
         os.path.exists(os.path.join(GOLDEN, MAUTIC_RELATIVE, "final_cells_swept.json"))

@@ -10,14 +10,14 @@
 #                         (alone it checks both; with --claude or --codex it checks only those)
 #   install.sh --force    with --codex: replace a target that has no stamp
 #
-# The skill folder is ../skills/solution-research next to this dev folder, or $SR_SKILL_DIR when set (tests use it).
+# The skill folder is plugins/solution-research/skills/solution-research in this repository, or $SR_SKILL_DIR when set (tests use it).
 # The home folder is $SR_INSTALL_HOME when set, otherwise $HOME. The shipped file set and the content hash come from
 # build.sh (--list, --sha256), so the two scripts cannot disagree. Exit codes: 0 ok, 1 refused or drift, 2 usage error.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 NAME="solution-research"
-SKILL="${SR_SKILL_DIR:-$ROOT/../skills/$NAME}"
+SKILL="${SR_SKILL_DIR:-$ROOT/../../plugins/$NAME/skills/$NAME}"
 BUILD="$ROOT/build.sh"
 H="${SR_INSTALL_HOME:-${HOME:-}}"
 DO_CLAUDE=0
