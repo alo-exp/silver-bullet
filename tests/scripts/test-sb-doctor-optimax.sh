@@ -85,7 +85,7 @@ assert_contains "INFO is not counted as a pass or a warning" "$TL_OUT" "21 PASS,
 # unsupported host
 RT=opencode
 run none -- "$HD_PROJ"
-assert_contains "an unsupported host is INFO" "$TL_OUT" "INFO: D23 — Optimax supports only Claude Code and Codex (host: opencode)"
+assert_contains "an unsupported host is INFO" "$TL_OUT" "INFO: D23 — Optimax is available only on the claude and codex hosts (host: opencode)"
 assert_eq "an unsupported host calls no host CLI" "" "$(cat "$HOSTLOG")"
 RT=claude
 

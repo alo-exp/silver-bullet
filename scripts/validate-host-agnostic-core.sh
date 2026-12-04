@@ -152,6 +152,9 @@ SCRIPTS_ALLOWLIST = {
     "scripts/generate-apo-catalog.py",
     "scripts/lib/codex-cli.sh",
     "scripts/lib/plugin-cache-version.sh",
+    # The Optimax adapter: Optimax exists only on Claude Code and Codex, so the adapter names both hosts and
+    # reads the Codex home directory.
+    "scripts/lib/optimax.sh",
 }
 
 # Never scan (generated mirrors, host bundles, tests, docs, site).

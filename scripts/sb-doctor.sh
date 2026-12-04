@@ -864,7 +864,7 @@ doctor_check_optimax() {
   stack_cmd="$(sb_optimax_stack_command "$runtime")"
   case "$state" in
     unsupported)
-      record info D23 "Optimax supports only Claude Code and Codex (host: ${runtime})"
+      record info D23 "Optimax is available only on the claude and codex hosts (host: ${runtime})"
       ;;
     missing)
       record warn D23 "Optimax is not installed — Silver Bullet delegates the context stack to it. Install: $(sb_optimax_command_text "$runtime"); then run ${stack_cmd}"
