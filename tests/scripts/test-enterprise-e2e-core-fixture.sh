@@ -210,7 +210,7 @@ assert_eq "row3 count: only the currency-bearing commit counts" "1" "$TL_OUT"
 APP3="$TL_TMP/app3"
 e2e_git_app "$APP3"
 mkdir -p "$APP3/api/src/orders" "$APP3/docs"
-printf 'module.exports = { list: () => [] };\n// currency handling\nconst keep = 1;\n' >"$APP3/api/src/orders.js"
+printf 'module.exports = { list: () => [] };\n// currency handling\nconst toCurrency = 1;\nconst keep = 1;\n' >"$APP3/api/src/orders.js"
 git -C "$APP3" add -A
 git -C "$APP3" commit -q -m "baseline orders"
 SEED3="$(git -C "$APP3" rev-parse HEAD)"
@@ -232,7 +232,7 @@ kcase "comment-only currency addition (//)" "orders cleanup"
 printf '# currency note\n/* currency again */\n * currency doc line\n' >>"$APP3/api/src/orders.js"
 git -C "$APP3" add -A
 kcase "comment-only currency additions (#, /* */, *)" "more notes"
-printf 'module.exports = { list: () => [] };\nconst keep = 1;\n' >"$APP3/api/src/orders.js"   # removes the "// currency handling" line
+printf 'module.exports = { list: () => [] };\nconst keep = 1;\n' >"$APP3/api/src/orders.js"   # removes the currency comment and code lines
 git -C "$APP3" add -A
 kcase "currency only on a removed line" "orders tidy"
 printf 'currency plan\n' >"$APP3/docs/plan.md"                 # currency added outside api/
@@ -241,6 +241,10 @@ kcase "currency added outside api/" "plan doc"
 printf 'x\n' >"$APP3/docs/currency-notes.md"                  # currency-named path outside api/
 git -C "$APP3" add -A
 kcase "currency-named file outside api/" "notes"
+mkdir -p "$APP3/web"
+printf 'const currencyRate = 1;\n' >"$APP3/web/currency.js"      # currency code file outside api/
+git -C "$APP3" add -A
+kcase "currency code file outside api/" "web currency"
 printf 'const total = (o) => o.amount * o.currencyRate;\n' >>"$APP3/api/src/orders.js"   # real code change
 git -C "$APP3" add -A
 K_REAL="$(c3 "orders totals")"
