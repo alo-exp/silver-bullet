@@ -157,17 +157,17 @@ The public install path is the separate manifest repo `alo-labs/agent-plugins`: 
 
 ## Third-party actions
 
-Every `uses:` in `.github/workflows/*.yml` is pinned to the full commit SHA its tag pointed at on 2026-11-25, with the tag kept as a comment (`uses: actions/checkout@<sha> # v5`). Dependabot (`.github/dependabot.yml`, `github-actions` ecosystem) proposes bumps and rewrites both the SHA and the comment, so a pin moves only through a reviewed pull request.
+Every `uses:` in `.github/workflows/*.yml` is pinned to the full commit SHA of its release tag, with the tag kept as a comment (`uses: actions/checkout@<sha> # v7.0.1`). Dependabot (`.github/dependabot.yml`, `github-actions` ecosystem) proposes bumps and rewrites both the SHA and the comment, so a pin moves only through a reviewed pull request; before merging one, check each new SHA against its tag (below).
 
 | Action | Tag | Pinned commit |
 |--------|-----|---------------|
-| `actions/checkout` | `v5` | `fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09` |
-| `actions/setup-node` | `v5` | `a0853c24544627f65ddf259abe73b1d18a591444` |
-| `actions/setup-python` | `v6` | `ece7cb06caefa5fff74198d8649806c4678c61a1` |
-| `actions/upload-artifact` | `v5` | `330a01c490aca151604b8cf639adc76d48f6c5d4` |
-| `actions/configure-pages` | `v5` | `983d7736d9b0ae728b81ab479565c72886d7745b` |
-| `actions/upload-pages-artifact` | `v3` | `56afc609e74202658d3ffba0e8f6dda462b719fa` |
-| `actions/deploy-pages` | `v4` | `d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e` |
+| `actions/checkout` | `v7.0.1` | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| `actions/setup-node` | `v7.1.0` | `949feb2413d6458794dcd2491c4babbbce0c15c1` |
+| `actions/setup-python` | `v7.1.0` | `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` |
+| `actions/upload-artifact` | `v7.0.2` | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
+| `actions/configure-pages` | `v6.0.0` | `45bfe0192ca1faeb007ade9deae92b16b8254a0d` |
+| `actions/upload-pages-artifact` | `v5.0.0` | `fc324d3547104276b827a68afc52ff2a11cc49c9` |
+| `actions/deploy-pages` | `v5.0.1` | `368f82528645a54fb793d4d04e342629a3f51346` |
 
 To re-resolve a tag: `git ls-remote https://github.com/actions/<name> refs/tags/<tag>` (the commit id of a lightweight tag; for an annotated tag use the `^{}` line). Still unpinned: `apt-get install` of `shellcheck`, `jq`, `git` and `expect` in ci.yml, e2e-live.yml and rc-validation.yml.
 
