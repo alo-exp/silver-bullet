@@ -316,7 +316,11 @@ REVIEWER="${REPO_ROOT}/agents/sb-rfl-reviewer.md"
 check "reviewer RECURRING tag from ACCEPTed rows only" RECLINE "$REVIEWER" '`RECURRING: <class>`' 'ACCEPTed ledger row'
 check "reviewer RECURRING tag excludes REJECT rows" RECLINE "$REVIEWER" '`RECURRING: <class>`' 'not a REJECT'
 check "reviewer still files every instance" RECLINE "$REVIEWER" '`RECURRING: <class>`' 'Still file every instance'
-check "CHANGELOG lists the recurring-class change under Added" bash -c "awk '/^## \\[Unreleased\\]/{u=1;next} /^## \\[/{u=0} u&&/^### /{h=\$0} u&&/review-fix ladder removes a recurring finding class/{print h}' '${REPO_ROOT}/CHANGELOG.md' | grep -qx '### Added'"
+changelog_heading() {
+  awk '/^## \[Unreleased\]/{u=1;next} /^## \[/{u=0} u&&/^### /{h=$0} u&&/review-fix ladder removes a recurring finding class/{print h}' "${REPO_ROOT}/CHANGELOG.md"
+}
+changelog_h="$(changelog_heading)"
+check "CHANGELOG lists the recurring-class change under Added" test "$changelog_h" = '### Added'
 
 echo "Results: ${PASS} passed, ${FAIL} failed"
 [[ "$FAIL" -eq 0 ]]
