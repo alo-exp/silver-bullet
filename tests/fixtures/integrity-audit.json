@@ -391,7 +391,7 @@
   },
   {
    "file": "hooks/record-skill.sh",
-   "line": 443,
+   "line": 450,
    "kind": "state",
    "snippet": "if ! grep -Fqx -- \"$skill\" \"$STATE_FILE\" 2>/dev/null; then",
    "record": "A",
@@ -399,7 +399,7 @@
   },
   {
    "file": "hooks/record-skill.sh",
-   "line": 458,
+   "line": 465,
    "kind": "state",
    "snippet": "if ! grep -Fqx -- \"$mode_marker\" \"$STATE_FILE\" 2>/dev/null; then",
    "record": "A",
@@ -407,7 +407,7 @@
   },
   {
    "file": "hooks/record-skill.sh",
-   "line": 472,
+   "line": 479,
    "kind": "state",
    "snippet": "if ! grep -Fqx -- \"$mode_marker\" \"$STATE_FILE\" 2>/dev/null; then",
    "record": "A",
@@ -415,7 +415,7 @@
   },
   {
    "file": "hooks/record-skill.sh",
-   "line": 505,
+   "line": 512,
    "kind": "state",
    "snippet": "[[ -f \"$STATE_FILE\" ]] && state_contents=\"$(cat \"$STATE_FILE\" 2>/dev/null || true)\"",
    "record": "A",
@@ -639,7 +639,7 @@
   },
   {
    "file": "scripts/sb-doctor.sh",
-   "line": 636,
+   "line": 640,
    "kind": "md",
    "snippet": "if [[ -f \"$sb_config\" && -f \"${PROJ_ROOT}/silver-bullet.md\" ]]; then",
    "record": "X",
@@ -647,7 +647,7 @@
   },
   {
    "file": "scripts/sb-doctor.sh",
-   "line": 637,
+   "line": 641,
    "kind": "config",
    "snippet": "if jq -e '.sb_initiated == true' \"$sb_config\" >/dev/null 2>&1; then",
    "record": "X",
@@ -655,7 +655,7 @@
   },
   {
    "file": "scripts/sb-doctor.sh",
-   "line": 648,
+   "line": 652,
    "kind": "config",
    "snippet": "if ! proj_ver=\"$(jq -r '.config_version // .version // \"0.0.0\"' \"$sb_config\" 2>/dev/null)\"; then",
    "record": "X",
@@ -663,7 +663,7 @@
   },
   {
    "file": "scripts/sb-doctor.sh",
-   "line": 665,
+   "line": 669,
    "kind": "md",
    "snippet": "elif [[ ! -f \"${PROJ_ROOT}/silver-bullet.md\" ]]; then",
    "record": "X",
@@ -671,7 +671,7 @@
   },
   {
    "file": "scripts/sb-doctor.sh",
-   "line": 669,
+   "line": 673,
    "kind": "md",
    "snippet": "grep -q \"^## ${d7_sec}\\\\. \" \"${PROJ_ROOT}/silver-bullet.md\" 2>/dev/null || d7_missing=\"${d7_missing:+${d7_missing}, }§${d7_sec}\"",
    "record": "X",
@@ -911,7 +911,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 128,
+   "line": 161,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.graphify.enabled_by_user // \"null\"' .silver-bullet.json 2>/dev/null || echo null",
    "record": "X",
@@ -919,7 +919,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 129,
+   "line": 162,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.graphify.enforcement_suspended // false' .silver-bullet.json 2>/dev/null || echo false",
    "record": "X",
@@ -927,7 +927,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 263,
+   "line": 296,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.agentmemory.enabled_by_user // \"null\"' .silver-bullet.json 2>/dev/null || echo null",
    "record": "X",
@@ -935,7 +935,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 264,
+   "line": 297,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.agentmemory.enforcement_suspended // false' .silver-bullet.json 2>/dev/null || echo false",
    "record": "X",
@@ -943,7 +943,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 364,
+   "line": 397,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.rtk.enabled_by_user // \"null\"' .silver-bullet.json 2>/dev/null || echo null",
    "record": "X",
@@ -951,7 +951,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 365,
+   "line": 398,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.rtk.enforcement_suspended // false' .silver-bullet.json 2>/dev/null || echo false",
    "record": "X",
@@ -959,7 +959,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 383,
+   "line": 416,
    "kind": "instruction",
    "snippet": "5. Verify host hook artifact (grep `rtk` in settings/hooks/AGENTS.md)",
    "record": "X",
@@ -967,7 +967,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 403,
+   "line": 436,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.context_mode.enabled_by_user // \"null\"' .silver-bullet.json 2>/dev/null || echo null",
    "record": "X",
@@ -975,7 +975,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 404,
+   "line": 437,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.context_mode.enforcement_suspended // false' .silver-bullet.json 2>/dev/null || echo false",
    "record": "X",
@@ -1015,7 +1015,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 198,
+   "line": 216,
    "kind": "config",
    "snippet": "test -f .silver-bullet.json && jq -r '.recommended_tools.graphify.enabled_by_user // \"null\"' .silver-bullet.json",
    "record": "X",
@@ -1023,7 +1023,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 199,
+   "line": 217,
    "kind": "config",
    "snippet": "test -f .silver-bullet.json && jq -r '.recommended_tools.graphify.enforcement_suspended // false' .silver-bullet.json",
    "record": "X",
@@ -1031,7 +1031,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 238,
+   "line": 256,
    "kind": "config",
    "snippet": "test -f .silver-bullet.json && jq -r '.recommended_tools.agentmemory.enabled_by_user // \"null\"' .silver-bullet.json",
    "record": "X",
@@ -1039,7 +1039,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 239,
+   "line": 257,
    "kind": "config",
    "snippet": "test -f .silver-bullet.json && jq -r '.recommended_tools.agentmemory.enforcement_suspended // false' .silver-bullet.json",
    "record": "X",
@@ -1047,7 +1047,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 265,
+   "line": 283,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.rtk.enabled_by_user // \"null\"' .silver-bullet.json",
    "record": "X",
@@ -1055,7 +1055,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 266,
+   "line": 284,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.rtk.enforcement_suspended // false' .silver-bullet.json",
    "record": "X",
@@ -1063,7 +1063,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 298,
+   "line": 316,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.context_mode.enabled_by_user // \"null\"' .silver-bullet.json",
    "record": "X",
@@ -1071,7 +1071,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 299,
+   "line": 317,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.context_mode.enforcement_suspended // false' .silver-bullet.json",
    "record": "X",
@@ -1079,7 +1079,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 323,
+   "line": 341,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.leanctx.enabled_by_user // \"null\"' .silver-bullet.json",
    "record": "X",
@@ -1087,7 +1087,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 324,
+   "line": 342,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.leanctx.enforcement_suspended // false' .silver-bullet.json",
    "record": "X",
