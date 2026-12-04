@@ -1,6 +1,6 @@
 # Pins move only through reviewed pull requests: GitHub Actions in .github/workflows, the
-# Python test and coverage packages (requirements-dev.txt, tests/coverage/requirements.txt)
-# and package.json.
+# Python test and coverage packages (requirements-dev.txt, which includes tests/coverage/requirements.txt
+# with -r, so one pip entry covers both files) and package.json.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -12,10 +12,6 @@ updates:
         patterns: ['*']
   - package-ecosystem: pip
     directory: /
-    schedule:
-      interval: weekly
-  - package-ecosystem: pip
-    directory: /tests/coverage
     schedule:
       interval: weekly
   - package-ecosystem: npm

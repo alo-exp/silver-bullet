@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+- CI and release workflows use `actions/checkout` v7.0.1, `setup-node` v7.1.0, `setup-python` v7.1.0, `upload-artifact` v7.0.2, `configure-pages` v6.0.0, `upload-pages-artifact` v5.0.0 and `deploy-pages` v5.0.1, each pinned to the commit its release tag points at (all inputs the workflows pass are unchanged in the new versions).
+- Coverage tooling: `coverage` 7.17.5 and `tree-sitter` 0.27.0. Both count exactly what the previous versions counted on this repository (all 340 Bash files analyse to byte-identical output; 27,658 Python statements and 11,970 branches either way).
+- `.github/dependabot.yml` has one pip entry: `requirements-dev.txt` includes `tests/coverage/requirements.txt`, so the second entry opened every update twice.
+
 ## [0.54.0] — 2026-11-29
 
 ### Breaking Changes
