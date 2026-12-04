@@ -57,7 +57,7 @@ class Brief(unittest.TestCase):
         self.assertIn("{{colour}}", str(cm.exception))
 
     def test_an_absolute_home_path_in_the_template_fails(self):
-        for bad in ("/Users/alice/work/x", "/home/bob/x", "C:\\Users\\carol\\x"):
+        for bad in ("/Users/alice/work/x", "/home/bob/x", "C:\\Users\\bob\\x"):
             with self.assertRaises(brief.BriefError) as cm:
                 brief.render_text("see %s for {{run}}" % bad, self.VALUES)
             self.assertIn("absolute home path", str(cm.exception))

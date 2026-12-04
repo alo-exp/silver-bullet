@@ -5,6 +5,7 @@
 ### Added
 - `tests/scripts/test-secret-scan-workflow.sh` pins the gitleaks job limit at 90 minutes and requires the explanatory comment above it (the full-history scan measured about 21-35 minutes in CI).
 - `plugins/solution-research/dev/`: the solution-research skill's development suite (451 unittest tests), `build.sh`, `install.sh` and `DESIGN.md`, kept beside the skill and outside it (`export-ignore`). `tests/scripts/test-solution-research-dev.sh` runs the suite in CI. The golden regression test is skipped unless `SR_GOLDEN_RUN` names an old run folder.
+- `candidates/perplexity/`: the Perplexity skill candidate (headless multi-AI research and review driver), kept at the repository root and excluded from release archives; not a shipped skill.
 - `research/perplexity-github-connector-multi-ai-review.md`: research note on using Perplexity's GitHub connector for multi-model reviews.
 
 ### Changed
