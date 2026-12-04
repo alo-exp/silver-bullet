@@ -149,7 +149,7 @@ Every distribution entry installs the release tag, never a branch (R13-02). `syn
 
 ## Plugin payload
 
-The public install path is the separate manifest repo `alo-labs/agent-plugins`: its Claude and Codex entries install from `alo-exp/silver-bullet` with `path: plugins/silver-bullet`, pinned by `ref` and `sha` that are bumped at each release. The older `claude-plugins` and `codex-plugins` repos are deprecated and point at `agent-plugins`. `.gitattributes` also marks development-only trees `export-ignore` (`research/`, `.planning/` except `.planning/scripts/`, which the phase-lock hooks run, `.agentmemory/`, `graphify-out/graph.json`, `*.bak`) so GitHub source tarballs stay slim; a plain clone or the in-repo marketplace entry still fetches the full tree.
+The public install path is the separate manifest repo `alo-labs/agent-plugins`: its Claude and Codex entries install from `alo-exp/silver-bullet` with `path: plugins/silver-bullet`, pinned by `ref` and `sha` that are bumped at each release. The older `claude-plugins` and `codex-plugins` repos are deprecated and point at `agent-plugins`. `.gitattributes` also marks development-only trees `export-ignore` (`research/`, `candidates/`, `dev/`, `.planning/` except `.planning/scripts/`, which the phase-lock hooks run, `.agentmemory/`, `graphify-out/graph.json`, `*.bak`) so GitHub source tarballs stay slim; a plain clone or the in-repo marketplace entry still fetches the full tree.
 
 ## Private data
 
