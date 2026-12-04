@@ -88,18 +88,18 @@ grep -q 'Orthogonal to Policy F' <<<"$brief" && pass "brief orthogonal to Policy
 # Encoder rule (RESIDUAL_ONLY_RULES) as rendered in the generated brief
 rec_rule="$(grep -F 'Flag recurrence:' <<<"$brief" || true)"
 if grep -qF 'RECURRING: <class>' <<<"$rec_rule" \
-  && grep -qF 'ACCEPTed or deferred ledger row' <<<"$rec_rule" \
+  && grep -qF 'ACCEPTed ledger row' <<<"$rec_rule" \
   && grep -qF 'not a REJECT' <<<"$rec_rule" \
   && grep -qF 'still file every instance' <<<"$rec_rule" \
   && grep -qF 'report that the guard missed it' <<<"$rec_rule"; then
-  pass "brief flags recurring classes (ACCEPTed/deferred only, still file every instance)"
+  pass "brief flags recurring classes (ACCEPTed only, still file every instance)"
 else
-  fail "brief flags recurring classes (ACCEPTed/deferred only, still file every instance)"
+  fail "brief flags recurring classes (ACCEPTed only, still file every instance)"
 fi
 # Static template: Hop-review line and task 4, asserted separately
 tmpl_hop="$(grep -F -- '- Flag recurrence:' "$BRIEF" || true)"
 if grep -qF 'RECURRING: <class>' <<<"$tmpl_hop" \
-  && grep -qF 'ACCEPTed or deferred ledger row' <<<"$tmpl_hop" \
+  && grep -qF 'ACCEPTed ledger row' <<<"$tmpl_hop" \
   && grep -qF 'not a REJECT' <<<"$tmpl_hop" \
   && grep -qF 'still file every instance' <<<"$tmpl_hop"; then
   pass "brief template Hop-review line flags recurring classes"

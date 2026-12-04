@@ -284,29 +284,36 @@ SKILL_HARD="Eliminate recurring low-yield classes at the source (HARD)"
 check "SKILL recurring HARD rule: 2+ review hops trigger" RECLINE "$SKILL" "$SKILL_HARD" "ACCEPTed in **2+ review hops**"
 check "SKILL recurring HARD rule: never narrows brief or suppresses reviewers" RECLINE "$SKILL" "$SKILL_HARD" "it never narrows the brief, suppresses reviewers, or turns those findings into REJECTs"
 check "SKILL recurring HARD rule: post-guard instance is a guard bug" RECLINE "$SKILL" "$SKILL_HARD" "is a bug in the guard: ACCEPT it and fix the guard"
-check "SKILL recurring HARD rule records into RECURRING.md" RECLINE "$SKILL" "$SKILL_HARD" 'append an entry (class, source fix, guard) to `RECURRING.md`'
+check "SKILL recurring HARD rule records into RECURRING.md" RECLINE "$SKILL" "$SKILL_HARD" 'append an entry (class, source fix, guard) to `.planning/rfl-<id>/RECURRING.md`'
 check "SKILL recurring HARD rule leaves APPLY.md alone" RECLINE "$SKILL" "$SKILL_HARD" 'never to `APPLY.md`'
-check "SKILL Policy G item 5: reviewer tag from ACCEPTed/deferred rows, every instance filed" RECLINE "$SKILL" '5. Reviewers tag a finding `RECURRING: <class>`' 'ACCEPTed or deferred ledger row'
+check "SKILL Policy G item 5: reviewer tag from ACCEPTed rows, every instance filed" RECLINE "$SKILL" '5. Reviewers tag a finding `RECURRING: <class>`' 'ACCEPTed ledger row'
 check "SKILL Policy G item 5 files every instance" RECLINE "$SKILL" '5. Reviewers tag a finding `RECURRING: <class>`' 'every instance is still filed'
 check "SKILL Policy G item 5 excludes REJECT rows" RECLINE "$SKILL" '5. Reviewers tag a finding `RECURRING: <class>`' 'not a REJECT'
 check "SKILL Template A2 step 5 plans source elimination" RECLINE "$SKILL" '5. Check for a recurring low-yield class' 'plan its source elimination'
 check "SKILL Template A2 step 5 names the 2+ hop trigger" RECLINE "$SKILL" '5. Check for a recurring low-yield class' 'ACCEPTed in 2+ hops'
 check "SKILL Template A3 step 5 is mandatory, before next review hop" RECLINE "$SKILL" '5. For a recurring low-yield class flagged at triage, land the source elimination' 'before the next review hop'
-check "SKILL Template A3 step 5 records into RECURRING.md" RECLINE "$SKILL" '5. For a recurring low-yield class flagged at triage' 'append class, source fix, and guard to `RECURRING.md`'
+check "SKILL Template A3 step 5 records into RECURRING.md" RECLINE "$SKILL" '5. For a recurring low-yield class flagged at triage' 'append class, source fix, and guard to `.planning/rfl-<id>/RECURRING.md`'
 # No recurring-class line may send the record through --record-apply or APPLY.md
 if grep -nE 'guard in `?APPLY\.md|class, the source fix, and the guard in|class, source fix, and guard in|\(via `--record-apply`\)' "$SKILL" "$WORKER" "$SCENARIO" "$REPO_ROOT/agents/sb-rfl-reviewer.md" >/dev/null; then
   fail "recurring-class record never goes through --record-apply / APPLY.md"
 else
   pass "recurring-class record never goes through --record-apply / APPLY.md"
 fi
+# One run-level path; the ledger has no "deferred" state; the reviewer excludes REJECT rows
+if grep -nE 'next to `?APPLY\.md|ACCEPTed or deferred' "$SKILL" "$WORKER" "$SCENARIO" "$REPO_ROOT/agents/sb-rfl-reviewer.md" "$REPO_ROOT/templates/rfl-review-brief.md" "$REPO_ROOT/scripts/lib/rfl_issue_ledger.py" >/dev/null; then
+  fail "recurring-class wording: one run-level RECURRING.md path, no 'ACCEPTed or deferred'"
+else
+  pass "recurring-class wording: one run-level RECURRING.md path, no 'ACCEPTed or deferred'"
+fi
+check "reviewer RECURRING tag line contains the REJECT exclusion after the ACCEPTed clause" RECLINE "$REPO_ROOT/agents/sb-rfl-reviewer.md" 'ACCEPTed ledger row from an earlier hop (not a REJECT) or re-raises' 'Still file every instance'
 check "REVIEW-TRIAGE worker eliminates recurring class at its source" RECLINE "$WORKER" 'recurring low-yield class' 'eliminate it at its source'
-check "REVIEW-TRIAGE worker records into RECURRING.md" RECLINE "$WORKER" 'recurring low-yield class' 'append class, source fix, and guard to `RECURRING.md`'
+check "REVIEW-TRIAGE worker records into RECURRING.md" RECLINE "$WORKER" 'recurring low-yield class' 'append class, source fix, and guard to `.planning/rfl-<id>/RECURRING.md`'
 check "REVIEW-TRIAGE worker never suppresses reviewers" RECLINE "$WORKER" 'recurring low-yield class' 'never suppress reviewers'
 check "REVIEW-TRIAGE worker: post-guard recurrence is a guard bug" RECLINE "$WORKER" 'recurring low-yield class' 'a post-guard recurrence is a bug in the guard'
 check "scenario Policy item eliminates recurring classes at the source" RECLINE "$SCENARIO" 'Eliminate recurring low-yield classes at the source' 'Never suppress reviewers'
-check "scenario Policy item records into RECURRING.md" RECLINE "$SCENARIO" 'Eliminate recurring low-yield classes at the source' 'RECURRING.md'
+check "scenario Policy item records into RECURRING.md" RECLINE "$SCENARIO" 'Eliminate recurring low-yield classes at the source' '.planning/rfl-<id>/RECURRING.md'
 REVIEWER="${REPO_ROOT}/agents/sb-rfl-reviewer.md"
-check "reviewer RECURRING tag from ACCEPTed/deferred rows only" RECLINE "$REVIEWER" '`RECURRING: <class>`' 'ACCEPTed or deferred ledger row'
+check "reviewer RECURRING tag from ACCEPTed rows only" RECLINE "$REVIEWER" '`RECURRING: <class>`' 'ACCEPTed ledger row'
 check "reviewer RECURRING tag excludes REJECT rows" RECLINE "$REVIEWER" '`RECURRING: <class>`' 'not a REJECT'
 check "reviewer still files every instance" RECLINE "$REVIEWER" '`RECURRING: <class>`' 'Still file every instance'
 check "CHANGELOG lists the recurring-class change under Added" bash -c "awk '/^## \\[Unreleased\\]/{u=1;next} /^## \\[/{u=0} u&&/^### /{h=\$0} u&&/review-fix ladder removes a recurring finding class/{print h}' '${REPO_ROOT}/CHANGELOG.md' | grep -qx '### Added'"

@@ -42,7 +42,7 @@ RESIDUAL_ONLY_RULES = (
     "Orthogonal to Policy F (ladder completion): 2 consecutive CLEAN on "
     "unchanged SHA; `accept-apply` still resets that rung's streak to 0.",
     "Flag recurrence: tag a finding `RECURRING: <class>` when it is the "
-    "same kind as an ACCEPTed or deferred ledger row from an earlier hop "
+    "same kind as an ACCEPTed ledger row from an earlier hop "
     "(not a REJECT) or re-raises a deferred Low/NIT. The launcher eliminates the class at its source before the "
     "next hop; still file every instance, and if a guard for that class "
     "already exists, report that the guard missed it.",
