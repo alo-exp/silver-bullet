@@ -25,6 +25,8 @@ An index of the docs tree. Pages are grouped by audience; the last two sections 
 | [sb-vs-gsd.md](sb-vs-gsd.md), [sb-vs-as1.md](sb-vs-as1.md), [runtime-extensibility-comparison.md](runtime-extensibility-comparison.md) | Comparisons with GSD, AS1 and other agent runtimes |
 | [PRODUCT-VISION-AUTONOMOUS-ENTERPRISE.md](PRODUCT-VISION-AUTONOMOUS-ENTERPRISE.md) | Product vision |
 
+Context stack: [OPTIMAX.md](OPTIMAX.md) (Silver Bullet delegates the context stack to the Optimax plugin; detect, offer, verify).
+
 Optional tools (all opt-in): [GRAPHIFY.md](GRAPHIFY.md), [AGENTMEMORY.md](AGENTMEMORY.md), [CONTEXT-MODE.md](CONTEXT-MODE.md), [RTK.md](RTK.md), [LEANCTX.md](LEANCTX.md), [LEANCTX-OPERATING-GUIDE.md](LEANCTX-OPERATING-GUIDE.md), [ALUMNIUM.md](ALUMNIUM.md), [SEARCH-CLI.md](SEARCH-CLI.md), [STACK-OPTIMIZATION.md](STACK-OPTIMIZATION.md), [FIVE-TOOL-STACK.md](FIVE-TOOL-STACK.md), [AGENT-PI-OMNIROUTE.md](AGENT-PI-OMNIROUTE.md). Machine-level setup notes for the tool stacks are in `graphify-am/`, `rtk-cm/` and `research/graphify-agentmemory-optimization.md`.
 
 The public help center at [sb.alolabs.dev/help](https://sb.alolabs.dev/help/) (source: `site/help/`) is the user-facing guide.

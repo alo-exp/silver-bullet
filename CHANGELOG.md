@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+- **Optimax delegation (additive).** Silver Bullet now delegates the context stack (Graphify, agentmemory, LeanCTX) to the Optimax plugin on Claude Code and Codex: it detects Optimax (minimum 0.7.5), offers to install it, and verifies the stack read-only. It never passes `--yes` to Optimax and never runs a mutating `stack.py` command; installing and wiring the stack is `/optimax:context-stack` (Codex: `$context-stack`), run with your consent. See [docs/OPTIMAX.md](docs/OPTIMAX.md).
+  - `scripts/lib/optimax.sh` and `optimax_probe.py`: the adapter (`sb_optimax_detect`, `sb_optimax_install`, `sb_optimax_stack_verify`, `sb_optimax_ensure`).
+  - `install-claude.sh` and `install-codex.sh`: `--with-optimax` and `--no-optimax`; by default they print the exact commands, and at a terminal they ask. A failed Optimax step never fails the Silver Bullet install.
+  - `sb-doctor`: check D23 (read-only: detect and `stack.py verify --json`; `--fix` never installs).
+  - `session-start`: one line per project per day when Optimax is missing or too old (startup and clear only; cached; `SB_OPTIMAX_NOTICE_DISABLED=1` silences it).
+  - `/sb:init` and `/sb:update`: an "Ensure Optimax" step. When Optimax is installed, the per-tool Graphify, agentmemory, RTK, Context Mode and LeanCTX consent flows are skipped (marked superseded in the skills). Without Optimax they are unchanged.
+
 ### Changed
 - CI and release workflows use `actions/checkout` v7.0.1, `setup-node` v7.1.0, `setup-python` v7.1.0, `upload-artifact` v7.0.2, `configure-pages` v6.0.0, `upload-pages-artifact` v5.0.0 and `deploy-pages` v5.0.1, each pinned to the commit its release tag points at (all inputs the workflows pass are unchanged in the new versions).
 - Coverage tooling: `coverage` 7.17.5 and `tree-sitter` 0.27.0. Both count exactly what the previous versions counted on this repository (all 340 Bash files analyse to byte-identical output; 27,658 Python statements and 11,970 branches either way).
