@@ -59,4 +59,16 @@ assert_eq "build.sh reproduces the committed setup-script.sh byte for byte" 0 "$
 tl_run bash "$BUILD" --check
 assert_eq "build.sh --check passes on the committed script" 0 "$TL_STATUS"
 
+# Local junk next to the skill files must not reach the payload: a stray .DS_Store or bytecode leaves --check green.
+junk=("$SRC/.DS_Store" "$SRC/scripts/stray.pyc" "$SRC/scripts/__pycache__/x.cpython-39.pyc")
+trap 'rm -rf "${junk[@]}" "$SRC/scripts/__pycache__"; tl_cleanup' EXIT
+mkdir -p "$SRC/scripts/__pycache__"
+for j in "${junk[@]}"; do printf 'junk\n' >"$j"; done
+tl_run bash "$BUILD" --check
+assert_eq "build.sh --check ignores .DS_Store and bytecode in the skill folder" 0 "$TL_STATUS"
+tl_run bash "$BUILD" --out "$TL_TMP/regen-junk.sh"
+tl_run cmp "$SCRIPT" "$TL_TMP/regen-junk.sh"
+assert_eq "the payload is the same with junk files present" 0 "$TL_STATUS"
+assert_not_contains "the header does not name the retired dev path" "$(cat "$BUILD")" "plugins/solution-research/dev/"
+
 tl_results

@@ -8,10 +8,12 @@
 # setup-script.sh is setup-script.tmpl with three values filled in:
 #   @PAYLOAD@      the skill folder as a base64 bzip2 tar. The tar is deterministic: files sorted by relative path,
 #                  fixed mtime (1980-01-01), owner and group 0, mode 0644 or 0755, ustar format, node_modules
-#                  and *.skill left out; bzip2 at level 9.
+#                  and *.skill left out; bzip2 at level 9. Inside a work tree the files are the tracked ones
+#                  (git ls-files), so local junk never enters; otherwise every file except .DS_Store,
+#                  __pycache__ and *.pyc.
 #   @PAYLOAD_SHA@  sha256 of the bzip2 file (checked by the script before it unpacks anything).
 #   @CONTENT_SHA@  sha256 over the same files sorted by relative path: path, NUL, file bytes, NUL (the rule of
-#                  plugins/solution-research/dev/build.sh). The script stamps it into .content-sha256 and uses it
+#                  dev/solution-research/build.sh). The script stamps it into .content-sha256 and uses it
 #                  to skip a reinstall.
 # Exit codes: 0 ok, 1 --check found a difference, 2 usage error.
 set -euo pipefail
@@ -41,14 +43,29 @@ render() {
 import base64, bz2, hashlib, io, os, sys, tarfile
 
 src, tmpl, out = sys.argv[1:4]
-rels = []
-for base, dirs, names in os.walk(src):
-    dirs[:] = sorted(d for d in dirs if d != "node_modules")
-    for n in names:
-        if n.endswith(".skill"):
-            continue
-        rels.append(os.path.relpath(os.path.join(base, n), src).replace(os.sep, "/"))
-rels.sort()
+import subprocess
+
+JUNK_DIRS = {"node_modules", "__pycache__"}
+
+
+def junk(rel):
+    parts = rel.split("/")
+    return (bool(JUNK_DIRS & set(parts[:-1])) or parts[-1] == ".DS_Store"
+            or parts[-1].endswith((".pyc", ".skill")))
+
+
+rels = None
+try:
+    listed = subprocess.run(["git", "-C", src, "ls-files", "-z", "--", "."], capture_output=True, check=True).stdout
+    rels = [r for r in listed.decode().split("\0") if r and os.path.isfile(os.path.join(src, r))]
+except (OSError, subprocess.CalledProcessError):
+    rels = None
+if not rels:
+    rels = []
+    for base, dirs, names in os.walk(src):
+        dirs[:] = sorted(d for d in dirs if d not in JUNK_DIRS)
+        rels.extend(os.path.relpath(os.path.join(base, n), src).replace(os.sep, "/") for n in names)
+rels = sorted(r for r in rels if not junk(r))
 
 content = hashlib.sha256()
 buf = io.BytesIO()
