@@ -5,7 +5,7 @@
 #   bash scripts/lint-shell.sh [--app|--tests|--all] [--list] [--jobs N] [-- <shellcheck args>]
 #
 #   --app    (default) application Bash at full severity: hooks/, scripts/,
-#            skills/ and site/ — every tracked *.sh file plus extensionless
+#            skills/, site/, candidates/ and dev/ — every tracked *.sh file plus extensionless
 #            files whose shebang names bash (hooks/session-start,
 #            scripts/silver-bullet, ...).
 #   --tests  test Bash under tests/ at -S warning (info/style findings in
@@ -34,7 +34,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EXCLUDES="SC2317,SC1091,SC2329"
-APP_ROOTS=(hooks scripts skills site)
+APP_ROOTS=(hooks scripts skills site candidates dev)
 TEST_ROOTS=(tests)
 
 usage() {

@@ -3,12 +3,18 @@
 ## [Unreleased]
 
 ### Added
+- `tests/scripts/test-secret-scan-workflow.sh` pins the gitleaks job limit at 90 minutes and requires the explanatory comment above it (the full-history scan measured about 21-35 minutes in CI).
+- `dev/solution-research/`: the solution-research skill's development suite (451 unittest tests), `build.sh`, `install.sh` and `DESIGN.md`, kept at the repository root outside the plugin root so a plugin install never carries them (`export-ignore`). `tests/scripts/test-solution-research-dev.sh` runs the suite in CI. The golden regression test is skipped when `SR_GOLDEN_RUN` is unset and fails when it names a missing or incomplete folder.
+- `candidates/perplexity/`: the Perplexity skill candidate (headless multi-AI research and review driver), kept at the repository root and excluded from release archives; not a shipped skill. `cloud-env/build.sh` regenerates its setup script deterministically from the skill folder, and `tests/scripts/test-perplexity-candidate.sh` checks the embedded payload against that folder.
+- `research/perplexity-github-connector-multi-ai-review.md`: research note on using Perplexity's GitHub connector for multi-model reviews.
 - **The review-fix ladder removes a recurring finding class at its source.** When the same kind of finding is accepted in two or more review hops, a deferred Low/NIT is re-raised, or a reviewer tags `RECURRING: <class>`, the launcher generates instead of copies, adds an automated check, or does one editorial pass before the next hop, and records the class, source fix and guard in `RECURRING.md`. It never narrows the brief or suppresses reviewers; an instance found after the guard exists is a bug in the guard. Skill, triage worker, reviewer agent, review brief template and encoder issue-ledger rules, with tests.
 
 ### Changed
 - CI and release workflows use `actions/checkout` v7.0.1, `setup-node` v7.1.0, `setup-python` v7.1.0, `upload-artifact` v7.0.2, `configure-pages` v6.0.0, `upload-pages-artifact` v5.0.0 and `deploy-pages` v5.0.1, each pinned to the commit its release tag points at (all inputs the workflows pass are unchanged in the new versions).
 - Coverage tooling: `coverage` 7.17.5 and `tree-sitter` 0.27.0. Both count exactly what the previous versions counted on this repository (all 340 Bash files analyse to byte-identical output; 27,658 Python statements and 11,970 branches either way).
 - `.github/dependabot.yml` has one pip entry: `requirements-dev.txt` includes `tests/coverage/requirements.txt`, so the second entry opened every update twice.
+- `scripts/lint-shell.sh` also checks the Bash under `candidates/` and `dev/` at full severity.
+- `.gitignore` covers local runtime data: `data/capture-spool/`, `data/compose/`, `data/compose-state/`, `data/observability/`, `.agentmemory/bridge.log`, dated `graphify-out/20*/` snapshots and `site/.preview-server.log`.
 
 ## [0.54.0] — 2026-11-29
 
