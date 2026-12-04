@@ -234,6 +234,9 @@ K_REMOVED="$(c3 "orders tidy")"
 printf 'currency plan\n' >"$APP3/docs/plan.md"                 # currency added outside api/
 git -C "$APP3" add -A
 K_OUTSIDE="$(c3 "plan doc")"
+printf 'x\n' >"$APP3/docs/currency-notes.md"                  # currency-named path outside api/
+git -C "$APP3" add -A
+K_OUTPATH="$(c3 "notes")"
 printf 'const total = (o) => o.amount * o.currencyRate;\n' >>"$APP3/api/src/orders.js"   # real code change
 git -C "$APP3" add -A
 K_REAL="$(c3 "orders totals")"
@@ -241,7 +244,7 @@ fx3() { CALL_ENV=("SB_TEST_ENTERPRISE_APP_ROOT=$APP3" "$@"); }
 fx3 "E2E_X=1"
 for pair in "K_SUBJECT:subject-only currency mention with a noop change" "K_COMMENT:comment-only currency addition (//)" \
   "K_COMMENT2:comment-only currency additions (#, /* */, *)" "K_REMOVED:currency only on a removed line" \
-  "K_OUTSIDE:currency added outside api/"; do
+  "K_OUTSIDE:currency added outside api/" "K_OUTPATH:currency-named file outside api/"; do
   var="${pair%%:*}"
   call enterprise_e2e_commit_touches_api_currency "$APP3" "${!var}"
   assert_eq "touches: ${pair#*:} is not row-3 work" 1 "$TL_STATUS"
