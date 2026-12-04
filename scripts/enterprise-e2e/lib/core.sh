@@ -199,27 +199,42 @@ enterprise_e2e_product_work_cumulative_mode() {
   [[ "${SB_E2E_PRODUCT_WORK_CUMULATIVE:-0}" == "1" ]]
 }
 
-# Row 3 §5b — at least one fixture commit after anchor touching api/currency paths.
+# Row 3 §5b — at least one fixture commit after anchor adding currency work under api/.
+# A commit counts when, in a code file under api/ (js mjs cjs jsx ts tsx mts cts py rb go java kt rs
+# php cs sql; markdown and data files never count), it adds a non-blank line whose code (comments
+# stripped: trailing // and #, inline and JSX block comments, lines opening with * or /*) mentions
+# currency as a word, or it adds content to a file whose path names currency. "As a word" means
+# currency/Currency/CURRENCY at the start of an identifier or after a non-letter, or after a lower-case
+# letter when capitalised (toCurrency, currencyCode, CURRENCY_CODE), so concurrency never matches.
+# Whitespace-only edits (-w), pure renames (-M), empty files and deletions add no lines and never
+# count; the commit subject never counts, and a plain api/src/orders change (rows 7/8) does not qualify.
 enterprise_e2e_commit_touches_api_currency() {
   local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}"
   local sha="${2:-}"
   [[ -n "$sha" ]] || return 1
-  local paths
-  paths="$(git -C "$fixture_dir" diff-tree --no-commit-id --name-only -r "$sha" 2>/dev/null || true)"
-  # Row 3 is currency work: a currency path under api/, or `currency` on a line the commit adds under
-  # api/ that is not a pure comment (// # /* * */). The commit subject never counts, and a plain
-  # api/src/orders change (rows 7/8) does not qualify.
-  if grep -qiE '^api/.*currency' <<<"$paths"; then
-    return 0
-  fi
   # Captured first: `grep -q` closing a pipe early would SIGPIPE the producer under pipefail.
-  local added
-  added="$(git -C "$fixture_dir" diff-tree --no-commit-id -p --root -r "$sha" -- api/ 2>/dev/null \
-    | grep -E '^\+[^+]' | grep -vE '^\+[[:space:]]*(//|#|/\*|\*)' || true)"
-  if grep -qi 'currency' <<<"$added"; then
-    return 0
-  fi
-  return 1
+  local verdict
+  verdict="$(git -C "$fixture_dir" diff-tree --no-commit-id -p --root -r -M -w "$sha" -- api/ 2>/dev/null \
+    | LC_ALL=C awk '
+      BEGIN {
+        word = "(^|[^A-Za-z])(currenc|Currenc|CURRENC)|[a-z]Currenc"
+        ext = "\\.(js|mjs|cjs|jsx|ts|tsx|mts|cts|py|rb|go|java|kt|rs|php|cs|sql)$"
+      }
+      /^diff --git / { inhunk = 0; file = ""; next }
+      !inhunk && /^\+\+\+ / { f = substr($0, 7); file = ($0 ~ /\/dev\/null/) ? "" : f; next }
+      /^@@ / { inhunk = 1; next }
+      inhunk && /^\+/ {
+        if (file !~ /^api\// || file !~ ext) next
+        t = substr($0, 2)
+        if (t ~ /^[ \t]*(\*|\/\*)/) next
+        gsub(/\/\*[^*]*\*\//, "", t)
+        sub(/\/\*.*$/, "", t)
+        sub(/\/\/.*$/, "", t)
+        sub(/#.*$/, "", t)
+        if (t ~ /^[ \t]*$/) next
+        if (t ~ word || file ~ word) { print "yes"; exit }
+      }' || true)"
+  [[ "$verdict" == "yes" ]]
 }
 
 enterprise_e2e_row3_api_currency_commit_count() {

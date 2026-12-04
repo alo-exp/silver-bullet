@@ -103,4 +103,42 @@ assert_eq "other path at baseline still unchanged" 1 "$TL_STATUS"
 e2e_script "source '$LIB'; SB_E2E_TEST_APP_BASELINE_SHA='$EV_BASE' enterprise_e2e_evidence_changed_since_baseline '$EV' docs/WORKFLOW_E2E_MATRIX.md" "${BASE[@]}"
 assert_eq "baseline defaults from SB_E2E_TEST_APP_BASELINE_SHA" 1 "$TL_STATUS"
 
+# the default baseline resolves (env unset): committed new evidence counts, unchanged evidence does not
+DEFAULT_RESOLVES="source '$LIB'; enterprise_e2e_fixture_default_baseline_sha() { echo '$EV_BASE'; }; unset SB_E2E_TEST_APP_BASELINE_SHA;"
+e2e_script "$DEFAULT_RESOLVES enterprise_e2e_evidence_changed_since_baseline '$EV' ui/src/App.jsx" "${BASE[@]}"
+assert_eq "default baseline resolves: committed change to baseline evidence counts" 0 "$TL_STATUS"
+e2e_script "$DEFAULT_RESOLVES enterprise_e2e_evidence_changed_since_baseline '$EV' docs/new/x.md" "${BASE[@]}"
+assert_eq "default baseline resolves: evidence added since the baseline counts" 0 "$TL_STATUS"
+e2e_script "$DEFAULT_RESOLVES enterprise_e2e_evidence_changed_since_baseline '$EV' docs/WORKFLOW_E2E_MATRIX.md" "${BASE[@]}"
+assert_eq "default baseline resolves: unchanged baseline evidence does not count" 1 "$TL_STATUS"
+
+# non-canonical spellings of the same path judge like the canonical one
+changed ./ui/src/App.jsx "$EV_BASE"
+assert_eq "path ./ui/src/App.jsx: committed change counts" 0 "$TL_STATUS"
+changed ./docs/WORKFLOW_E2E_MATRIX.md "$EV_BASE"
+assert_eq "path ./docs/...: unchanged baseline evidence does not count" 1 "$TL_STATUS"
+changed docs//WORKFLOW_E2E_MATRIX.md "$EV_BASE"
+assert_eq "path docs//...: unchanged baseline evidence does not count" 1 "$TL_STATUS"
+changed docs/./WORKFLOW_E2E_MATRIX.md "$EV_BASE"
+assert_eq "path docs/./...: unchanged baseline evidence does not count" 1 "$TL_STATUS"
+changed dir/ "$EV_BASE"
+assert_eq "path dir/ (trailing slash): unchanged directory evidence does not count" 1 "$TL_STATUS"
+
+# an unresolvable baseline is explained on stderr and stays fail-closed
+changed ui/src/App.jsx deadbeefdeadbeef
+assert_eq "unresolvable baseline stays fail-closed" 1 "$TL_STATUS"
+assert_contains "unresolvable baseline: stderr names the baseline" "$TL_ERR" "deadbeefdeadbeef"
+assert_contains "unresolvable baseline: stderr says a full clone is needed" "$TL_ERR" "full clone"
+assert_not_contains "complete repository: no shallow hint" "$TL_ERR" "shallow"
+SH="$TL_TMP/ev-shallow"
+git clone -q --depth 1 "file://$EV" "$SH"
+e2e_script "source '$LIB'; enterprise_e2e_evidence_changed_since_baseline '$SH' docs/new/x.md '$EV_BASE'" "${BASE[@]}"
+assert_eq "shallow clone missing the baseline: committed evidence fails closed" 1 "$TL_STATUS"
+assert_contains "shallow clone: stderr names the baseline" "$TL_ERR" "$EV_BASE"
+assert_contains "shallow clone: stderr says it is shallow" "$TL_ERR" "shallow"
+assert_contains "shallow clone: stderr says a full clone is needed" "$TL_ERR" "full clone"
+echo untracked >"$SH/untracked.md"
+e2e_script "source '$LIB'; enterprise_e2e_evidence_changed_since_baseline '$SH' untracked.md '$EV_BASE'" "${BASE[@]}"
+assert_eq "shallow clone: untracked evidence still counts" 0 "$TL_STATUS"
+
 tl_results

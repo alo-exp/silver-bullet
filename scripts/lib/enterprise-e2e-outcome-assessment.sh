@@ -594,6 +594,9 @@ enterprise_e2e_outcome_evidence_resolved() {
       return 0
     fi
   fi
+  # Rows 5 and 20 (evidence files that exist in the fixture baseline) need a committed change to
+  # that file itself; a slug workflow file never stands in (matches verify_row_evidence in matrix.sh).
+  case "$row_num" in 5 | 20) return 1 ;; esac
   base="${evidence_path##*/}"
   # Every fallback lookup obeys the same baseline rule as the direct path: a workflow file that
   # already exists at the fixture baseline counts only once it has changed since.

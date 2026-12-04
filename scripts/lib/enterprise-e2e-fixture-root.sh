@@ -56,10 +56,22 @@ enterprise_e2e_evidence_changed_since_baseline() {
   local work_dir="${1:-}" evidence_path="${2:-}" baseline="${3:-${SB_E2E_TEST_APP_BASELINE_SHA:-}}"
   [[ -n "$work_dir" && -n "$evidence_path" ]] || return 0
   [[ -n "$baseline" ]] || baseline="$(enterprise_e2e_fixture_default_baseline_sha)"
+  # Canonical spelling: collapse repeated slashes, drop ./ segments and trailing slashes, so cat-file
+  # and diff judge ./a//b and a/b alike.
+  evidence_path="$(printf '%s' "$evidence_path" | sed -e 's|//*|/|g' -e 's|^\(\./\)\{1,\}||' -e 's|/\./|/|g' -e 's|/$||')"
+  [[ -n "$evidence_path" ]] || return 0
   git -C "$work_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
   if ! git -C "$work_dir" rev-parse --verify --quiet "${baseline}^{commit}" >/dev/null 2>&1; then
     # Baseline unresolvable: tracked evidence fails closed, untracked (new) evidence counts.
-    [[ -n "$(git -C "$work_dir" ls-files -- "$evidence_path" 2>/dev/null)" ]] && return 1
+    if [[ -n "$(git -C "$work_dir" ls-files -- "$evidence_path" 2>/dev/null)" ]]; then
+      local hint="the fixture clone is missing it"
+      if [[ "$(git -C "$work_dir" rev-parse --is-shallow-repository 2>/dev/null)" == "true" ]]; then
+        hint="the fixture clone is shallow (git fetch --unshallow)"
+      fi
+      printf 'evidence check: baseline %s is not a commit in %s; %s. A full clone containing the baseline is needed, so tracked evidence %s fails closed.\n' \
+        "$baseline" "$work_dir" "$hint" "$evidence_path" >&2
+      return 1
+    fi
     return 0
   fi
   # Absent at the baseline: newly added work.

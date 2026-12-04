@@ -3,13 +3,8 @@
 # Sourced by scripts/enterprise-e2e/lib/core.sh and backward-compat live-common.sh.
 set -euo pipefail
 
-# Optional: a harness copy without the shared library keeps the plain joined path.
-_e2e_host_fixture_root_lib="$(dirname "${BASH_SOURCE[0]}")/../../lib/enterprise-e2e-fixture-root.sh"
-if [[ -f "$_e2e_host_fixture_root_lib" ]]; then
-  # shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
-  source "$_e2e_host_fixture_root_lib"
-fi
-unset _e2e_host_fixture_root_lib
+# shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/enterprise-e2e-fixture-root.sh"
 
 enterprise_e2e_harness_root() {
   cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd
@@ -135,11 +130,13 @@ enterprise_e2e_apply_test_app_fixture_default() {
       sb_root="$(cd "$(enterprise_e2e_harness_root)/.." && pwd)"
     fi
   fi
-  # The configured path is the single fixture clone next to the SB checkout. When it is not there,
-  # fall through to the shared resolution (which also knows the legacy two-level layout); with no
-  # clone anywhere keep the joined path so errors name what the config asked for.
-  local joined="${sb_root}/${val}" alt
-  if [[ ! -d "$joined" ]] && declare -F enterprise_e2e_default_fixture_root >/dev/null 2>&1; then
+  # The shared fixture clone (enterprise-grade-test-app) sits next to the SB checkout; when the
+  # configured path is not there, fall through to the shared resolution (which also knows the legacy
+  # two-level layout). Any other root is host-specific isolation and is never replaced by the shared
+  # fixture: it stays the configured path so a missing clone fails by name. With no clone anywhere the
+  # joined path is kept so errors name what the config asked for.
+  local joined="${sb_root}/${val}" alt trimmed="${val%/}"
+  if [[ ! -d "$joined" && "${trimmed##*/}" == "enterprise-grade-test-app" ]]; then
     alt="$(enterprise_e2e_default_fixture_root "$sb_root" 2>/dev/null || true)"
     if [[ -n "$alt" && -d "$alt" ]]; then
       joined="$alt"

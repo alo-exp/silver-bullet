@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Behaviour tests for the fixture-branch and product-work gates in
 # scripts/enterprise-e2e/lib/core.sh, run against temp git repos.
-# shellcheck disable=SC2034 # K_* commit shas are read through indirect expansion
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/enterprise-e2e-helpers.sh"
@@ -219,40 +218,107 @@ c3() { # c3 SUBJECT: commit whatever is staged
   git -C "$APP3" commit -q -m "$1"
   git -C "$APP3" rev-parse HEAD
 }
+KL=() KS=()
+kcase() { # kcase LABEL SUBJECT: commit what is staged and record it as a case
+  KL+=("$1")
+  KS+=("$(c3 "$2")")
+}
 printf '\n' >>"$APP3/api/src/orders.js"                      # noop change (whitespace), subject-only currency
 git -C "$APP3" add -A
-K_SUBJECT="$(c3 "docs: mention currency plan")"
+kcase "subject-only currency mention with a noop change" "docs: mention currency plan"
 printf '// TODO currency later\n' >>"$APP3/api/src/orders.js"  # comment-only currency
 git -C "$APP3" add -A
-K_COMMENT="$(c3 "orders cleanup")"
+kcase "comment-only currency addition (//)" "orders cleanup"
 printf '# currency note\n/* currency again */\n * currency doc line\n' >>"$APP3/api/src/orders.js"
 git -C "$APP3" add -A
-K_COMMENT2="$(c3 "more notes")"
+kcase "comment-only currency additions (#, /* */, *)" "more notes"
 printf 'module.exports = { list: () => [] };\nconst keep = 1;\n' >"$APP3/api/src/orders.js"   # removes the "// currency handling" line
 git -C "$APP3" add -A
-K_REMOVED="$(c3 "orders tidy")"
+kcase "currency only on a removed line" "orders tidy"
 printf 'currency plan\n' >"$APP3/docs/plan.md"                 # currency added outside api/
 git -C "$APP3" add -A
-K_OUTSIDE="$(c3 "plan doc")"
+kcase "currency added outside api/" "plan doc"
 printf 'x\n' >"$APP3/docs/currency-notes.md"                  # currency-named path outside api/
 git -C "$APP3" add -A
-K_OUTPATH="$(c3 "notes")"
+kcase "currency-named file outside api/" "notes"
 printf 'const total = (o) => o.amount * o.currencyRate;\n' >>"$APP3/api/src/orders.js"   # real code change
 git -C "$APP3" add -A
 K_REAL="$(c3 "orders totals")"
 fx3() { CALL_ENV=("SB_TEST_ENTERPRISE_APP_ROOT=$APP3" "$@"); }
 fx3 "E2E_X=1"
-for pair in "K_SUBJECT:subject-only currency mention with a noop change" "K_COMMENT:comment-only currency addition (//)" \
-  "K_COMMENT2:comment-only currency additions (#, /* */, *)" "K_REMOVED:currency only on a removed line" \
-  "K_OUTSIDE:currency added outside api/" "K_OUTPATH:currency-named file outside api/"; do
-  var="${pair%%:*}"
-  call enterprise_e2e_commit_touches_api_currency "$APP3" "${!var}"
-  assert_eq "touches: ${pair#*:} is not row-3 work" 1 "$TL_STATUS"
+for i in "${!KL[@]}"; do
+  call enterprise_e2e_commit_touches_api_currency "$APP3" "${KS[$i]}"
+  assert_eq "touches: ${KL[$i]} is not row-3 work" 1 "$TL_STATUS"
 done
 call enterprise_e2e_commit_touches_api_currency "$APP3" "$K_REAL"
 assert_eq "touches: a real api/ code change that adds currency counts" 0 "$TL_STATUS"
 call enterprise_e2e_row3_api_currency_commit_count "$APP3" "$SEED3"
 assert_eq "row3 count: only the real currency code change counts" "1" "$TL_OUT"
+
+# Row 3 probes: currency as a word, code files only, comments and whitespace/rename-only edits ignored.
+APP5="$TL_TMP/app5"
+e2e_git_app "$APP5"
+mkdir -p "$APP5/api/src/old" "$APP5/api/docs"
+printf 'const rate = 1;\n' >"$APP5/api/src/rate.js"
+printf 'const toCurrency = (v) => v;\nconst a = 1;\n' >"$APP5/api/src/fmt.js"
+printf 'const x = 1;\n' >"$APP5/api/src/old/currency.js"
+git -C "$APP5" add -A
+git -C "$APP5" commit -q -m "baseline api"
+SEED5="$(git -C "$APP5" rev-parse HEAD)"
+c5() { git -C "$APP5" add -A; git -C "$APP5" commit -q -m "$1"; git -C "$APP5" rev-parse HEAD; }
+RL=() RS=() AL=() AS=()
+rej() { RL+=("$1"); RS+=("$(c5 "work")"); }
+acc() { AL+=("$1"); AS+=("$(c5 "work")"); }
+printf 'const concurrency=4;\nconst maxConcurrency = 8;\nconst CONCURRENCY_LIMIT = 2;\n' >"$APP5/api/src/pool.js"
+rej "concurrency identifiers (not the word currency)"
+printf 'const x = 1;\n' >"$APP5/api/src/concurrency.js"
+rej "api/src/concurrency.js path"
+printf 'const x = 1; // currency note\nconst y = 2; # currency\n' >"$APP5/api/src/t.js"
+rej "trailing // and # comments"
+printf 'const v = <div>{/* currency */}</div>;\nconst w = 1; /* currency */\n' >"$APP5/api/src/view.jsx"
+rej "JSX and inline block comments"
+printf 'currency overview\n' >"$APP5/api/README.md"
+rej "markdown under api/ (content)"
+printf 'x\n' >"$APP5/api/docs/currency.md"
+rej "markdown under api/ (currency-named path)"
+: >"$APP5/api/src/currency.js"
+rej "empty currency.js"
+git -C "$APP5" mv api/src/rate.js api/src/currency-rate.js
+rej "pure rename into a currency-named file"
+printf 'const  toCurrency = (v) => v;\n  const a = 1;\n' >"$APP5/api/src/fmt.js"
+rej "whitespace-only reformat of a currency line"
+git -C "$APP5" rm -q api/src/old/currency.js
+rej "deletion of a currency file"
+printf '// notes only\n' >"$APP5/api/src/currency-notes.js"
+rej "currency-named file whose only added line is a comment"
+printf 'const x = 1;\n++currencyCount;\n' >"$APP5/api/src/counter.js"
+acc "++currencyCount (leading plus in the added line)"
+printf 'const toCurrency = (v) => v;\n' >"$APP5/api/src/conv.ts"
+acc "toCurrency in TypeScript"
+printf "const currencyCode = 'USD';\nconst CURRENCY_CODE = 'USD';\n" >"$APP5/api/src/code.mjs"
+acc "currencyCode and CURRENCY_CODE"
+printf 'const currencyRate = 1; // note\n' >"$APP5/api/src/rateinfo.js"
+acc "currency code followed by a trailing comment"
+printf 'const a = /* x */ currencyRate;\n' >"$APP5/api/src/inline.js"
+acc "currency code after an inline block comment"
+printf 'const CURRENCY_CODE = 1;\n' >"$APP5/api/src/upper.js"
+acc "CURRENCY_CODE upper-case constant alone"
+printf 'const x = 1;\n' >"$APP5/api/src/currency.js"
+acc "currency.js filled in after being empty"
+printf 'module.exports = {};\n' >"$APP5/api/src/currency-convert.js"
+acc "new non-empty currency-named code file"
+fx5() { CALL_ENV=("SB_TEST_ENTERPRISE_APP_ROOT=$APP5" "$@"); }
+fx5 "E2E_X=1"
+for i in "${!RL[@]}"; do
+  call enterprise_e2e_commit_touches_api_currency "$APP5" "${RS[$i]}"
+  assert_eq "row3 probe rejects: ${RL[$i]}" 1 "$TL_STATUS"
+done
+for i in "${!AL[@]}"; do
+  call enterprise_e2e_commit_touches_api_currency "$APP5" "${AS[$i]}"
+  assert_eq "row3 probe accepts: ${AL[$i]}" 0 "$TL_STATUS"
+done
+call enterprise_e2e_row3_api_currency_commit_count "$APP5" "$SEED5"
+assert_eq "row3 probe count: only the accepted commits count" "${#AL[@]}" "$TL_OUT"
 
 # Default forbidden ancestor: none (the override env still works, see the lock tests above).
 call enterprise_e2e_test_app_default_exclude_ancestor

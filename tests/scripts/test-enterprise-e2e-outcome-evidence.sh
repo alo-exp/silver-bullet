@@ -244,30 +244,53 @@ evr "$FW" docs/WORKFLOW_E2E_MATRIX.md 20
 assert_eq "baseline: row 20 evidence still unchanged" 1 "$TL_STATUS"
 EV_ENV=()
 
-# the workflow-file fallbacks (*silver-ui*, *process-maintenance*, archive by basename) obey the same rule
+# the workflow-file fallbacks (slug workflow files, archive by basename) obey the same rule as the direct path
+FEAT=.planning/workflows/feature-currency.md
 mkdir -p "$FW/.planning/workflows/.archive/old"
-echo base >"$FW/.planning/workflows/2026-silver-ui-baseline.md"
-echo base >"$FW/.planning/workflows/.archive/old/2026-process-maintenance-baseline.md"
+echo base >"$FW/.planning/workflows/2026-silver-feature-baseline.md"
+echo base >"$FW/.planning/workflows/.archive/old/2026-silver-feature-old.md"
+echo base >"$FW/.planning/workflows/.archive/old/feature-currency.md"
 echo base >"$FW/.planning/workflows/.archive/old/App.jsx"
 git -C "$FW" add -A
 git -C "$FW" commit -q -m "baseline workflow leftovers"
 FW_BASE2="$(git -C "$FW" rev-parse HEAD)"
 EV_ENV=("SB_E2E_TEST_APP_BASELINE_SHA=$FW_BASE2")
-rm -f "$FW/ui/src/App.jsx"
-mkdir -p "$FW/ui/src"
-echo gone >"$FW/ui/src/App.jsx"
-git -C "$FW" checkout -q -- ui/src/App.jsx
-evr "$FW" docs/WORKFLOW_E2E_MATRIX.md 20
-assert_eq "fallback: row 20 process-maintenance leftovers at the baseline do not resolve" 1 "$TL_STATUS"
-evr "$FW" ui/src/App.jsx 5
-assert_eq "fallback: row 5 silver-ui leftovers and archived basename at the baseline do not resolve" 1 "$TL_STATUS"
-echo "row work" >>"$FW/.planning/workflows/2026-silver-ui-baseline.md"
-git -C "$FW" commit -q -am "row 5 workflow evidence"
-evr "$FW" ui/src/App.jsx 5
-assert_eq "fallback: a slug workflow file committed since the baseline resolves" 0 "$TL_STATUS"
+evr "$FW" "$FEAT" 3
+assert_eq "fallback: slug and archived leftovers at the baseline do not resolve row 3" 1 "$TL_STATUS"
+echo "row work" >>"$FW/.planning/workflows/2026-silver-feature-baseline.md"
+git -C "$FW" commit -q -am "row 3 workflow evidence"
+evr "$FW" "$FEAT" 3
+assert_eq "fallback: a slug workflow file committed since the baseline resolves row 3" 0 "$TL_STATUS"
+git -C "$FW" reset -q --hard "$FW_BASE2"
+echo new >"$FW/.planning/workflows/.archive/old/2026-silver-feature-new.md"
+evr "$FW" "$FEAT" 3
+assert_eq "fallback: a new untracked archived slug file resolves row 3" 0 "$TL_STATUS"
+rm -f "$FW/.planning/workflows/.archive/old/2026-silver-feature-new.md"
+
+# rows 5 and 20 need their direct evidence path changed and committed: workflow-file fallbacks never stand in
+echo new >"$FW/.planning/workflows/2026-12-04-silver-ui-run.md"
 echo new >"$FW/.planning/workflows/2026-12-04-process-maintenance-run.md"
+git -C "$FW" add -A
+git -C "$FW" commit -q -m "row 5 and 20 workflow files"
+evr "$FW" ui/src/App.jsx 5
+assert_eq "row 5: a committed silver-ui workflow file does not stand in for the unchanged App.jsx" 1 "$TL_STATUS"
 evr "$FW" docs/WORKFLOW_E2E_MATRIX.md 20
-assert_eq "fallback: a new untracked slug workflow file resolves" 0 "$TL_STATUS"
+assert_eq "row 20: a committed process-maintenance workflow file does not stand in" 1 "$TL_STATUS"
+echo untracked >"$FW/.planning/workflows/2026-12-05-silver-ui-more.md"
+evr "$FW" ui/src/App.jsx 5
+assert_eq "row 5: an untracked silver-ui workflow file does not stand in either" 1 "$TL_STATUS"
+rm -f "$FW/.planning/workflows/2026-12-05-silver-ui-more.md"
+evr "$FW" ui/src/App.jsx 5
+assert_eq "row 5: archived App.jsx basename at the baseline does not resolve" 1 "$TL_STATUS"
+oa "SB_E2E_TEST_APP_BASELINE_SHA=$FW_BASE2" -- enterprise_e2e_outcome_matrix_evidence_present "$FW" "" 20
+assert_eq "row 20: evidence_present is false without a committed change to the evidence file" 1 "$TL_STATUS"
+echo "row 5 change" >>"$FW/ui/src/App.jsx"
+evr "$FW" ui/src/App.jsx 5
+assert_eq "row 5: an uncommitted edit still does not resolve" 1 "$TL_STATUS"
+git -C "$FW" commit -q -am "row 5 App.jsx change"
+evr "$FW" ui/src/App.jsx 5
+assert_eq "row 5: a committed change to the direct evidence path resolves" 0 "$TL_STATUS"
+assert_eq "row 5: prints the direct evidence path" "ui/src/App.jsx" "$TL_OUT"
 EV_ENV=()
 
 # tri-criteria rows
