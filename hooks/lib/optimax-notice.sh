@@ -34,7 +34,19 @@ _sb_optimax_notice_age() {
 # _sb_optimax_notice_write FILE TEXT: a small state file; a symlinked FILE is left alone.
 _sb_optimax_notice_write() {
   [[ ! -L "$1" ]] || return 0
-  printf '%s %s\n' "$(date +%s)" "$2" >"$1" 2>/dev/null || true
+  { printf '%s %s\n' "$(date +%s)" "$2" >"$1"; } 2>/dev/null || true
+}
+
+# _sb_optimax_notice_text ADAPTER FUNCTION ARGS...: the output of an adapter function (the adapter is
+# sourced in a subshell, so none of its names leak into the hook).
+_sb_optimax_notice_text() {
+  local adapter="$1" fn="sb_optimax_$2"
+  shift 2
+  (
+    # shellcheck source=/dev/null
+    source "$adapter" 2>/dev/null || exit 0
+    "$fn" "$@"
+  )
 }
 
 # _sb_optimax_notice_state HOST ADAPTER STATE_DIR: prints "state version" from the cache, or from the
@@ -55,11 +67,7 @@ _sb_optimax_notice_state() {
   fi
   timeout="${SB_OPTIMAX_NOTICE_TIMEOUT:-5}"
   [[ "$timeout" =~ ^[0-9]+$ ]] || timeout=5
-  detected="$(
-    # shellcheck source=/dev/null
-    source "$adapter" 2>/dev/null || exit 0
-    SB_OPTIMAX_TIMEOUT="$timeout" sb_optimax_detect "$host" 2>/dev/null
-  )" || detected=""
+  detected="$(SB_OPTIMAX_TIMEOUT="$timeout" _sb_optimax_notice_text "$adapter" detect "$host" 2>/dev/null)" || detected=""
   state="$(jq -r '.state // "unknown"' <<<"$detected" 2>/dev/null || true)"
   version="$(jq -r '.version // ""' <<<"$detected" 2>/dev/null || true)"
   case "$state" in
@@ -72,7 +80,7 @@ _sb_optimax_notice_state() {
 }
 
 sb_optimax_notice_block() {
-  local project_root="${1:-}" plugin_root="${2:-}" host adapter dir marker key state version
+  local project_root="${1:-}" plugin_root="${2:-}" host adapter dir marker key age state version
   [[ "${SB_OPTIMAX_NOTICE_DISABLED:-}" != "1" && -n "$project_root" && -n "$plugin_root" ]] || return 0
   host="${SB_RUNTIME_NAME:-${SILVER_BULLET_RUNTIME:-}}"
   [[ "$host" == claude || "$host" == codex ]] || return 0
@@ -95,23 +103,16 @@ sb_optimax_notice_block() {
   esac
   _sb_optimax_notice_write "$marker" "$state"
 
-  local stack install update
-  stack="$(
-    # shellcheck source=/dev/null
-    source "$adapter" 2>/dev/null || exit 0
-    sb_optimax_stack_command "$host"
-    printf '\n'
-    sb_optimax_command_text "$host" install
-    printf '\n'
-    sb_optimax_command_text "$host" update
-    printf '\n'
-  )" || return 0
-  { read -r stack; read -r install; read -r update; } <<<"$stack"
+  local stack install update floor
+  stack="$(_sb_optimax_notice_text "$adapter" stack_command "$host")"
+  install="$(_sb_optimax_notice_text "$adapter" command_text "$host" install)"
+  update="$(_sb_optimax_notice_text "$adapter" command_text "$host" update)"
+  floor="$(_sb_optimax_notice_text "$adapter" floor)"
   if [[ "$state" == missing ]]; then
     printf 'SB OPTIMAX — Optimax is not installed; Silver Bullet delegates the context stack (Graphify, agentmemory, LeanCTX) to it. Mention it once and ask the user whether to install it (%s), then run %s; do not install without their consent.\n' \
       "$install" "$stack"
   else
-    printf 'SB OPTIMAX — the installed Optimax%s is older than the minimum 0.7.5, which Silver Bullet needs for the context stack. Mention it once and ask the user whether to update it (%s), then run %s; do not update without their consent.\n' \
-      "${version:+ ${version}}" "$update" "$stack"
+    printf 'SB OPTIMAX — the installed Optimax%s is older than the minimum %s, which Silver Bullet needs for the context stack. Mention it once and ask the user whether to update it (%s), then run %s; do not update without their consent.\n' \
+      "${version:+ ${version}}" "$floor" "$update" "$stack"
   fi
 }
