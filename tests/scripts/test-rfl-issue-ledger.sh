@@ -85,8 +85,32 @@ grep -q 'file only one new ID' <<<"$brief" && pass "brief negates one-ID cap" ||
 grep -q 'all severities' <<<"$brief" && pass "brief all severities" || fail "brief all severities"
 grep -q "APPLY'd as a pack" <<<"$brief" && pass "brief pack APPLY" || fail "brief pack APPLY"
 grep -q 'Orthogonal to Policy F' <<<"$brief" && pass "brief orthogonal to Policy F" || fail "brief orthogonal to Policy F"
-grep -qF 'RECURRING: <class>' <<<"$brief" && pass "brief flags recurring classes" || fail "brief flags recurring classes"
-grep -qF 'RECURRING: <class>' "$BRIEF" && pass "brief template flags recurring classes" || fail "brief template flags recurring classes"
+# Encoder rule (RESIDUAL_ONLY_RULES) as rendered in the generated brief
+rec_rule="$(grep -F 'Flag recurrence:' <<<"$brief" || true)"
+if grep -qF 'RECURRING: <class>' <<<"$rec_rule" \
+  && grep -qF 'ACCEPTed or deferred ledger row' <<<"$rec_rule" \
+  && grep -qF 'not a REJECT' <<<"$rec_rule" \
+  && grep -qF 'still file every instance' <<<"$rec_rule" \
+  && grep -qF 'report that the guard missed it' <<<"$rec_rule"; then
+  pass "brief flags recurring classes (ACCEPTed/deferred only, still file every instance)"
+else
+  fail "brief flags recurring classes (ACCEPTed/deferred only, still file every instance)"
+fi
+# Static template: Hop-review line and task 4, asserted separately
+tmpl_hop="$(grep -F -- '- Flag recurrence:' "$BRIEF" || true)"
+if grep -qF 'RECURRING: <class>' <<<"$tmpl_hop" \
+  && grep -qF 'ACCEPTed or deferred ledger row' <<<"$tmpl_hop" \
+  && grep -qF 'not a REJECT' <<<"$tmpl_hop" \
+  && grep -qF 'still file every instance' <<<"$tmpl_hop"; then
+  pass "brief template Hop-review line flags recurring classes"
+else
+  fail "brief template Hop-review line flags recurring classes"
+fi
+if grep -qF '4. Tag recurring-class findings `RECURRING: <class>` (see Hop review).' "$BRIEF"; then
+  pass "brief template task 4 tags recurring classes"
+else
+  fail "brief template task 4 tags recurring classes"
+fi
 grep -q '| R2-F02 | NIT | ACCEPT |' <<<"$brief" && pass "brief includes nit pack row" || fail "brief includes nit pack row"
 if grep -q 'verify_2 is skipped' <<<"$brief"; then
   fail "brief must not bake skip-verify_2"
