@@ -3,7 +3,7 @@
 **Path placeholders (used throughout this document):**
 
 - `<sb-repo>`: your Silver Bullet checkout (the repo that contains `scripts/` and `hooks/`).
-- `<test-app>`: your `enterprise-grade-test-app` checkout. By default the harness expects it as a sibling two levels above `<sb-repo>` (`<sb-repo>/../../enterprise-grade-test-app`); override with `SB_TEST_ENTERPRISE_APP_ROOT`.
+- `<test-app>`: your `enterprise-grade-test-app` checkout. By default the harness looks for it next to `<sb-repo>` (`<sb-repo>/../enterprise-grade-test-app`), then two levels up (`<sb-repo>/../../enterprise-grade-test-app`, the legacy layout); override with `SB_TEST_ENTERPRISE_APP_ROOT` (legacy alias `SB_TEST_TODO_APP_ROOT`). Resolution lives in `scripts/lib/enterprise-e2e-fixture-root.sh`.
 - `<iteration-plan>`: the Enterprise E2E iteration plan file kept in your own planning tool (for example a Cursor plan under `~/.cursor/plans/`).
 
 Merged from:

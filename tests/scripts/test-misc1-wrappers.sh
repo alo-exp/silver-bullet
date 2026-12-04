@@ -102,6 +102,8 @@ assert_contains "apo failure on stderr" "$TL_ERR" "FAILED: router-coverage"
 D="$TL_TMP/dog"
 mkdir -p "$D/scripts" "$D/hooks" "$D/tests/hooks"
 cp "$R/scripts/dogfood-orchestrator-parent-surface.sh" "$D/scripts/"
+mkdir -p "$D/scripts/lib"
+cp "$R/scripts/lib/enterprise-e2e-fixture-root.sh" "$D/scripts/lib/"
 printf '#!/usr/bin/env bash\necho "MIGRATE:$1"\n' >"$D/scripts/sb-migrate-orchestrator-parent.sh"
 # record-skill stub only records half of the skills, so the script's fallback append is exercised
 cat >"$D/hooks/record-skill.sh" <<'EOF'
@@ -137,12 +139,17 @@ assert_contains "dogfood archive missing" "$TL_OUT" "FAIL: workflow archive miss
 assert_contains "dogfood default label" "$TL_OUT" "(claude)"
 assert_file_exists "dogfood honours SILVER_BULLET_STATE_FILE" "$STATE_DIR/alt-state"
 
-# default app path: with no argument it is <SB_ROOT/../..>/enterprise-grade-test-app
+# default app path: with no argument it is <SB_ROOT/..>/enterprise-grade-test-app, else <SB_ROOT/../..>/enterprise-grade-test-app
 DD="$TL_TMP/dflt/outer/harness"
 mkdir -p "$DD/scripts"
 cp "$R/scripts/dogfood-orchestrator-parent-surface.sh" "$DD/scripts/"
+mkdir -p "$DD/scripts/lib"
+cp "$R/scripts/lib/enterprise-e2e-fixture-root.sh" "$DD/scripts/lib/"
 printf '#!/usr/bin/env bash\necho "MIGRATE:$1"\n' >"$DD/scripts/sb-migrate-orchestrator-parent.sh"
 tl_run env SB_RUNTIME_STATE_DIR="$TL_TMP/dflt-state" bash "$DD/scripts/dogfood-orchestrator-parent-surface.sh"
-assert_contains "dogfood default app is the sibling of the SB root's parent" "$TL_OUT" "MIGRATE:$TL_TMP/dflt/enterprise-grade-test-app"
+assert_contains "dogfood default app is the SB root's sibling when no clone exists" "$TL_OUT" "MIGRATE:$TL_TMP/dflt/outer/enterprise-grade-test-app"
+mkdir -p "$TL_TMP/dflt/enterprise-grade-test-app"
+tl_run env SB_RUNTIME_STATE_DIR="$TL_TMP/dflt-state" bash "$DD/scripts/dogfood-orchestrator-parent-surface.sh"
+assert_contains "dogfood default app falls back to the legacy two-level clone" "$TL_OUT" "MIGRATE:$TL_TMP/dflt/enterprise-grade-test-app"
 
 tl_results

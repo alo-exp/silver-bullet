@@ -204,7 +204,7 @@ if [[ "${1:-}" != "--preflight-only" ]]; then
 fi
 EOS
 run env F2_TTY=1 SB_E2E_SKIP_INSTALL_CLAUDE=1 SB_E2E_MATRIX_LOG="$LOG" bash "$DRIVER" 1
-assert_contains "env contract" "$CALLS" "ENV rt=claude surf=0 force=1 round=9 branch=enterprise-e2e/round-9-claude base=8482e60 ledger=$LEDGER skipinstall=unset"
+assert_contains "env contract" "$CALLS" "ENV rt=claude surf=0 force=1 round=9 branch=enterprise-e2e/round-9-claude base=c1b59ba0a706324cc55642348cfe3e99abbf2d68 ledger=$LEDGER skipinstall=unset"
 f2_stub_script "$R/scripts/run-enterprise-e2e-live-test.sh" scripts/run-enterprise-e2e-live-test.sh
 
 # --- tmux mode -----------------------------------------------------------------------------------

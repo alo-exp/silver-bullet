@@ -3,7 +3,9 @@
 **Path placeholders (used throughout this document):**
 
 - `<sb-repo>`: your Silver Bullet checkout (the repo that contains `scripts/` and `hooks/`).
-- `<test-app>`: your `enterprise-grade-test-app` checkout. By default the harness expects it as a sibling two levels above `<sb-repo>` (`<sb-repo>/../../enterprise-grade-test-app`); override with `SB_TEST_ENTERPRISE_APP_ROOT`.
+- `<test-app>`: your `enterprise-grade-test-app` checkout. By default the harness looks for it next to `<sb-repo>` (`<sb-repo>/../enterprise-grade-test-app`), then two levels up (`<sb-repo>/../../enterprise-grade-test-app`, the legacy layout); override with `SB_TEST_ENTERPRISE_APP_ROOT` (legacy alias `SB_TEST_TODO_APP_ROOT`). Resolution lives in `scripts/lib/enterprise-e2e-fixture-root.sh`.
+
+**Fixture (replaced 2026-12-04):** `alo-exp/enterprise-grade-test-app` is now a fresh micro project. The previous repository was renamed to `enterprise-grade-test-app-archived-2026-12` and archived; its commit SHAs (`826cb5c`, `8482e60`, `09f8d1a`, `4ac2570`, `5f6fb68`, `565e825`) no longer exist. The single baseline is `c1b59ba0a706324cc55642348cfe3e99abbf2d68` (`main`; `enterprise-e2e/round-9-claude` and `enterprise-e2e/round-9-codex` start there). Session 0 opt-ins for graphify and agentmemory are pre-applied in the fixture's `.silver-bullet.json`; `rtk` and `context_mode` are disabled. Use one clone for every host (`<sb-repo>/../enterprise-grade-test-app`) and switch branches per round. Because the fixture already contains `ui/src/App.jsx` and `docs/WORKFLOW_E2E_MATRIX.md`, rows 5 and 20 only count their evidence once the file has changed since the baseline.
 
 Optional live validation of Silver Bullet against the `enterprise-grade-test-app` fixture via **interactive Claude TUI**. Not run in default CI or `bash tests/run-all-tests.sh` unless explicitly opted in.
 

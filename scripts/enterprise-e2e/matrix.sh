@@ -317,11 +317,10 @@ verify_row_success() {
 
 verify_row_evidence() {
   local evidence_path="$1"
-  if [[ -f "${WORK_DIR}/${evidence_path}" ]]; then
-    return 0
-  fi
-  if [[ -d "${WORK_DIR}/${evidence_path}" ]]; then
-    return 0
+  if [[ -f "${WORK_DIR}/${evidence_path}" || -d "${WORK_DIR}/${evidence_path}" ]]; then
+    # Evidence that already exists at the fixture baseline must have been changed since it.
+    enterprise_e2e_evidence_changed_since_baseline "$WORK_DIR" "$evidence_path"
+    return
   fi
   return 1
 }

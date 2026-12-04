@@ -6,7 +6,9 @@
 set -euo pipefail
 
 SB_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-DEFAULT_TEST_ENTERPRISE_APP_ROOT="$(cd "${SB_ROOT}/../.." && pwd)/enterprise-grade-test-app"
+# shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
+source "${SB_ROOT}/scripts/lib/enterprise-e2e-fixture-root.sh"
+DEFAULT_TEST_ENTERPRISE_APP_ROOT="$(SB_TEST_ENTERPRISE_APP_ROOT='' SB_TEST_TODO_APP_ROOT='' enterprise_e2e_default_fixture_root "$SB_ROOT")"
 # shellcheck disable=SC2034  # legacy alias kept for scripts that source this helper
 DEFAULT_TEST_TODO_APP_ROOT="$DEFAULT_TEST_ENTERPRISE_APP_ROOT"
 PASS=0
@@ -183,7 +185,8 @@ PY
   fi
 
   # Copy enterprise fixture app tree into workspace from the sibling repo when available.
-  local fixture_root="${SB_TEST_ENTERPRISE_APP_ROOT:-${SB_TEST_TODO_APP_ROOT:-${DEFAULT_TEST_ENTERPRISE_APP_ROOT}}}"
+  local fixture_root
+  fixture_root="$(enterprise_e2e_default_fixture_root "$SB_ROOT")"
   if [[ -d "${fixture_root}/api" ]]; then
     cp -r "${fixture_root}/api" "${WORK_DIR}/api"
   fi

@@ -81,4 +81,14 @@ assert_contains "row 16 outcome-only clause" "$p" "$R16_ONLY"
 p="$(prompt_of 7 SB_E2E_PRODUCT_WORK_GATE=1)"
 assert_not_contains "row 7 claude gate has no commit clause" "$p" "§5b product gate"
 
+# outcome-only frozen commits: no purged fixture SHAs; default to the fixture copy's HEAD, env overrides
+for n in 14 16; do
+  only="$(matrix_row${n}_outcome_only_clause)"
+  assert_contains "row $n outcome-only freezes at the copy's HEAD by default" "$only" "frozen @ HEAD"
+  assert_not_contains "row $n outcome-only names no purged fixture SHA (4ac2570/5f6fb68)" "$only" "4ac2570"
+  assert_not_contains "row $n outcome-only names no purged fixture SHA (5f6fb68)" "$only" "5f6fb68"
+done
+assert_contains "row 14 outcome-only honours SB_E2E_ROW14_FROZEN_COMMIT" "$(SB_E2E_ROW14_FROZEN_COMMIT=abc1234 matrix_row14_outcome_only_clause)" "frozen @ abc1234"
+assert_contains "row 16 outcome-only honours SB_E2E_ROW16_FROZEN_COMMIT" "$(SB_E2E_ROW16_FROZEN_COMMIT=def5678 matrix_row16_outcome_only_clause)" "frozen @ def5678"
+
 tl_results

@@ -46,8 +46,9 @@ else
   fail "round9-gate3-driver --help"
 fi
 
-# Default fixture path: with SB_TEST_ENTERPRISE_APP_ROOT unset it is <MAIN/../..>/enterprise-grade-test-app-round9-claude.
-# A temp copy of the harness is nested two levels down so MAIN/../.. is a directory this test controls.
+# Default fixture path: with SB_TEST_ENTERPRISE_APP_ROOT unset it is the single enterprise-grade-test-app clone:
+# <MAIN/..>/enterprise-grade-test-app, else <MAIN/../..>/enterprise-grade-test-app, else the first (for the error).
+# A temp copy of the harness is nested two levels down so both parents are directories this test controls.
 LAYOUT="$(mktemp -d)"
 trap 'rm -rf "$LAYOUT"' EXIT
 H="$LAYOUT/outer/inner/harness"
@@ -57,15 +58,38 @@ cp "$REPO_ROOT"/scripts/lib/*.sh "$H/scripts/lib/"
 ln -s "$REPO_ROOT/tests/live/lib" "$H/tests/live/lib"
 ln -s "$REPO_ROOT/hooks/lib" "$H/hooks/lib"
 touch "$H/scripts/run-enterprise-e2e-live-test.sh" "$H/.planning/enterprise-e2e/ROUND-9-LEDGER.md"
-want_fixture="$LAYOUT/outer/enterprise-grade-test-app-round9-claude"
+want_fixture="$LAYOUT/outer/inner/enterprise-grade-test-app"
 rc=0
 out="$(env -u SB_TEST_ENTERPRISE_APP_ROOT -u SB_ROOT -u SB_E2E_MAIN_REPO -u SB_E2E_SB_ROOT_CANDIDATES RTK_DISABLED=1 \
   bash "$H/scripts/enterprise-e2e/round9-gate3-driver.sh" --preflight-only 2>&1)" || rc=$?
 if [[ "$rc" -ne 0 ]] && grep -qxF "  fixture=${want_fixture}" <<<"$out" \
   && grep -qF "PREFLIGHT FAIL: fixture missing: ${want_fixture} " <<<"$out"; then
-  pass "default fixture resolves to <MAIN/../..>/enterprise-grade-test-app-round9-claude"
+  pass "default fixture falls back to <MAIN/..>/enterprise-grade-test-app when no clone exists"
 else
   fail "default fixture expected ${want_fixture} (rc=$rc): $out"
+fi
+
+# Two-level layout (legacy SB checkout): the clone two levels up is found.
+mkdir -p "$LAYOUT/outer/enterprise-grade-test-app"
+want_fixture="$LAYOUT/outer/enterprise-grade-test-app"
+rc=0
+out="$(env -u SB_TEST_ENTERPRISE_APP_ROOT -u SB_ROOT -u SB_E2E_MAIN_REPO -u SB_E2E_SB_ROOT_CANDIDATES RTK_DISABLED=1 \
+  bash "$H/scripts/enterprise-e2e/round9-gate3-driver.sh" --preflight-only 2>&1)" || rc=$?
+if grep -qxF "  fixture=${want_fixture}" <<<"$out"; then
+  pass "default fixture finds the <MAIN/../..>/enterprise-grade-test-app clone"
+else
+  fail "default fixture expected ${want_fixture} (rc=$rc): $out"
+fi
+
+# One-level sibling wins over the two-level one.
+mkdir -p "$LAYOUT/outer/inner/enterprise-grade-test-app"
+want_fixture="$LAYOUT/outer/inner/enterprise-grade-test-app"
+out="$(env -u SB_TEST_ENTERPRISE_APP_ROOT -u SB_ROOT -u SB_E2E_MAIN_REPO -u SB_E2E_SB_ROOT_CANDIDATES RTK_DISABLED=1 \
+  bash "$H/scripts/enterprise-e2e/round9-gate3-driver.sh" --preflight-only 2>&1)" || true
+if grep -qxF "  fixture=${want_fixture}" <<<"$out"; then
+  pass "default fixture prefers the one-level sibling clone"
+else
+  fail "default fixture expected ${want_fixture}: $out"
 fi
 
 echo ""

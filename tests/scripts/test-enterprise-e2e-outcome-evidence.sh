@@ -216,6 +216,34 @@ rm "$EW/.planning/workflows/2026-01-01-silver-feature-run.md"
 evr "$EW" ".planning/workflows/feature-currency.md" 3
 assert_eq "resolved: archived workflow file containing the slug" 0 "$TL_STATUS"
 
+# fresh baseline: evidence that already exists at the baseline commit does not resolve until it changes
+FW="$TL_TMP/w-fresh"
+e2e_git_app "$FW"
+mkdir -p "$FW/ui/src" "$FW/docs"
+echo base >"$FW/ui/src/App.jsx"
+echo base >"$FW/docs/WORKFLOW_E2E_MATRIX.md"
+git -C "$FW" add -A
+git -C "$FW" commit -q -m "fresh fixture baseline"
+FW_BASE="$(git -C "$FW" rev-parse HEAD)"
+EV_ENV=("SB_E2E_TEST_APP_BASELINE_SHA=$FW_BASE")
+evr "$FW" ui/src/App.jsx 5
+assert_eq "baseline: row 5 evidence unchanged since baseline is not resolved" 1 "$TL_STATUS"
+evr "$FW" docs/WORKFLOW_E2E_MATRIX.md 20
+assert_eq "baseline: row 20 evidence unchanged since baseline is not resolved" 1 "$TL_STATUS"
+oa "SB_E2E_TEST_APP_BASELINE_SHA=$FW_BASE" -- enterprise_e2e_outcome_matrix_evidence_present "$FW" "" 5
+assert_eq "baseline: evidence_present false for unchanged row 5 evidence" 1 "$TL_STATUS"
+EV_ENV=()
+evr "$FW" ui/src/App.jsx 5
+assert_eq "no baseline configured: existing evidence resolves as before" 0 "$TL_STATUS"
+echo row5 >>"$FW/ui/src/App.jsx"
+git -C "$FW" commit -q -am "row 5 product change"
+EV_ENV=("SB_E2E_TEST_APP_BASELINE_SHA=$FW_BASE")
+evr "$FW" ui/src/App.jsx 5
+assert_eq "baseline: row 5 evidence committed since baseline resolves" 0 "$TL_STATUS"
+evr "$FW" docs/WORKFLOW_E2E_MATRIX.md 20
+assert_eq "baseline: row 20 evidence still unchanged" 1 "$TL_STATUS"
+EV_ENV=()
+
 # tri-criteria rows
 TW="$TL_TMP/w-tri"
 e2e_git_app "$TW"

@@ -15,6 +15,8 @@ SB_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export SB_ROOT
 # shellcheck source=scripts/lib/enterprise-e2e-live-common.sh
 source "${SB_ROOT}/scripts/lib/enterprise-e2e-live-common.sh"
+# shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
+source "${SB_ROOT}/scripts/lib/enterprise-e2e-fixture-root.sh"
 # shellcheck source=scripts/lib/enterprise-e2e-ledger-reconcile.sh
 source "${SB_ROOT}/scripts/lib/enterprise-e2e-ledger-reconcile.sh"
 # shellcheck source=scripts/lib/enterprise-e2e-outcome-assessment.sh
@@ -62,7 +64,7 @@ if [[ "$reconcile_status" != "COMPLETE" ]]; then
   record_fail "ledger not COMPLETE — got ${reconcile_status} (${pass_count:-0}/22 Pass with refs)"
 fi
 
-fixture="${SB_TEST_ENTERPRISE_APP_ROOT:-$(cd "${SB_ROOT}/../.." && pwd)/enterprise-grade-test-app}"
+fixture="$(enterprise_e2e_default_fixture_root "$SB_ROOT")"
 state_dir="${SB_ROOT}/.planning/enterprise-e2e"
 outcome_pass=0
 

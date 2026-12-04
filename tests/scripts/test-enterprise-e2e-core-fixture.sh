@@ -31,7 +31,14 @@ assert_eq "sb_root is the repo root" "$TL_REPO_ROOT" "$TL_OUT"
 CALL_ENV=("SB_TEST_ENTERPRISE_APP_ROOT=/explicit/app"); call enterprise_e2e_fixture_dir
 assert_eq "fixture dir honours SB_TEST_ENTERPRISE_APP_ROOT" "/explicit/app" "$TL_OUT"
 CALL_ENV=("E2E_X=1"); call enterprise_e2e_fixture_dir
-assert_eq "fixture dir default is two levels above the repo" "$(cd "$TL_REPO_ROOT/../.." && pwd)/enterprise-grade-test-app" "$TL_OUT"
+e2e_script "source '$TL_REPO_ROOT/scripts/lib/enterprise-e2e-fixture-root.sh'; enterprise_e2e_default_fixture_root '$TL_REPO_ROOT'" "${CLEAN[@]}"
+assert_eq "fixture dir default is the shared sibling-clone resolution (one level, then two, above the repo)" "$TL_OUT" "$(call enterprise_e2e_fixture_dir; printf '%s' "$TL_OUT")"
+one="$(cd "$TL_REPO_ROOT/.." && pwd)/enterprise-grade-test-app"
+two="$(cd "$TL_REPO_ROOT/../.." && pwd)/enterprise-grade-test-app"
+assert_match "fixture dir default is one of the two sibling candidates" "^(${one}|${two})\$" "$TL_OUT"
+CALL_ENV=("SB_TEST_TODO_APP_ROOT=/legacy/app"); call enterprise_e2e_fixture_dir
+assert_eq "fixture dir honours the legacy SB_TEST_TODO_APP_ROOT" "/legacy/app" "$TL_OUT"
+CALL_ENV=("E2E_X=1")
 
 # --- fixture branch resolution ---------------------------------------------
 CALL_ENV=("SB_TEST_ENTERPRISE_APP_FIXTURE_BRANCH=env/a" "SB_E2E_TEST_APP_BRANCH=env/b"); call enterprise_e2e_fixture_branch
@@ -171,6 +178,33 @@ call enterprise_e2e_commit_touches_api_currency "$APP" "$C_WEB"
 assert_eq "touches: non-api path" 1 "$TL_STATUS"
 call enterprise_e2e_commit_touches_api_currency "" "$C_CUR"
 assert_eq "touches: empty dir falls back to the harness fixture dir" 0 "$TL_STATUS"
+
+# Row 3 must be currency work: a plain orders commit (rows 7/8 territory) must not satisfy it.
+APP2="$TL_TMP/app2"
+e2e_git_app "$APP2"
+SEED2="$(git -C "$APP2" rev-parse HEAD)"
+e2e_commit "$APP2" api/src/orders/list.js "orders pagination"                 # api/src/orders, no currency
+O_PLAIN="$(git -C "$APP2" rev-parse HEAD)"
+e2e_commit "$APP2" api/src/orders/status.js "filter orders by status"         # api/src/orders, no currency
+O_PLAIN2="$(git -C "$APP2" rev-parse HEAD)"
+mkdir -p "$APP2/api/src/orders"
+printf 'const total = (o) => o.amount * o.currencyRate;\n' >"$APP2/api/src/orders/total.js"
+git -C "$APP2" add api/src/orders/total.js
+git -C "$APP2" commit -q -m "orders totals"                                   # currency only in the diff
+O_DIFF="$(git -C "$APP2" rev-parse HEAD)"
+fx2() { CALL_ENV=("SB_TEST_ENTERPRISE_APP_ROOT=$APP2" "$@"); }
+fx2 "E2E_X=1"
+call enterprise_e2e_commit_touches_api_currency "$APP2" "$O_PLAIN"
+assert_eq "touches: api/src/orders commit without currency is not row-3 work" 1 "$TL_STATUS"
+call enterprise_e2e_commit_touches_api_currency "$APP2" "$O_PLAIN2"
+assert_eq "touches: second plain orders commit is not row-3 work" 1 "$TL_STATUS"
+call enterprise_e2e_commit_touches_api_currency "$APP2" "$O_DIFF"
+assert_eq "touches: api commit whose diff mentions currency counts" 0 "$TL_STATUS"
+call enterprise_e2e_row3_api_currency_commit_count "$APP2" "$SEED2" "$O_PLAIN2"
+assert_eq "row3 count: row-7/8 orders commits alone count 0" "0" "$TL_OUT"
+assert_eq "row3 count: row-7/8 orders commits alone fail" 1 "$TL_STATUS"
+call enterprise_e2e_row3_api_currency_commit_count "$APP2" "$SEED2"
+assert_eq "row3 count: only the currency-bearing commit counts" "1" "$TL_OUT"
 
 call enterprise_e2e_row3_api_currency_commit_count "$APP" ""
 assert_eq "row3 count: needs a from-sha" 1 "$TL_STATUS"
