@@ -25,9 +25,9 @@ CALL_ENV=("E2E_X=1")
 
 # --- default baseline sha ---------------------------------------------------
 call enterprise_e2e_test_app_default_baseline_sha
-assert_eq "default baseline" "8482e60" "$TL_OUT"
+assert_eq "default baseline" "c1b59ba0a706324cc55642348cfe3e99abbf2d68" "$TL_OUT"
 CALL_ENV=("SB_E2E_PRODUCT_WORK_GATE=1"); call enterprise_e2e_test_app_default_baseline_sha
-assert_eq "product-work gate baseline" "09f8d1a" "$TL_OUT"
+assert_eq "product-work gate baseline (same fresh baseline)" "c1b59ba0a706324cc55642348cfe3e99abbf2d68" "$TL_OUT"
 CALL_ENV=("SB_E2E_PRODUCT_WORK_GATE=1" "SB_E2E_TEST_APP_BASELINE_SHA=abc1234"); call enterprise_e2e_test_app_default_baseline_sha
 assert_eq "explicit baseline wins" "abc1234" "$TL_OUT"
 CALL_ENV=("E2E_X=1")

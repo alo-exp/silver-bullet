@@ -12,6 +12,22 @@
 #   enterprise_e2e_outcome_assess_round "$ledger_file"
 set -euo pipefail
 
+# This file is also reached through symlinks (scripts/enterprise-e2e/lib/deterministic/), so find the
+# sibling library next to the real file, then next to the link.
+_e2e_oa_self="${BASH_SOURCE[0]}"
+_e2e_oa_real="$(readlink "$_e2e_oa_self" 2>/dev/null || true)"
+if [[ -n "$_e2e_oa_real" && "$_e2e_oa_real" != /* ]]; then
+  _e2e_oa_real="$(dirname "$_e2e_oa_self")/${_e2e_oa_real}"
+fi
+if [[ -f "$(dirname "${_e2e_oa_real:-$_e2e_oa_self}")/enterprise-e2e-fixture-root.sh" ]]; then
+  # shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
+  source "$(dirname "${_e2e_oa_real:-$_e2e_oa_self}")/enterprise-e2e-fixture-root.sh"
+else
+  # shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
+  source "$(dirname "$_e2e_oa_self")/enterprise-e2e-fixture-root.sh"
+fi
+unset _e2e_oa_self _e2e_oa_real
+
 enterprise_e2e_outcome_repo_root() {
   if [[ -n "${SB_ROOT:-}" ]]; then
     printf '%s\n' "$SB_ROOT"
@@ -571,24 +587,48 @@ enterprise_e2e_outcome_evidence_resolved() {
   [[ -n "$evidence_path" ]] || evidence_path="$(enterprise_e2e_outcome_matrix_evidence_path "$row_num")"
   [[ -n "$evidence_path" ]] || return 1
   if [[ -f "${work_dir}/${evidence_path}" || -d "${work_dir}/${evidence_path}" ]]; then
-    printf '%s\n' "$evidence_path"
-    return 0
+    # Evidence that already exists at the fixture baseline must have been changed since it; fall
+    # through to the workflow-archive lookups otherwise.
+    if enterprise_e2e_evidence_changed_since_baseline "$work_dir" "$evidence_path"; then
+      printf '%s\n' "$evidence_path"
+      return 0
+    fi
   fi
+  # Rows 5 and 20 (evidence files that exist in the fixture baseline) need a committed change to
+  # that file itself; a slug workflow file never stands in (matches verify_row_evidence in matrix.sh).
+  case "$row_num" in 5 | 20) return 1 ;; esac
   base="${evidence_path##*/}"
-  if grep -q . < <(find "${work_dir}/.planning/workflows/.archive" -name "$base" -print -quit 2>/dev/null); then
+  # Every fallback lookup obeys the same baseline rule as the direct path: a workflow file that
+  # already exists at the fixture baseline counts only once it has changed since.
+  if enterprise_e2e_outcome_find_changed "$work_dir" "${work_dir}/.planning/workflows/.archive" -name "$base"; then
     printf '%s\n' "$evidence_path"
     return 0
   fi
   slug="$(enterprise_e2e_outcome_matrix_workflow_slug "$row_num")"
-  if [[ -n "$slug" ]] && grep -q . < <(find "${work_dir}/.planning/workflows" \( -name "$base" -o -name "*${slug}*" \) \
-       ! -path '*/.archive/*' -print -quit 2>/dev/null); then
+  if [[ -n "$slug" ]] && enterprise_e2e_outcome_find_changed "$work_dir" "${work_dir}/.planning/workflows" \
+       \( -name "$base" -o -name "*${slug}*" \) ! -path '*/.archive/*'; then
     printf '%s\n' "$evidence_path"
     return 0
   fi
-  if [[ -n "$slug" ]] && grep -q . < <(find "${work_dir}/.planning/workflows/.archive" -name "*${slug}*" -print -quit 2>/dev/null); then
+  if [[ -n "$slug" ]] && enterprise_e2e_outcome_find_changed "$work_dir" "${work_dir}/.planning/workflows/.archive" -name "*${slug}*"; then
     printf '%s\n' "$evidence_path"
     return 0
   fi
+  return 1
+}
+
+# enterprise_e2e_outcome_find_changed WORK_DIR FIND-ARGS...: succeeds when find lists at least one
+# file that counts as evidence under enterprise_e2e_evidence_changed_since_baseline.
+enterprise_e2e_outcome_find_changed() {
+  local work_dir="$1" found rel
+  shift
+  while IFS= read -r found; do
+    [[ -n "$found" ]] || continue
+    rel="${found#"${work_dir}"/}"
+    if enterprise_e2e_evidence_changed_since_baseline "$work_dir" "$rel"; then
+      return 0
+    fi
+  done < <(find "$@" -print 2>/dev/null)
   return 1
 }
 
@@ -1793,7 +1833,7 @@ enterprise_e2e_outcome_assess_round() {
   local ledger_file="$1"
   local sb_root work_dir
   sb_root="$(enterprise_e2e_outcome_repo_root)"
-  work_dir="${SB_TEST_ENTERPRISE_APP_ROOT:-$(cd "$(enterprise_e2e_outcome_repo_root)/../.." && pwd)/enterprise-grade-test-app}"
+  work_dir="$(enterprise_e2e_default_fixture_root "$(enterprise_e2e_outcome_repo_root)")"
   enterprise_e2e_outcome_score_criterion OUT-REVIEW-01 "$work_dir" "${SB_RUNTIME_STATE_DIR:-/tmp}" "" "" "$ledger_file"
   printf 'OUT-MEASURE-01 %s\n' "$(enterprise_e2e_outcome_score_measure "$ledger_file" "$sb_root")"
   printf 'OUT-KM-01 %s\n' "$(enterprise_e2e_outcome_score_km "$ledger_file" "0")"
@@ -1802,7 +1842,7 @@ enterprise_e2e_outcome_assess_round() {
 # Write per-workflow checklist markdown (workflow scope)
 enterprise_e2e_outcome_write_workflow_checklist() {
   local row_num="$1" out_file="$2" work_dir="${3:-}" state_dir="${4:-}" row_log="${5:-}" ledger="${6:-}" evidence="${7:-}"
-  work_dir="${work_dir:-${SB_TEST_ENTERPRISE_APP_ROOT:-$(cd "$(enterprise_e2e_outcome_repo_root)/../.." && pwd)/enterprise-grade-test-app}}"
+  work_dir="${work_dir:-$(enterprise_e2e_default_fixture_root "$(enterprise_e2e_outcome_repo_root)")}"
   state_dir="${state_dir:-${SB_RUNTIME_STATE_DIR:-/tmp}}"
   mkdir -p "$(dirname "$out_file")"
   {

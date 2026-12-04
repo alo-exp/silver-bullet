@@ -6,6 +6,8 @@
 >
 > **Cursor was retired as a Silver Bullet host.** Sections and appendices that describe the Cursor track (§11, §11a, Appendix D) are kept as a historical record only; the harness, installers and wrappers they name no longer exist.
 
+> **Fixture replaced (2026-12-04).** `alo-exp/enterprise-grade-test-app` is now a fresh micro project with one baseline commit, `c1b59ba0a706324cc55642348cfe3e99abbf2d68` (`main`; the round-9 host branches start there). The old repository was renamed to `enterprise-grade-test-app-archived-2026-12` and archived, and the SHAs this document names for it (`826cb5c`, `8482e60`, `09f8d1a`) are **historical (purged 2026-12)**. The fresh baseline contains no pre-seeded matrix artifacts, so it is the honest baseline; rows whose evidence file already exists at the baseline (5: `ui/src/App.jsx`, 20: `docs/WORKFLOW_E2E_MATRIX.md`) count only once the file changed since it.
+
 **Status:** Active — 2026-07-04 (Codex R1–3 REAL learnings; **single-round release candidate gate** effective)  
 **Audience:** Codex and Claude operator sessions certifying Silver Bullet on `enterprise-grade-test-app`  
 **Authority:** Supersedes ad-hoc “run 22 rows first” loops; complements [ENTERPRISE-E2E-EFFECTIVENESS-PLAN.md](./ENTERPRISE-E2E-EFFECTIVENESS-PLAN.md)
@@ -113,7 +115,7 @@ Run **all** green before `SB_ENTERPRISE_E2E_LIVE=1`.
 
 **Registries:** validation overlay = 6 outcome/telemetry gate claims; pre-release overlay = feature/install claims (tri-host, catalog, hooks). See [`scripts/ENTERPRISE-E2E-OPERATOR-PROMPT.md`](../../scripts/ENTERPRISE-E2E-OPERATOR-PROMPT.md) §Validation vs pre-release.
 
-**Pre-release live baseline alignment:** `test-enterprise-e2e-test-app-branch.sh` and pre-release `--live` paths assert the test-app baseline SHA. For **honest product rounds**, set `SB_E2E_TEST_APP_BASELINE_SHA=09f8d1a` (or rely on codex `hosts.json` + `SB_E2E_PRODUCT_WORK_GATE=1`) **before** running pre-release `--live`. Using legacy `8482e60` causes false FAIL on honest-round fixtures ([ROUND-CODEX-3-GATES.md](../../.planning/enterprise-e2e/ROUND-CODEX-3-GATES.md) — 5050/5057 at closure). Dry-run pre-release passes without live baseline coupling.
+**Pre-release live baseline alignment:** `test-enterprise-e2e-test-app-branch.sh` and pre-release `--live` paths assert the test-app baseline SHA. For **honest product rounds**, leave `SB_E2E_TEST_APP_BASELINE_SHA` unset (the default and `hosts.json` are both `c1b59ba0`) or set it to that SHA **before** running pre-release `--live`. *(Historical: with the old fixture, legacy `8482e60` caused false FAIL on honest-round fixtures; both SHAs are purged.)* ([ROUND-CODEX-3-GATES.md](../../.planning/enterprise-e2e/ROUND-CODEX-3-GATES.md) — 5050/5057 at closure). Dry-run pre-release passes without live baseline coupling.
 
 ### Tier B — live smoke (rows 1, 3, 6)
 
@@ -173,15 +175,15 @@ Pattern: **`enterprise-e2e/round-<N>-<host>`** @ baseline SHA (test app, not SB 
 
 | Baseline class | Example SHAs | Use |
 |----------------|----------------|-----|
-| **Pre-seeded matrix** | `826cb5c`, `8482e60` | Harness bring-up / legacy rounds only — artifacts pre-populate implement-row touch surfaces |
-| **Honest minimal** | `09f8d1a` | **Required** for strict-clean **product** certification — excludes matrix pre-seed |
+| **Pre-seeded matrix** (historical, purged 2026-12) | `826cb5c`, `8482e60` | Harness bring-up / legacy rounds only — artifacts pre-populate implement-row touch surfaces |
+| **Honest minimal** (historical `09f8d1a`, purged 2026-12; current `c1b59ba0`) | `c1b59ba0` | **Required** for strict-clean **product** certification — excludes matrix pre-seed |
 
-**Rule:** Honest product rounds **must not** use `826cb5c`/`8482e60` full-surface baselines. Reset fixture to honest minimal SHA before first live row. Pre-seeded baseline PASS without live agent authorship is **disqualifying** (§5a #1). Codex-3 REAL validated this on `enterprise-e2e/round-9-codex` @ `09f8d1a` — **19** product commits ([CODEX-3-TEST-APP-PRODUCT-AUDIT.md](../../.planning/enterprise-e2e/CODEX-3-TEST-APP-PRODUCT-AUDIT.md)).
+**Rule:** Honest product rounds **must not** use `826cb5c`/`8482e60` full-surface baselines. Reset fixture to honest minimal SHA before first live row. Pre-seeded baseline PASS without live agent authorship is **disqualifying** (§5a #1). Codex-3 REAL validated this on `enterprise-e2e/round-9-codex` @ `09f8d1a` (historical, purged 2026-12) — **19** product commits ([CODEX-3-TEST-APP-PRODUCT-AUDIT.md](../../.planning/enterprise-e2e/CODEX-3-TEST-APP-PRODUCT-AUDIT.md)).
 
 | Host | SB harness branch | Test-app fixture branch | Baseline SHA (honest) | Legacy pre-seed |
 |------|-------------------|-------------------------|----------------------|-----------------|
-| Claude | `enterprise-e2e/round6` | `enterprise-e2e/round-9-claude` | `09f8d1a` | `8482e60` (R8 only) |
-| Codex | `enterprise-e2e/codex` | `enterprise-e2e/round-9-codex` | `09f8d1a` | `8482e60` (R1/2 — **void**) |
+| Claude | `enterprise-e2e/round6` | `enterprise-e2e/round-9-claude` | `c1b59ba0` (was `09f8d1a`) | `8482e60` (R8 only; purged 2026-12) |
+| Codex | `enterprise-e2e/codex` | `enterprise-e2e/round-9-codex` | `c1b59ba0` (was `09f8d1a`) | `8482e60` (R1/2; purged 2026-12 — **void**) |
 
 **Rules:**
 
@@ -727,7 +729,7 @@ Documented **disqualifying patterns** from void Codex-1/Codex-2 sessions — do 
 | Operator snapshot commit | `baadf87` — 560 files of session artifacts, not row product | **Not product delta** |
 | Row 3 stub-only | Planning file without `api/` currency commits | **FAIL** §5b — E2E-103 |
 
-**Real certification** (Codex-3+ only): reset fixture to **`09f8d1a`** on `enterprise-e2e/round-N-codex`, T0 → Tier B smoke (**1, 3, 6**) → ladder 8/8 with `OUT-REVIEW-01` ledger → live FORCE on brownfield rows, §5b product audit before product claim. Frozen-merge round closure permitted when commits authored in earlier live batches **same round** (Codex-3 force1416 rescore). **Release candidate sign-off:** Codex-3 REAL @ `f9ed398f` satisfies the single-round policy — [Appendix F](#appendix-f--release-candidate-sign-off-status--codex-host).
+**Real certification** (Codex-3+ only): reset fixture to the honest baseline (**`c1b59ba0`** since 2026-12; was `09f8d1a`, purged) on `enterprise-e2e/round-N-codex`, T0 → Tier B smoke (**1, 3, 6**) → ladder 8/8 with `OUT-REVIEW-01` ledger → live FORCE on brownfield rows, §5b product audit before product claim. Frozen-merge round closure permitted when commits authored in earlier live batches **same round** (Codex-3 force1416 rescore). **Release candidate sign-off:** Codex-3 REAL @ `f9ed398f` satisfies the single-round policy — [Appendix F](#appendix-f--release-candidate-sign-off-status--codex-host).
 
 ---
 
@@ -740,7 +742,7 @@ Documented **disqualifying patterns** from void Codex-1/Codex-2 sessions — do 
 | Item | Codex-3 REAL @ closure | Meets new 1-round policy? |
 |------|------------------------|---------------------------|
 | SB closure SHA | `f9ed398f` (harness); `main` post-merge `874c4a07` | Yes — release candidate version |
-| Fixture | `enterprise-e2e/round-9-codex` @ `09f8d1a` honest baseline | Yes — excludes pre-seed fraud |
+| Fixture | `enterprise-e2e/round-9-codex` @ honest baseline (`c1b59ba0` since 2026-12; was `09f8d1a`, purged) | Yes — excludes pre-seed fraud |
 | Matrix 22/22 live + §5b | **PASS** — [.codex-r3-force1416-rescore.log](../../.planning/enterprise-e2e/.codex-r3-force1416-rescore.log) | Yes |
 | Product audit | **PASS** — **19** commits ([CODEX-3-TEST-APP-PRODUCT-AUDIT.md](../../.planning/enterprise-e2e/CODEX-3-TEST-APP-PRODUCT-AUDIT.md)) | Yes |
 | Phase C | **PASS** — 5067/5067 run-all-tests; ledger reconcile COMPLETE; RCS ≥ 85 | Yes |

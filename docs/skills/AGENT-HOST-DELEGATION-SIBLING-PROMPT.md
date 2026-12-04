@@ -347,7 +347,7 @@ Adapt matrix certification lessons for **production delegation** — do not copy
 | Composer 2.5 only | Reject fast model in wrapper |
 | Stdout buffering | 0 B log growth up to ~30 min possible — do not PASS on timeout-only |
 | Inherited baseline | Pre-existing fixture artifacts disqualify authorship claims |
-| Honest baseline | `09f8d1a` — not pre-seeded `8482e60` (methodology §5a #1) |
+| Honest baseline | `c1b59ba0a706324cc55642348cfe3e99abbf2d68` (fresh fixture, 2026-12). Historical: `09f8d1a` vs pre-seeded `8482e60` (methodology §5a #1) — both purged 2026-12 |
 
 ---
 

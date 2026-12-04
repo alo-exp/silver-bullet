@@ -206,6 +206,7 @@ assert_eq "incomplete rows: everything passed exits 0" 0 "$TL_STATUS"
 STG="$TL_TMP/stage"
 mkdir -p "$STG/scripts/enterprise-e2e/lib" "$STG/scripts/lib"
 for f in core.sh host.sh test-app-branch.sh; do ln -s "$TL_REPO_ROOT/scripts/enterprise-e2e/lib/$f" "$STG/scripts/enterprise-e2e/lib/$f"; done
+ln -s "$TL_REPO_ROOT/scripts/lib/enterprise-e2e-fixture-root.sh" "$STG/scripts/lib/enterprise-e2e-fixture-root.sh"
 ln -s "$TL_REPO_ROOT/scripts/lib/enterprise-e2e-ledger-reconcile.sh" "$STG/scripts/lib/enterprise-e2e-ledger-reconcile.sh"
 LIB="$STG/scripts/enterprise-e2e/lib/core.sh"
 CALL_ENV=("SB_ROOT=$STG")

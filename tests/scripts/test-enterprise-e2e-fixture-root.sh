@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# Behaviour tests for scripts/lib/enterprise-e2e-fixture-root.sh: default fixture-root resolution
+# (env precedence, then the one-level and two-level sibling layouts). Everything lives under $TL_TMP.
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/enterprise-e2e-helpers.sh"
+tl_init
+
+LIB="$TL_REPO_ROOT/scripts/lib/enterprise-e2e-fixture-root.sh"
+BASE=(-u SB_TEST_ENTERPRISE_APP_ROOT -u SB_TEST_TODO_APP_ROOT)
+resolve() { e2e_call "$LIB" "${BASE[@]}" "$@" -- enterprise_e2e_default_fixture_root "$SB"; }
+
+# Layout A (current): <projects>/sb and <projects>/enterprise-grade-test-app
+A="$TL_TMP/a"
+mkdir -p "$A/sb" "$A/enterprise-grade-test-app"
+# Layout B (legacy): <projects>/outer/silver-bullet/repo and <projects>/outer/enterprise-grade-test-app
+B="$TL_TMP/b"
+mkdir -p "$B/silver-bullet/repo" "$B/enterprise-grade-test-app"
+# Both present: the one-level sibling wins
+C="$TL_TMP/c"
+mkdir -p "$C/x/sb" "$C/x/enterprise-grade-test-app" "$C/enterprise-grade-test-app"
+# Neither present
+D="$TL_TMP/d"
+mkdir -p "$D/x/sb"
+
+SB="$A/sb"
+resolve
+assert_eq "one-level sibling layout" "$A/enterprise-grade-test-app" "$TL_OUT"
+SB="$B/silver-bullet/repo"
+resolve
+assert_eq "two-level sibling layout (legacy)" "$B/enterprise-grade-test-app" "$TL_OUT"
+SB="$C/x/sb"
+resolve
+assert_eq "one-level sibling beats two-level" "$C/x/enterprise-grade-test-app" "$TL_OUT"
+SB="$D/x/sb"
+resolve
+assert_eq "no clone: first candidate (one-level) for error messages" "$D/x/enterprise-grade-test-app" "$TL_OUT"
+assert_eq "no clone: still exits 0" 0 "$TL_STATUS"
+
+SB="$A/sb"
+resolve SB_TEST_ENTERPRISE_APP_ROOT=/explicit/app SB_TEST_TODO_APP_ROOT=/legacy/app
+assert_eq "SB_TEST_ENTERPRISE_APP_ROOT wins" "/explicit/app" "$TL_OUT"
+resolve SB_TEST_TODO_APP_ROOT=/legacy/app
+assert_eq "legacy SB_TEST_TODO_APP_ROOT is second" "/legacy/app" "$TL_OUT"
+resolve SB_TEST_ENTERPRISE_APP_ROOT= SB_TEST_TODO_APP_ROOT=/legacy/app
+assert_eq "empty primary env falls through to legacy" "/legacy/app" "$TL_OUT"
+
+e2e_script "source '$LIB'; SB_ROOT='$A/sb' enterprise_e2e_default_fixture_root" "${BASE[@]}"
+assert_eq "defaults the SB root argument from SB_ROOT" "$A/enterprise-grade-test-app" "$TL_OUT"
+e2e_script "source '$LIB'; unset SB_ROOT; enterprise_e2e_default_fixture_root ''" "${BASE[@]}"
+assert_eq "empty SB root and no env: fails" 1 "$TL_STATUS"
+assert_eq "empty SB root and no env: prints nothing (no //enterprise-grade-test-app)" "" "$TL_OUT"
+e2e_script "source '$LIB'; unset SB_ROOT; enterprise_e2e_default_fixture_root ''" "${BASE[@]}" SB_TEST_ENTERPRISE_APP_ROOT=/explicit/app
+assert_eq "empty SB root with an explicit env root still resolves" "/explicit/app" "$TL_OUT"
+
+# --- evidence changed since the baseline ------------------------------------
+# Fresh fixture: evidence paths that already exist at the baseline (ui/src/App.jsx, docs/WORKFLOW_E2E_MATRIX.md)
+# only count once they differ from the baseline; paths absent at the baseline count as new.
+EV="$TL_TMP/ev-app"
+e2e_git_app "$EV"
+mkdir -p "$EV/ui/src" "$EV/docs" "$EV/dir"
+echo base >"$EV/ui/src/App.jsx"
+echo base >"$EV/docs/WORKFLOW_E2E_MATRIX.md"
+echo base >"$EV/dir/a.txt"
+git -C "$EV" add -A
+git -C "$EV" commit -q -m "fixture baseline"
+EV_BASE="$(git -C "$EV" rev-parse HEAD)"
+changed() { e2e_call "$LIB" "${BASE[@]}" -- enterprise_e2e_evidence_changed_since_baseline "$EV" "$@"; }
+changed ui/src/App.jsx "$EV_BASE"
+assert_eq "evidence at baseline and unchanged does not count" 1 "$TL_STATUS"
+changed dir "$EV_BASE"
+assert_eq "directory evidence at baseline and unchanged does not count" 1 "$TL_STATUS"
+e2e_script "source '$LIB'; unset SB_E2E_TEST_APP_BASELINE_SHA; enterprise_e2e_evidence_changed_since_baseline '$EV' ui/src/App.jsx ''" "${BASE[@]}"
+assert_eq "no baseline anywhere: the default baseline is not in this repo, tracked evidence fails closed" 1 "$TL_STATUS"
+e2e_script "source '$LIB'; enterprise_e2e_fixture_default_baseline_sha() { echo '$EV_BASE'; }; unset SB_E2E_TEST_APP_BASELINE_SHA; enterprise_e2e_evidence_changed_since_baseline '$EV' ui/src/App.jsx" "${BASE[@]}"
+assert_eq "no arg or env baseline: falls back to the default baseline (unchanged evidence does not count)" 1 "$TL_STATUS"
+e2e_script "source '$LIB'; unset SB_E2E_TEST_APP_BASELINE_SHA; enterprise_e2e_fixture_default_baseline_sha" "${BASE[@]}"
+assert_eq "default baseline is the fresh fixture commit" "c1b59ba0a706324cc55642348cfe3e99abbf2d68" "$TL_OUT"
+changed ui/src/App.jsx deadbeefdeadbeef
+assert_eq "unresolvable baseline: tracked evidence fails closed" 1 "$TL_STATUS"
+echo untracked >"$EV/docs/untracked-evidence.md"
+changed docs/untracked-evidence.md deadbeefdeadbeef
+assert_eq "unresolvable baseline: untracked (new) evidence still counts" 0 "$TL_STATUS"
+rm -f "$EV/docs/untracked-evidence.md"
+e2e_script "source '$LIB'; enterprise_e2e_evidence_changed_since_baseline '$TL_TMP/plain' x '$EV_BASE'" "${BASE[@]}"
+assert_eq "non-git work dir: cannot judge, counts" 0 "$TL_STATUS"
+echo changed >>"$EV/ui/src/App.jsx"
+changed ui/src/App.jsx "$EV_BASE"
+assert_eq "uncommitted edit is not a change since the baseline commit range" 1 "$TL_STATUS"
+git -C "$EV" commit -q -am "row 5: ui change"
+changed ui/src/App.jsx "$EV_BASE"
+assert_eq "committed edit counts" 0 "$TL_STATUS"
+changed docs/WORKFLOW_E2E_MATRIX.md "$EV_BASE"
+assert_eq "other unchanged evidence still does not count" 1 "$TL_STATUS"
+mkdir -p "$EV/docs/new"
+echo new >"$EV/docs/new/x.md"
+git -C "$EV" add -A
+git -C "$EV" commit -q -m "add"
+changed docs/new/x.md "$EV_BASE"
+assert_eq "evidence newly added since the baseline counts" 0 "$TL_STATUS"
+changed dir/a.txt "$EV_BASE"
+assert_eq "other path at baseline still unchanged" 1 "$TL_STATUS"
+e2e_script "source '$LIB'; SB_E2E_TEST_APP_BASELINE_SHA='$EV_BASE' enterprise_e2e_evidence_changed_since_baseline '$EV' docs/WORKFLOW_E2E_MATRIX.md" "${BASE[@]}"
+assert_eq "baseline defaults from SB_E2E_TEST_APP_BASELINE_SHA" 1 "$TL_STATUS"
+
+# the default baseline resolves (env unset): committed new evidence counts, unchanged evidence does not
+DEFAULT_RESOLVES="source '$LIB'; enterprise_e2e_fixture_default_baseline_sha() { echo '$EV_BASE'; }; unset SB_E2E_TEST_APP_BASELINE_SHA;"
+e2e_script "$DEFAULT_RESOLVES enterprise_e2e_evidence_changed_since_baseline '$EV' ui/src/App.jsx" "${BASE[@]}"
+assert_eq "default baseline resolves: committed change to baseline evidence counts" 0 "$TL_STATUS"
+e2e_script "$DEFAULT_RESOLVES enterprise_e2e_evidence_changed_since_baseline '$EV' docs/new/x.md" "${BASE[@]}"
+assert_eq "default baseline resolves: evidence added since the baseline counts" 0 "$TL_STATUS"
+e2e_script "$DEFAULT_RESOLVES enterprise_e2e_evidence_changed_since_baseline '$EV' docs/WORKFLOW_E2E_MATRIX.md" "${BASE[@]}"
+assert_eq "default baseline resolves: unchanged baseline evidence does not count" 1 "$TL_STATUS"
+
+# non-canonical spellings of the same path judge like the canonical one
+changed ./ui/src/App.jsx "$EV_BASE"
+assert_eq "path ./ui/src/App.jsx: committed change counts" 0 "$TL_STATUS"
+changed ./docs/WORKFLOW_E2E_MATRIX.md "$EV_BASE"
+assert_eq "path ./docs/...: unchanged baseline evidence does not count" 1 "$TL_STATUS"
+changed docs//WORKFLOW_E2E_MATRIX.md "$EV_BASE"
+assert_eq "path docs//...: unchanged baseline evidence does not count" 1 "$TL_STATUS"
+changed docs/./WORKFLOW_E2E_MATRIX.md "$EV_BASE"
+assert_eq "path docs/./...: unchanged baseline evidence does not count" 1 "$TL_STATUS"
+changed dir/ "$EV_BASE"
+assert_eq "path dir/ (trailing slash): unchanged directory evidence does not count" 1 "$TL_STATUS"
+
+# an unresolvable baseline is explained on stderr and stays fail-closed
+changed ui/src/App.jsx deadbeefdeadbeef
+assert_eq "unresolvable baseline stays fail-closed" 1 "$TL_STATUS"
+assert_contains "unresolvable baseline: stderr names the baseline" "$TL_ERR" "deadbeefdeadbeef"
+assert_contains "unresolvable baseline: stderr says a full clone is needed" "$TL_ERR" "full clone"
+assert_not_contains "complete repository: no shallow hint" "$TL_ERR" "shallow"
+SH="$TL_TMP/ev-depth1"
+git clone -q --depth 1 "file://$EV" "$SH"
+e2e_script "source '$LIB'; enterprise_e2e_evidence_changed_since_baseline '$SH' docs/new/x.md '$EV_BASE'" "${BASE[@]}"
+assert_eq "shallow clone missing the baseline: committed evidence fails closed" 1 "$TL_STATUS"
+assert_contains "shallow clone: stderr names the baseline" "$TL_ERR" "$EV_BASE"
+assert_contains "shallow clone: stderr says it is shallow" "$TL_ERR" "shallow"
+assert_contains "shallow clone: stderr says a full clone is needed" "$TL_ERR" "full clone"
+echo untracked >"$SH/untracked.md"
+e2e_script "source '$LIB'; enterprise_e2e_evidence_changed_since_baseline '$SH' untracked.md '$EV_BASE'" "${BASE[@]}"
+assert_eq "shallow clone: untracked evidence still counts" 0 "$TL_STATUS"
+
+tl_results

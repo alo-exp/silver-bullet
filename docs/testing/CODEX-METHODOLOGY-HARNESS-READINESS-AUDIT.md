@@ -1,5 +1,7 @@
 # Codex Methodology & Harness Readiness Audit
 
+> **Historical note (2026-12-04).** This audit predates the replacement of the test-app fixture. The SHAs it cites (`826cb5c`, `8482e60`, `09f8d1a`) were purged with the old repository (renamed `enterprise-grade-test-app-archived-2026-12`, archived). The harness now has a single default baseline, `c1b59ba0a706324cc55642348cfe3e99abbf2d68`; findings B1/B4/N3 are resolved by that change.
+
 **Audit date:** 2026-07-04  
 **SB `main` SHA audited:** [`668a2a6d`](https://github.com/alo-exp/silver-bullet/commit/668a2a6d)  
 **Auditor scope:** Codex R1–R3 REAL learnings vs [ENTERPRISE-E2E-HOST-CERTIFICATION-METHODOLOGY.md](./ENTERPRISE-E2E-HOST-CERTIFICATION-METHODOLOGY.md); harness production-readiness for honest product rounds  

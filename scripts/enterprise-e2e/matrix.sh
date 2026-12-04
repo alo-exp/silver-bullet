@@ -214,6 +214,13 @@ build_matrix_prompt() {
          enterprise_e2e_row_requires_product_commit "$row_num"; then
       prompt="${prompt} $(matrix_row3_product_commit_clause)"
     fi
+  elif [[ "$row_num" == "5" || "$row_num" == "20" ]]; then
+    prompt="${prompt} $(matrix_baseline_evidence_clause "$evidence_path")"
+    if [[ "${SB_E2E_PRODUCT_WORK_GATE:-}" == "1" ]] && \
+         [[ "$(enterprise_e2e_matrix_host)" == "codex" ]] && \
+         enterprise_e2e_row_requires_product_commit "$row_num"; then
+      prompt="${prompt} $(matrix_product_commit_clause)"
+    fi
   elif [[ "$row_num" == "6" ]]; then
     if [[ "${SB_E2E_PRODUCT_WORK_GATE:-}" == "1" ]] && \
          enterprise_e2e_row_requires_product_commit "$row_num"; then
@@ -317,11 +324,10 @@ verify_row_success() {
 
 verify_row_evidence() {
   local evidence_path="$1"
-  if [[ -f "${WORK_DIR}/${evidence_path}" ]]; then
-    return 0
-  fi
-  if [[ -d "${WORK_DIR}/${evidence_path}" ]]; then
-    return 0
+  if [[ -f "${WORK_DIR}/${evidence_path}" || -d "${WORK_DIR}/${evidence_path}" ]]; then
+    # Evidence that already exists at the fixture baseline must have been changed since it.
+    enterprise_e2e_evidence_changed_since_baseline "$WORK_DIR" "$evidence_path"
+    return
   fi
   return 1
 }

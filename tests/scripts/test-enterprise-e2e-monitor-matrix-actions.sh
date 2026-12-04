@@ -63,8 +63,8 @@ assert_eq "state keys unique" "1" "$(grep -c '^LAST_GROWTH_EPOCH=' "$STATE")"
 f4_mon_reset
 roster 1:PASS 5:none
 f4_mon_run -u SB_TEST_ENTERPRISE_APP_ROOT SB_E2E_LIVE_RUNTIME=codex
-want_fixture="$(cd "$R/../.." && pwd)/enterprise-grade-test-app"
-assert_contains "unset fixture env defaults to <SB_ROOT/../..>/enterprise-grade-test-app" "$(batch_ran)" "fixture=$want_fixture "
+want_fixture="$(cd "$R/.." && pwd)/enterprise-grade-test-app"
+assert_contains "unset fixture env defaults to <SB_ROOT/..>/enterprise-grade-test-app (no clone present)" "$(batch_ran)" "fixture=$want_fixture "
 
 # row 21/22 completion needs the PASS ===  marker for rows listed in the row args
 f4_mon_reset

@@ -30,14 +30,15 @@ enterprise_e2e_sb_root() {
   cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd
 }
 
+# shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/enterprise-e2e-fixture-root.sh"
+
 enterprise_e2e_fixture_dir() {
   if [[ -n "${SB_TEST_ENTERPRISE_APP_ROOT:-}" ]]; then
     printf '%s\n' "$SB_TEST_ENTERPRISE_APP_ROOT"
     return 0
   fi
-  local sb_root
-  sb_root="$(enterprise_e2e_sb_root)"
-  printf '%s\n' "$(cd "${sb_root}/../.." && pwd)/enterprise-grade-test-app"
+  enterprise_e2e_default_fixture_root "$(enterprise_e2e_sb_root)"
 }
 
 # Host-isolated test-app git branch (enterprise-grade-test-app). Override with
@@ -84,6 +85,12 @@ enterprise_e2e_fixture_ensure_branch() {
 }
 
 # Verify fixture stayed on host-isolated branch (anti-contamination after agent git checkout).
+# Fresh fixture (2026-12): no pre-seed ancestor to exclude by default; override with
+# SB_E2E_TEST_APP_EXCLUDE_ANCESTOR.
+enterprise_e2e_test_app_default_exclude_ancestor() {
+  printf ''
+}
+
 enterprise_e2e_fixture_assert_branch_lock() {
   local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}"
   local label="${2:-fixture branch lock}"
@@ -109,7 +116,7 @@ enterprise_e2e_fixture_assert_branch_lock() {
   if [[ "${SB_E2E_TEST_APP_EXCLUDE_ANCESTOR+set}" == set ]]; then
     exclude_ancestor="$SB_E2E_TEST_APP_EXCLUDE_ANCESTOR"
   else
-    exclude_ancestor="826cb5c"
+    exclude_ancestor="$(enterprise_e2e_test_app_default_exclude_ancestor)"
   fi
   if [[ -n "$exclude_ancestor" ]] && git -C "$fixture_dir" merge-base --is-ancestor "$exclude_ancestor" HEAD 2>/dev/null; then
     echo "  FAIL: ${label} — HEAD includes forbidden ancestor ${exclude_ancestor} (§5b pre-seed contamination)" >&2
@@ -192,21 +199,42 @@ enterprise_e2e_product_work_cumulative_mode() {
   [[ "${SB_E2E_PRODUCT_WORK_CUMULATIVE:-0}" == "1" ]]
 }
 
-# Row 3 §5b — at least one fixture commit after anchor touching api/currency paths.
+# Row 3 §5b — at least one fixture commit after anchor adding currency work under api/.
+# A commit counts when, in a code file under api/ (js mjs cjs jsx ts tsx mts cts py rb go java kt rs
+# php cs sql; markdown and data files never count), it adds a non-blank line whose code (comments
+# stripped: trailing // and #, inline and JSX block comments, lines opening with * or /*) mentions
+# currency as a word, or it adds content to a file whose path names currency. "As a word" means
+# currency/Currency/CURRENCY at the start of an identifier or after a non-letter, or after a lower-case
+# letter when capitalised (toCurrency, currencyCode, CURRENCY_CODE), so concurrency never matches.
+# Whitespace-only edits (-w), pure renames (-M), empty files and deletions add no lines and never
+# count; the commit subject never counts, and a plain api/src/orders change (rows 7/8) does not qualify.
 enterprise_e2e_commit_touches_api_currency() {
   local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}"
   local sha="${2:-}"
   [[ -n "$sha" ]] || return 1
-  local paths
-  paths="$(git -C "$fixture_dir" diff-tree --no-commit-id --name-only -r "$sha" 2>/dev/null || true)"
-  if grep -qE '^api/.*(currency|orders)|^api/src/(orders|currency)' <<<"$paths"; then
-    return 0
-  fi
-  if grep -qE '^api/' <<<"$paths" && \
-     grep -qiE 'currency|orders' < <(git -C "$fixture_dir" log -1 --format='%s' "$sha" 2>/dev/null); then
-    return 0
-  fi
-  return 1
+  # Captured first: `grep -q` closing a pipe early would SIGPIPE the producer under pipefail.
+  local verdict
+  verdict="$(git -C "$fixture_dir" diff-tree --no-commit-id -p --root -r -M -w "$sha" -- api/ 2>/dev/null \
+    | LC_ALL=C awk '
+      BEGIN {
+        word = "(^|[^A-Za-z])(currenc|Currenc|CURRENC)|[a-z]Currenc"
+        ext = "\\.(js|mjs|cjs|jsx|ts|tsx|mts|cts|py|rb|go|java|kt|rs|php|cs|sql)$"
+      }
+      /^diff --git / { inhunk = 0; file = ""; next }
+      !inhunk && /^\+\+\+ / { f = substr($0, 7); file = ($0 ~ /\/dev\/null/) ? "" : f; next }
+      /^@@ / { inhunk = 1; next }
+      inhunk && /^\+/ {
+        if (file !~ /^api\// || file !~ ext) next
+        t = substr($0, 2)
+        if (t ~ /^[ \t]*(\*|\/\*)/) next
+        gsub(/\/\*[^*]*\*\//, "", t)
+        sub(/\/\*.*$/, "", t)
+        sub(/\/\/.*$/, "", t)
+        sub(/#.*$/, "", t)
+        if (t ~ /^[ \t]*$/) next
+        if (t ~ word || file ~ word) { print "yes"; exit }
+      }' || true)"
+  [[ "$verdict" == "yes" ]]
 }
 
 enterprise_e2e_row3_api_currency_commit_count() {

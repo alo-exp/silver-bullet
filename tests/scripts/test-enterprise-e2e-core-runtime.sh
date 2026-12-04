@@ -291,6 +291,7 @@ assert_contains "preflight host: explicit root" "$TL_OUT" "Codex preflight"
 STG="$TL_TMP/stage"
 mkdir -p "$STG/scripts/enterprise-e2e/lib" "$STG/scripts/lib"
 for f in core.sh host.sh test-app-branch.sh; do ln -s "$TL_REPO_ROOT/scripts/enterprise-e2e/lib/$f" "$STG/scripts/enterprise-e2e/lib/$f"; done
+ln -s "$TL_REPO_ROOT/scripts/lib/enterprise-e2e-fixture-root.sh" "$STG/scripts/lib/enterprise-e2e-fixture-root.sh"
 fallback() {
   e2e_script "source '$STG/scripts/enterprise-e2e/lib/core.sh'
 enterprise_e2e_run_install_claude() { echo \"claude-install:\$1\"; }

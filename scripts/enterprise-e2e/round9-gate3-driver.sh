@@ -4,7 +4,7 @@
 # Prerequisites (operator):
 #   - Claude CLI installed; token gateway (cc-switch / MiniMax) per CLAUDE-TUI-PROTOCOL.md
 #   - agentmemory on :3111; graphify on PATH
-#   - Fixture: <sb-repo>/../../enterprise-grade-test-app-round9-claude (sibling checkout) @ enterprise-e2e/round-9-claude
+#   - Fixture: <sb-repo>/../enterprise-grade-test-app (single sibling clone; legacy <sb-repo>/../..) @ enterprise-e2e/round-9-claude
 #   - tmux recommended for detached runs (TTY honest)
 #
 # Usage:
@@ -29,6 +29,9 @@ export SB_E2E_MAIN_REPO="$MAIN"
 source "${MAIN}/scripts/lib/enterprise-e2e-sb-root-resolve.sh"
 SB_ROOT="$(enterprise_e2e_resolve_sb_root)"
 export SB_ROOT
+
+# shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
+source "${SB_ROOT}/scripts/lib/enterprise-e2e-fixture-root.sh"
 
 PREFLIGHT_ONLY=0
 USE_TMUX=0
@@ -68,10 +71,11 @@ export SB_E2E_ISOLATED_CLAUDE_CONFIG="${SB_E2E_ISOLATED_CLAUDE_CONFIG:-1}"
 
 export SB_E2E_LEDGER_FILE="${SB_E2E_LEDGER_FILE:-${MAIN}/.planning/enterprise-e2e/ROUND-9-LEDGER.md}"
 export SB_E2E_ROW_PASS_REGISTRY="${SB_E2E_ROW_PASS_REGISTRY:-${MAIN}/.planning/enterprise-e2e/.row-pass-registry.json}"
-export SB_TEST_ENTERPRISE_APP_ROOT="${SB_TEST_ENTERPRISE_APP_ROOT:-$(cd "${SB_ROOT}/../.." && pwd)/enterprise-grade-test-app-round9-claude}"
+SB_TEST_ENTERPRISE_APP_ROOT="$(enterprise_e2e_default_fixture_root "$SB_ROOT")"
+export SB_TEST_ENTERPRISE_APP_ROOT
 export SB_E2E_TEST_APP_ROUND=9
 export SB_E2E_TEST_APP_BRANCH="${SB_E2E_TEST_APP_BRANCH:-enterprise-e2e/round-9-claude}"
-export SB_E2E_TEST_APP_BASELINE_SHA="${SB_E2E_TEST_APP_BASELINE_SHA:-8482e60}"
+export SB_E2E_TEST_APP_BASELINE_SHA="${SB_E2E_TEST_APP_BASELINE_SHA:-c1b59ba0a706324cc55642348cfe3e99abbf2d68}"
 export SB_E2E_MATRIX_LOG="${SB_E2E_MATRIX_LOG:-${SB_ROOT}/.e2e-r9-gate3-matrix-live.log}"
 export SB_E2E_HOST_GIT_BRANCH_ENFORCE="${SB_E2E_HOST_GIT_BRANCH_ENFORCE:-0}"
 
@@ -96,7 +100,7 @@ preflight_fail() {
 }
 
 [[ -f "$SB_E2E_LEDGER_FILE" ]] || preflight_fail "ledger missing: $SB_E2E_LEDGER_FILE"
-[[ -d "$SB_TEST_ENTERPRISE_APP_ROOT" ]] || preflight_fail "fixture missing: $SB_TEST_ENTERPRISE_APP_ROOT — clone enterprise-grade-test-app-round9-claude"
+[[ -d "$SB_TEST_ENTERPRISE_APP_ROOT" ]] || preflight_fail "fixture missing: $SB_TEST_ENTERPRISE_APP_ROOT — clone alo-exp/enterprise-grade-test-app"
 command -v claude >/dev/null 2>&1 || preflight_fail "claude CLI not on PATH"
 command -v jq >/dev/null 2>&1 || preflight_fail "jq required"
 

@@ -14,7 +14,7 @@ stage_root() {
   local root="$1"
   mkdir -p "$root/scripts/enterprise-e2e" "$root/scripts/lib" "$root/ctl" "$root/.planning/enterprise-e2e"
   cp "$SRC" "$root/scripts/enterprise-e2e/"
-  cp "$TL_REPO_ROOT/scripts/lib/enterprise-e2e-ledger-reconcile.sh" "$root/scripts/lib/"
+  cp "$TL_REPO_ROOT/scripts/lib/enterprise-e2e-ledger-reconcile.sh" "$TL_REPO_ROOT/scripts/lib/enterprise-e2e-fixture-root.sh" "$root/scripts/lib/"
   : >"$root/scripts/lib/enterprise-e2e-live-common.sh"
   cat >"$root/scripts/lib/enterprise-e2e-outcome-assessment.sh" <<EOS
 if [[ -f "$root/ctl/blank-row" ]]; then
@@ -87,14 +87,14 @@ rm -f "$R/ctl/outcome-calls"
 # default fixture path and SB_E2E_LEDGER_FILE env (no --ledger flag)
 tl_run env SB_E2E_LEDGER_FILE="$R/full.md" bash "$CHECK"
 assert_eq "env ledger accepted" "0" "$TL_STATUS"
-assert_contains "default fixture used" "$(sed -n 1p "$R/ctl/outcome-calls")" "1|$(cd "$R/../.." && pwd)/enterprise-grade-test-app|"
+assert_contains "default fixture used" "$(sed -n 1p "$R/ctl/outcome-calls")" "1|$(cd "$R/.." && pwd)/enterprise-grade-test-app|"
 rm -f "$R/ctl/outcome-calls"
 
 # row attempt log is passed only when the file exists
 echo "log" >"$R/ctl/row-3.log"
 tl_run env SB_E2E_LEDGER_FILE="$R/full.md" bash "$CHECK"
 assert_contains "existing attempt log forwarded" "$(grep '^3|' "$R/ctl/outcome-calls")" "|$R/ctl/row-3.log"
-assert_eq "missing attempt log passed empty" "1|$(cd "$R/../.." && pwd)/enterprise-grade-test-app|$R/.planning/enterprise-e2e|" "$(grep '^1|' "$R/ctl/outcome-calls")"
+assert_eq "missing attempt log passed empty" "1|$(cd "$R/.." && pwd)/enterprise-grade-test-app|$R/.planning/enterprise-e2e|" "$(grep '^1|' "$R/ctl/outcome-calls")"
 rm -f "$R/ctl/outcome-calls"
 touch "$R/ctl/no-attempt-log"
 tl_run env SB_E2E_LEDGER_FILE="$R/full.md" bash "$CHECK"

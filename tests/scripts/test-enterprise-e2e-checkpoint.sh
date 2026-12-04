@@ -60,7 +60,7 @@ assert_contains "driver pid from env, alive" "$TL_OUT" "| Driver PID | **$$** �
 assert_contains "no exit reason while alive" "$TL_OUT" "| Exit reason | — |"
 assert_contains "complete ledger finishes the batch" "$TL_OUT" "| Batch DONE | **YES** |"
 assert_contains "ledger pass count and reconcile status" "$TL_OUT" "| Ledger pass | **22/22** (reconcile: COMPLETE) |"
-assert_contains "test-app have/want" "$TL_OUT" "| Test-app | \`enterprise-e2e/round-9-codex@$APP_SHA\` — want \`enterprise-e2e/round-9-codex@8482e60\` |"
+assert_contains "test-app have/want" "$TL_OUT" "| Test-app | \`enterprise-e2e/round-9-codex@$APP_SHA\` — want \`enterprise-e2e/round-9-codex@c1b59ba0a706324cc55642348cfe3e99abbf2d68\` |"
 assert_contains "last row from env" "$TL_OUT" "| Last row ~ | 7 |"
 assert_contains "all rows passed: gate C" "$TL_OUT" "| Methodology gate | C |"
 assert_contains "poll-only reminder" "$TL_OUT" "While driver alive:** poll-only"

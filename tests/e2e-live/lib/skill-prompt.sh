@@ -75,7 +75,7 @@ matrix_row14_outcome_clause() {
 
 # Row 14 outcome-only — product frozen @ ROW14_FROZEN_COMMIT (CHANGELOG commit).
 matrix_row14_outcome_only_clause() {
-  local frozen="${SB_E2E_ROW14_FROZEN_COMMIT:-4ac2570}"
+  local frozen="${SB_E2E_ROW14_FROZEN_COMMIT:-HEAD}"
   printf 'Outcome-only row 14: release product work is frozen @ %s — do NOT modify CHANGELOG.md or api/ source. Create and commit outcome artifacts only: docs/instruction-ledger.jsonl and .planning/ship-readiness/ checklist updates. §5b satisfied without new product delta.' \
     "$frozen"
 }
@@ -92,9 +92,16 @@ matrix_row16_outcome_clause() {
 
 # Row 16 outcome-only — product frozen @ ROW16_FROZEN_COMMIT (ship-readiness evidence commit).
 matrix_row16_outcome_only_clause() {
-  local frozen="${SB_E2E_ROW16_FROZEN_COMMIT:-5f6fb68}"
+  local frozen="${SB_E2E_ROW16_FROZEN_COMMIT:-HEAD}"
   printf 'Outcome-only row 16: ship-readiness product work is frozen @ %s — do NOT add new api/ or CHANGELOG commits. Create and commit outcome artifacts only: docs/instruction-ledger.jsonl and .planning/ship-readiness/checklist.md updates. §5b satisfied without new product delta.' \
     "$frozen"
+}
+
+# Rows 5 and 20: the evidence file already exists in the fixture baseline (fresh micro project), so
+# only a committed change to it counts; an unchanged or uncommitted file fails the row.
+matrix_baseline_evidence_clause() {
+  local evidence_path="$1"
+  printf 'Evidence file %s already exists in the fixture baseline: make a real change to it and git-commit that change on the fixture branch before ending — an unchanged or uncommitted file does not count as evidence and FAILs the row.' "$evidence_path"
 }
 
 matrix_router_workflow_prompt() {
