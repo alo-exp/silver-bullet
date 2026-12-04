@@ -383,6 +383,8 @@ Install and wiring: `docs/RTK.md`, `docs/CONTEXT-MODE.md`. Verification: `bash s
 
 ### 2g-iii. Five-Tool Parallel Routing (LeanCTX)
 
+**Optimax delegation (additive).** On Claude Code and Codex, SB delegates installing, wiring and verifying the context stack (Graphify, agentmemory, LeanCTX) to the Optimax plugin: `/optimax:context-stack` (Codex: `$context-stack`). SB only detects it (minimum 0.7.5), offers it, and verifies it read-only; when the session-start line `SB OPTIMAX` says Optimax is missing or too old, mention it once and ask the user. Never pass `--yes` to an Optimax command, and install nothing without the user's answer. When Optimax is installed, skip the per-tool consent prompts below. See `docs/OPTIMAX.md`.
+
 SB recommends **LeanCTX** as a separate opt-in tool (`recommended_tools.leanctx.enabled_by_user`) for parallel-routed compression alongside RTK and Context Mode. When opted in and not suspended, LeanCTX owns wire proxy, AST read-path, PathJail, savings ledger, and injection detection — with **surface-level mutual exclusion** so RTK shell rewrite and Context Mode sandbox never double-compress the same path.
 
 **MCP prefix:** LeanCTX tools use `lctx_*` — never raw `ctx_*` when Context Mode is also opted in.
