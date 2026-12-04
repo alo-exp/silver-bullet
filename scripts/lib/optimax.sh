@@ -58,8 +58,8 @@ sb_optimax_bin() {
 
 # The skill invocation that installs, wires and verifies the stack on a host.
 sb_optimax_stack_command() {
+  # shellcheck disable=SC2016  # the literal Codex skill name
   case "$1" in
-    # shellcheck disable=SC2016  # the literal Codex skill name
     codex) printf '%s' '$context-stack' ;;
     *) printf '%s' '/optimax:context-stack' ;;
   esac
@@ -74,6 +74,15 @@ sb_optimax_command_lines() {
     codex:install) printf 'plugin marketplace add %s\nplugin add %s\n' "$SB_OPTIMAX_MARKETPLACE_REPO" "$(sb_optimax_plugin_id codex)" ;;
     codex:update) printf 'plugin marketplace upgrade alo-labs-codex\nplugin add %s\n' "$(sb_optimax_plugin_id codex)" ;;
   esac
+}
+
+# sb_optimax_command_text HOST [update]: the two commands as one copy-pasteable line.
+sb_optimax_command_text() {
+  local text="" line
+  while IFS= read -r line; do
+    text="${text:+${text} && }$1 ${line}"
+  done < <(sb_optimax_command_lines "$1" "${2:-install}")
+  printf '%s' "$text"
 }
 
 # sb_optimax_print_commands HOST [update]: the exact commands, one per line, on stderr.

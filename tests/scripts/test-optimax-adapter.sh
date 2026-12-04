@@ -82,6 +82,20 @@ assert_eq "floor is a single constant" "0.7.5" "$TL_OUT"
 call -- eval 'printf %s "$SB_OPTIMAX_MIN_VERSION"'
 assert_eq "the constant is defined by the library" "0.7.5" "$TL_OUT"
 
+# ---------- command text (what warnings print) ----------
+call -- sb_optimax_command_text claude
+assert_eq "claude install text" "claude plugin marketplace add alo-labs/agent-plugins && claude plugin install optimax@alo-labs" "$TL_OUT"
+call -- sb_optimax_command_text claude update
+assert_eq "claude update text" "claude plugin marketplace update alo-labs && claude plugin update optimax@alo-labs" "$TL_OUT"
+call -- sb_optimax_command_text codex
+assert_eq "codex install text" "codex plugin marketplace add alo-labs/agent-plugins && codex plugin add optimax@alo-labs-codex" "$TL_OUT"
+call -- sb_optimax_command_text codex update
+assert_eq "codex update text" "codex plugin marketplace upgrade alo-labs-codex && codex plugin add optimax@alo-labs-codex" "$TL_OUT"
+call -- sb_optimax_stack_command claude
+assert_eq "claude stack command" "/optimax:context-stack" "$TL_OUT"
+call -- sb_optimax_stack_command codex
+assert_eq "codex stack command" '$context-stack' "$TL_OUT"
+
 # ---------- detect: claude ----------
 call "$CB" FAKE_LIST_FILE="$LISTS/claude-installed.json" -- sb_optimax_detect claude
 assert_eq "claude detect exit" 0 "$TL_STATUS"
