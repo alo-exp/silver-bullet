@@ -2,10 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+- `tests/scripts/test-secret-scan-workflow.sh` pins the gitleaks job limit at 90 minutes and requires the explanatory comment above it (the full-history scan measured about 21-35 minutes in CI).
+- `plugins/solution-research/dev/`: the solution-research skill's development suite (451 unittest tests), `build.sh`, `install.sh` and `DESIGN.md`, kept beside the skill and outside it (`export-ignore`). `tests/scripts/test-solution-research-dev.sh` runs the suite in CI. The golden regression test is skipped unless `SR_GOLDEN_RUN` names an old run folder.
+- `research/perplexity-github-connector-multi-ai-review.md`: research note on using Perplexity's GitHub connector for multi-model reviews.
+
 ### Changed
 - CI and release workflows use `actions/checkout` v7.0.1, `setup-node` v7.1.0, `setup-python` v7.1.0, `upload-artifact` v7.0.2, `configure-pages` v6.0.0, `upload-pages-artifact` v5.0.0 and `deploy-pages` v5.0.1, each pinned to the commit its release tag points at (all inputs the workflows pass are unchanged in the new versions).
 - Coverage tooling: `coverage` 7.17.5 and `tree-sitter` 0.27.0. Both count exactly what the previous versions counted on this repository (all 340 Bash files analyse to byte-identical output; 27,658 Python statements and 11,970 branches either way).
 - `.github/dependabot.yml` has one pip entry: `requirements-dev.txt` includes `tests/coverage/requirements.txt`, so the second entry opened every update twice.
+- `.gitignore` covers local runtime data: `data/capture-spool/`, `data/compose/`, `data/compose-state/`, `data/observability/`, `.agentmemory/bridge.log`, dated `graphify-out/20*/` snapshots and `site/.preview-server.log`.
 
 ## [0.54.0] — 2026-11-29
 
