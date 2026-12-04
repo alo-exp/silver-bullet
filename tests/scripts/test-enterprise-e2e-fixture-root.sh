@@ -47,6 +47,11 @@ assert_eq "empty primary env falls through to legacy" "/legacy/app" "$TL_OUT"
 
 e2e_script "source '$LIB'; SB_ROOT='$A/sb' enterprise_e2e_default_fixture_root" "${BASE[@]}"
 assert_eq "defaults the SB root argument from SB_ROOT" "$A/enterprise-grade-test-app" "$TL_OUT"
+e2e_script "source '$LIB'; unset SB_ROOT; enterprise_e2e_default_fixture_root ''" "${BASE[@]}"
+assert_eq "empty SB root and no env: fails" 1 "$TL_STATUS"
+assert_eq "empty SB root and no env: prints nothing (no //enterprise-grade-test-app)" "" "$TL_OUT"
+e2e_script "source '$LIB'; unset SB_ROOT; enterprise_e2e_default_fixture_root ''" "${BASE[@]}" SB_TEST_ENTERPRISE_APP_ROOT=/explicit/app
+assert_eq "empty SB root with an explicit env root still resolves" "/explicit/app" "$TL_OUT"
 
 # --- evidence changed since the baseline ------------------------------------
 # Fresh fixture: evidence paths that already exist at the baseline (ui/src/App.jsx, docs/WORKFLOW_E2E_MATRIX.md)
@@ -65,10 +70,18 @@ changed ui/src/App.jsx "$EV_BASE"
 assert_eq "evidence at baseline and unchanged does not count" 1 "$TL_STATUS"
 changed dir "$EV_BASE"
 assert_eq "directory evidence at baseline and unchanged does not count" 1 "$TL_STATUS"
-changed ui/src/App.jsx ""
-assert_eq "no baseline: cannot judge, counts" 0 "$TL_STATUS"
+e2e_script "source '$LIB'; unset SB_E2E_TEST_APP_BASELINE_SHA; enterprise_e2e_evidence_changed_since_baseline '$EV' ui/src/App.jsx ''" "${BASE[@]}"
+assert_eq "no baseline anywhere: the default baseline is not in this repo, tracked evidence fails closed" 1 "$TL_STATUS"
+e2e_script "source '$LIB'; enterprise_e2e_fixture_default_baseline_sha() { echo '$EV_BASE'; }; unset SB_E2E_TEST_APP_BASELINE_SHA; enterprise_e2e_evidence_changed_since_baseline '$EV' ui/src/App.jsx" "${BASE[@]}"
+assert_eq "no arg or env baseline: falls back to the default baseline (unchanged evidence does not count)" 1 "$TL_STATUS"
+e2e_script "source '$LIB'; unset SB_E2E_TEST_APP_BASELINE_SHA; enterprise_e2e_fixture_default_baseline_sha" "${BASE[@]}"
+assert_eq "default baseline is the fresh fixture commit" "c1b59ba0a706324cc55642348cfe3e99abbf2d68" "$TL_OUT"
 changed ui/src/App.jsx deadbeefdeadbeef
-assert_eq "unknown baseline: cannot judge, counts" 0 "$TL_STATUS"
+assert_eq "unresolvable baseline: tracked evidence fails closed" 1 "$TL_STATUS"
+echo untracked >"$EV/docs/untracked-evidence.md"
+changed docs/untracked-evidence.md deadbeefdeadbeef
+assert_eq "unresolvable baseline: untracked (new) evidence still counts" 0 "$TL_STATUS"
+rm -f "$EV/docs/untracked-evidence.md"
 e2e_script "source '$LIB'; enterprise_e2e_evidence_changed_since_baseline '$TL_TMP/plain' x '$EV_BASE'" "${BASE[@]}"
 assert_eq "non-git work dir: cannot judge, counts" 0 "$TL_STATUS"
 echo changed >>"$EV/ui/src/App.jsx"

@@ -98,6 +98,18 @@ fixture_default "enterprise_e2e_sb_root() { echo /fake/sb; };" -u SB_TEST_ENTERP
   "SB_E2E_LIVE_RUNTIME=codex" "SB_E2E_HOSTS_CONFIG=$CFG"
 assert_eq "relative root without SB_ROOT prefers enterprise_e2e_sb_root" "APP=/fake/sb/apps/codex-app" "$TL_OUT"
 
+# The single fixture clone: the hosts config says ../enterprise-grade-test-app; a legacy layout that keeps the
+# clone two levels up (<projects>/silver-bullet/repo) must still find it.
+CFG_SINGLE="$TL_TMP/hosts-single.json"
+echo '{"hosts": {"claude": {"test_app_root": "../enterprise-grade-test-app"}}}' >"$CFG_SINGLE"
+mkdir -p "$TL_TMP/lay-new/sb" "$TL_TMP/lay-new/enterprise-grade-test-app" "$TL_TMP/lay-old/silver-bullet/repo" "$TL_TMP/lay-old/enterprise-grade-test-app" "$TL_TMP/lay-none/sb"
+fixture_default "" -u SB_TEST_ENTERPRISE_APP_ROOT "SB_E2E_LIVE_RUNTIME=claude" "SB_E2E_HOSTS_CONFIG=$CFG_SINGLE" "SB_ROOT=$TL_TMP/lay-new/sb"
+assert_eq "single clone: current layout joins the relative root" "APP=$TL_TMP/lay-new/sb/../enterprise-grade-test-app" "$TL_OUT"
+fixture_default "" -u SB_TEST_ENTERPRISE_APP_ROOT "SB_E2E_LIVE_RUNTIME=claude" "SB_E2E_HOSTS_CONFIG=$CFG_SINGLE" "SB_ROOT=$TL_TMP/lay-old/silver-bullet/repo"
+assert_eq "single clone: legacy layout falls through to the two-level clone" "APP=$TL_TMP/lay-old/enterprise-grade-test-app" "$TL_OUT"
+fixture_default "" -u SB_TEST_ENTERPRISE_APP_ROOT "SB_E2E_LIVE_RUNTIME=claude" "SB_E2E_HOSTS_CONFIG=$CFG_SINGLE" "SB_ROOT=$TL_TMP/lay-none/sb"
+assert_eq "single clone: no clone anywhere keeps the joined path" "APP=$TL_TMP/lay-none/sb/../enterprise-grade-test-app" "$TL_OUT"
+
 # --- apply_matrix_host_defaults --------------------------------------------
 SBR="$TL_TMP/sbr"
 mkdir -p "$SBR/hooks/lib"

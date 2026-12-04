@@ -91,4 +91,20 @@ done
 assert_contains "row 14 outcome-only honours SB_E2E_ROW14_FROZEN_COMMIT" "$(SB_E2E_ROW14_FROZEN_COMMIT=abc1234 matrix_row14_outcome_only_clause)" "frozen @ abc1234"
 assert_contains "row 16 outcome-only honours SB_E2E_ROW16_FROZEN_COMMIT" "$(SB_E2E_ROW16_FROZEN_COMMIT=def5678 matrix_row16_outcome_only_clause)" "frozen @ def5678"
 
+# rows 5 and 20: the evidence file already exists in the fixture baseline, so only a committed change counts
+R5_EV="$(matrix_baseline_evidence_clause ui/src/App.jsx)"
+R20_EV="$(matrix_baseline_evidence_clause docs/WORKFLOW_E2E_MATRIX.md)"
+assert_contains "baseline evidence clause names the file" "$R5_EV" "ui/src/App.jsx"
+assert_contains "baseline evidence clause says it already exists in the baseline" "$R5_EV" "already exists in the fixture baseline"
+assert_contains "baseline evidence clause demands a committed change" "$R5_EV" "git-commit"
+assert_contains "baseline evidence clause rejects unchanged or uncommitted files" "$R5_EV" "unchanged or uncommitted"
+p="$(prompt_of 5)"
+assert_contains "row 5 prompt carries the committed-change clause" "$p" "$R5_EV"
+p="$(prompt_of 20)"
+assert_contains "row 20 prompt carries the committed-change clause" "$p" "$R20_EV"
+p="$(prompt_of 5 SB_E2E_PRODUCT_WORK_GATE=1)"
+assert_contains "row 5 clause also present under the product gate" "$p" "$R5_EV"
+p="$(prompt_of 2)"
+assert_not_contains "row 2 prompt has no baseline-evidence clause" "$p" "already exists in the fixture baseline"
+
 tl_results

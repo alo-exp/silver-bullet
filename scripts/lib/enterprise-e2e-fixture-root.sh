@@ -10,7 +10,8 @@
 #   3. the first existing of <SB_ROOT>/../enterprise-grade-test-app (current layout: <projects>/sb)
 #      and <SB_ROOT>/../../enterprise-grade-test-app (legacy layout: <projects>/silver-bullet/repo)
 #   4. the first candidate, so error messages name a sensible path
-# Always exits 0; callers decide what to do when the directory is missing.
+# Exits 0 (callers decide what to do when the directory is missing); with no env root and an empty
+# SB root it prints nothing and returns 1.
 
 enterprise_e2e_default_fixture_root() {
   local sb_root="${1:-${SB_ROOT:-}}"
@@ -22,6 +23,7 @@ enterprise_e2e_default_fixture_root() {
     printf '%s\n' "$SB_TEST_TODO_APP_ROOT"
     return 0
   fi
+  [[ -n "$sb_root" ]] || return 1
   local one two
   one="$(cd "${sb_root}/.." 2>/dev/null && pwd)/enterprise-grade-test-app"
   two="$(cd "${sb_root}/../.." 2>/dev/null && pwd)/enterprise-grade-test-app"
@@ -35,18 +37,31 @@ enterprise_e2e_default_fixture_root() {
   return 0
 }
 
+# The one default test-app baseline: the commit the fresh enterprise-grade-test-app fixture
+# (2026-12) starts from. Override with SB_E2E_TEST_APP_BASELINE_SHA.
+enterprise_e2e_fixture_default_baseline_sha() {
+  printf '%s\n' "c1b59ba0a706324cc55642348cfe3e99abbf2d68"
+}
+
 # Evidence that already exists at the fixture baseline proves nothing until the row changes it.
 #   enterprise_e2e_evidence_changed_since_baseline <work_dir> <evidence_path> [baseline_sha]
-# Returns 0 when the evidence counts: it was added since the baseline, or differs between the
-# baseline and HEAD (committed work; uncommitted edits do not count). Returns 1 when it exists at
-# the baseline and is unchanged. When no judgement is possible (no baseline given or configured
-# through SB_E2E_TEST_APP_BASELINE_SHA, baseline not resolvable, work dir not a git repo) it
-# returns 0, so behaviour without a baseline is unchanged.
+# The baseline is the argument, else SB_E2E_TEST_APP_BASELINE_SHA, else the default baseline.
+# Returns 0 when the evidence counts: it was added since the baseline (absent from the baseline
+# tree, or untracked), or differs between the baseline and HEAD (committed work; uncommitted edits
+# do not count). Returns 1 when it exists at the baseline and is unchanged, and also when the
+# baseline is not a commit of the repository but the path is tracked (fail closed: an unverifiable
+# baseline never lets tracked evidence through). A work dir that is not a git repository cannot be
+# judged and counts.
 enterprise_e2e_evidence_changed_since_baseline() {
   local work_dir="${1:-}" evidence_path="${2:-}" baseline="${3:-${SB_E2E_TEST_APP_BASELINE_SHA:-}}"
-  [[ -n "$work_dir" && -n "$evidence_path" && -n "$baseline" ]] || return 0
+  [[ -n "$work_dir" && -n "$evidence_path" ]] || return 0
+  [[ -n "$baseline" ]] || baseline="$(enterprise_e2e_fixture_default_baseline_sha)"
   git -C "$work_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
-  git -C "$work_dir" rev-parse --verify --quiet "${baseline}^{commit}" >/dev/null 2>&1 || return 0
+  if ! git -C "$work_dir" rev-parse --verify --quiet "${baseline}^{commit}" >/dev/null 2>&1; then
+    # Baseline unresolvable: tracked evidence fails closed, untracked (new) evidence counts.
+    [[ -n "$(git -C "$work_dir" ls-files -- "$evidence_path" 2>/dev/null)" ]] && return 1
+    return 0
+  fi
   # Absent at the baseline: newly added work.
   git -C "$work_dir" cat-file -e "${baseline}:${evidence_path}" 2>/dev/null || return 0
   git -C "$work_dir" diff --quiet "${baseline}..HEAD" -- "$evidence_path" 2>/dev/null && return 1

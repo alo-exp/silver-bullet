@@ -234,7 +234,7 @@ oa "SB_E2E_TEST_APP_BASELINE_SHA=$FW_BASE" -- enterprise_e2e_outcome_matrix_evid
 assert_eq "baseline: evidence_present false for unchanged row 5 evidence" 1 "$TL_STATUS"
 EV_ENV=()
 evr "$FW" ui/src/App.jsx 5
-assert_eq "no baseline configured: existing evidence resolves as before" 0 "$TL_STATUS"
+assert_eq "no baseline configured: the default baseline is unverifiable here, tracked evidence fails closed" 1 "$TL_STATUS"
 echo row5 >>"$FW/ui/src/App.jsx"
 git -C "$FW" commit -q -am "row 5 product change"
 EV_ENV=("SB_E2E_TEST_APP_BASELINE_SHA=$FW_BASE")
@@ -242,6 +242,32 @@ evr "$FW" ui/src/App.jsx 5
 assert_eq "baseline: row 5 evidence committed since baseline resolves" 0 "$TL_STATUS"
 evr "$FW" docs/WORKFLOW_E2E_MATRIX.md 20
 assert_eq "baseline: row 20 evidence still unchanged" 1 "$TL_STATUS"
+EV_ENV=()
+
+# the workflow-file fallbacks (*silver-ui*, *process-maintenance*, archive by basename) obey the same rule
+mkdir -p "$FW/.planning/workflows/.archive/old"
+echo base >"$FW/.planning/workflows/2026-silver-ui-baseline.md"
+echo base >"$FW/.planning/workflows/.archive/old/2026-process-maintenance-baseline.md"
+echo base >"$FW/.planning/workflows/.archive/old/App.jsx"
+git -C "$FW" add -A
+git -C "$FW" commit -q -m "baseline workflow leftovers"
+FW_BASE2="$(git -C "$FW" rev-parse HEAD)"
+EV_ENV=("SB_E2E_TEST_APP_BASELINE_SHA=$FW_BASE2")
+rm -f "$FW/ui/src/App.jsx"
+mkdir -p "$FW/ui/src"
+echo gone >"$FW/ui/src/App.jsx"
+git -C "$FW" checkout -q -- ui/src/App.jsx
+evr "$FW" docs/WORKFLOW_E2E_MATRIX.md 20
+assert_eq "fallback: row 20 process-maintenance leftovers at the baseline do not resolve" 1 "$TL_STATUS"
+evr "$FW" ui/src/App.jsx 5
+assert_eq "fallback: row 5 silver-ui leftovers and archived basename at the baseline do not resolve" 1 "$TL_STATUS"
+echo "row work" >>"$FW/.planning/workflows/2026-silver-ui-baseline.md"
+git -C "$FW" commit -q -am "row 5 workflow evidence"
+evr "$FW" ui/src/App.jsx 5
+assert_eq "fallback: a slug workflow file committed since the baseline resolves" 0 "$TL_STATUS"
+echo new >"$FW/.planning/workflows/2026-12-04-process-maintenance-run.md"
+evr "$FW" docs/WORKFLOW_E2E_MATRIX.md 20
+assert_eq "fallback: a new untracked slug workflow file resolves" 0 "$TL_STATUS"
 EV_ENV=()
 
 # tri-criteria rows

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Behaviour tests for the fixture-branch and product-work gates in
 # scripts/enterprise-e2e/lib/core.sh, run against temp git repos.
+# shellcheck disable=SC2034 # K_* commit shas are read through indirect expansion
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/enterprise-e2e-helpers.sh"
@@ -205,6 +206,55 @@ assert_eq "row3 count: row-7/8 orders commits alone count 0" "0" "$TL_OUT"
 assert_eq "row3 count: row-7/8 orders commits alone fail" 1 "$TL_STATUS"
 call enterprise_e2e_row3_api_currency_commit_count "$APP2" "$SEED2"
 assert_eq "row3 count: only the currency-bearing commit counts" "1" "$TL_OUT"
+
+# Row 3 false positives: only added, non-comment lines under api/ count (or a currency path).
+APP3="$TL_TMP/app3"
+e2e_git_app "$APP3"
+mkdir -p "$APP3/api/src/orders" "$APP3/docs"
+printf 'module.exports = { list: () => [] };\n// currency handling\nconst keep = 1;\n' >"$APP3/api/src/orders.js"
+git -C "$APP3" add -A
+git -C "$APP3" commit -q -m "baseline orders"
+SEED3="$(git -C "$APP3" rev-parse HEAD)"
+c3() { # c3 SUBJECT: commit whatever is staged
+  git -C "$APP3" commit -q -m "$1"
+  git -C "$APP3" rev-parse HEAD
+}
+printf '\n' >>"$APP3/api/src/orders.js"                      # noop change (whitespace), subject-only currency
+git -C "$APP3" add -A
+K_SUBJECT="$(c3 "docs: mention currency plan")"
+printf '// TODO currency later\n' >>"$APP3/api/src/orders.js"  # comment-only currency
+git -C "$APP3" add -A
+K_COMMENT="$(c3 "orders cleanup")"
+printf '# currency note\n/* currency again */\n * currency doc line\n' >>"$APP3/api/src/orders.js"
+git -C "$APP3" add -A
+K_COMMENT2="$(c3 "more notes")"
+printf 'module.exports = { list: () => [] };\nconst keep = 1;\n' >"$APP3/api/src/orders.js"   # removes the "// currency handling" line
+git -C "$APP3" add -A
+K_REMOVED="$(c3 "orders tidy")"
+printf 'currency plan\n' >"$APP3/docs/plan.md"                 # currency added outside api/
+git -C "$APP3" add -A
+K_OUTSIDE="$(c3 "plan doc")"
+printf 'const total = (o) => o.amount * o.currencyRate;\n' >>"$APP3/api/src/orders.js"   # real code change
+git -C "$APP3" add -A
+K_REAL="$(c3 "orders totals")"
+fx3() { CALL_ENV=("SB_TEST_ENTERPRISE_APP_ROOT=$APP3" "$@"); }
+fx3 "E2E_X=1"
+for pair in "K_SUBJECT:subject-only currency mention with a noop change" "K_COMMENT:comment-only currency addition (//)" \
+  "K_COMMENT2:comment-only currency additions (#, /* */, *)" "K_REMOVED:currency only on a removed line" \
+  "K_OUTSIDE:currency added outside api/"; do
+  var="${pair%%:*}"
+  call enterprise_e2e_commit_touches_api_currency "$APP3" "${!var}"
+  assert_eq "touches: ${pair#*:} is not row-3 work" 1 "$TL_STATUS"
+done
+call enterprise_e2e_commit_touches_api_currency "$APP3" "$K_REAL"
+assert_eq "touches: a real api/ code change that adds currency counts" 0 "$TL_STATUS"
+call enterprise_e2e_row3_api_currency_commit_count "$APP3" "$SEED3"
+assert_eq "row3 count: only the real currency code change counts" "1" "$TL_OUT"
+
+# Default forbidden ancestor: none (the override env still works, see the lock tests above).
+call enterprise_e2e_test_app_default_exclude_ancestor
+assert_eq "default forbidden ancestor is empty" "" "$TL_OUT"
+assert_eq "default forbidden ancestor lookup succeeds" 0 "$TL_STATUS"
 
 call enterprise_e2e_row3_api_currency_commit_count "$APP" ""
 assert_eq "row3 count: needs a from-sha" 1 "$TL_STATUS"

@@ -85,6 +85,12 @@ enterprise_e2e_fixture_ensure_branch() {
 }
 
 # Verify fixture stayed on host-isolated branch (anti-contamination after agent git checkout).
+# Fresh fixture (2026-12): no pre-seed ancestor to exclude by default; override with
+# SB_E2E_TEST_APP_EXCLUDE_ANCESTOR.
+enterprise_e2e_test_app_default_exclude_ancestor() {
+  printf ''
+}
+
 enterprise_e2e_fixture_assert_branch_lock() {
   local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}"
   local label="${2:-fixture branch lock}"
@@ -110,7 +116,7 @@ enterprise_e2e_fixture_assert_branch_lock() {
   if [[ "${SB_E2E_TEST_APP_EXCLUDE_ANCESTOR+set}" == set ]]; then
     exclude_ancestor="$SB_E2E_TEST_APP_EXCLUDE_ANCESTOR"
   else
-    exclude_ancestor=""  # fresh fixture (2026-12): no pre-seed ancestor to exclude by default
+    exclude_ancestor="$(enterprise_e2e_test_app_default_exclude_ancestor)"
   fi
   if [[ -n "$exclude_ancestor" ]] && git -C "$fixture_dir" merge-base --is-ancestor "$exclude_ancestor" HEAD 2>/dev/null; then
     echo "  FAIL: ${label} — HEAD includes forbidden ancestor ${exclude_ancestor} (§5b pre-seed contamination)" >&2
@@ -200,16 +206,17 @@ enterprise_e2e_commit_touches_api_currency() {
   [[ -n "$sha" ]] || return 1
   local paths
   paths="$(git -C "$fixture_dir" diff-tree --no-commit-id --name-only -r "$sha" 2>/dev/null || true)"
-  # Row 3 is currency work: a currency path, a currency mention in the api/ diff, or a currency
-  # subject on an api/ commit. A plain api/src/orders change (rows 7/8) does not qualify.
+  # Row 3 is currency work: a currency path under api/, or `currency` on a line the commit adds under
+  # api/ that is not a pure comment (// # /* * */). The commit subject never counts, and a plain
+  # api/src/orders change (rows 7/8) does not qualify.
   if grep -qiE '^api/.*currency' <<<"$paths"; then
     return 0
   fi
-  grep -qE '^api/' <<<"$paths" || return 1
-  if grep -qi 'currency' < <(git -C "$fixture_dir" log -1 --format='%s' "$sha" 2>/dev/null); then
-    return 0
-  fi
-  if grep -qi 'currency' < <(git -C "$fixture_dir" diff-tree --no-commit-id -p --root -r "$sha" -- api/ 2>/dev/null); then
+  # Captured first: `grep -q` closing a pipe early would SIGPIPE the producer under pipefail.
+  local added
+  added="$(git -C "$fixture_dir" diff-tree --no-commit-id -p --root -r "$sha" -- api/ 2>/dev/null \
+    | grep -E '^\+[^+]' | grep -vE '^\+[[:space:]]*(//|#|/\*|\*)' || true)"
+  if grep -qi 'currency' <<<"$added"; then
     return 0
   fi
   return 1

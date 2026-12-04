@@ -595,20 +595,37 @@ enterprise_e2e_outcome_evidence_resolved() {
     fi
   fi
   base="${evidence_path##*/}"
-  if grep -q . < <(find "${work_dir}/.planning/workflows/.archive" -name "$base" -print -quit 2>/dev/null); then
+  # Every fallback lookup obeys the same baseline rule as the direct path: a workflow file that
+  # already exists at the fixture baseline counts only once it has changed since.
+  if enterprise_e2e_outcome_find_changed "$work_dir" "${work_dir}/.planning/workflows/.archive" -name "$base"; then
     printf '%s\n' "$evidence_path"
     return 0
   fi
   slug="$(enterprise_e2e_outcome_matrix_workflow_slug "$row_num")"
-  if [[ -n "$slug" ]] && grep -q . < <(find "${work_dir}/.planning/workflows" \( -name "$base" -o -name "*${slug}*" \) \
-       ! -path '*/.archive/*' -print -quit 2>/dev/null); then
+  if [[ -n "$slug" ]] && enterprise_e2e_outcome_find_changed "$work_dir" "${work_dir}/.planning/workflows" \
+       \( -name "$base" -o -name "*${slug}*" \) ! -path '*/.archive/*'; then
     printf '%s\n' "$evidence_path"
     return 0
   fi
-  if [[ -n "$slug" ]] && grep -q . < <(find "${work_dir}/.planning/workflows/.archive" -name "*${slug}*" -print -quit 2>/dev/null); then
+  if [[ -n "$slug" ]] && enterprise_e2e_outcome_find_changed "$work_dir" "${work_dir}/.planning/workflows/.archive" -name "*${slug}*"; then
     printf '%s\n' "$evidence_path"
     return 0
   fi
+  return 1
+}
+
+# enterprise_e2e_outcome_find_changed WORK_DIR FIND-ARGS...: succeeds when find lists at least one
+# file that counts as evidence under enterprise_e2e_evidence_changed_since_baseline.
+enterprise_e2e_outcome_find_changed() {
+  local work_dir="$1" found rel
+  shift
+  while IFS= read -r found; do
+    [[ -n "$found" ]] || continue
+    rel="${found#"${work_dir}"/}"
+    if enterprise_e2e_evidence_changed_since_baseline "$work_dir" "$rel"; then
+      return 0
+    fi
+  done < <(find "$@" -print 2>/dev/null)
   return 1
 }
 

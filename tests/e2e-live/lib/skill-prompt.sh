@@ -97,6 +97,13 @@ matrix_row16_outcome_only_clause() {
     "$frozen"
 }
 
+# Rows 5 and 20: the evidence file already exists in the fixture baseline (fresh micro project), so
+# only a committed change to it counts; an unchanged or uncommitted file fails the row.
+matrix_baseline_evidence_clause() {
+  local evidence_path="$1"
+  printf 'Evidence file %s already exists in the fixture baseline: make a real change to it and git-commit that change on the fixture branch before ending — an unchanged or uncommitted file does not count as evidence and FAILs the row.' "$evidence_path"
+}
+
 matrix_router_workflow_prompt() {
   local slug="$1"
   local prompt_card="$2"

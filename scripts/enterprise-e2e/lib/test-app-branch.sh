@@ -3,11 +3,14 @@
 # Policy: .planning/enterprise-e2e/TEST-APP-BRANCH-POLICY.md
 set -euo pipefail
 
+# shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/enterprise-e2e-fixture-root.sh"
+
 enterprise_e2e_test_app_default_baseline_sha() {
   # One baseline since the 2026-12 fixture replacement: the legacy and product-work-gate baselines
-  # are the same commit (fresh micro project, enterprise-grade-test-app main).
-  local default="c1b59ba0a706324cc55642348cfe3e99abbf2d68"
-  printf '%s\n' "${SB_E2E_TEST_APP_BASELINE_SHA:-$default}"
+  # are the same commit (fresh micro project, enterprise-grade-test-app main), defined once in the
+  # fixture-root library.
+  printf '%s\n' "${SB_E2E_TEST_APP_BASELINE_SHA:-$(enterprise_e2e_fixture_default_baseline_sha)}"
 }
 
 enterprise_e2e_test_app_round_from_ledger() {
