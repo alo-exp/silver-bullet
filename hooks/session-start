@@ -669,6 +669,22 @@ if [[ "$sb_should_mutate" == true && "${SILVER_BULLET_UPDATE_CHECK_DISABLED:-}" 
   fi
 fi
 
+# Optimax notice (docs/OPTIMAX.md): one line per project per day when Optimax is missing or too old;
+# startup/clear only, claude and codex only, cached, bounded, silent on any failure
+if [[ "$sb_should_mutate" == true && -n "${sb_project_root:-}" && -f "$_lib_dir/optimax-notice.sh" ]]; then
+  # shellcheck source=lib/optimax-notice.sh
+  source "$_lib_dir/optimax-notice.sh"
+  _opx_ctx="$(sb_optimax_notice_block "$sb_project_root" "$_sb_plugin_root" 2>/dev/null || true)"
+  if [[ -n "$_opx_ctx" ]]; then
+    combined="${combined:+$combined
+
+---
+
+}${_opx_ctx}"
+  fi
+  unset _opx_ctx
+fi
+
 # Recommended-tools consent injection (Graphify and future opt-in tooling)
 _rt_verify_ctx=""
 _rt_verify_script=""
