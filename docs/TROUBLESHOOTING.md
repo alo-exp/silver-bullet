@@ -7,7 +7,7 @@ Common problems with Silver Bullet in a project, and how to fix them. The help c
 ```bash
 bash scripts/sb-doctor.sh            # install + project activation audit; exits non-zero on any FAIL
 bash scripts/sb-doctor.sh --dry-run  # what --fix would change; --fix=local|host|packages|all applies it
-bash scripts/sb-diagnostics.sh       # capability tier, hook config, jq, Graphify, package version
+bash scripts/sb-diagnostics.sh       # capability tier, hook config, jq, package version
 SB_DIAG_FORMAT=json bash scripts/sb-diagnostics.sh
 bash scripts/sb-bootstrap.sh         # onboarding probe with next steps
 ```

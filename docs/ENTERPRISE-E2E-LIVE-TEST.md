@@ -238,8 +238,8 @@ SB plugin: install from <sb-repo> via bash scripts/install-claude.sh (latest rel
 Constraints:
 - API key auth only — do NOT login or logout
 - Use /sb and /sb:* slash commands only (interactive TUI)
-- Opt in Graphify + agentmemory (enabled_by_user: true) if not already
-- Run graphify update . after init when Graphify enabled
+- Set up the context stack with Optimax (`/optimax:context-stack`) if it is not there yet
+- Run graphify update . after init when Graphify is installed
 
 If Session 0 not done: run /sb:init now, then stop.
 If resuming matrix: tell me the next row number from ROUND-1-LEDGER.md and paste that row's prompt card from docs/WORKFLOW_E2E_MATRIX.md.

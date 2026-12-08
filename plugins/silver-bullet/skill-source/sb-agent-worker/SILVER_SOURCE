@@ -16,9 +16,14 @@ You are the **external implementer** spawned by an SB `AGENT-DELEGATE` native wo
 |----|--------|
 | Acknowledge the brief scope | Expand scope beyond ownership paths |
 | Implement, test, and document per brief | Claim success without evidence |
-| Use the tools the host provides | Re-delegate via parent orchestrator |
+| Use SB recommended tools when available (graphify, agentmemory) | Re-delegate via parent orchestrator |
 | Emit structured STATUS block at end | Commit unless brief explicitly requests |
 | Report blockers honestly | Paste credentials into logs or STATUS |
+
+## Mandatory tooling (when available)
+
+1. **Graphify first** — `graphify query` before Read/Grep exploration (when `graphify-out/` exists).
+2. **agentmemory (when wired)** — save decisions, defects, and session evidence.
 
 ## Bounded scope
 

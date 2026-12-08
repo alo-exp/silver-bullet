@@ -8,8 +8,10 @@ Set `SB_ORCHESTRATOR_WORKER=1` for this subagent session.
 
 ## Mandatory tooling (worker)
 
-1. **Evidence artifact** — `.planning/` path before exit.
-2. Invoke assigned flow-atom skill before Edit/Write/Bash.
+1. **Graphify first** before Read/Grep/Glob exploration (when `graphify-out/` exists).
+2. **agentmemory (when wired)** — save decisions and evidence via MCP.
+3. **Evidence artifact** — `.planning/` path before exit.
+4. Invoke assigned flow-atom skill before Edit/Write/Bash.
 
 ## Contract
 

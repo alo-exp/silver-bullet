@@ -12,8 +12,10 @@ Entire worker path requires **`SB_AGENT_DELEGATE_V2=1`** (session or env). When 
 
 ## Mandatory tooling (worker)
 
-1. **Evidence artifact** — write under `.planning/agent-<host>/<task-id>/` before exit.
-2. **External contract** — ensure child loads `silver-agent-worker` skill before launch.
+1. **Graphify first** — `graphify query` before Read/Grep/Glob exploration (when `graphify-out/` exists).
+2. **agentmemory (when wired)** — save decisions, defects, and delegation outcomes.
+3. **Evidence artifact** — write under `.planning/agent-<host>/<task-id>/` before exit.
+4. **External contract** — ensure child loads `silver-agent-worker` skill before launch.
 
 ## Contract
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # sb-diagnostics.sh — Silver Bullet install/runtime diagnostics
-# Verifies jq, hooks, Graphify, package version, and runtime capability tier.
+# Verifies jq, hooks, package version, and runtime capability tier.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
