@@ -72,7 +72,7 @@ sb_post_release_uninstall_codex() {
 }
 
 sb_post_release_uninstall_claude() {
-  local claude_home="${CLAUDE_HOME:-${HOME}/.claude}"
+  local claude_home="${CLAUDE_HOME:-${CLAUDE_CONFIG_DIR:-${HOME}/.claude}}"
   local claude_bin="${CLAUDE_BIN:-$(command -v claude 2>/dev/null || true)}"
   local plugin_id scope
   for plugin_id in "silver-bullet@alo-labs" "silver-bullet@alo-labs-claude"; do

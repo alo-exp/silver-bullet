@@ -14,8 +14,9 @@ source "${REPO_ROOT}/scripts/lib/agent-bundle-paths.sh"
 source "${REPO_ROOT}/scripts/lib/plugin-cache-version.sh"
 PURGE_LEGACY_PLUGINS=0
 PUBLIC_RELEASE_ONLY=0
-CLAUDE_HOME="${CLAUDE_HOME:-${HOME}/.claude}"
-CLAUDE_SETTINGS_HOME="${CLAUDE_SETTINGS_HOME:-${HOME}/.claude}"
+# Claude Code keeps its config (settings, plugins) in CLAUDE_CONFIG_DIR when that is set.
+CLAUDE_HOME="${CLAUDE_HOME:-${CLAUDE_CONFIG_DIR:-${HOME}/.claude}}"
+CLAUDE_SETTINGS_HOME="${CLAUDE_SETTINGS_HOME:-${CLAUDE_CONFIG_DIR:-${HOME}/.claude}}"
 CLAUDE_SB_PLUGIN_CACHE="${CLAUDE_SB_PLUGIN_CACHE:-${CLAUDE_HOME}/plugins/cache/alo-labs/silver-bullet}"
 CLAUDE_BIN="${CLAUDE_BIN:-$(command -v claude 2>/dev/null || echo "${HOME}/.local/bin/claude")}"
 CLAUDE_GIT_HTTPS_REWRITE="${CLAUDE_GIT_HTTPS_REWRITE:-0}"
@@ -221,6 +222,34 @@ write_json_atomically(registry, data)
 PY
 
   refresh_silver_bullet_install_alias
+  enable_silver_bullet_plugin_in_settings
+}
+
+# `claude plugin install` enables the plugin; the offline fallback has to do that itself, or Claude
+# Code loads nothing and answers "Unknown command: /sb". Only enabledPlugins changes (atomic, with a
+# backup); a settings file that does not parse is left unchanged.
+enable_silver_bullet_plugin_in_settings() {
+  mkdir -p "${CLAUDE_SETTINGS_HOME}"
+  python3 - "${CLAUDE_SETTINGS_HOME}/settings.json" "${REPO_ROOT}/scripts/lib" <<'PY'
+import sys
+
+settings_path = sys.argv[1]
+sys.path.insert(0, sys.argv[2])
+from sb_host_config import ConfigError, read_json, write_json  # noqa: E402
+
+try:
+    data = read_json(settings_path, default={})
+except ConfigError as exc:
+    print(f"install-claude: {exc}; silver-bullet@alo-labs not enabled", file=sys.stderr)
+    sys.exit(1)
+enabled = data.setdefault("enabledPlugins", {})
+if not isinstance(enabled, dict):
+    print(f"install-claude: {settings_path}: enabledPlugins is not an object; left unchanged", file=sys.stderr)
+    sys.exit(1)
+if enabled.get("silver-bullet@alo-labs") is not True:
+    enabled["silver-bullet@alo-labs"] = True
+    write_json(settings_path, data)
+PY
 }
 
 render_agent_bundle() {

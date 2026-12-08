@@ -125,6 +125,16 @@ agent_invoke() {
       claude_matrix_export_settings_env
       cd "$WORK_DIR" && env "${spawn_env[@]}" expect "$expect_script" 2>&1
     }
+    local -a config_env=()
+    if [[ -n "${CLAUDE_CONFIG_DIR:-}" ]]; then
+      # A dedicated config dir (isolated live runs) never saw this fresh fixture: pre-accept folder
+      # trust there, so the dialog (whose default can be "No, exit") never appears. The user's own
+      # ~/.claude.json is not touched. env -i below must keep the dir, or Claude falls back to ~/.claude.
+      # shellcheck source=scripts/agent-claude/lib.sh
+      source "${sb_root}/scripts/agent-claude/lib.sh"
+      agent_claude_seed_folder_trust "$WORK_DIR" "$CLAUDE_CONFIG_DIR"
+      config_env=("CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR}")
+    fi
     if [[ "${SB_E2E_MATRIX_CLEAN_ENV:-0}" == "1" ]]; then
       # Opt-in env -i + bash -c (not -lc) for OAuth/key-conflict isolation only.
       # Default (SB_E2E_MATRIX_CLEAN_ENV=0) inherits caller auth — env -i strips
@@ -143,6 +153,7 @@ agent_invoke() {
           PATH="${PATH:-/usr/bin:/bin:/usr/sbin:/sbin}" \
           TERM="${TERM:-xterm-256color}" \
           TMPDIR="${TMPDIR:-/tmp}" \
+          ${config_env[@]+"${config_env[@]}"} \
           CLAUDE_BIN="$cli" \
           CLAUDE_WORK_DIR="$WORK_DIR" \
           CLAUDE_PROMPT_FILE="$prompt_file" \

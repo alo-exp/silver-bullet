@@ -1017,6 +1017,12 @@ expect {
     dismiss_claude_splash
     exp_continue
   }
+  -re {Unknown (slash )?command: */sb} {
+    # The plugin is missing or not enabled in the config dir Claude reads: no row can route, so fail
+    # now instead of idling until the quiet timeout.
+    puts stderr "ERROR: Claude answered 'Unknown command: /sb': Silver Bullet is not installed or not enabled in this Claude config dir"
+    exit 1
+  }
   -re {Not logged in|Please run /login} {
     if {[token_gateway_configured]} {
       log_harness_keys "\[harness\] ignoring OAuth banner - token gateway env configured"
@@ -1202,6 +1208,10 @@ expect {
     exp_continue
   }
   timeout {
+    # A timeout sets no expect_out(buffer): it exists only once some pattern has matched.
+    if {![info exists expect_out(buffer)]} {
+      set expect_out(buffer) ""
+    }
     if {$bypass_disclaimer_menu_open && $bypass_disclaimer_accept_attempts < 6} {
       log_harness_keys "\[harness\] timeout bypass retry"
       accept_bypass_permissions_disclaimer

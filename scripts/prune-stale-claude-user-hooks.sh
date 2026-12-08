@@ -7,7 +7,7 @@
 # See scripts/lib/prune-claude-settings.py for how the file is rewritten.
 set -euo pipefail
 
-CLAUDE_HOME="${CLAUDE_HOME:-${HOME}/.claude}"
+CLAUDE_HOME="${CLAUDE_HOME:-${CLAUDE_CONFIG_DIR:-${HOME}/.claude}}"
 SETTINGS="${CLAUDE_HOME}/settings.json"
 
 if [[ -f "$SETTINGS" ]] && command -v python3 >/dev/null 2>&1; then
