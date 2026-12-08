@@ -1491,7 +1491,7 @@ img{max-width:100%;height:auto}
       <div class="pain-card fade-in">
         <div class="pain-num">PAIN 06</div>
         <h3>Frontier API Spend Compounds While Cheaper Models Stay Delivery-Blind</h3>
-        <p>Every session starts cold. The agent re-reads files it has already read. It re-discovers decisions already made. It re-fixes bugs already fixed. Context Mode and RTK exist for a reason &mdash; but most teams wire them in inconsistently or not at all.</p>
+        <p>Every session starts cold. The agent re-reads files it has already read. It re-discovers decisions already made. It re-fixes bugs already fixed. Knowledge graphs and durable memory exist for a reason &mdash; but most teams wire them in inconsistently or not at all.</p>
       </div>
 
       <div class="pain-card fade-in">
@@ -1658,7 +1658,7 @@ img{max-width:100%;height:auto}
       <div class="feature-card">
         <div class="feature-icon" style="background:var(--accent-a12);color:var(--accent-light)"><i data-lucide="brain-circuit"></i></div>
         <h3>Memory + Context That Compound</h3>
-        <p>Graphify + agentmemory wire a knowledge graph of accepted decisions, ADRs, and durable learnings. RTK + Context Mode compress tokens and index large files. The next session starts where the last one left off &mdash; not from zero.</p>
+        <p>Graphify + agentmemory wire a knowledge graph of accepted decisions, ADRs, and durable learnings. LeanCTX keeps reads and searches small. Optimax installs and wires all three. The next session starts where the last one left off &mdash; not from zero.</p>
       </div>
 
     </div>
@@ -1714,7 +1714,7 @@ img{max-width:100%;height:auto}
 
     <div class="callout mt-8 fade-in" style="max-width:820px;margin-left:auto;margin-right:auto">
       <div class="callout-label"><i data-lucide="coins"></i><span>Lower-Cost Models, Delivery-Ready</span></div>
-      <p>Host hooks block unsafe progress; workflow state records what actually ran; Graphify, agentmemory, RTK, and Context Mode keep cheaper models oriented in large repos. The thesis is not &ldquo;use a worse model.&rdquo; It is: <strong>enforced process plus retrieval</strong> so you are not paying frontier API prices for every planning pass, re-read, and gate check.</p>
+      <p>Host hooks block unsafe progress; workflow state records what actually ran; Graphify, agentmemory and LeanCTX keep cheaper models oriented in large repos. The thesis is not &ldquo;use a worse model.&rdquo; It is: <strong>enforced process plus retrieval</strong> so you are not paying frontier API prices for every planning pass, re-read, and gate check.</p>
     </div>
 
   </div>
@@ -1747,14 +1747,8 @@ img{max-width:100%;height:auto}
 
       <div class="feature-card">
         <div class="feature-icon" style="background:var(--accent-a12);color:var(--accent-light)"><i data-lucide="minimize-2"></i></div>
-        <h3>RTK</h3>
-        <p>Token compression for files the agent has already ingested. Stops paying to re-send solved context on every turn. Wired as an opt-in recommended tool with hook reminders when compression would reclaim budget.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="feature-icon" style="background:var(--accent-a12);color:var(--accent-light)"><i data-lucide="file-search"></i></div>
-        <h3>Context Mode</h3>
-        <p>Indexes large files and monorepo subtrees so the agent retrieves slices instead of stuffing whole trees into the window. Pairs with Graphify retrieval for orientation without frontier-model context limits.</p>
+        <h3>LeanCTX</h3>
+        <p>Compact reads, search and sandboxed analysis, so the agent pulls slices of large files instead of stuffing whole trees into the window. Installed and wired by Optimax with your consent.</p>
       </div>
 
     </div>
@@ -1978,7 +1972,7 @@ img{max-width:100%;height:auto}
     <div class="mt-6">
       <div class="callout fade-in">
         <div class="callout-label"><i data-lucide="plug-zap"></i><span>Memory + Token Stack: Built In, Not Bolted On</span></div>
-        <p>Silver Bullet integrates Graphify (knowledge graphs), agentmemory (durable cross-session memory), RTK (Rust Token Killer for shell/dev commands), and Context Mode (large-file indexing + query). The same hooks that enforce process also enforce the use of these tools &mdash; so the next session picks up where the last one left off without paying the rediscovery tax.</p>
+        <p>Silver Bullet works with the Optimax context stack: Graphify (knowledge graphs), agentmemory (durable cross-session memory) and LeanCTX (compact reads, search and sandboxed analysis). Silver Bullet's rules tell the agent to query the graph and use memory whenever they are there &mdash; so the next session picks up where the last one left off without paying the rediscovery tax.</p>
       </div>
     </div>
 

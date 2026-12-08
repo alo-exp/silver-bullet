@@ -109,11 +109,10 @@
       "surface": "homepage",
       "text": "Graphify + agentmemory wire",
       "verification_tier": "matrix_overlay",
-      "check_id": "code-intel-preflight-wiring",
+      "check_id": "optimax-context-stack",
       "test_ids": [
-        "enterprise-e2e-code-intel-preflight",
-        "graphify-gate",
-        "agentmemory-gate"
+        "optimax-adapter",
+        "outcome-codeint-km-scorers"
       ]
     },
     {

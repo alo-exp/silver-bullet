@@ -119,8 +119,8 @@ var IDX = [
     "page": "Core Concepts",
     "url": "/help/concepts/documentation.html",
     "anchor": "token-compression",
-    "title": "Token Compression RTK Context Mode",
-    "text": "RTK and Context Mode are separate opt-in recommended tools for shell and MCP token compression. RTK uses rtk-ai/rtk PreToolUse hooks. Context Mode uses MCP compaction and PreCompact recovery with ELv2 license. Install gates verify wiring; usage is instructional in silver-bullet.md section 2g-ii."
+    "title": "Context Stack Optimax Graphify agentmemory LeanCTX",
+    "text": "Graphify, agentmemory and LeanCTX are installed and wired by the Optimax plugin (/optimax:context-stack). Silver Bullet detects, offers and verifies Optimax. Since 0.55.0 RTK and Context Mode support is retired: use Optimax stack.py retire on Claude Code and Codex, or scripts/cleanup-legacy-stack.sh on OpenCode and Pi."
   },
   {
     "page": "Core Concepts",
@@ -218,7 +218,7 @@ var IDX = [
     "url": "/help/getting-started/",
     "anchor": "hook-activation",
     "title": "Hook activation guard v0.54.0",
-    "text": "Hooks engage only when .silver-bullet.json and silver-bullet.md exist. Non-initiated workspaces receive no enforcement until /sb:init runs. Recommended tools Graphify, agentmemory, RTK, and Context Mode are opt-in via recommended_tools in config."
+    "text": "Hooks engage only when .silver-bullet.json and silver-bullet.md exist. Non-initiated workspaces receive no enforcement until /sb:init runs. Alumnium and search-cli are opt-in via recommended_tools in config; Graphify, agentmemory and LeanCTX come from the Optimax plugin."
   },
   {
     "page": "Reference",
@@ -554,7 +554,7 @@ var IDX = [
     "url": "/help/reference/",
     "anchor": "config",
     "title": "Configuration",
-    "text": "Current .silver-bullet.json config_version 0.54.0 version 0.54.0 includes project active_workflow, skills required_planning and required_deploy, all_tracked skills, devops_plugins, release gates, recommended_tools Graphify agentmemory RTK Context Mode opt-in, and state paths under SB_RUNTIME_HOME_ROOT."
+    "text": "Current .silver-bullet.json config_version 0.54.0 version 0.54.0 includes project active_workflow, skills required_planning and required_deploy, all_tracked skills, devops_plugins, release gates, recommended_tools Alumnium search-cli opt-in, and state paths under SB_RUNTIME_HOME_ROOT."
   },
   {
     "page": "Reference",

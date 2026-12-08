@@ -28,7 +28,7 @@ A good prompt is not a delivery system. Agents skip planning, spec and PR drift 
 | Dynamically tailored workflows | `/sb` composes the smallest safe chain per task |
 | Verification and validation loops | A local V-loop on every catalog flow step, with BLOCK / WARN / INFO evidence |
 | Quality gates | Two-tier delivery discipline — fast in the middle, strict at the edges |
-| Cost optimization | Enforced process + Graphify, agentmemory, RTK, Context Mode for cheaper models |
+| Cost optimization | Enforced process + the Optimax context stack (Graphify, agentmemory, LeanCTX) for cheaper models |
 | Intent-aligned results | The agent reasons; the environment decides whether unsafe actions proceed |
 
 ## The Mechanism
@@ -45,7 +45,7 @@ The catalog authority is [docs/apo-catalog.json](docs/apo-catalog.json):
 |-------|-------|------|
 | Atomic flows (`AF-*`) | 29 | Composable primitives (ROUTE, SPECIFY, PLAN, EXECUTE, VERIFY, SHIP, …) |
 | Workflows (`WF-*`) | 26 | 22 public task-shaped chains (`sb:feature`, `sb:bugfix`, `sb:devops`, …) + 4 reusable components (shared gate chains) |
-| Flow steps, each with a local V-loop | 114 | Evidence at every step; resumable across context compaction |
+| Flow steps, each with a local V-loop | 113 | Evidence at every step; resumable across context compaction |
 
 The counts are the lengths of `atomic_flows`, `workflows` and `flow_steps` in the catalog; a reusable component is a workflow whose `type` is `reusable_component`. `tests/docs/test-doc-facts.sh` fails when the numbers here drift. Generated views: [docs/composable-flows-contracts.md](docs/composable-flows-contracts.md), [docs/workflow-composition-matrix.md](docs/workflow-composition-matrix.md).
 
@@ -75,9 +75,9 @@ Hooks observe real tool usage and state transitions — not decorative instructi
 | 11 | `roadmap-freshness.sh` | Blocks commits that stage a phase summary without ticking its roadmap entry |
 | 12 | `silver-bullet.md`, workflow docs, optional `CLAUDE.md` / `AGENTS.md` | The same rules repeated on every instruction surface |
 
-Further gates sit beside these layers: spec and UAT floors, phase archive and phase locks, orchestrator parent-mode guards, site-session gates, and the opt-in Graphify, agentmemory, RTK, Context Mode, LeanCTX and Alumnium gates. [docs/HOOKS.md](docs/HOOKS.md) lists every registered hook with its event, matcher and timeout.
+Further gates sit beside these layers: spec and UAT floors, phase archive and phase locks, orchestrator parent-mode guards, site-session gates, and the opt-in Alumnium gate. [docs/HOOKS.md](docs/HOOKS.md) lists every registered hook with its event, matcher and timeout.
 
-Silver Bullet delegates the context stack (Graphify, agentmemory, LeanCTX) to the Optimax plugin on Claude Code and Codex: the installers offer it, `/sb:init` and `/sb:update` ensure it, and `sb-doctor` verifies it. See [docs/OPTIMAX.md](docs/OPTIMAX.md).
+Silver Bullet delegates the context stack (Graphify, agentmemory, LeanCTX) to the Optimax plugin on Claude Code and Codex: the installers offer it, `/sb:init` and `/sb:update` ensure it, and `sb-doctor` verifies it. Since 0.55.0 Silver Bullet has no code of its own for those tools, RTK or Context Mode. See [docs/OPTIMAX.md](docs/OPTIMAX.md).
 
 Capability tiers per host are documented in [docs/RUNTIME-COMPATIBILITY.md](docs/RUNTIME-COMPATIBILITY.md). Run `bash scripts/sb-diagnostics.sh` for a local tier report.
 
@@ -124,11 +124,7 @@ SILVER_BULLET_RUNTIME=codex bash scripts/sb-diagnostics.sh   # or force claude |
 
 Or use the public marketplace: `alo-labs/agent-plugins` (`alo-labs` catalog).
 
-Optional code-intelligence tooling:
-
-```text
-/shell uv tool install graphifyy
-```
+Optional code-intelligence tooling: the Optimax plugin installs Graphify, agentmemory and LeanCTX ([docs/OPTIMAX.md](docs/OPTIMAX.md)).
 
 ### Codex
 
@@ -164,7 +160,7 @@ Then start normal work:
 
 ## Built-In Skills And Routes
 
-Silver Bullet ships **97 skills** under `skills/` (one `skills/<name>/SKILL.md` each). Invoke them through the host skill picker or, on Codex, `silver-bullet invoke-skill <name>`. `tests/docs/test-doc-facts.sh` keeps the counts in sync with the tree.
+Silver Bullet ships **96 skills** under `skills/` (one `skills/<name>/SKILL.md` each). Invoke them through the host skill picker or, on Codex, `silver-bullet invoke-skill <name>`. `tests/docs/test-doc-facts.sh` keeps the counts in sync with the tree.
 
 | Route or skill | Purpose |
 |----------------|---------|
@@ -287,7 +283,7 @@ plugins/silver-bullet/            Codex package surface (mostly symlinks)
 | CI is red and you need to push a fix | A push is let through only when every file it changes is under `.github/workflows/` or `tests/`, or is `package.json` (a commit message does not waive the block). Otherwise a human creates `${SB_RUNTIME_HOME_ROOT}/.silver-bullet/ci-red-override` from their own terminal (valid for 30 minutes by default); see [TROUBLESHOOTING](docs/TROUBLESHOOTING.md#ci-is-red) |
 | An orchestrator directive blocks and cannot be satisfied | Start your next message with `SB OVERRIDE: <reason>` as its first line (upper case; a reason of 12+ characters with at least two real words, so a short or mid-message override is not honoured); the override is logged to `.planning/orchestrator-override-log.jsonl` |
 | `ENFORCEMENT CONTRACT CHANGED`, `PROJECT NOT BASELINED` or `STATE TAMPER BLOCKED` | The integrity record no longer matches a contract file, has not been written yet for this project, or something tried to write Silver Bullet's state files; see [TROUBLESHOOTING](docs/TROUBLESHOOTING.md#a-gate-blocks-your-work). Config edits need a session restart |
-| An opt-in tool gate (Graphify, RTK, ...) is off although the project recommends it | Consent is per user: `bash scripts/sb-consent.sh grant <tool> --project . --capabilities enforce` ([docs/CONSENT.md](docs/CONSENT.md)) |
+| An opt-in tool gate (Alumnium) is off although the project recommends it | Consent is per user: `bash scripts/sb-consent.sh grant <tool> --project . --capabilities enforce` ([docs/CONSENT.md](docs/CONSENT.md)) |
 | Want to refresh templates | Re-run `/sb:init` |
 
 Run `bash scripts/sb-doctor.sh` for an install and activation audit and `bash scripts/sb-diagnostics.sh` for the capability tier. [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) covers more cases, including the hook payload debug dump.

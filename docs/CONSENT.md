@@ -1,7 +1,9 @@
 # User consent for the opt-in tool stack
 
-Silver Bullet can recommend, install, wire and enforce seven optional tools: Graphify,
-agentmemory, Alumnium, search-cli, RTK, Context Mode and LeanCTX. Installing a tool or
+Silver Bullet can recommend, install, wire and enforce two optional tools: Alumnium and
+search-cli. (The context stack, Graphify, agentmemory and LeanCTX, is Optimax's and asks for its own
+consent; Silver Bullet 0.55.0 removed its RTK and Context Mode support. See [OPTIMAX.md](OPTIMAX.md).)
+Installing a tool or
 changing machine-wide host configuration is a decision for the person at the keyboard, not for
 a repository. This page describes where that decision is recorded and how scripts use it.
 
@@ -12,8 +14,7 @@ a repository. This page describes where that decision is recorded and how script
 - **recommend** a tool (`recommended_tools.<id>.enabled_by_user: true`),
 - **turn a tool off** for the project (`enabled_by_user: false`, `enforcement_suspended: true`,
   `required_when_enabled: false`),
-- **tune validated values** (TTLs, a loopback health URL, a project-relative export root, a
-  minimum version written as digits and dots).
+- **tune** tool settings such as Alumnium's MCP server name.
 
 It never grants consent and never supplies a command, URL or path that Silver Bullet runs,
 fetches, prints as an instruction or writes outside the project:
@@ -21,12 +22,7 @@ fetches, prints as an instruction or writes outside the project:
 | Setting in the project file | What Silver Bullet does with it |
 |---|---|
 | `enabled_by_user: true` | A recommendation. The session shows a one-time notice; gates stay inactive until the user confirms. |
-| `install_commands`, `platform_install_commands`, `benefits_summary`, `license_note`, `install_failure_reason`, `cli_command` | Ignored. Install and setup instructions come only from the built-in tables in `hooks/lib/recommended-tools.sh`. |
-| `health_url` | Used only when it is `http(s)` to `localhost`, `127.0.0.1` or `[::1]`; passed to `curl` after `--`. |
-| `graph_path`, `export_root` | Used only as a project-relative path of plain characters with no `.`, `..` or empty component. |
-| `usage_state_file`, `query_state_file` | Used only inside the runtime state directory and only for a file named exactly `<name>-usage` or `<name>-query` directly in it (lowercase letters, digits, dashes; matched case-insensitively; no subdirectory, so a stamp writer never creates a directory), so it can never name one of SB's own state files; otherwise the default stamp path is used. |
-| `min_version`, `min_node_version` | Used only when it is 1 to 3 dotted numbers; never evaluated arithmetically before that check. |
-| `read_deny_bytes` | May raise the Context Mode read threshold or set it to 0 (off); a lower value is ignored. |
+| `install_commands`, `platform_install_commands`, `benefits_summary`, `install_failure_reason` | Ignored. Install and setup instructions come only from the built-in tables in `hooks/lib/recommended-tools.sh`. |
 
 ## The consent store
 
@@ -54,7 +50,7 @@ Capabilities:
 | Capability | Meaning | Scope |
 |---|---|---|
 | `install` | Install or upgrade the tool on this machine (npm -g, brew, uv, curl or sh). | machine |
-| `wire` | Change machine-wide host configuration for it (`~/.claude.json`, LaunchAgents, `~/.agentmemory/.env`). | machine |
+| `wire` | Change machine-wide host configuration for it (`~/.claude.json`, Codex `config.toml`). | machine |
 | `enforce` | Let Silver Bullet's hooks apply the tool's blocking gates. | one project, or machine (every project) |
 
 A project key is the project root's physical path; a linked git worktree maps to its main
@@ -158,8 +154,8 @@ sb-consent.sh grant|decline|revoke TOOL (--project DIR | --all-projects)
 listed capability for the machine. Exit status: 0 success, 1 `check` not granted, 2 error, 64
 usage error.
 
-Example, enforcement for one project only: `bash scripts/sb-consent.sh grant graphify --project "$PWD" --capabilities enforce --source "user said yes"`.
-Leaving out `--capabilities` records all three capabilities, so `grant graphify --project "$PWD"` also grants machine-wide `install` and `wire` consent: the installers and `reconcile-recommended-tools.sh` then proceed with package installs and `~/.claude.json` wiring on this machine. Grant that only when you mean it.
+Example, enforcement for one project only: `bash scripts/sb-consent.sh grant alumnium --project "$PWD" --capabilities enforce --source "user said yes"`.
+Leaving out `--capabilities` records all three capabilities, so `grant alumnium --project "$PWD"` also grants machine-wide `install` and `wire` consent: the installers and `reconcile-recommended-tools.sh` then proceed with package installs and `~/.claude.json` wiring on this machine. Grant that only when you mean it.
 
 Scripts that install or wire a tool should call `sb-consent.sh check TOOL install` (or `wire`)
 and print the `grant` command when it fails instead of proceeding.
@@ -174,11 +170,10 @@ tool's gates are inactive.
 ## What revoking does not undo
 
 Revoking or declining consent stops Silver Bullet from acting; it does not unwire what an earlier
-run wrote. In Pi, `install-pi.py` only adds servers: a tool switched on while consent stood stays on
-in `~/.pi/agent/extensions/silver-bullet-five-tool-stack/config.json` (and `npm:pi-lean-ctx` stays in
-Pi's `settings.json`) until you switch it off there. Revoking does not undo host configuration in other
-hosts either; remove those entries by hand or with the uninstall scripts. Enabling LeanCTX in Pi needs
-both `wire` and `install` consent, because Pi then installs the `pi-lean-ctx` npm package.
+run wrote. Remove those entries by hand. Consent records for the tools Silver Bullet no longer
+manages (`graphify`, `agentmemory`, `rtk`, `context_mode`, `leanctx`) stay in the store and are
+ignored; what earlier releases set up for them is removed with Optimax's `stack.py retire` or
+`scripts/cleanup-legacy-stack.sh` ([OPTIMAX.md](OPTIMAX.md#retiring-rtk-and-context-mode)).
 
 ## Scripts that honor consent
 
@@ -187,11 +182,5 @@ These scripts run only for tools the user granted, and say how to grant the rest
 | Script | Needs | Without it |
 |---|---|---|
 | `reconcile-recommended-tools.sh` (apply) and the repairs it runs | `install` for package installs, `wire` for host-config writes | `mutation_not_authorized` / `install_not_consented` / `wire_not_consented` failures ("skipped: no consent (capability wire)"), nothing changed, no restart flag |
-| `optimize-rtk-context-mode.sh` | `wire` per tool (`rtk`, `context_mode`); `install` for `npm install -g context-mode` | the tool is skipped with the grant command |
-| `optimize-five-tool-stack.sh`, `install-leanctx-sb.sh` | `wire` (and `install`, plus `--installer-sha256`, for the lean-ctx installer) for `leanctx` | exits 0 with the grant command; the installer is never piped from the network into a shell |
-| `install-recommended-tools-global.sh --host codex\|opencode` | `wire` for `context_mode` (writes `~/.codex/AGENTS.md` / `~/.config/opencode/AGENTS.md` atomically, previous file in `AGENTS.md.sb-backup`) | skipped with the grant command |
-| `sb-optimize-stack.sh`, `sb-verify-synergy.sh` | to be run from a project (or `--project-root`); the plugin directory is refused unless `SB_ALLOW_PLUGIN_ROOT=1` | exit 2 |
-| `graphify-am-global-setup.sh --apply` | `wire` for `graphify` and `agentmemory` | exits 3 with the grant command (`--verify` and `--dry-run` need nothing) |
-| `install-pi.py`, `patch-mcp.py` | the caller passes only consented tools (`--enable-tool`) | nothing is switched on |
 
-Multi-step entry points export `SB_INSTALL_RUN_START`, so `<file>.sb-backup` keeps the file as it was before the run's first change. Host configuration files they edit (`~/.claude.json`, `hooks.json`, Codex `config.toml`, Pi `settings.json`) are written atomically through any symlink, keep their mode, and leave the previous content in `<file>.sb-backup`; a file that does not parse is reported and left alone.
+Multi-step entry points export `SB_INSTALL_RUN_START`, so `<file>.sb-backup` keeps the file as it was before the run's first change. Host configuration files they edit (`~/.claude.json`, Codex `config.toml`) are written atomically through any symlink, keep their mode, and leave the previous content in `<file>.sb-backup`; a file that does not parse is reported and left alone.

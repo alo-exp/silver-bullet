@@ -315,7 +315,7 @@ svg.lucide{display:inline-block;vertical-align:middle;width:1em;height:1em;strok
       <p>Enforcement hooks engage only when both <code>.silver-bullet.json</code> and <code>silver-bullet.md</code> exist in the project. Workspaces without <code>/sb:init</code> receive no hook enforcement — this prevents accidental gates on unrelated repositories.</p>
 
       <h3 id="recommended-tools">Recommended tools (opt-in)</h3>
-      <p>Graphify, agentmemory, RTK, and Context Mode are <strong>opt-in</strong> via <code>recommended_tools</code> in <code>.silver-bullet.json</code>. <code>/sb:init</code> and <code>/sb:update</code> handle consent, install probes, and enforcement-suspend retry. When both Graphify and agentmemory are enabled: <strong>save via agentmemory, retrieve via Graphify</strong>. RTK and Context Mode are separate token-compression tools — see <a href="../concepts/documentation.html#token-compression">Token Compression</a>.</p>
+      <p>Graphify, agentmemory and LeanCTX come from the <strong>Optimax</strong> plugin: <code>/sb:init</code> and <code>/sb:update</code> offer it and point you at <code>/optimax:context-stack</code>. When both Graphify and agentmemory are set up: <strong>save via agentmemory, retrieve via Graphify</strong>. Alumnium and search-cli stay <strong>opt-in</strong> via <code>recommended_tools</code> in <code>.silver-bullet.json</code> — see <a href="../concepts/documentation.html#token-compression">Context Stack</a>.</p>
 
       <div class="divider"></div>
 

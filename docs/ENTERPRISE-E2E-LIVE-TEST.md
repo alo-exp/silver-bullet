@@ -133,16 +133,7 @@ git status
 npm test
 ```
 
-The live entrypoint runs **code-intel preflight** before hook delivery when tools are opted in (`recommended_tools.*.enabled_by_user: true` in each repo's `.silver-bullet.json`):
-
-| Tool | Checks (when opted in) |
-|------|------------------------|
-| **Graphify** | `graphify-out/graph.json` exists (or `graphify update . --no-cluster`); fresh `graphify query` recorded for task context |
-| **agentmemory** | Server health (`/agentmemory/health`), MCP wired, `.agentmemory/` export root per `docs/AGENTMEMORY.md` |
-| **RTK** | `rtk gain --help` succeeds; host PreToolUse hook wired |
-| **Context Mode** | Node ≥ 22.5; ctx MCP available; `context-mode doctor` passes |
-
-Debug escape (not for production rounds): `--skip-code-intel-preflight`.
+The live entrypoint no longer runs a code-intel preflight (removed in 0.55.0, with Silver Bullet's five-tool stack support). When Optimax has set up Graphify and agentmemory, the rubric still scores their use (OUT-CODEINT-01, OUT-KM-01).
 
 Record test-app `git rev-parse HEAD` in the round ledger header.
 
@@ -150,25 +141,15 @@ Record test-app `git rev-parse HEAD` in the round ledger header.
 
 Branch-scoped session-start runs from **test app CWD** via `SILVER_BULLET_SESSION_SOURCE=startup`. Confirm `~/.claude/.silver-bullet/branch` matches the active fixture branch before matrix rows.
 
-### Recommended tools (opt in on both repos)
+### Context stack and opt-in tools
 
 | Tool | Role |
 |------|------|
-| **Graphify** | `graphify query` before each row; `graphify update .` after SB edits |
-| **agentmemory** | MCP capture; retrieve via Graphify, not raw dumps |
+| **Graphify** (Optimax) | `graphify query` before each row; `graphify update .` after SB edits |
+| **agentmemory** (Optimax) | MCP capture; retrieve via Graphify, not raw dumps |
 | **Alumnium** | Browser/visual evidence for UI rows |
-| **RTK** | Shell token compression (see RTK coexistence below) |
-| **Context Mode** | MCP / large-file compression |
 
-### RTK coexistence (scoped `RTK_DISABLED`)
-
-RTK transparently rewrites allow-listed agent shell commands via PreToolUse hooks (e.g. `git status` → `rtk git status`) to compress output. That is desirable for **agent** sessions when `recommended_tools.rtk.enabled_by_user` is true.
-
-SB hook subprocesses are not Shell tool calls — RTK PreToolUse does not rewrite them. When the user opts in to RTK, `hooks/lib/rtk-compat.sh` does **not** export `RTK_DISABLED` in the hook bridge, so nested git/gh inside hooks can use RTK filters. Gate regexes (`completion-audit.sh`, etc.) unwrap `rtk` / `RTK_DISABLED=1` prefixes for classification.
-
-**Harness scripts** that parse exact command output (`run-enterprise-e2e-matrix.sh`, `install-claude.sh`, live-test entrypoint) set `SB_RTK_COMPAT_MODE=verbatim` before sourcing `rtk-compat.sh`, which forces `RTK_DISABLED=1` for deterministic behavior.
-
-Agents needing verbatim output can still prefix `RTK_DISABLED=1 git diff main...HEAD` — upstream RTK skips rewrite.
+Install the context stack with Optimax (`/optimax:context-stack`, `$context-stack` on Codex; see `docs/OPTIMAX.md`). Harness scripts source `hooks/lib/rtk-compat.sh`, which exports `RTK_DISABLED=1` so a machine that still has RTK never rewrites the commands whose output they parse; gate regexes still unwrap `rtk` / `RTK_DISABLED=1` prefixes for classification.
 
 ---
 

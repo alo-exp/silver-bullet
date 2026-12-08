@@ -45,7 +45,7 @@ Regenerate the per-file report with `make coverage` (about 13 minutes with 4 job
 |---|---|
 | Hooks | A-devcycle-completion, B-orchestrator, C-toolgates-1/2, D-gates, E-core-hooks |
 | Enterprise E2E scripts | F-enterprise-1..4 |
-| Global tool stack | G-toolstack-1/2 |
+| Global tool stack | G-toolstack-1/2 (files removed in 0.55.0) |
 | Recommended tools / doctor | H-recommended-1/2 |
 | Scripts (Python) | I-scripts-py-1..3 |
 | Install and sync | J-install-sync-1/2 |
