@@ -7,12 +7,14 @@ enterprise_e2e_test_fixture_temp=""
 
 # Resolve FIXTURE for enterprise E2E script tests:
 # 1. SB_TEST_ENTERPRISE_APP_ROOT when set (operator override)
-# 2. Sibling enterprise-grade-test-app next to repo parent (local dev)
+# 2. Sibling enterprise-grade-test-app (<repo>/../ or legacy <repo>/../../; local dev)
 # 3. mktemp dir (GitHub Actions / CI without fixture clone)
 enterprise_e2e_test_fixture_init() {
   local repo_root="$1"
   local default_sibling
-  default_sibling="$(cd "${repo_root}/../.." && pwd)/enterprise-grade-test-app"
+  # shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
+  source "${repo_root}/scripts/lib/enterprise-e2e-fixture-root.sh"
+  default_sibling="$(SB_TEST_ENTERPRISE_APP_ROOT='' SB_TEST_TODO_APP_ROOT='' enterprise_e2e_default_fixture_root "$repo_root")"
 
   if [[ -n "${SB_TEST_ENTERPRISE_APP_ROOT:-}" ]]; then
     FIXTURE="$SB_TEST_ENTERPRISE_APP_ROOT"

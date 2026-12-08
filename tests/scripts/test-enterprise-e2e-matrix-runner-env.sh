@@ -23,6 +23,9 @@ unset SB_E2E_LIVE_RUNTIME SB_E2E_MATRIX_DRY_RUN SB_E2E_MATRIX_FORCE SB_E2E_MATRI
   F2_HOSTBRANCH_FAIL F2_RECORD_HEAVY SB_E2E_PRODUCT_WORK_GATE SB_E2E_TEST_APP_BASELINE_SHA
 export SILVER_BULLET_RUNTIME=claude
 export SB_TEST_ENTERPRISE_APP_ROOT="$APP"
+# the evidence check fails closed unless the fixture's HEAD descends from a baseline it holds
+SB_E2E_TEST_APP_BASELINE_SHA="$(git -C "$APP" rev-parse HEAD)"
+export SB_E2E_TEST_APP_BASELINE_SHA
 export SB_E2E_LEDGER_FILE="$TL_TMP/ledger.md"
 export SB_E2E_ROW_PASS_REGISTRY="$TL_TMP/registry.json"
 export SB_E2E_MATRIX_BATCH_PID_FILE="$TL_TMP/batch.pid"

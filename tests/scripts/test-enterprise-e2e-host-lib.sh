@@ -98,6 +98,38 @@ fixture_default "enterprise_e2e_sb_root() { echo /fake/sb; };" -u SB_TEST_ENTERP
   "SB_E2E_LIVE_RUNTIME=codex" "SB_E2E_HOSTS_CONFIG=$CFG"
 assert_eq "relative root without SB_ROOT prefers enterprise_e2e_sb_root" "APP=/fake/sb/apps/codex-app" "$TL_OUT"
 
+# The single fixture clone: the hosts config says ../enterprise-grade-test-app; a legacy layout that keeps the
+# clone two levels up (<projects>/silver-bullet/repo) must still find it.
+CFG_SINGLE="$TL_TMP/hosts-single.json"
+echo '{"hosts": {"claude": {"test_app_root": "../enterprise-grade-test-app"}}}' >"$CFG_SINGLE"
+mkdir -p "$TL_TMP/lay-new/sb" "$TL_TMP/lay-new/enterprise-grade-test-app" "$TL_TMP/lay-old/silver-bullet/repo" "$TL_TMP/lay-old/enterprise-grade-test-app" "$TL_TMP/lay-none/sb"
+fixture_default "" -u SB_TEST_ENTERPRISE_APP_ROOT "SB_E2E_LIVE_RUNTIME=claude" "SB_E2E_HOSTS_CONFIG=$CFG_SINGLE" "SB_ROOT=$TL_TMP/lay-new/sb"
+assert_eq "single clone: current layout joins the relative root" "APP=$TL_TMP/lay-new/sb/../enterprise-grade-test-app" "$TL_OUT"
+fixture_default "" -u SB_TEST_ENTERPRISE_APP_ROOT "SB_E2E_LIVE_RUNTIME=claude" "SB_E2E_HOSTS_CONFIG=$CFG_SINGLE" "SB_ROOT=$TL_TMP/lay-old/silver-bullet/repo"
+assert_eq "single clone: legacy layout falls through to the two-level clone" "APP=$TL_TMP/lay-old/enterprise-grade-test-app" "$TL_OUT"
+fixture_default "" -u SB_TEST_ENTERPRISE_APP_ROOT "SB_E2E_LIVE_RUNTIME=claude" "SB_E2E_HOSTS_CONFIG=$CFG_SINGLE" "SB_ROOT=$TL_TMP/lay-none/sb"
+assert_eq "single clone: no clone anywhere keeps the joined path" "APP=$TL_TMP/lay-none/sb/../enterprise-grade-test-app" "$TL_OUT"
+
+fixture_default "enterprise_e2e_default_fixture_root() { return 1; };" -u SB_TEST_ENTERPRISE_APP_ROOT "SB_E2E_LIVE_RUNTIME=claude" "SB_E2E_HOSTS_CONFIG=$CFG_SINGLE" "SB_ROOT=$TL_TMP/lay-old/silver-bullet/repo"
+assert_eq "single clone: a failing shared resolution keeps the joined path" "APP=$TL_TMP/lay-old/silver-bullet/repo/../enterprise-grade-test-app" "$TL_OUT"
+assert_eq "single clone: a failing shared resolution is not an error" 0 "$TL_STATUS"
+
+# Host isolation: only the shared fixture clone may fall through to the shared resolution. A host-specific
+# root (here a codex-only clone) that is missing must stay the configured path, never become the shared fixture.
+CFG_ISO="$TL_TMP/hosts-iso.json"
+echo '{"hosts": {"codex": {"test_app_root": "../codex-isolated-app"}}}' >"$CFG_ISO"
+fixture_default "" -u SB_TEST_ENTERPRISE_APP_ROOT "SB_E2E_LIVE_RUNTIME=codex" "SB_E2E_HOSTS_CONFIG=$CFG_ISO" "SB_ROOT=$TL_TMP/lay-new/sb"
+assert_eq "host-specific root that is not cloned is not replaced by the shared fixture" "APP=$TL_TMP/lay-new/sb/../codex-isolated-app" "$TL_OUT"
+fixture_default "" -u SB_TEST_ENTERPRISE_APP_ROOT "SB_E2E_LIVE_RUNTIME=codex" "SB_E2E_HOSTS_CONFIG=$CFG_ISO" "SB_ROOT=$TL_TMP/lay-old/silver-bullet/repo"
+assert_eq "host-specific root: legacy layout does not fall through either" "APP=$TL_TMP/lay-old/silver-bullet/repo/../codex-isolated-app" "$TL_OUT"
+mkdir -p "$TL_TMP/lay-new/codex-isolated-app"
+fixture_default "" -u SB_TEST_ENTERPRISE_APP_ROOT "SB_E2E_LIVE_RUNTIME=codex" "SB_E2E_HOSTS_CONFIG=$CFG_ISO" "SB_ROOT=$TL_TMP/lay-new/sb"
+assert_eq "host-specific root that exists is used as configured" "APP=$TL_TMP/lay-new/sb/../codex-isolated-app" "$TL_OUT"
+CFG_SLASH="$TL_TMP/hosts-slash.json"
+echo '{"hosts": {"claude": {"test_app_root": "../enterprise-grade-test-app/"}}}' >"$CFG_SLASH"
+fixture_default "" -u SB_TEST_ENTERPRISE_APP_ROOT "SB_E2E_LIVE_RUNTIME=claude" "SB_E2E_HOSTS_CONFIG=$CFG_SLASH" "SB_ROOT=$TL_TMP/lay-old/silver-bullet/repo"
+assert_eq "shared fixture root with a trailing slash still falls through" "APP=$TL_TMP/lay-old/enterprise-grade-test-app" "$TL_OUT"
+
 # --- apply_matrix_host_defaults --------------------------------------------
 SBR="$TL_TMP/sbr"
 mkdir -p "$SBR/hooks/lib"
@@ -168,6 +200,9 @@ assert_contains "non-git harness named" "$TL_ERR" "SB harness is not a git repo:
 # the harness under the temp dir, whose parent is not a git repo.
 mkdir -p "$TL_TMP/fakeharness/lib"
 ln -s "$HOST_LIB" "$TL_TMP/fakeharness/lib/host.sh"
+# host.sh sources the shared fixture-root library relative to its own (symlinked) location
+mkdir -p "$TL_TMP/lib"
+ln -s "$TL_REPO_ROOT/scripts/lib/enterprise-e2e-fixture-root.sh" "$TL_TMP/lib/enterprise-e2e-fixture-root.sh"
 e2e_script "source '$TL_TMP/fakeharness/lib/host.sh'; enterprise_e2e_preflight_fail() { echo \"PF: \$*\" >&2; return 1; }; enterprise_e2e_assert_host_git_branch" \
   -u SB_ROOT "SB_E2E_LIVE_RUNTIME=codex" "SB_E2E_HOSTS_CONFIG=$CFG"
 assert_eq "SB_ROOT derived from harness root: its parent is not a git repo" 1 "$TL_STATUS"

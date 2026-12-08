@@ -155,6 +155,22 @@ assert_contains "lock contention message" "$TL_ERR" "enterprise E2E live test al
 assert_eq "foreign lock left intact" "$holder" "$(tr -d '[:space:]' <"$TL_TMP/live.lock")"
 rm -f "$TL_TMP/live.lock"
 
+# another host's run holds the shared fixture checkout: refused before any preflight or matrix launch
+/bin/sleep 30 &
+fixture_holder=$!
+trap 'kill "$holder" "$fixture_holder" 2>/dev/null || true; tl_cleanup' EXIT
+printf '%s\n' "$fixture_holder" >"$APP/.git/sb-e2e-run.lock"
+run env SB_ENTERPRISE_E2E_LIVE=1 bash "$LIVE"
+kill "$fixture_holder" 2>/dev/null || true
+wait "$fixture_holder" 2>/dev/null || true
+assert_eq "a run holding the fixture checkout blocks this one" "1" "$TL_STATUS"
+assert_contains "fixture lock refusal names the holder" "$TL_ERR" "is in use by another enterprise E2E run (pid $fixture_holder"
+assert_not_contains "nothing runs while the fixture is held" "$CALLS" "matrix args="
+assert_not_contains "no preflight runs while the fixture is held" "$CALLS" "hook-delivery attempt="
+assert_eq "the holder's fixture lock is left intact" "$fixture_holder" "$(tr -d '[:space:]' <"$APP/.git/sb-e2e-run.lock")"
+assert_file_absent "the live-test lock is released on refusal" "$TL_TMP/live.lock"
+rm -f "$APP/.git/sb-e2e-run.lock"
+
 # ------------------------------------------------------------------ preflight-only
 run bash "$LIVE" --preflight-only
 assert_eq "preflight-only exit" "0" "$TL_STATUS"

@@ -4,7 +4,9 @@
 set -euo pipefail
 
 SB_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ENTERPRISE_APP="${1:-$(cd "${SB_ROOT}/../.." && pwd)/enterprise-grade-test-app}"
+# shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
+source "${SB_ROOT}/scripts/lib/enterprise-e2e-fixture-root.sh"
+ENTERPRISE_APP="${1:-$(enterprise_e2e_default_fixture_root "$SB_ROOT")}"
 HOST_LABEL="${2:-claude}"
 STATE_DIR="${SB_RUNTIME_STATE_DIR:-${HOME}/.claude/.silver-bullet}"
 STATE_FILE="${SILVER_BULLET_STATE_FILE:-${STATE_DIR}/state}"

@@ -54,7 +54,7 @@ assert_contains "core lib defines enterprise_e2e_assert_row_product_commit_delta
 
 # --- §5b cumulative product-work (FP re-pilot) ---
 TMP_CUM="$(mktemp -d)"
-export SB_E2E_TEST_APP_BASELINE_SHA=8482e60
+export SB_E2E_TEST_APP_BASELINE_SHA=c1b59ba0a706324cc55642348cfe3e99abbf2d68
 export SB_E2E_PRODUCT_WORK_CUMULATIVE=1
 git -C "$TMP_CUM" init -q
 git -C "$TMP_CUM" config user.email "e2e@test"
@@ -89,9 +89,18 @@ else
   pass "hosts.json has no retired Cursor host"
 fi
 
-assert_contains "hosts.json codex honest baseline sha" \
+assert_contains "hosts.json codex fresh baseline sha" \
   "${REPO_ROOT}/scripts/enterprise-e2e/config/hosts.json" \
-  '"test_app_git_baseline_sha": "09f8d1a"'
+  '"test_app_git_baseline_sha": "c1b59ba0a706324cc55642348cfe3e99abbf2d68"'
+
+HOSTS_JSON="${REPO_ROOT}/scripts/enterprise-e2e/config/hosts.json"
+assert_eq "hosts.json claude and codex share one baseline" "2" \
+  "$(grep -c '"test_app_git_baseline_sha": "c1b59ba0a706324cc55642348cfe3e99abbf2d68"' "$HOSTS_JSON")"
+assert_eq "hosts.json claude test_app_root is the single fixture clone" "../enterprise-grade-test-app" \
+  "$(jq -r '.hosts.claude.test_app_root' "$HOSTS_JSON")"
+assert_eq "hosts.json names no purged fixture SHA" "0" \
+  "$(grep -cE '8482e60|09f8d1a|826cb5c' "$HOSTS_JSON" || true)"
+assert_eq "core lib no longer excludes a purged ancestor by default" "0" "$(grep -c '826cb5c' "${REPO_ROOT}/scripts/enterprise-e2e/lib/core.sh" || true)"
 
 assert_contains "hosts.json codex test app branch" \
   "${REPO_ROOT}/scripts/enterprise-e2e/config/hosts.json" \
@@ -159,11 +168,11 @@ assert_eq "expected branch claude r1 derived" \
   "$(enterprise_e2e_test_app_expected_branch)"
 
 unset SB_E2E_TEST_APP_BASELINE_SHA
-assert_eq "default baseline sha (legacy)" "8482e60" "$(enterprise_e2e_test_app_default_baseline_sha)"
+assert_eq "default baseline sha (fresh fixture)" "c1b59ba0a706324cc55642348cfe3e99abbf2d68" "$(enterprise_e2e_test_app_default_baseline_sha)"
 
 unset SB_E2E_TEST_APP_BASELINE_SHA
 export SB_E2E_PRODUCT_WORK_GATE=1
-assert_eq "default baseline sha (product gate)" "09f8d1a" "$(enterprise_e2e_test_app_default_baseline_sha)"
+assert_eq "default baseline sha (product gate: same commit)" "c1b59ba0a706324cc55642348cfe3e99abbf2d68" "$(enterprise_e2e_test_app_default_baseline_sha)"
 unset SB_E2E_PRODUCT_WORK_GATE
 
 # --- install-version single-pass skip (structural) ---
@@ -201,7 +210,8 @@ assert_contains "matrix.sh install-version skip" \
   "${REPO_ROOT}/scripts/enterprise-e2e/matrix.sh" \
   "ROW_ALREADY_PASSED_SAME_INSTALL"
 
-DEFAULT_FIXTURE_ROOT="$(cd "${REPO_ROOT}/../.." && pwd)/enterprise-grade-test-app"
+source "${REPO_ROOT}/scripts/lib/enterprise-e2e-fixture-root.sh"
+DEFAULT_FIXTURE_ROOT="$(enterprise_e2e_default_fixture_root "${REPO_ROOT}")"
 FIXTURE_ROOT="${SB_TEST_ENTERPRISE_APP_ROOT:-$DEFAULT_FIXTURE_ROOT}"
 if [[ "${SB_TEST_ENTERPRISE_FIXTURE_STATE:-0}" != "1" ]]; then
   pass "external fixture state checks skipped (set SB_TEST_ENTERPRISE_FIXTURE_STATE=1 to enable)"
@@ -211,19 +221,11 @@ elif [[ -d "${FIXTURE_ROOT}/.git" ]]; then
   else
     fail "fixture repo missing enterprise-e2e/round-9-codex branch"
   fi
-  baseline_sha="09f8d1a"
+  baseline_sha="c1b59ba0a706324cc55642348cfe3e99abbf2d68"
   if git -C "$FIXTURE_ROOT" merge-base --is-ancestor "$baseline_sha" enterprise-e2e/round-9-codex 2>/dev/null; then
     pass "round-9-codex contains baseline $baseline_sha"
   else
     fail "round-9-codex must contain baseline $baseline_sha (Codex-3 REAL seed — see ROUND-CODEX-3-LEDGER.md)"
-  fi
-  if grep -q . < <(git -C "$FIXTURE_ROOT" rev-parse enterprise-e2e/round-9-codex 2>/dev/null); then
-    head_sha="$(git -C "$FIXTURE_ROOT" rev-parse --short enterprise-e2e/round-9-codex 2>/dev/null || true)"
-    if git -C "$FIXTURE_ROOT" merge-base --is-ancestor 826cb5c enterprise-e2e/round-9-codex 2>/dev/null; then
-      fail "round-9-codex must not include pre-seed 826cb5c (got HEAD $head_sha)"
-    else
-      pass "round-9-codex excludes pre-seed 826cb5c (honest product baseline)"
-    fi
   fi
 else
   fail "external fixture state check requested but no git repository exists at $FIXTURE_ROOT"

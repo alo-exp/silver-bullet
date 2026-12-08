@@ -126,4 +126,29 @@ EOS
 done
 
 
+# fresh baseline: evidence that already exists at the baseline commit is neither a skip nor a pass
+reset
+mkdir -p "$APP/docs"
+echo "seed adr" >"$APP/docs/ADR-001-runtime.md"
+git -C "$APP" add docs
+git -C "$APP" -c user.email=t@example.com -c user.name=t commit -q -m "fixture docs at baseline"
+FRESH_BASE="$(git -C "$APP" rev-parse HEAD)"
+agent <<'EOS'
+echo "agent did nothing"
+EOS
+run env SB_E2E_TEST_APP_BASELINE_SHA="$FRESH_BASE" bash "$MATRIX" 2
+assert_eq "baseline evidence untouched: row fails" "1" "$TL_STATUS"
+assert_contains "baseline evidence untouched: reported missing" "$TL_OUT" "  FAIL: missing evidence at docs/ADR-001-runtime.md"
+assert_not_contains "baseline evidence untouched: no evidence skip" "$TL_OUT" "SKIP: evidence already present"
+assert_contains "baseline evidence untouched: agent was launched" "$CALLS" "prompt#1"
+rm -f "$F2_CTL/prompt-count"
+agent <<'EOS'
+echo "row work" >>"$WORK_DIR/docs/ADR-001-runtime.md"
+git -C "$WORK_DIR" -c user.email=t@example.com -c user.name=t commit -q -am "row 2 work"
+echo "agent said hello"
+EOS
+run env SB_E2E_TEST_APP_BASELINE_SHA="$FRESH_BASE" bash "$MATRIX" 2
+assert_eq "baseline evidence committed by the agent: row passes" "0" "$TL_STATUS"
+assert_contains "baseline evidence committed by the agent: evidence pass" "$TL_OUT" "  PASS: evidence at docs/ADR-001-runtime.md"
+
 tl_results

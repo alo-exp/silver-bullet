@@ -51,10 +51,10 @@ Constraints (from Round 1/2 learnings):
 
 Environment:
   SB_ENTERPRISE_E2E_LIVE=1     Required opt-in (unless --preflight-only)
-  SB_TEST_ENTERPRISE_APP_ROOT  Test app path (default: enterprise-grade-test-app)
+  SB_TEST_ENTERPRISE_APP_ROOT  Test app path (default: ../enterprise-grade-test-app, else ../../enterprise-grade-test-app, relative to <sb-repo>)
   SB_E2E_TEST_APP_BRANCH       Expected isolated test-app branch (e.g. enterprise-e2e/round-8-claude)
   SB_E2E_TEST_APP_ROUND        Round number for auto branch name (with host → round-N-host)
-  SB_E2E_TEST_APP_BASELINE_SHA Baseline SHA when creating branch (default: 8482e60; 09f8d1a when SB_E2E_PRODUCT_WORK_GATE=1 or codex hosts.json)
+  SB_E2E_TEST_APP_BASELINE_SHA Baseline SHA when creating branch (default: c1b59ba0a706324cc55642348cfe3e99abbf2d68, the fresh fixture's main)
   SB_E2E_TEST_APP_BRANCH_ENFORCE  0 to skip branch preflight (default: 1)
   SB_E2E_LEDGER_FILE           Ledger path (default: host-specific ROUND-*-LEDGER.md)
   SB_E2E_MATRIX_LOG            Matrix batch log (default: host-isolated)
@@ -140,6 +140,10 @@ if [[ ! -d "$FIXTURE_DIR" ]]; then
   exit 1
 fi
 
+if [[ "$PREFLIGHT_ONLY" != "1" ]]; then
+  enterprise_e2e_acquire_fixture_run_lock "$FIXTURE_DIR" || exit 1
+  trap 'enterprise_e2e_release_live_test_lock; enterprise_e2e_release_fixture_run_lock' EXIT
+fi
 enterprise_e2e_assert_test_app_branch "$FIXTURE_DIR"
 
 # --- Preflight ---

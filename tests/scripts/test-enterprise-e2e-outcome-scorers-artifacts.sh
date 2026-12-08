@@ -15,6 +15,9 @@ newcase() {
   S="$TL_TMP/c$c/state"
   L="$TL_TMP/c$c/row.log"
   mkdir -p "$W" "$S"
+  # evidence is judged against a baseline commit the work dir holds
+  SB_E2E_TEST_APP_BASELINE_SHA="$(oa_git_work "$W")"
+  export SB_E2E_TEST_APP_BASELINE_SHA
 }
 score() {
   local name="$1" want="$2" fn="$3"

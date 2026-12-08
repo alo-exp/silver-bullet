@@ -37,6 +37,14 @@ p="$(prompt_of 16 "${CODEX[@]}" SB_E2E_PRODUCT_WORK_GATE=1)"
 assert_contains "codex row 16 generic product clause" "$p" "$CLAUSE_P"
 p="$(prompt_of 16 "${CODEX[@]}" SB_E2E_PRODUCT_WORK_GATE=1 SB_E2E_OUTCOME_ONLY_ROWS=16)"
 assert_not_contains "codex outcome-only row 16 has no generic clause" "$p" "$CLAUSE_P"
+# rows 5 and 20 carry the baseline-evidence clause; on codex the product gate adds the generic clause
+for r in 5 20; do
+  p="$(prompt_of "$r" "${CODEX[@]}" SB_E2E_PRODUCT_WORK_GATE=1)"
+  assert_contains "codex row $r generic product clause" "$p" "$CLAUSE_P"
+  assert_contains "codex row $r names the baseline rule" "$p" "baseline"
+  p="$(prompt_of "$r" "${CODEX[@]}")"
+  assert_not_contains "codex row $r without the gate has no product clause" "$p" "$CLAUSE_P"
+done
 p="$(prompt_of 1 "${CODEX[@]}")"
 assert_contains "codex row 1 prompt carries the evidence clause" "$p" "§5b row 1 gate"
 assert_contains "codex router prompt keeps the slash route in the card" "$p" "prompt#1 /sb I need to add order validation"

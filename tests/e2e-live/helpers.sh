@@ -14,8 +14,9 @@ export PATH
 
 E2E_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SB_ROOT="$(cd "${E2E_ROOT}/../.." && pwd)"
-DEFAULT_TEST_ENTERPRISE_APP_ROOT="$(cd "${SB_ROOT}/../.." && pwd)/enterprise-grade-test-app"
-FIXTURE_DIR="${SB_TEST_ENTERPRISE_APP_ROOT:-${SB_TEST_TODO_APP_ROOT:-${DEFAULT_TEST_ENTERPRISE_APP_ROOT}}}"
+# shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
+source "${SB_ROOT}/scripts/lib/enterprise-e2e-fixture-root.sh"
+FIXTURE_DIR="$(enterprise_e2e_default_fixture_root "$SB_ROOT")"
 E2E_PROBE_SOURCE_FILE="${E2E_PROBE_SOURCE_FILE:-api/src/health.js}"
 AGENT_DIR="${SB_ROOT}/tests/live/agents"
 LIB_DIR="${E2E_ROOT}/lib"

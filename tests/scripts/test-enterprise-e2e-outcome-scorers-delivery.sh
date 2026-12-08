@@ -262,8 +262,13 @@ oa_log "$L" "quiet"
 echo "$BLOCKER" >"$HWATCH"
 score "hook/matrix: watch blocker" fail score_hook "$HROOT" 3 "$L" -- "$MATRIX"
 score "hook/matrix: fixture mode ignores the watch" pass score_hook "$HROOT" 3 "$L" -- "$MATRIX" SB_E2E_OUTCOME_ASSESS_FIXTURE=1
-mkdir -p "$W/docs"; : >"$W/docs/ADR-001-runtime.md"
-score "hook/matrix: evidence in the app root beats the watch blocker" pass score_hook "$HROOT" 2 "$L" -- "$MATRIX" "SB_TEST_ENTERPRISE_APP_ROOT=$W"
+# the row-3 blocker is still in the watch file: only evidence the row produced in the app root
+# (changed since the app's baseline commit) turns it into a pass
+HAPP="$TL_TMP/c$c/hook-app"
+HAPP_BASE="$(oa_git_work "$HAPP")"
+score "hook/matrix: watch blocker and no evidence in the app root" fail score_hook "$HROOT" 3 "$L" -- "$MATRIX" "SB_TEST_ENTERPRISE_APP_ROOT=$HAPP" "SB_E2E_TEST_APP_BASELINE_SHA=$HAPP_BASE"
+mkdir -p "$HAPP/.planning/workflows"; : >"$HAPP/.planning/workflows/feature-currency.md"
+score "hook/matrix: evidence in the app root beats the watch blocker" pass score_hook "$HROOT" 3 "$L" -- "$MATRIX" "SB_TEST_ENTERPRISE_APP_ROOT=$HAPP" "SB_E2E_TEST_APP_BASELINE_SHA=$HAPP_BASE"
 
 # --- score_measure ----------------------------------------------------------
 newcase

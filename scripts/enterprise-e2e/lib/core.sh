@@ -30,14 +30,15 @@ enterprise_e2e_sb_root() {
   cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd
 }
 
+# shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/enterprise-e2e-fixture-root.sh"
+
 enterprise_e2e_fixture_dir() {
   if [[ -n "${SB_TEST_ENTERPRISE_APP_ROOT:-}" ]]; then
     printf '%s\n' "$SB_TEST_ENTERPRISE_APP_ROOT"
     return 0
   fi
-  local sb_root
-  sb_root="$(enterprise_e2e_sb_root)"
-  printf '%s\n' "$(cd "${sb_root}/../.." && pwd)/enterprise-grade-test-app"
+  enterprise_e2e_default_fixture_root "$(enterprise_e2e_sb_root)"
 }
 
 # Host-isolated test-app git branch (enterprise-grade-test-app). Override with
@@ -84,6 +85,12 @@ enterprise_e2e_fixture_ensure_branch() {
 }
 
 # Verify fixture stayed on host-isolated branch (anti-contamination after agent git checkout).
+# Fresh fixture (2026-12): no pre-seed ancestor to exclude by default; override with
+# SB_E2E_TEST_APP_EXCLUDE_ANCESTOR.
+enterprise_e2e_test_app_default_exclude_ancestor() {
+  printf ''
+}
+
 enterprise_e2e_fixture_assert_branch_lock() {
   local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}"
   local label="${2:-fixture branch lock}"
@@ -109,7 +116,7 @@ enterprise_e2e_fixture_assert_branch_lock() {
   if [[ "${SB_E2E_TEST_APP_EXCLUDE_ANCESTOR+set}" == set ]]; then
     exclude_ancestor="$SB_E2E_TEST_APP_EXCLUDE_ANCESTOR"
   else
-    exclude_ancestor="826cb5c"
+    exclude_ancestor="$(enterprise_e2e_test_app_default_exclude_ancestor)"
   fi
   if [[ -n "$exclude_ancestor" ]] && git -C "$fixture_dir" merge-base --is-ancestor "$exclude_ancestor" HEAD 2>/dev/null; then
     echo "  FAIL: ${label} — HEAD includes forbidden ancestor ${exclude_ancestor} (§5b pre-seed contamination)" >&2
@@ -192,21 +199,22 @@ enterprise_e2e_product_work_cumulative_mode() {
   [[ "${SB_E2E_PRODUCT_WORK_CUMULATIVE:-0}" == "1" ]]
 }
 
-# Row 3 §5b — at least one fixture commit after anchor touching api/currency paths.
+# Row 3 §5b — at least one fixture commit after anchor adding currency work under api/.
+# A commit counts when, in a code file under api/ (js mjs cjs jsx ts tsx mts cts py rb go java kt rs
+# php cs sql; markdown and data files never count), it adds a line whose code mentions currency as a
+# word, or adds a line with code to a file whose path names currency. Each file is lexed in its own
+# language, so comments (including block comments that span lines and Python docstrings) never count,
+# while a comment marker inside a string (a URL) does not hide the code after it. "As a word" means the
+# whole token currency/currencies at the start of an identifier or after a non-letter, or capitalised
+# after a lower-case letter (toCurrency, currencyCode, CURRENCY_CODE), so concurrency and a partial
+# token never match. Paths come from `git diff-tree -z` (names with spaces or non-ASCII characters
+# work). Whitespace-only edits, pure renames, empty files, deletions and the commit subject never
+# count, and a plain api/src/orders change (rows 7/8) does not qualify. See currency_scan.py.
 enterprise_e2e_commit_touches_api_currency() {
   local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}"
   local sha="${2:-}"
-  [[ -n "$sha" ]] || return 1
-  local paths
-  paths="$(git -C "$fixture_dir" diff-tree --no-commit-id --name-only -r "$sha" 2>/dev/null || true)"
-  if grep -qE '^api/.*(currency|orders)|^api/src/(orders|currency)' <<<"$paths"; then
-    return 0
-  fi
-  if grep -qE '^api/' <<<"$paths" && \
-     grep -qiE 'currency|orders' < <(git -C "$fixture_dir" log -1 --format='%s' "$sha" 2>/dev/null); then
-    return 0
-  fi
-  return 1
+  [[ -n "$fixture_dir" && -n "$sha" ]] || return 1
+  python3 -I -B "$(dirname "${BASH_SOURCE[0]}")/currency_scan.py" "$fixture_dir" "$sha" 2>/dev/null
 }
 
 enterprise_e2e_row3_api_currency_commit_count() {
@@ -673,6 +681,120 @@ enterprise_e2e_release_live_test_lock() {
   if [[ "$(tr -d '[:space:]' <"$lock" 2>/dev/null || true)" == "$$" ]]; then
     rm -f "$lock"
   fi
+}
+
+# One run per fixture checkout. Hosts can share one checkout (hosts.json: Claude names it and Codex
+# falls back to it) while each expects its own branch, so a run takes this lock before any branch
+# check or checkout and holds it until it exits; a second host fails fast instead of switching the
+# checkout under the first. The lock lives in the checkout's own git dir, so separate worktrees never
+# block each other.
+#
+# The lock file holds the holder's pid on line 1 and its start time (`ps -o lstart=`) on line 2, so a
+# reused pid never passes for the holder; a holder owned by another user still counts as alive (ps
+# sees it even where `kill -0` fails with EPERM). Every change to the lock file happens inside a guard
+# directory (`<lock>.guard`, made with mkdir, which is atomic): two runs that find the same stale lock
+# can never both take it. A guard whose maker died is never removed automatically (that would race);
+# the run refuses and names the directory to remove.
+#
+# A run that starts another run (live-test.sh launching matrix.sh) hands the lock down: the child
+# takes it over only when SB_E2E_FIXTURE_RUN_LOCK names this lock AND the holder is the child's parent
+# or another ancestor, so an inherited variable alone never takes a lock from an unrelated run.
+enterprise_e2e_fixture_run_lock_file() {
+  local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}" git_dir
+  git_dir="$(git -C "$fixture_dir" rev-parse --absolute-git-dir 2>/dev/null)" || return 1
+  printf '%s/sb-e2e-run.lock\n' "$git_dir"
+}
+
+# Start time of a pid as `ps -o lstart=` prints it in UTC (so runs with different TZ settings agree);
+# empty when ps cannot see the pid.
+_enterprise_e2e_pid_start() {
+  LC_ALL=C TZ=UTC ps -o lstart= -p "${1:?}" 2>/dev/null | sed 's/^ *//; s/ *$//' || true
+}
+
+# _enterprise_e2e_pid_alive PID [START]: the process exists and, when START is known, is the same
+# process (not a reuse of the pid). Without a usable ps, `kill -0` decides; EPERM means it exists.
+_enterprise_e2e_pid_alive() {
+  local pid="${1:-}" start="${2:-}" now err
+  [[ "$pid" =~ ^[0-9]+$ && "$pid" -gt 0 ]] || return 1
+  now="$(_enterprise_e2e_pid_start "$pid")"
+  if [[ -n "$now" ]]; then
+    [[ -z "$start" || "$now" == "$start" ]]
+    return
+  fi
+  err="$(kill -0 "$pid" 2>&1)" && return 0
+  [[ "$err" == *"ermitted"* ]]
+}
+
+# _enterprise_e2e_pid_is_ancestor PID: PID is this shell's parent or a further ancestor.
+_enterprise_e2e_pid_is_ancestor() {
+  local want="${1:-}" cur="$$" hops=0
+  [[ "$want" =~ ^[0-9]+$ ]] || return 1
+  while (( hops++ < 64 )); do
+    cur="$(ps -o ppid= -p "$cur" 2>/dev/null | tr -d '[:space:]')"
+    [[ "$cur" =~ ^[0-9]+$ && "$cur" -gt 1 ]] || break
+    [[ "$cur" == "$want" ]] && return 0
+  done
+  return 1
+}
+
+enterprise_e2e_acquire_fixture_run_lock() {
+  local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}" lock guard pid start me_start tries=0 holder="" holder_start=""
+  # not a git checkout: there is no branch to switch, and the branch gates refuse it anyway
+  lock="$(enterprise_e2e_fixture_run_lock_file "$fixture_dir")" || return 0
+  guard="${lock}.guard"
+  me_start="$(_enterprise_e2e_pid_start "$$")"
+  until mkdir "$guard" 2>/dev/null; do
+    tries=$((tries + 1))
+    if (( tries >= 20 )); then
+      if [[ -f "$guard/holder" ]]; then
+        holder="$(sed -n 1p "$guard/holder")"
+        holder_start="$(sed -n 2p "$guard/holder")"
+      fi
+      if [[ -n "$holder" ]] && ! _enterprise_e2e_pid_alive "$holder" "$holder_start"; then
+        echo "ERROR: a run that died while taking the fixture lock left ${guard} behind (pid ${holder})." >&2
+        echo "       Check that no enterprise E2E run uses ${fixture_dir}, then remove that directory and retry." >&2
+      else
+        echo "ERROR: fixture checkout ${fixture_dir} was locked by another enterprise E2E run just now (lock ${lock})." >&2
+        [[ -n "$holder" ]] || echo "       If no enterprise E2E run is starting, a run died while taking the lock: remove ${guard} and retry." >&2
+      fi
+      return 1
+    fi
+    sleep 0.1
+  done
+  printf '%s\n%s\n' "$$" "$me_start" >"$guard/holder"
+  if [[ -L "$lock" || ( -e "$lock" && ! -f "$lock" ) ]]; then
+    rm -rf "$guard"
+    echo "ERROR: the fixture lock ${lock} is not a regular file; remove it and retry." >&2
+    return 1
+  fi
+  if [[ -f "$lock" ]]; then
+    pid="$(sed -n 1p "$lock" | tr -d '[:space:]')"
+    start="$(sed -n 2p "$lock")"
+    if [[ -n "$pid" && "$pid" != "$$" ]] && _enterprise_e2e_pid_alive "$pid" "$start" \
+      && ! { [[ "${SB_E2E_FIXTURE_RUN_LOCK:-}" == "$lock" ]] && _enterprise_e2e_pid_is_ancestor "$pid"; }; then
+      rm -rf "$guard"
+      echo "ERROR: fixture checkout ${fixture_dir} is in use by another enterprise E2E run (pid ${pid}; lock ${lock})." >&2
+      echo "       Wait for it, or give this host its own worktree (test_app_root; see TEST-APP-BRANCH-POLICY.md)." >&2
+      return 1
+    fi
+  fi
+  if ! { printf '%s\n%s\n' "$$" "$me_start" >"${lock}.$$" && mv -f "${lock}.$$" "$lock"; } 2>/dev/null; then
+    rm -f "${lock}.$$"
+    rm -rf "$guard"
+    echo "ERROR: could not write the fixture lock ${lock}." >&2
+    return 1
+  fi
+  rm -rf "$guard"
+  export SB_E2E_FIXTURE_RUN_LOCK="$lock"
+}
+
+enterprise_e2e_release_fixture_run_lock() {
+  local lock="${SB_E2E_FIXTURE_RUN_LOCK:-}"
+  [[ -n "$lock" && -f "$lock" ]] || return 0
+  if [[ "$(sed -n 1p "$lock" | tr -d '[:space:]')" == "$$" ]]; then
+    rm -f "$lock"
+  fi
+  return 0
 }
 
 # install-claude.sh invokes the Claude CLI; without a controlling tty (nohup / &)

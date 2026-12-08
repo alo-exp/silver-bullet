@@ -3,12 +3,14 @@
 # Policy: .planning/enterprise-e2e/TEST-APP-BRANCH-POLICY.md
 set -euo pipefail
 
+# shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/enterprise-e2e-fixture-root.sh"
+
 enterprise_e2e_test_app_default_baseline_sha() {
-  local default="8482e60"
-  if [[ "${SB_E2E_PRODUCT_WORK_GATE:-0}" == "1" ]]; then
-    default="09f8d1a"
-  fi
-  printf '%s\n' "${SB_E2E_TEST_APP_BASELINE_SHA:-$default}"
+  # One baseline since the 2026-12 fixture replacement: the legacy and product-work-gate baselines
+  # are the same commit (fresh micro project, enterprise-grade-test-app main), defined once in the
+  # fixture-root library.
+  printf '%s\n' "${SB_E2E_TEST_APP_BASELINE_SHA:-$(enterprise_e2e_fixture_default_baseline_sha)}"
 }
 
 enterprise_e2e_test_app_round_from_ledger() {
@@ -98,6 +100,19 @@ enterprise_e2e_test_app_refuse_main_target() {
   fi
 }
 
+# The round branch must descend from the fixture baseline: evidence is judged against the baseline,
+# so a stale or unrelated branch would be compared with the wrong tree.
+enterprise_e2e_test_app_require_baseline_ancestor() {
+  local fixture_dir="$1" baseline_sha="$2" branch="$3"
+  if ! git -C "$fixture_dir" rev-parse --verify --quiet "${baseline_sha}^{commit}" >/dev/null 2>&1; then
+    enterprise_e2e_preflight_fail \
+      "baseline SHA ${baseline_sha} not found in test app — fetch it (a full clone) or set SB_E2E_TEST_APP_BASELINE_SHA" || return 1
+  fi
+  git -C "$fixture_dir" merge-base --is-ancestor "$baseline_sha" HEAD 2>/dev/null \
+    || enterprise_e2e_preflight_fail \
+      "test-app branch '${branch}' does not descend from baseline ${baseline_sha} (stale or unrelated history). Recreate it from the baseline: rename the old branch, then git checkout -b ${branch} ${baseline_sha}" || return 1
+}
+
 # Fail-fast branch gate — no checkout (worktree / parallel-host safety).
 enterprise_e2e_assert_test_app_branch() {
   local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}"
@@ -131,6 +146,7 @@ enterprise_e2e_assert_test_app_branch() {
     enterprise_e2e_preflight_fail \
       "test app on '${current_branch:-detached}' — expected '${expected_branch}' at ${fixture_dir}. Use an isolated worktree (see TEST-APP-BRANCH-POLICY.md); refusing checkout during parallel matrix." || return 1
   fi
+  enterprise_e2e_test_app_require_baseline_ancestor "$fixture_dir" "$(enterprise_e2e_test_app_default_baseline_sha)" "$expected_branch" || return 1
 
   if [[ "$dirty" -eq 1 ]]; then
     echo "  OK on ${expected_branch} (dirty — matrix/agent work in progress)"
@@ -169,6 +185,7 @@ enterprise_e2e_ensure_test_app_branch() {
   echo "Test-app branch preflight: want=${expected_branch} have=${current_branch:-detached} baseline=${baseline_sha}"
 
   if [[ "$current_branch" == "$expected_branch" ]]; then
+    enterprise_e2e_test_app_require_baseline_ancestor "$fixture_dir" "$baseline_sha" "$expected_branch" || return 1
     if [[ "$dirty" -eq 1 ]]; then
       if [[ "$allow_dirty" == "1" ]]; then
         echo "  OK on ${expected_branch} (dirty allowed via SB_E2E_TEST_APP_ALLOW_DIRTY=1)"
@@ -202,6 +219,7 @@ enterprise_e2e_ensure_test_app_branch() {
 
   if git -C "$fixture_dir" rev-parse --verify "$expected_branch" >/dev/null 2>&1; then
     git -C "$fixture_dir" checkout "$expected_branch"
+    enterprise_e2e_test_app_require_baseline_ancestor "$fixture_dir" "$baseline_sha" "$expected_branch" || return 1
   elif git -C "$fixture_dir" rev-parse --verify "$baseline_sha" >/dev/null 2>&1; then
     git -C "$fixture_dir" checkout -b "$expected_branch" "$baseline_sha"
   else

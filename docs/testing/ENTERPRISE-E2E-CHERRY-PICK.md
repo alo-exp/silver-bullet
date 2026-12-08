@@ -88,7 +88,7 @@ Squashed logical groups from `enterprise-e2e/cursor` @ `5d56b2ca` (Cursor-2 Phas
 
 ## Test app
 
-Cherry-pick test-app commits only when they change matrix fixtures or docs the harness reads. On 2026-06-30, `8482e60` on round6 was docs-only for blocking criteria — optional follow-up if `main` needs parity.
+Cherry-pick test-app commits only when they change matrix fixtures or docs the harness reads. On 2026-06-30, `8482e60` on round6 was docs-only for blocking criteria — optional follow-up if `main` needs parity. *(Historical: that SHA was purged when the fixture repository was replaced in 2026-12; the current baseline is `c1b59ba0`.)*
 
 ## Merge + release (2026-07-02)
 
