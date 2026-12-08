@@ -617,7 +617,8 @@ proc maybe_submit_prompt {buffer} {
       confirm_pasted_prompt_submit
     }
     set prompt_submitted 1
-    global prompt_submitted_at
+    global prompt_submitted_at tokens_at_submit peak_token_count
+    set tokens_at_submit $peak_token_count
     if {$prompt_submitted_at == 0} {
       set prompt_submitted_at [clock seconds]
     }
@@ -761,6 +762,8 @@ if {$continue_flag eq "0"} {
 after $post_prompt_delay_ms
 set timeout $ready_timeout
 set prompt_submitted 0
+# The token count when the prompt went in: a status bar can show a count before any model output.
+set tokens_at_submit 0
 set saw_prompt 0
 set final_marker_seen 0
 set require_final_marker 0
@@ -1021,7 +1024,10 @@ expect {
     # The plugin is missing or not enabled in the config dir Claude reads: no row can route, so fail
     # now instead of idling until the quiet timeout. Once the model has produced tokens the words are
     # its output (a transcript, a doc quoting them), not Claude's answer to the route.
-    if {$peak_token_count > 0 || [regexp {[0-9]+[^0-9]{0,40}tokens} $expect_out(buffer)]} {
+    # Model output means more tokens than at the submit (a status bar's "0 tokens", or a count it showed
+    # before the submit, does not count), or a non-zero count drawn in the same read as the words.
+    if {$peak_token_count > $tokens_at_submit
+        || [regexp {[1-9][0-9.,]*[kKmM]?[^0-9]{0,12}tokens} $expect_out(buffer)]} {
       exp_continue
     }
     puts stderr "ERROR: Claude answered 'Unknown command: /sb': Silver Bullet is not installed or not enabled in this Claude config dir"
@@ -1067,6 +1073,7 @@ expect {
     confirm_pasted_prompt_submit
     if {!$prompt_submitted} {
       set prompt_submitted 1
+      set tokens_at_submit $peak_token_count
       global prompt_submitted_at
       if {$prompt_submitted_at == 0} {
         set prompt_submitted_at [clock seconds]

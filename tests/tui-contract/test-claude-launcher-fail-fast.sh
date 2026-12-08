@@ -40,6 +40,16 @@ assert_contains "unknown slash /sb:init: same fail-fast" "$TL_ERR$TL_OUT" "Silve
 launch 'echo "Thinking 42 tokens"; echo "the doc says Unknown command: /sb is shown"; sleep 25' 3
 assert_not_contains "model output quoting the words: no fail-fast" "$TL_ERR$TL_OUT" "Silver Bullet is not installed"
 assert_contains "model output quoting the words: runs to its own timeout" "$TL_ERR$TL_OUT" "timed out"
+# Before a submit the launcher consumes no token lines, so an earlier count is still in the buffer it reads.
+# (After a submit the counted tokens, compared with the count at the submit, decide; this fake never
+# reaches a submit.)
+launch 'echo "status 0 tokens"; sleep 1; echo "Thinking 42 tokens"; sleep 2; echo "the doc says Unknown command: /sb is shown"; sleep 25' 6
+assert_not_contains "model output after an earlier token count: no fail-fast" "$TL_ERR$TL_OUT" "Silver Bullet is not installed"
+# a status bar's "0 tokens" before the answer is not model output
+launch 'echo "status 0 tokens"; echo "Unknown command: /sb"; sleep 25' 20
+assert_contains "0-token status bar, same read: still fails fast" "$TL_ERR$TL_OUT" "Silver Bullet is not installed"
+launch 'echo "status 0 tokens"; sleep 1; echo "Unknown command: /sb"; sleep 25' 20
+assert_contains "0-token status bar, earlier read: still fails fast" "$TL_ERR$TL_OUT" "Silver Bullet is not installed"
 launch 'echo "Unknown command: /sbx"; sleep 25' 3
 assert_not_contains "a longer command name: no fail-fast" "$TL_ERR$TL_OUT" "Silver Bullet is not installed"
 

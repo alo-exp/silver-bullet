@@ -389,6 +389,15 @@ assert_not_contains "claude: seeded trust: no missing-trust warning" "$(rm -rf "
 rm -rf "$CFG"; mkdir -p "$TL_TMP/bins/nopy"
 ad claude 'agent_invoke strict "/silver go"' CLAUDE_BIN="$KB/claude" PATH="$TL_TMP/bins/expect-cfg:$(tl_path_without python3)" SB_ROOT="$TL_REPO_ROOT" CLAUDE_CONFIG_DIR="$CFG" HOME="$CFG_HOME"
 assert_contains "claude: trust that could not be seeded is reported" "$TL_ERR" "folder trust for $W was not recorded in $CFG/.claude.json"
+# another folder's trust in the same file does not hide a failure for this one
+rm -rf "$CFG"; mkdir -p "$CFG"; printf '{"projects": {"/elsewhere": {"hasTrustDialogAccepted": true}}}' >"$CFG/.claude.json"
+ad claude 'agent_invoke strict "/silver go"' CLAUDE_BIN="$KB/claude" PATH="$TL_TMP/bins/expect-cfg:$PATH" SB_ROOT="$TL_REPO_ROOT" CLAUDE_CONFIG_DIR="$CFG" HOME="$CFG_HOME" SB_AGENT_CLAUDE_SEED_FOLDER_TRUST=1
+assert_not_contains "claude: other folders trusted, this one seeded: no warning" "$TL_ERR" "was not recorded"
+# a seed that fails (the seeder leaves a non-object "projects" alone) is reported even when the file
+# mentions trust elsewhere
+printf '{"projects": [], "elsewhere": {"hasTrustDialogAccepted": true}}' >"$CFG/.claude.json"
+ad claude 'agent_invoke strict "/silver go"' CLAUDE_BIN="$KB/claude" PATH="$TL_TMP/bins/expect-cfg:$PATH" SB_ROOT="$TL_REPO_ROOT" CLAUDE_CONFIG_DIR="$CFG" HOME="$CFG_HOME"
+assert_contains "claude: a failed seed beside trust text elsewhere is reported" "$TL_ERR" "folder trust for $W was not recorded"
 ad claude 'agent_invoke strict "plain"' CLAUDE_BIN="$KB/claude" CLAUDE_USE_INTERACTIVE=0 CLAUDE_PRINT_SKIP_SETTINGS_EXPORT=1
 assert_contains "claude: SB_ROOT defaults to the plugin root" "$TL_OUT" "claude-out"
 
