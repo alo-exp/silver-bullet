@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# scripts/lib/recommended-tools/{probe-context-mode,probe-alumnium,probe-search_cli}.sh:
+# scripts/lib/recommended-tools/{probe-alumnium,probe-search_cli}.sh:
 # decision tables, per-host wiring readers, vendor doctor selection and repairs.
-# node, npm, brew, search, alumnium, context-mode are stubs; nothing is installed.
+# node, npm, brew, search and alumnium are stubs; nothing is installed.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
 tl_init
@@ -14,8 +14,6 @@ hr_stage_repo
 source "$HR_RTLIB/common.sh"
 rt_init_paths
 # shellcheck source=/dev/null
-source "$HR_RTLIB/probe-context-mode.sh"
-# shellcheck source=/dev/null
 source "$HR_RTLIB/probe-alumnium.sh"
 # shellcheck source=/dev/null
 source "$HR_RTLIB/probe-search_cli.sh"
@@ -24,111 +22,8 @@ hr_bin sleep 'exit 0'
 H() { RT_HOST="$1"; }
 vdr() { local rc=0; : >"$HR_LOG"; "$@" >/dev/null 2>&1 || rc=$?; printf '%s' "$rc"; }
 
-PI_DIR="$HOME/.pi/agent"
 CODEX_HOME_DIR="$(sb_runtime_codex_home)"
-mkdir -p "$HOME/.claude" "$CODEX_HOME_DIR" "$HOME/.config/opencode" "$PI_DIR/extensions/silver-bullet-five-tool-stack" "$HOME/.claude"
-
-# ============================================================== context mode mcp
-rm -f "$HOME/.claude.json"
-assert_eq "cm mcp (claude): no config" "1" "$(rc_of rt_probe_context_mode_mcp)"
-echo '{"mcpServers":{"context-mode":{}}}' >"$HOME/.claude.json"
-assert_eq "cm mcp (claude): context-mode" "0" "$(rc_of rt_probe_context_mode_mcp)"
-echo '{"mcpServers":{}}' >"$HOME/.claude.json"
-assert_eq "cm mcp (claude): absent" "1" "$(rc_of rt_probe_context_mode_mcp)"
-H claude
-assert_eq "cm mcp (claude): nothing" "1" "$(rc_of rt_probe_context_mode_mcp)"
-mkdir -p "$HOME/.claude/plugins/context-mode"
-assert_eq "cm mcp (claude): plugin dir" "0" "$(rc_of rt_probe_context_mode_mcp)"
-rm -rf "$HOME/.claude/plugins"
-echo '{"mcpServers":{"context-mode":{}}}' >"$HOME/.claude.json"
-assert_eq "cm mcp (claude): mcp entry" "0" "$(rc_of rt_probe_context_mode_mcp)"
-H codex; printf '[mcp_servers.context-mode]\n' >"$CODEX_HOME_DIR/config.toml"
-assert_eq "cm mcp (codex)" "0" "$(rc_of rt_probe_context_mode_mcp)"
-H opencode; echo '{"plugin":["context-mode"]}' >"$HOME/.config/opencode/opencode.json"
-assert_eq "cm mcp (opencode)" "0" "$(rc_of rt_probe_context_mode_mcp)"
-H pi; echo '{"servers":{"context_mode":{"enabled":true}}}' >"$PI_DIR/extensions/silver-bullet-five-tool-stack/config.json"
-assert_eq "cm mcp (pi)" "0" "$(rc_of rt_probe_context_mode_mcp)"
-H goose; assert_eq "cm mcp: other hosts" "1" "$(rc_of rt_probe_context_mode_mcp)"
-H claude
-
-# vendor doctor
-unset RT_SKIP_VENDOR_DOCTOR
-hr_bin context-mode 'echo "context-mode $* platform=${CONTEXT_MODE_PLATFORM:-}" >>"$HR_LOG"; exit "${CM_RC:-0}"'
-assert_eq "cm doctor: explicit command" "0" "$(RT_CONTEXT_MODE_DOCTOR_CMD="true" vdr rt_probe_context_mode_vendor_doctor)"
-assert_eq "cm doctor: explicit command fails" "1" "$(RT_CONTEXT_MODE_DOCTOR_CMD="false" vdr rt_probe_context_mode_vendor_doctor)"
-assert_eq "cm doctor: real binary passes" "0" "$(vdr rt_probe_context_mode_vendor_doctor)"
-assert_contains "cm doctor: platform follows the host" "$(cat "$HR_LOG")" "context-mode doctor platform=claude"
-assert_eq "cm doctor: failing" "1" "$(CM_RC=1 vdr rt_probe_context_mode_vendor_doctor)"
-assert_eq "cm doctor: no binary -> skip" "2" "$(PATH="$(hr_path_without context-mode)" vdr rt_probe_context_mode_vendor_doctor)"
-export RT_SKIP_VENDOR_DOCTOR=1
-
-# probe table
-hr_bin node 'echo "v${NODE_VER:-22.9.0}"'
-hr_bin context-mode 'exit "${CM_RC:-0}"'
-pcm() { hr_state "$(rt_probe_context_mode)"; }
-H goose; assert_eq "cm: unsupported host" "unsupported|none||false" "$(pcm)"; H claude
-hr_consent context_mode=disabled; assert_eq "cm: disabled" "disabled|none||false" "$(pcm)"
-hr_consent; assert_eq "cm: pending" "pending|none||false" "$(pcm)"
-hr_consent context_mode=suspended; assert_eq "cm: suspended" "suspended|none||false" "$(pcm)"
-hr_consent context_mode=enabled
-assert_eq "cm: node too old" "failed|none|node_version,min_version|true" "$(NODE_VER=18.1.0 pcm)"
-assert_eq "cm: node missing" "failed|none|node_version,min_version|true" "$(PATH="$(hr_path_without node)" pcm)"
-assert_eq "cm: cli missing" "repairable|none|cli_missing|true" "$(PATH="$(hr_path_without context-mode)" pcm)"
-echo '{"mcpServers":{}}' >"$HOME/.claude.json"
-assert_eq "cm: mcp not configured" "repairable|partial|mcp_not_configured|true" "$(pcm)"
-echo '{"mcpServers":{"context-mode":{}}}' >"$HOME/.claude.json"
-assert_eq "cm: instruction fragment missing" "repairable|none|instruction_fragment_missing|true" "$(pcm)"
-printf '<!-- BEGIN context-mode hint (do not edit) -->\nuse ctx_execute\n<!-- END context-mode hint (do not edit) -->\n' >"$HR_PROJ/silver-bullet.md"
-assert_eq "cm: ready (doctor skipped by flag)" "ready|full|vendor_skip|false" "$(pcm)"
-unset RT_SKIP_VENDOR_DOCTOR
-assert_eq "cm: ready (doctor passes)" "ready|full||false" "$(pcm)"
-assert_eq "cm: doctor failing" "repairable|none|vendor_doctor_failed|true" "$(CM_RC=1 pcm)"
-assert_eq "cm: doctor unavailable (no binary on PATH, plugin present)" "ready|full|vendor_skip|false" \
-  "$(mkdir -p "$HOME/.claude/plugins/context-mode"; PATH="$(hr_path_without context-mode)" pcm)"
-rm -rf "$HOME/.claude/plugins"
-export RT_SKIP_VENDOR_DOCTOR=1
-
-# repair
-hr_bin npm 'echo "npm $*" >>"$HR_LOG"; exit "${NPM_RC:-0}"'
-RT_MODE=verify
-assert_eq "cm repair: not authorized" '{"actions":[],"failures":["mutation_not_authorized"],"restart_required":false}' "$(rt_repair_context_mode)"
-export RT_MODE=apply RT_ENTRY_POINT=init RT_SCOPE=all
-: >"$HR_LOG"
-out="$(rt_repair_context_mode 2>/dev/null)"
-assert_eq "cm repair: optimizer ran" '{"actions":["optimize_rtk_context_mode"],"failures":[],"restart_required":true}' "$(jq -c . <<<"$out")"
-assert_contains "cm repair: optimizer arguments" "$(cat "$HR_LOG")" "optimize-rtk-context-mode --host claude --project-root $HR_PROJ | batch= progress="
-assert_not_contains "cm repair: cli present -> no npm" "$(cat "$HR_LOG")" "npm install"
-: >"$HR_LOG"
-out="$(RT_CROSS_TOOL_BATCH=1 rt_repair_context_mode 2>/dev/null)"
-assert_contains "cm repair (batch): rtk init and doctor skipped, nested installer guarded" "$(cat "$HR_LOG")" "--skip-rtk-init --skip-cm-doctor | batch=1 progress=1"
-out="$(HR_SH_RC_optimize_rtk_context_mode=1 rt_repair_context_mode 2>/dev/null)"
-assert_eq "cm repair: optimizer failure" '{"actions":[],"failures":["optimize_failed"],"restart_required":true}' "$(jq -c . <<<"$out")"
-out="$(HR_SH_RC_optimize_rtk_context_mode=1 RT_CROSS_TOOL_BATCH=1 rt_repair_context_mode 2>/dev/null)"
-assert_contains "cm repair (batch): optimizer failure" "$(jq -c . <<<"$out")" '"optimize_failed"'
-out="$(PATH="$(hr_path_without context-mode)" rt_repair_context_mode 2>/dev/null)"
-assert_contains "cm repair: npm install when the cli is missing" "$(jq -c . <<<"$out")" '"npm_install_context_mode"'
-out="$(NPM_RC=1 PATH="$(hr_path_without context-mode)" rt_repair_context_mode 2>/dev/null)"
-assert_contains "cm repair: npm failure" "$(jq -c . <<<"$out")" '"npm_install_failed"'
-# the package install needs the "install" consent; "wire" alone installs nothing
-sb_test_consent_revoke_all
-sb_test_consent_grant context_mode wire
-: >"$HR_LOG"
-out="$(PATH="$(hr_path_without context-mode)" rt_repair_context_mode 2>/dev/null)"
-assert_contains "cm repair: install not consented" "$(jq -c . <<<"$out")" '"install_not_consented"'
-assert_not_contains "cm repair: no npm install without install consent" "$(cat "$HR_LOG")" "npm install"
-# install without wire: the optimizer would skip everything, so it is not run and nothing is claimed
-sb_test_consent_revoke_all
-sb_test_consent_grant context_mode install
-: >"$HR_LOG"
-out="$(rt_repair_context_mode 2>/dev/null)"
-assert_eq "cm repair (install-only grant): skipped, no success action, no restart" '{"actions":[],"failures":["wire_not_consented"],"restart_required":false}' "$(jq -c . <<<"$out")"
-assert_not_contains "cm repair (install-only grant): the optimizer never ran" "$(cat "$HR_LOG")" "optimize-rtk-context-mode"
-assert_contains "cm repair (install-only grant): says why" "$(rt_repair_context_mode 2>&1 >/dev/null)" "skipped: no consent (capability wire)"
-sb_test_consent_grant context_mode install,wire
-mv "$HR_STAGE/scripts/optimize-rtk-context-mode.sh" "$HR_STAGE/scripts/opt.off"
-assert_eq "cm repair: no optimizer" '{"actions":[],"failures":[],"restart_required":false}' "$(rt_repair_context_mode 2>/dev/null | jq -c .)"
-mv "$HR_STAGE/scripts/opt.off" "$HR_STAGE/scripts/optimize-rtk-context-mode.sh"
-RT_MODE=verify
+mkdir -p "$HOME/.claude" "$CODEX_HOME_DIR"
 
 # ==================================================================== alumnium
 rm -f "$HOME/.claude.json"

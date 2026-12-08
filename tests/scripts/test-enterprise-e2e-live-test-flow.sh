@@ -167,7 +167,7 @@ assert_contains "dry run unset" "$TL_OUT" "DRY_RUN:     unset (live)"
 assert_contains "test-app branch preflight ran" "$TL_OUT" "Test-app branch preflight: skipped"
 assert_contains "preflight-only message" "$TL_OUT" "Preflight complete (--preflight-only)."
 assert_file_absent "preflight-only takes no lock" "$TL_TMP/live.lock"
-assert_contains "code-intel preflight ran with fixture" "$CALLS" "code-intel $R $APP 0"
+assert_not_contains "no code-intel preflight (Optimax owns the stack tools)" "$TL_OUT" "code-intel"
 assert_contains "hook delivery bootstrap skipped" "$CALLS" "hook-delivery attempt=1 skipbootstrap=1"
 assert_contains "npm test ran in the fixture" "$CALLS" "npm test cwd=$APP"
 assert_not_contains "no session-start preflight (it was Cursor-only)" "$CALLS" "session-start-preflight"
@@ -177,12 +177,11 @@ assert_contains "host preflight ran" "$CALLS" "preflight-host $R"
 assert_not_contains "no session 0 gate in preflight-only" "$CALLS" "session0"
 assert_not_contains "no matrix in preflight-only" "$CALLS" "matrix args"
 
-# --host selects the runtime; skipping code-intel
-run bash "$LIVE" --preflight-only --host codex --skip-code-intel-preflight
+# --host selects the runtime
+run bash "$LIVE" --preflight-only --host codex
 assert_eq "codex preflight exit" "0" "$TL_STATUS"
 assert_contains "codex host shown" "$TL_OUT" "Host:        codex"
-assert_contains "code-intel skip warning" "$TL_OUT" "WARN: skipping code-intel preflight (--skip-code-intel-preflight; debug only)"
-assert_not_contains "code-intel not run when skipped" "$CALLS" "code-intel"
+assert_not_contains "usage no longer offers the code-intel skip flag" "$(bash "$LIVE" --help 2>&1 || true)" "skip-code-intel"
 
 # hook-delivery retries: two failures then success; three failures abort
 run env F2_HOOK_FAILS=2 bash "$LIVE" --preflight-only

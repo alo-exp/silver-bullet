@@ -90,8 +90,7 @@ for needle in \
   "graphify" \
   "agentmemory" \
   "Resume" \
-  "RTK coexistence" \
-  "SB_RTK_COMPAT_MODE=verbatim" \
+  "RTK_DISABLED=1" \
   "provider restart" \
   "2 consecutive clean rounds" \
   "/sb:" \
@@ -233,11 +232,11 @@ assert_contains "watch continuation offset scan" "$WATCH" "grew since last pass"
 assert_contains "watch treats not logged in as info" "$WATCH" "Not logged in"
 
 # --- RTK in SB scripts ---
-assert_contains "rtk-compat supports verbatim mode" "${REPO_ROOT}/hooks/lib/rtk-compat.sh" "SB_RTK_COMPAT_MODE=verbatim"
-assert_contains "matrix runner uses verbatim RTK mode" "$MATRIX" "SB_RTK_COMPAT_MODE=verbatim"
-assert_contains "live entrypoint uses verbatim RTK mode" "$LIVE" "SB_RTK_COMPAT_MODE=verbatim"
+assert_contains "rtk-compat disables RTK rewrites" "${REPO_ROOT}/hooks/lib/rtk-compat.sh" "export RTK_DISABLED=1"
+assert_contains "matrix runner sources rtk-compat" "$MATRIX" "hooks/lib/rtk-compat.sh"
+assert_contains "live entrypoint sources rtk-compat" "$LIVE" "hooks/lib/rtk-compat.sh"
 
-# --- Code-intel preflight helpers ---
+# --- No code-intel preflight (removed in 0.55.0; Optimax owns the context stack) ---
 for fn in \
   enterprise_e2e_source_code_intel_libs \
   enterprise_e2e_code_intel_preflight \
@@ -246,32 +245,21 @@ for fn in \
   enterprise_e2e_preflight_rtk \
   enterprise_e2e_preflight_context_mode; do
   if grep -qE "^${fn}\(\)" "$COMMON_LIB" 2>/dev/null; then
-    pass "common lib defines ${fn}"
+    fail "common lib still defines removed ${fn}"
   else
-    fail "common lib missing ${fn}"
+    pass "common lib no longer defines ${fn}"
   fi
 done
-
-assert_contains "live entrypoint supports skip-code-intel-preflight" "$LIVE" "--skip-code-intel-preflight"
-assert_contains "live entrypoint calls code_intel_preflight" "$LIVE" "enterprise_e2e_code_intel_preflight"
-assert_contains "runbook documents skip-code-intel-preflight" "$RUNBOOK" "--skip-code-intel-preflight"
-assert_contains "runbook documents RTK coexistence" "$RUNBOOK" "RTK coexistence"
-assert_contains "runbook documents verbatim harness mode" "$RUNBOOK" "SB_RTK_COMPAT_MODE=verbatim"
-
-# Dry-run path (no tool enforcement when configs pending or debug dry_run)
-# The preflight rejects a missing fixture directory, so give it a real (empty) one.
-DRY_FIXTURE="$(mktemp -d)"
-if enterprise_e2e_code_intel_preflight "$REPO_ROOT" "$DRY_FIXTURE" 1 >/dev/null 2>&1; then
-  pass "code-intel preflight dry-run exits 0"
-else
-  fail "code-intel preflight dry-run should exit 0"
-fi
+assert_not_contains "live entrypoint has no skip-code-intel-preflight flag" "$LIVE" "--skip-code-intel-preflight"
+assert_not_contains "live entrypoint runs no code-intel preflight" "$LIVE" "enterprise_e2e_code_intel_preflight"
+assert_contains "runbook documents the removed code-intel preflight" "$RUNBOOK" "no longer runs a code-intel preflight"
+assert_contains "runbook documents RTK_DISABLED for harness scripts" "$RUNBOOK" "RTK_DISABLED=1"
 
 # --- Resume helper ---
 TMP_LOG="$(mktemp)"
 LEDGER_FIXTURE=""
 LEDGER_RESUME_FIXTURE=""
-cleanup_tmp() { rm -f "$TMP_LOG" "$LEDGER_FIXTURE" "$LEDGER_RESUME_FIXTURE"; rm -rf "$DRY_FIXTURE"; }
+cleanup_tmp() { rm -f "$TMP_LOG" "$LEDGER_FIXTURE" "$LEDGER_RESUME_FIXTURE"; }
 trap cleanup_tmp EXIT
 {
   echo "=== Row 1: silver-router (/sb) ==="
