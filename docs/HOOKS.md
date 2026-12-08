@@ -4,7 +4,7 @@
 > Do not edit by hand: change those files, then run `python3 scripts/generate-hook-reference.py`.
 > `tests/docs/test-hook-reference.sh` fails when this file is stale.
 
-`hooks/hooks.json` registers **95 hook commands** backed by **61 scripts** across 8 events. No registrations are async: the host waits for each hook up to its timeout (in seconds). The `#` column is the position in `hooks.json`; hosts may run the hooks that match one event in parallel, so do not rely on hook order.
+`hooks/hooks.json` registers **75 hook commands** backed by **48 scripts** across 8 events. No registrations are async: the host waits for each hook up to its timeout (in seconds). The `#` column is the position in `hooks.json`; hosts may run the hooks that match one event in parallel, so do not rely on hook order.
 
 ## How hooks are wired
 
@@ -55,25 +55,13 @@ Before a tool runs; a hook can deny the call.
 | 19 | `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | `orchestrator-directive-guard.sh` | 10 |
 | 20 | `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | `agent-delegation-guard.sh` | 10 |
 | 21 | `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | `trivial-file-guard.sh` | 10 |
-| 22 | `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | `graphify-gate.sh` | 10 |
-| 23 | `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | `agentmemory-gate.sh` | 10 |
-| 24 | `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | `alumnium-gate.sh` | 10 |
-| 25 | `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | `leanctx-gate.sh` | 10 |
-| 26 | `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | `stack-compression-coordinator.sh` | 10 |
-| 27 | `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | `rtk-gate.sh` | 10 |
-| 28 | `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | `context-mode-gate.sh` | 10 |
-| 29 | `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | `token-compression-tools-gate.sh` | 10 |
-| 30 | `Edit\|Write\|MultiEdit\|apply_patch` | `site-chrome-guard.sh` | 10 |
-| 31 | `Edit\|Write\|MultiEdit\|NotebookEdit\|Bash\|apply_patch\|exec_command\|mcp__.*(write\|edit\|create\|move\|rename\|patch\|replace\|delete\|append\|save\|insert\|copy\|upload\|apply\|_mv\|mv_\|_put\|put_\|update\|modify\|set_\|touch\|truncate\|unlink\|_rm\|rm_)[A-Za-z0-9_]*` | `dev-cycle-check.sh` | 15 |
-| 32 | `Read\|Grep` | `stack-compression-coordinator.sh` | 10 |
-| 33 | `Read\|Grep` | `context-mode-read-deny.sh` | 10 |
-| 34 | `WebFetch` | `stack-compression-coordinator.sh` | 10 |
-| 35 | `MCP` | `stack-compression-coordinator.sh` | 10 |
-| 36 | `mcp__.*lean-?ctx.*\|mcp__.*context[-_]mode.*` | `stack-compression-coordinator.sh` | 10 |
-| 37 | `Skill` | `dependency-skill-check.sh` | 10 |
-| 38 | `Bash\|exec_command` | `site-regression-gate.sh` | 120 |
-| 39 | `Bash\|exec_command` | `industry-tooling-hint.sh` | 5 |
-| 40 | `Bash\|exec_command` | `roadmap-freshness.sh` | 10 |
+| 22 | `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | `alumnium-gate.sh` | 10 |
+| 23 | `Edit\|Write\|MultiEdit\|apply_patch` | `site-chrome-guard.sh` | 10 |
+| 24 | `Edit\|Write\|MultiEdit\|NotebookEdit\|Bash\|apply_patch\|exec_command\|mcp__.*(write\|edit\|create\|move\|rename\|patch\|replace\|delete\|append\|save\|insert\|copy\|upload\|apply\|_mv\|mv_\|_put\|put_\|update\|modify\|set_\|touch\|truncate\|unlink\|_rm\|rm_)[A-Za-z0-9_]*` | `dev-cycle-check.sh` | 15 |
+| 25 | `Skill` | `dependency-skill-check.sh` | 10 |
+| 26 | `Bash\|exec_command` | `site-regression-gate.sh` | 120 |
+| 27 | `Bash\|exec_command` | `industry-tooling-hint.sh` | 5 |
+| 28 | `Bash\|exec_command` | `roadmap-freshness.sh` | 10 |
 
 ### PostToolUse
 
@@ -98,16 +86,8 @@ After a tool runs; a hook can report, record state, or ask the agent to stop.
 | 15 | `Bash\|exec_command` | `pr-traceability.sh` | 10 |
 | 16 | `Bash\|exec_command` | `session-log-init.sh` | 10 |
 | 17 | `Bash\|exec_command` | `ci-status-check.sh` | 30 |
-| 18 | `Bash\|exec_command` | `record-graphify-query.sh` | 10 |
-| 19 | `Bash\|exec_command` | `record-agentmemory-usage.sh` | 10 |
-| 20 | `Bash\|exec_command` | `record-token-compression-usage.sh` | 10 |
-| 21 | `Bash\|exec_command` | `record-leanctx-usage.sh` | 10 |
-| 22 | `Bash\|exec_command` | `record-site-session.sh` | 10 |
-| 23 | `mcp__.*screenshot.*\|browser_take_screenshot\|MCP` | `record-site-visual-evidence.sh` | 10 |
-| 24 | `MCP` | `record-leanctx-usage.sh` | 10 |
-| 25 | `MCP` | `record-recommended-mcp.sh` | 10 |
-| 26 | `mcp__.*agentmemory.*\|mcp__.*graphify.*\|mcp__.*lean-?ctx.*` | `record-leanctx-usage.sh` | 10 |
-| 27 | `mcp__.*agentmemory.*\|mcp__.*graphify.*\|mcp__.*lean-?ctx.*` | `record-recommended-mcp.sh` | 10 |
+| 18 | `Bash\|exec_command` | `record-site-session.sh` | 10 |
+| 19 | `mcp__.*screenshot.*\|browser_take_screenshot\|MCP` | `record-site-visual-evidence.sh` | 10 |
 
 ### PostToolUseFailure
 
@@ -171,24 +151,19 @@ Before each user prompt is processed; hooks add context or record the requested 
 | Script | Registered on | Purpose |
 |--------|---------------|---------|
 | `agent-delegation-guard.sh` | PreToolUse `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | While an `/sb:agent-*` delegation is active, blocks parent-session edits. |
-| `agentmemory-gate.sh` | PreToolUse `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | Opt-in (`recommended_tools.agentmemory`): requires a recent agentmemory capture/retrieval before substantive work. |
 | `alumnium-gate.sh` | PreToolUse `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | Opt-in (user consent to Alumnium): checks that the Alumnium MCP server is wired before browser/visual work (browser-test edits and browser-tool commands only). |
 | `ci-status-check.sh` | PreToolUse `Bash\|Skill\|exec_command\|mcp__.*`; PostToolUse `Bash\|exec_command` | Checks the latest GitHub Actions run for the branch. Pre: blocks `git push`, `gh pr create/merge` and `gh release create` while CI failed or was cancelled. Post: warns after `git commit`. CI-fix commits and the `ci-red-override` flag bypass it. |
 | `completion-audit.sh` | PreToolUse `Bash\|Skill\|exec_command\|mcp__.*`; PostToolUse `Bash\|exec_command` | Two-tier delivery gate. Commits, pushes and commit plumbing need `skills.required_planning`; `gh pr create/merge`, deploy commands and `gh release create` need `skills.required_deploy` plus the release gates (live matrices, quality-gate markers, RC matrix, green CI on the release commit). |
 | `compliance-status.sh` | PostToolUse `.*` | Prints workflow progress (flow N/M, or recorded-skill count) after every tool call. Informational only. |
 | `compression-marker-guard.sh` | PreToolUse `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | Blocks writes whose new content contains a LeanCTX compression artifact (a line starting with `[lean-ctx:` or a `.plan.md [NL]` header, i.e. pasted `ctx_read` output). Sentences that mention the marker, removing a marker, files under `docs/` and files that already contain the marker are allowed. |
-| `context-mode-gate.sh` | PreToolUse `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | Opt-in (`recommended_tools.context_mode`): checks Context Mode install and MCP/hook wiring. |
-| `context-mode-read-deny.sh` | PreToolUse `Read\|Grep` | Opt-in (user consent to Context Mode, installed and wired): redirects the first full Read/Grep of a file larger than 5 KB to the sandboxed ctx_* tools; repeating the Read is allowed. |
 | `debug-dump.sh` | PreToolUse `.*` | Debug only: when the `debug-dump` flag file exists in the runtime state dir, appends each PreToolUse payload to `hook-dump.jsonl` there. Never blocks. |
 | `dependency-skill-check.sh` | PreToolUse `Skill` | Inert compatibility stub: every path allows, it enforces nothing. Kept so the Skill matcher surface stays stable; forbidden execution modes are blocked by `forbidden-skill-check.sh`. |
 | `dev-cycle-check.sh` | PreToolUse `Edit\|Write\|MultiEdit\|NotebookEdit\|Bash\|apply_patch\|exec_command\|mcp__.*(write\|edit\|create\|move\|rename\|patch\|replace\|delete\|append\|save\|insert\|copy\|upload\|apply\|_mv\|mv_\|_put\|put_\|update\|modify\|set_\|touch\|truncate\|unlink\|_rm\|rm_)[A-Za-z0-9_]*`; PostToolUse `Edit\|Write\|MultiEdit\|NotebookEdit\|Bash\|apply_patch\|exec_command\|mcp__.*(write\|edit\|create\|move\|rename\|patch\|replace\|delete\|append\|save\|insert\|copy\|upload\|apply\|_mv\|mv_\|_put\|put_\|update\|modify\|set_\|touch\|truncate\|unlink\|_rm\|rm_)[A-Za-z0-9_]*` | Planning-floor gate: blocks source edits (file tools, `NotebookEdit`, MCP file writes, apply_patch, and shell writes resolved by the shell analysis) until workflow admission or the `required_planning` skills are recorded. Enforces nothing outside an SB project. Also blocks file-tool edits under the host plugin cache and the host plugin registry and shell writes it can see by name. It does not predict what other shell commands write: at every decision it verifies the keyed integrity record (`hooks/lib/integrity.sh`) of the skill state, the trivial marker, the contract and instruction files and reads the required lists and the trivial bypass from the record, so a change made any other way falls back to the strict defaults. patch / git apply / git am are tree writes that need the planning floor. Prints one JSON document per call; PostToolUse only invalidates the fresh-test-run record. |
 | `flow-advance.sh` | PostToolUse `Skill\|Bash\|exec_command` | Advances the autonomous orchestrator flow queue after a skill or tracked command completes. |
 | `forbidden-skill-check.sh` | PreToolUse `Bash\|Skill\|exec_command` | Blocks forbidden skills (the Skill tool or the Codex `invoke-skill` adapter): the built-in list (`executing-plans`, `subagent-driven-development`) plus `skills.forbidden`. |
-| `graphify-gate.sh` | PreToolUse `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | Opt-in (`recommended_tools.graphify`): requires a recent Graphify query before substantive work. |
 | `industry-tooling-hint.sh` | PreToolUse `Bash\|exec_command` | Optional reminders about industry tooling for shell commands; active only when `hooks.industry_tooling.enabled` is true. |
 | `instruction-file-guard.sh` | PreToolUse `Edit\|Write\|MultiEdit\|NotebookEdit\|Bash\|apply_patch\|exec_command\|mcp__.*(write\|edit\|create\|move\|rename\|patch\|replace\|delete\|append\|save\|insert\|copy\|upload\|apply\|_mv\|mv_\|_put\|put_\|update\|modify\|set_\|touch\|truncate\|unlink\|_rm\|rm_)[A-Za-z0-9_]*` | Blocks creating a brand-new root `CLAUDE.md` or `AGENTS.md` (any case) with the file tools, MCP file-write tools, apply_patch or shell writes (unreadable commands are refused); existing files may be reconciled in place. |
 | `instruction-ledger-gate.sh` | Stop `.*`; SubagentStop `.*`; UserPromptSubmit `.*` | Maintains the nested per-session instruction ledger; at Stop, blocks while ledger items remain open. |
-| `leanctx-gate.sh` | PreToolUse `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | Opt-in (`recommended_tools.leanctx`): checks LeanCTX install, wiring and usage freshness. |
 | `live-publish-evidence-gate.sh` | Stop `.*` | At Stop, after a site push or a LIVE claim, requires live-page evidence for the current HEAD, written by `scripts/site-live-evidence.sh` (profile projects only). |
 | `orchestrator-directive-guard.sh` | PreToolUse `Task\|Subagent\|Agent`; PreToolUse `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | Orchestrator parent mode: blocks edits, shell commands and Task spawns until the skill named by the pending directive has been invoked. |
 | `outcomes-check.sh` | Stop `.*`; SubagentStop `.*`; UserPromptSubmit `.*` | Tracks the per-prompt outcome checklist; at Stop, blocks while outcomes are incomplete. |
@@ -199,18 +174,12 @@ Before each user prompt is processed; hooks add context or record the requested 
 | `planning-file-guard.sh` | PreToolUse `Edit\|Write\|MultiEdit\|NotebookEdit\|Bash\|apply_patch\|exec_command\|mcp__.*(write\|edit\|create\|move\|rename\|patch\|replace\|delete\|append\|save\|insert\|copy\|upload\|apply\|_mv\|mv_\|_put\|put_\|update\|modify\|set_\|touch\|truncate\|unlink\|_rm\|rm_)[A-Za-z0-9_]*` | Blocks direct edits to SB-managed planning artifacts (`.planning/ROADMAP.md`, `STATE.md`, phase `*-PLAN.md`/`*-SUMMARY.md`, ...) by the file tools (and MCP file-write tools), every apply_patch path and shell writes (a copy, extract or move over a directory that holds them included; unreadable commands are refused); they change only through the owning SB skill. Overrides are the user's: `planning-edit-override` is created from a terminal, and `roadmap-edit-override` works only while `sb:phase` or `sb:undo` is recorded. `.planning/REQUIREMENTS.md` alone may be written with a file tool by its owner, `sb:spec` or `sb:ingest`, while that skill is the one invoked last (sealed by `record-skill.sh`). |
 | `pr-traceability.sh` | PostToolUse `Bash\|exec_command` | After `gh pr create`, appends the spec traceability block to the PR body and records the PR URL in `SPEC.md`. |
 | `prompt-reminder.sh` | UserPromptSubmit `.*` | Injects a compact compliance reminder (missing skills, active workflow position, opted-in tool notes) before each prompt. |
-| `record-agentmemory-usage.sh` | PostToolUse `Bash\|exec_command` | Records a successful agentmemory CLI or loopback REST retrieval (run on its own) for the opt-in agentmemory gate. |
-| `record-graphify-query.sh` | PostToolUse `Bash\|exec_command` | Records successful Graphify queries for the opt-in Graphify gate. |
-| `record-leanctx-usage.sh` | PostToolUse `Bash\|exec_command`; PostToolUse `MCP`; PostToolUse `mcp__.*agentmemory.*\|mcp__.*graphify.*\|mcp__.*lean-?ctx.*` | Records LeanCTX CLI/MCP usage for the opt-in LeanCTX gate. |
-| `record-recommended-mcp.sh` | PostToolUse `MCP`; PostToolUse `mcp__.*agentmemory.*\|mcp__.*graphify.*\|mcp__.*lean-?ctx.*` | Records agentmemory and Graphify MCP retrieval calls (from the tool's own server) for the opt-in gates. |
 | `record-requested-skill.sh` | UserPromptSubmit `.*` | Records the SB route requested in the user prompt (for example `/sb:feature`) in the state file. |
 | `record-site-session.sh` | PostToolUse `Write\|Edit\|MultiEdit\|apply_patch`; PostToolUse `Bash\|exec_command`; UserPromptSubmit `.*` | Records edits under the profile's site directory (file tools, notebooks, MCP writes, shell writes and shell commands that change the site tree) and, after the command ran, final-delivery pushes, so the site gates know a site session is active; inert without `site_profile`. |
 | `record-site-visual-evidence.sh` | PostToolUse `mcp__.*screenshot.*\|browser_take_screenshot\|MCP` | Records the screenshot a browser MCP tool took (an image file under the project or a temporary directory, written after the latest site edit, bound to the session) as site visual evidence. |
 | `record-skill.sh` | PostToolUse `Skill\|Bash\|exec_command` | Records completed skill invocations (host Skill tool, or `silver-bullet invoke-skill` receipts on Codex) in the state file. |
-| `record-token-compression-usage.sh` | PostToolUse `Bash\|exec_command` | Records token-compression CLI usage (RTK) for the opt-in usage-freshness gate. |
 | `review-fix-ladder-guard.sh` | SessionStart `startup\|clear\|compact`; PreToolUse `Task\|Subagent\|Agent`; PreToolUse `Edit\|Write\|MultiEdit\|apply_patch\|NotebookEdit`; PostToolUse `Task\|Subagent\|Agent`; PostToolUseFailure `Task\|Subagent\|Agent`; Stop `.*`; UserPromptSubmit `.*` | Review-fix-ladder guard, inert unless this session started or resumed a run: validates each ladder subagent spawn against its ticket, captures its result, protects encoder-owned artifacts, blocks Stop while a run is active, records a user-typed `RFL ABORT <run-id>`, and prints a fixed resume notice at session start. |
 | `roadmap-freshness.sh` | PreToolUse `Bash\|exec_command` | Blocks a `git commit` (any form: `git -C`, `git add … && git commit`, `commit -a`, pathspecs) that brings in a phase `SUMMARY.md` whose `ROADMAP.md` checkbox is not ticked. |
-| `rtk-gate.sh` | PreToolUse `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | Opt-in (`recommended_tools.rtk`): checks RTK install, version and host hook wiring (it does not rewrite commands itself). |
 | `semantic-compress.sh` | PostToolUse `Skill` | After phase skills, assembles a ranked context summary for the current phase goal (`semantic_compression` config). |
 | `session-log-init.sh` | PostToolUse `Bash\|exec_command` | When the session mode is written, creates the `docs/sessions/` log skeleton; in autonomous mode starts the timeout sentinel. |
 | `session-start` | SessionStart `startup\|clear\|compact`; SessionStart `resume` | Injects the core rules, resets branch- and worktree-scoped state, clears the trivial marker and stale gate files, and probes prerequisites (warns when `jq` is missing). |
@@ -220,12 +189,10 @@ Before each user prompt is processed; hooks add context or record the requested 
 | `site-visual-evidence-gate.sh` | Stop `.*` | At Stop, requires a browser screenshot taken after the latest edit of an active site session. |
 | `spec-floor-check.sh` | PreToolUse `Bash\|Skill\|exec_command` | Spec floor: blocks `sb:plan` (Skill tool or Codex `invoke-skill`) without a minimum viable `SPEC.md`; advisory for `sb:fast`. |
 | `spec-session-record.sh` | SessionStart `startup\|clear\|compact` | Captures spec version and Jira ID from `.planning/SPEC.md` for `pr-traceability.sh`. |
-| `stack-compression-coordinator.sh` | PreToolUse `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command`; PreToolUse `Read\|Grep`; PreToolUse `WebFetch`; PreToolUse `MCP`; PreToolUse `mcp__.*lean-?ctx.*\|mcp__.*context[-_]mode.*` | Five-tool stack coordinator: routes Read/Grep/shell/WebFetch/MCP surfaces to their owning tool and blocks double compression. |
 | `stop-check.sh` | Stop `.*`; SubagentStop `.*` | Stop/SubagentStop gate: blocks a task-complete declaration while `required_planning` skills are missing, and enforces doc-scheme finalization when `docs/doc-scheme.md` exists. |
 | `subagent-start.sh` | SubagentStart `.*` | Injects the worker banner and tool requirements into subagent sessions. |
 | `subagent-stop-enforcement.sh` | PreToolUse `Task\|Subagent\|Agent`; PreToolUse `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command`; PostToolUse `Task\|Subagent\|Agent`; PostToolUse `Skill\|Bash\|exec_command`; Stop `.*`; UserPromptSubmit `.*` | Tracks Task worker spawns and returns; at Stop, blocks a parent session whose workers ran but `sb:completion-audit` is not recorded. |
 | `timeout-check.sh` | PostToolUse `.*` | Autonomous mode only: warns on wall-clock timeout and on 30/60/100 tool calls without a recorded skill. |
-| `token-compression-tools-gate.sh` | PreToolUse `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | Opt-in: requires recent RTK usage before commits, PRs and releases (shell delivery commands only), and enforces the stack mutex. |
 | `trivial-file-clear.sh` | PostToolUse `Write\|Edit\|MultiEdit\|apply_patch`; PostToolUse `Bash\|exec_command\|NotebookEdit\|mcp__.*(write\|edit\|create\|move\|rename\|patch\|replace\|delete\|append\|save\|insert\|copy\|upload\|apply\|_mv\|mv_\|_put\|put_\|update\|modify\|set_\|touch\|truncate\|unlink\|_rm\|rm_)[A-Za-z0-9_]*` | Deletes the legacy trivial-session marker after any file write. |
 | `trivial-file-guard.sh` | PreToolUse `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | Blocks agents from creating the legacy trivial marker (any spelling of its path: `~`, `$HOME`, `cd` + relative, cp/mv/ln/tee/dd); small changes go through `/sb:fast`. |
 | `uat-gate.sh` | PreToolUse `Bash\|Skill\|exec_command` | Blocks `sb:release` (Skill tool or Codex `invoke-skill`) and milestone completion when `UAT.md` is missing, failing or stale against the spec version. |
@@ -254,7 +221,7 @@ Hooks source these helpers; none of them is registered as a hook. Each file's he
 - **Required skills and workflow tracking:** `required-skills.sh`, `skill-discovery.sh`, `workflow-utils.sh`, `quality-gates-mode.sh`, `prompt-classifier.sh`, `outcomes-gate.sh`, `instruction-ledger.sh`
 - **Delivery gates:** `completion-audit/`, `artifact-substance-gate.sh`, `doc-scheme-gate.sh`, `evidence-schema-gate.sh`, `enterprise-policy.sh`, `github-run-list.sh`, `e2e-matrix-routing.sh`
 - **Orchestrator, delegation and review ladder:** `orchestrator-directive.sh`, `orchestrator-event-log.sh`, `orchestrator-parent.sh`, `orchestrator-scheduler.sh`, `orchestrator-skill-atom.sh`, `orchestrator-state.sh`, `agent-delegation-state.sh`
-- **Opt-in recommended tools (five-tool stack):** `recommended-tools.sh`, `recommended-tools-registry.sh`, `graphify-gate.sh`, `agentmemory-gate.sh`, `alumnium-gate.sh`, `context-mode-gate.sh`, `context-mode-read-deny.sh`, `leanctx-gate.sh`, `rtk-gate.sh`, `token-compression-tools-gate.sh`, `stack-compression-coordinator.sh`, `stack-optimizer.sh`, `graphify-am-global.sh`, `rtk-cm-global.sh`
+- **Opt-in tools (Alumnium, search-cli):** `recommended-tools.sh`, `recommended-tools-registry.sh`, `alumnium-gate.sh`
 - **Site sessions:** `site-session.sh`
 - **Other:** `agent-writes.sh`, `contract-unlock.sh`, `integrity-anchor.sh`, `integrity.sh`, `opt-in-gate.sh`, `optimax-notice.sh`, `orchestrator-io.sh`, `plain-read-only.sh`, `planning-floor.sh`, `session-key.sh`, `skill-gates.sh`, `state-seal.sh`, `tool-path-fields.sh`, `user-consent.sh`
 

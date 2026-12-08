@@ -125,10 +125,6 @@ if [[ "$DELEGATION_MODE" == "multi-ai-pool-v1" ]]; then
   fi
 fi
 
-if ! agent_delegate_preflight_recommended_tools "$WORK_DIR" "$SB_ROOT" "opencode"; then
-  printf 'ERROR: recommended-tools preflight failed — fix Graphify/agentmemory before delegation\n' >&2
-  exit 2
-fi
 
 AGENT_SH="${SB_ROOT}/scripts/lib/agent-adapters/opencode.sh"
 [[ -f "$AGENT_SH" ]] || {

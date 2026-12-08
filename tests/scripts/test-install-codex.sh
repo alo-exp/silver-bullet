@@ -1371,23 +1371,11 @@ RUNTIME_CLAUDE_ALLOWED_GLOBS=(
   # Shared multi-host tooling: per-host path tables or host branches with a
   # Claude entry next to the Codex one.
   -g '!**/scripts/sb-doctor.sh'
-  -g '!**/scripts/optimize-rtk-context-mode.sh'
-  -g '!**/scripts/install-leanctx-sb.sh'
-  -g '!**/scripts/install-recommended-tools-global.sh'
-  -g '!**/scripts/lib/rtk-cm-hosts.json'
-  -g '!**/hooks/lib/rtk-gate.sh'
-  -g '!**/hooks/lib/leanctx-gate.sh'
-  -g '!**/hooks/lib/context-mode-gate.sh'
-  -g '!**/hooks/lib/graphify-am-global.sh'
   -g '!**/hooks/lib/recommended-tools.sh'
   # Default state directory when SB_RUNTIME_STATE_DIR is unset (the default host is Claude).
-  -g '!**/hooks/lib/agentmemory-gate.sh'
-  -g '!**/hooks/lib/token-compression-tools-gate.sh'
   -g '!**/hooks/review-fix-ladder-guard.sh'
   -g '!**/scripts/lib/repo_invariants.py'
   -g '!**/scripts/dogfood-orchestrator-parent-surface.sh'
-  -g '!**/scripts/lib/recommended-tools/receipts.sh'
-  -g '!**/scripts/lib/recommended-tools/probe-rtk.sh'
   # Host translators and validators: they name Claude paths in order to rewrite
   # them (render-agent-bundle.py's Claude -> Codex table) or to flag them
   # (validate-host-agnostic-core.sh's forbidden-pattern list).

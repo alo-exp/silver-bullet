@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # hooks/session-start (review package G4): project code is never run (R3-03, R8-08, R2-12),
 # branch scope (R3-07, R3-15), compact is benign (R3-25), the project config is not rewritten
-# (R3-11), approval markers and leanctx state are cleared, symlinks are skipped not followed.
+# (R3-11), approval markers are cleared, symlinks are skipped not followed.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
 tl_init
@@ -26,8 +26,8 @@ ctx() { jq -r '.hookSpecificOutput.additionalContext // ""' <<<"$TL_OUT"; }
 fresh() {
   local f
   for f in state branch trivial session-start-time stall-block orchestrator.json orchestrator-directive.json \
-    orchestrator-worker-active.json project-root session-rules-injected graphify-query agentmemory-usage \
-    leanctx-usage quality-gate-state release-live-matrix e2e-live-matrix inline-e2e-matrix enterprise-human-deploy-approved \
+    orchestrator-worker-active.json project-root session-rules-injected \
+    quality-gate-state release-live-matrix e2e-live-matrix inline-e2e-matrix enterprise-human-deploy-approved \
     ci-red-override debug-dump; do
     rm -f "${SD:?}/${f:?}"
   done
@@ -141,13 +141,13 @@ assert_file_exists "a rebase of the same branch keeps state" "$STATE"
 rm -rf "$EC_PROJ/.git/rebase-merge"
 git -C "$EC_PROJ" checkout -q feature/test
 
-# ---- reset side effects: approvals, ci override, leanctx (R1 hand-off, H4a) --------------------
+# ---- reset side effects: approvals, ci override (R1 hand-off, H4a) --------------------
 fresh
 printf 'old-branch\n' >"$BRANCH"
 printf 'silver-plan\n' >"$STATE"
-for f in enterprise-human-deploy-approved ci-red-override leanctx-usage; do printf 'x' >"$SD/$f"; done
+for f in enterprise-human-deploy-approved ci-red-override; do printf 'x' >"$SD/$f"; done
 run_ss '{"source":"resume"}'
-for f in enterprise-human-deploy-approved ci-red-override leanctx-usage; do
+for f in enterprise-human-deploy-approved ci-red-override; do
   assert_file_absent "branch change clears $f" "$SD/$f"
 done
 # Per-session ledger, outcomes checklist and write-trace files belong to the scope too (G3 hand-off):
@@ -270,38 +270,6 @@ tl_run_stdin '{"source":"startup"}' bash -c 'cd "$1" && exec bash "$2"' _ "$EC_P
 assert_eq "no scope library + detached HEAD: exit 0" 0 "$TL_STATUS"
 assert_file_exists "no scope library + detached HEAD: state kept" "$STATE"
 git -C "$EC_PROJ" checkout -q feature/test
-# no leanctx library: the usage file is removed directly on a scope change
-fresh
-ec_stage_hooks "$TL_TMP/nolean" leanctx-gate.sh
-printf 'old-branch\n' >"$BRANCH"; printf 'silver-plan\n' >"$STATE"; printf 'x' >"$SD/leanctx-usage"
-tl_run_stdin '{"source":"startup"}' bash -c 'cd "$1" && exec bash "$2"' _ "$EC_PROJ" "$TL_TMP/nolean/hooks/session-start"
-assert_file_absent "no leanctx library: usage state removed" "$SD/leanctx-usage"
-# ... and a removal that fails does not abort the start
-fresh
-printf 'old-branch\n' >"$BRANCH"; printf 'silver-plan\n' >"$STATE"; printf 'x' >"$SD/leanctx-usage"
-ec_fail rm '*leanctx-usage*'
-tl_run_stdin '{"source":"startup"}' bash -c 'cd "$1" && exec bash "$2"' _ "$EC_PROJ" "$TL_TMP/nolean/hooks/session-start"
-ec_unfail rm
-assert_eq "failing leanctx removal: hook exits 0" 0 "$TL_STATUS"
-assert_contains "failing leanctx removal: rules still injected" "$(ctx)" "Non-Negotiable Rules"
-# a failing leanctx clear never aborts the reset
-fresh
-ec_stage_hooks "$TL_TMP/leanfail" leanctx-gate.sh
-printf '%s\n' 'sb_leanctx_clear_usage_state() { return 1; }' >"$TL_TMP/leanfail/hooks/lib/leanctx-gate.sh"
-printf 'old-branch\n' >"$BRANCH"; printf 'silver-plan\n' >"$STATE"
-tl_run_stdin '{"source":"startup"}' bash -c 'cd "$1" && exec bash "$2"' _ "$EC_PROJ" "$TL_TMP/leanfail/hooks/session-start"
-assert_eq "failing leanctx clear: hook exits 0" 0 "$TL_STATUS"
-assert_file_absent "failing leanctx clear: the rest of the reset still happened" "$STATE"
-assert_contains "failing leanctx clear: rules still injected" "$(ctx)" "Non-Negotiable Rules"
-
-# the plugin's session-verify script failing never aborts the start
-fresh
-ec_stage_hooks "$TL_TMP/vfail"
-mkdir -p "$TL_TMP/vfail/scripts/lib/recommended-tools"
-printf 'return 1\n' >"$TL_TMP/vfail/scripts/lib/recommended-tools/session-verify.sh"
-tl_run_stdin '{"source":"startup"}' bash -c 'cd "$1" && exec bash "$2"' _ "$EC_PROJ" "$TL_TMP/vfail/hooks/session-start"
-assert_eq "failing session-verify script: hook exits 0" 0 "$TL_STATUS"
-assert_contains "failing session-verify script: rules still injected" "$(ctx)" "Non-Negotiable Rules"
 # the project config vanishing mid-start (the walk for the trivial marker reaches .git) is tolerated
 fresh
 REALGIT="$(ec_real git)"

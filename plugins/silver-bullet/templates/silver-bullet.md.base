@@ -69,7 +69,7 @@ Twelve enforcement layers enforce compliance:
     explicit rules against skipping, combining, or implicitly covering steps
 
 Further gates run beside these layers: spec floor and UAT gates, phase archive and phase locks,
-orchestrator parent-mode guards, site-session gates, and the opt-in tool gates (§2g-i to §2g-iii). Silver
+orchestrator parent-mode guards, site-session gates, and the opt-in Alumnium gate (§2g-i). Silver
 Bullet's hook reference (`docs/HOOKS.md` in the plugin) lists every registered hook. The Silver Bullet reference docs named in this file (`docs/HOOKS.md`, `docs/RUNTIME-COMPATIBILITY.md`, `docs/CONSENT.md` and the tool guides) are part of the Silver Bullet plugin, not of your project: find them in the plugin's own `docs/` folder (a marketplace install has the full set; the offline fallback copies only part of it) or in the Silver Bullet source repository.
 
 **Enforcement model**: Hooks combine **invocation tracking** with **outcome checks**.
@@ -319,35 +319,15 @@ If a reply or attached/pasted artifact introduces new action intent while a work
 Before planning, editing, debugging, reviewing, documenting, or shipping, the active
 agent MUST retrieve project memory that could affect the action.
 
-**Opt-in policy:** Graphify is a **recommended tool** — SB asks for explicit user consent
-at init, update, and session start. The user's answer is recorded in their own consent store with
-`scripts/sb-consent.sh` (see `docs/CONSENT.md`), never in the repository; `recommended_tools.graphify.enabled_by_user`
-in `.silver-bullet.json` only recommends (`true`) or turns the tool off (`false`). Without a recorded
-grant (including `null`) there is no enforcement; with a grant, mandatory hooks are active when
-install succeeded; `false` = advisory only. If the user opts in but install fails, `enforcement_suspended: true`
-lifts hook blocks until the next init/update retry succeeds.
+**Context stack (Optimax).** On Claude Code and Codex, the context stack (Graphify, agentmemory, LeanCTX) belongs to the Optimax plugin: `/optimax:context-stack` (Codex: `$context-stack`) installs, wires and verifies it. SB only detects Optimax (minimum 0.7.5), offers it, and verifies it read-only; when the session-start line `SB OPTIMAX` says Optimax is missing or too old, mention it once and ask the user. Never pass `--yes` to an Optimax command, and install nothing without the user's answer. SB itself no longer installs, wires or gates Graphify, agentmemory, LeanCTX, RTK or Context Mode (removed in 0.55.0). See `docs/OPTIMAX.md`.
 
-**When the user has consented (enforce granted in their consent store) and not suspended:**
-
-1. **Graphify query (required when CLI installed).** From the project root, run
+1. **Graphify query (when `graphify-out/` exists).** From the project root, run
    `graphify query "<task, file, feature, bug, or workflow context>" --graph graphify-out/graph.json --budget 2000`.
    Use concrete file paths, feature names, hook names, or API names. Inspect returned nodes before acting.
-   Hooks record successful queries and block substantive edits when the query is stale or missing.
-   Do not substitute native search when Graphify is available.
-2. If Graphify is installed but has no graph yet, run `graphify update . --no-cluster` —
-   substantive work is blocked until the index exists.
-3. After CLI install, run platform registration from the project root in upstream order (detect host via
-   `SILVER_BULLET_RUNTIME`, `SB_PLUGIN_ROOT`, or host env vars):
-   - **Pre-index skill:** Host `graphify install --project`; Host `graphify install --project --platform <runtime>`; OpenCode `graphify install --project --platform opencode`; Goose `graphify install --project --platform pi`; Hermes `graphify install --project --platform hermes`; orchestrator-capable hosts: skip pre-index
-   - **Index:** `graphify update . --no-cluster`
-   - **Post-index always-on:** Host `graphify host install (see install guide) --project`; Host `graphify host install (see install guide) --project`; Host `graphify host install (see install guide)` (writes `host rules path (see install guide) graphify.mdc`); OpenCode/Goose/Hermes use project skill + hooks or `AGENTS.md` (see `docs/GRAPHIFY.md`)
-   - **Optional:** `graphify hook install` for auto-rebuild on commit
-
-**When opted out or consent pending:**
-
-1. Prefer Graphify when already installed; otherwise read `docs/knowledge/INDEX.md`,
-   current `docs/knowledge/YYYY-MM.md`, current `docs/learnings/YYYY-MM.md`, and referenced docs.
-2. No hook enforcement — surface the degraded path in work notes when Graphify is unavailable.
+2. **agentmemory (when wired).** Save decisions, defects, and session evidence through it:
+   save via agentmemory, retrieve via Graphify.
+3. **Without the graph,** read `docs/knowledge/INDEX.md`, current `docs/knowledge/YYYY-MM.md`,
+   current `docs/learnings/YYYY-MM.md`, and referenced docs.
 
 **Always:**
 
@@ -356,77 +336,7 @@ lifts hook blocks until the next init/update retry succeeds.
 - Use retrieved context for safer implementation, testing, and documentation.
 - File deferred work surfaced during retrieval with `/silver-add`.
 
-See `docs/GRAPHIFY.md` for install commands and query patterns.
-
-**agentmemory (opt-in, separate consent):** SB also recommends agentmemory for session capture
-and git-backed memory export (`recommended_tools.agentmemory.enabled_by_user`). When opted in and
-not suspended, hooks require CLI, running server, MCP wiring, and `.agentmemory/` export root.
-When both agentmemory and Graphify are enabled: **save via agentmemory, retrieve via Graphify**.
-See `docs/AGENTMEMORY.md`.
-
-**Stack optimization (after opt-in):** When Graphify and/or agentmemory are enabled, SB runs
-`bash scripts/sb-optimize-stack.sh --apply` at init and update to apply the `synergy_max` profile
-(hooks, `.env`, bridge persistence, post-export re-index). Verify with
-`bash scripts/sb-optimize-stack.sh --verify` or `bash scripts/sb-diagnostics.sh`. See `docs/STACK-OPTIMIZATION.md`.
-
-**Alumnium (opt-in, separate consent):** SB recommends [Alumnium](https://alumnium.ai/) for browser and visual testing (`recommended_tools.alumnium.enabled_by_user`). When opted in and not suspended, hooks verify the npm package and MCP wiring. Prefer Alumnium `do` / `check` / `get` / `wait` for `sb:clarify`, `sb:ui-review`, and `sb:verify`; fallback hierarchy in §8.1. See `docs/ALUMNIUM.md`.
-
-### 2g-ii. Token Compression (Opt-In)
-
-SB recommends **RTK** and **Context Mode** as **separate** opt-in tools (`recommended_tools.rtk` and `recommended_tools.context_mode`). They complement Graphify (retrieval) and agentmemory (capture) — no evidence-tier conflict; see `docs/code-intelligence-contract.md`.
-
-**RTK (`recommended_tools.rtk`):** When opted in and not suspended, hooks verify rtk-ai/rtk CLI (v0.4x, `rtk gain --help`) and host PreToolUse wiring. Shell compression is **automatic** once wired — SB does not rewrite Bash. Wrong binary (`reachingforthejack/rtk`) is rejected. Some hosts rely on AGENTS.md awareness; live rewrite requires upstream `updatedInput` support.
-
-**Context Mode (`recommended_tools.context_mode`):** When opted in and not suspended, hooks verify Node >= 22.5, CLI/plugin install, MCP/hooks wiring, and the instruction fragment in project docs. The agent **must** follow the scaffolded hint for files > 5 KB and MCP-heavy results — this is **instructionally mandatory**, not Read-size hook blocking. ELv2 license applies — see `recommended_tools.context_mode.license_note`. **Restart the agent** after plugin/MCP changes.
-
-Install and wiring: `docs/RTK.md`, `docs/CONTEXT-MODE.md`. Verification: `bash scripts/enable-rtk-context-mode.sh`. Host always-on rules: `host rules path (see install guide) recommended-tools.mdc`.
-
-### 2g-iii. Five-Tool Parallel Routing (LeanCTX)
-
-**Optimax delegation (additive).** On Claude Code and Codex, SB delegates installing, wiring and verifying the context stack (Graphify, agentmemory, LeanCTX) to the Optimax plugin: `/optimax:context-stack` (Codex: `$context-stack`). SB only detects it (minimum 0.7.5), offers it, and verifies it read-only; when the session-start line `SB OPTIMAX` says Optimax is missing or too old, mention it once and ask the user. Never pass `--yes` to an Optimax command, and install nothing without the user's answer. When Optimax is installed, skip the per-tool consent prompts below. See `docs/OPTIMAX.md`.
-
-SB recommends **LeanCTX** as a separate opt-in tool (`recommended_tools.leanctx.enabled_by_user`) for parallel-routed compression alongside RTK and Context Mode. When opted in and not suspended, LeanCTX owns wire proxy, AST read-path, PathJail, savings ledger, and injection detection — with **surface-level mutual exclusion** so RTK shell rewrite and Context Mode sandbox never double-compress the same path.
-
-**MCP prefix:** LeanCTX tools use `lctx_*` — never raw `ctx_*` when Context Mode is also opted in.
-
-**Five-tool routing (`optimization_profiles.five_tool_routed`):**
-
-| SB route | Owner |
-|----------|-------|
-| `sb_wire` | LeanCTX |
-| `sb_read` | LeanCTX (`lctx_read_ast`) |
-| `sb_grep` | Context Mode |
-| `sb_shell` | RTK |
-| `sb_slice` | Context Mode |
-| `sb_webfetch` | Context Mode |
-| `sb_graph` | Graphify |
-| `sb_remember` | agentmemory |
-| `sb_pathjail` | LeanCTX |
-| `sb_injection` | LeanCTX |
-
-**Host-neutral global instances:** Claude Code, Codex, OpenCode, and Pi use the same user-global five-tool executable profile at `~/.silver-bullet/five-tool-stack/instances.json`. Their native adapters preserve each host's JSON/TOML/plugin/extension syntax, but SB never selects a host-specific copy of Graphify, agentmemory, Context Mode, LeanCTX, or RTK. Claude's optional native `context-mode@context-mode` plugin is disabled when the stack is optimized so Claude uses the shared Context Mode MCP entry; OpenCode uses its native global `context-mode` plugin as the sole Context Mode owner and removes the legacy `mcp.context-mode` duplicate. Pi's native SB extension and `pi-lean-ctx` bridge read the same manifest. `agentmemory` connects through the one local service at `http://localhost:3111`.
-
-**Native host capability:** Codex PreToolUse is deny-only and cannot perform the `updatedInput` AST rewrite; this is a host-platform limitation, not an unsupported `cross_tool` state. Codex still runs the shared wire proxy, ledger, PathJail, injection detection, Graphify, agentmemory, RTK, and Context Mode profile. OpenCode and Pi use native plugin/extension adapters for the same routes.
-
-Install and wiring: `docs/LEANCTX.md`. Stack optimizer (Phase 2): `bash scripts/optimize-five-tool-stack.sh`.
-
-**Recovery when wedged (`sb_stack_double_compression`):** The stack compression mutex is global (`${SB_RUNTIME_STATE_DIR}/stack-compression-mutex`) — subagents share it and cannot bypass a dirty mutex. When wedged, prior tool self-reports from the host model may be unreliable; verify with fresh tool calls after recovery. Escape hatches: complete one compliant routed-owner tool call (e.g. `ctx_search`, `lctx_read_ast`, RTK Bash without LeanCTX shell rewrite), run `/sb:clear-stack-state`, or `bash scripts/sb-doctor.sh --fix` (check **D20**). See `docs/LEANCTX.md` Recovery section.
-
-**Operating guide:** Read `docs/LEANCTX-OPERATING-GUIDE.md` (in the installed plugin) for practical routing, timeout, allowlist, output, and edit-safety guidance before using LeanCTX.
-
-<!-- BEGIN context-mode hint (do not edit) -->
-## Context Mode usage
-
-When reading large files, MCP results, or web fetches:
-
-- For files > 5 KB: use Context Mode index + search tools (`ctx_index` / `ctx_search` or host-qualified MCP names) instead of reading the whole file.
-- For Playwright snapshots, web fetches, and other MCP tool results: use `ctx_execute` to run a sandboxed script that processes the result and only returns relevant `console.log` lines.
-- For batch reads (5+ files): use `ctx_batch_execute` instead of N separate reads.
-
-If a call returns "tool not found", run Context Mode doctor in a live session to confirm the exact tool prefix for your host, or use slash commands where available (`/ctx-index`, `/ctx-search` on the active host agent).
-
-For everything else, use your normal tools. RTK handles shell command output automatically when RTK is opted in and wired.
-<!-- END context-mode hint (do not edit) -->
+**Alumnium (opt-in, separate consent):** SB recommends [Alumnium](https://alumnium.ai/) for browser and visual testing. The user's consent is recorded in their own consent store with `scripts/sb-consent.sh` (see `docs/CONSENT.md`); `recommended_tools.alumnium.enabled_by_user` in `.silver-bullet.json` only recommends (`true`) or turns the tool off (`false`). When opted in and not suspended, hooks verify the npm package and MCP wiring. Prefer Alumnium `do` / `check` / `get` / `wait` for `sb:clarify`, `sb:ui-review`, and `sb:verify`; fallback hierarchy in §8.1. See `docs/ALUMNIUM.md`.
 
 ---
 

@@ -103,8 +103,8 @@ done
 printf '#!/usr/bin/env bash\nrm -rf "${HOME}/.cursor/x"\n' >"$probe_root/scripts/shared-helper.sh"
 expect_verdict 1 "shared script with \${HOME}/.cursor fails" "scripts/shared-helper.sh:2"
 # Grandfathered runtime-boundary file: the \$HOME form stays allowed there only.
-mkdir -p "$probe_root/hooks/lib"
-printf 'state="${SB_RUNTIME_STATE_DIR:-${HOME}/.cursor/.silver-bullet}"\n' >"$probe_root/hooks/lib/token-compression-tools-gate.sh"
+mkdir -p "$probe_root/hooks"
+printf 'state="${SB_RUNTIME_STATE_DIR:-${HOME}/.cursor/.silver-bullet}"\n' >"$probe_root/hooks/review-fix-ladder-guard.sh"
 expect_verdict 0 "allowlisted runtime file keeps its \$HOME default"
 
 # The per-host agent adapters name their own host by design; any other shared script stays scanned.

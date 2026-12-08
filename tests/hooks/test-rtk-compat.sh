@@ -1,125 +1,49 @@
 #!/usr/bin/env bash
-# Tests for hooks/lib/rtk-compat.sh
+# Tests for hooks/lib/rtk-compat.sh: Silver Bullet no longer installs or wires RTK (removed in
+# 0.55.0), so its harness and install scripts always run with RTK's documented bypass. Sourcing the
+# library exports SILVER_BULLET=1 and RTK_DISABLED=1 whatever the project config, the old
+# SB_RTK_COMPAT_MODE switch, or an RTK opt-in left in .silver-bullet.json.
 set -euo pipefail
-# The opt-in gates act only on the user's own consent, never on .silver-bullet.json alone.
-# shellcheck source=../lib/consent-helpers.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../lib/consent-helpers.sh"
-sb_test_consent_grant_all
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
+tl_init claude
 
-REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-COMPAT_LIB="$REPO_ROOT/hooks/lib/rtk-compat.sh"
-PASS=0
-FAIL=0
-MOCK_BIN=""
-TMP_CONFIG=""
-TMP_OPTED_OUT=""
+COMPAT_LIB="$TL_REPO_ROOT/hooks/lib/rtk-compat.sh"
 
-cleanup() {
-  rm -rf "$MOCK_BIN" "$TMP_CONFIG" "$TMP_OPTED_OUT"
-}
-trap cleanup EXIT
-
-assert_eq() {
-  local label="$1" expected="$2" actual="$3"
-  if [[ "$expected" == "$actual" ]]; then
-    PASS=$((PASS + 1))
-    printf 'PASS: %s\n' "$label"
-  else
-    FAIL=$((FAIL + 1))
-    printf 'FAIL: %s (expected %q, got %q)\n' "$label" "$expected" "$actual"
-  fi
-}
-
-# Hermetic mock: CI runners may not ship RTK; behavior under test is the bypass contract.
-MOCK_BIN="$(mktemp -d)"
-cat >"$MOCK_BIN/rtk" <<'EOF'
-#!/usr/bin/env bash
-if [[ "${1:-}" == "hook" && "${2:-}" == "cursor" ]]; then
+# Hermetic RTK stand-in: rewrites a command unless RTK_DISABLED=1 is set or prefixed.
+tl_stub rtk 'if [[ "${1:-}" == hook ]]; then
   input="$(cat)"
-  if [[ "$input" == *"RTK_DISABLED=1"* ]]; then
-    printf '%s' '{}'
-    exit 0
-  fi
-  printf '%s' '{"updatedInput":{"command":"rtk git status"}}'
-  exit 0
+  if [[ "${RTK_DISABLED:-}" == 1 || "$input" == *"RTK_DISABLED=1"* ]]; then printf "{}"; exit 0; fi
+  printf "%s" "{\"updatedInput\":{\"command\":\"rtk git status\"}}"; exit 0
 fi
-if [[ "${1:-}" == "git" ]]; then
-  exec git "${@:2}"
-fi
-exit 1
-EOF
-chmod +x "$MOCK_BIN/rtk"
-export PATH="$MOCK_BIN:$PATH"
+[[ "${1:-}" == git ]] && exec git "${@:2}"
+exit 1'
 
-reset_compat_env() {
-  unset SILVER_BULLET RTK_DISABLED SB_RTK_COMPAT_ENABLED SILVER_BULLET_HOOK_EXEC \
-    SB_RTK_COMPAT_MODE 2>/dev/null || true
+# compat_env [VAR=val...]: source the library in a clean shell and print the two exports
+compat_env() {
+  env -u SILVER_BULLET -u RTK_DISABLED -u SB_RTK_COMPAT_MODE "$@" \
+    bash -c 'source "$1"; printf "%s|%s" "${SILVER_BULLET:-unset}" "${RTK_DISABLED:-unset}"' _ "$COMPAT_LIB"
 }
 
-# --- Default mode (RTK not opted in) ---
-reset_compat_env
-TMP_OPTED_OUT="$(mktemp -d)"
-cat >"$TMP_OPTED_OUT/.silver-bullet.json" <<'EOF'
-{"recommended_tools":{"rtk":{"enabled_by_user":false}}}
-EOF
-touch "$TMP_OPTED_OUT/silver-bullet.md"
-export SILVER_BULLET_PROJECT_ROOT="$TMP_OPTED_OUT"
-# shellcheck source=hooks/lib/rtk-compat.sh
-source "$COMPAT_LIB"
-assert_eq "opted-out project exports RTK_DISABLED=1" "1" "${RTK_DISABLED:-}"
+P="$TL_TMP/proj"; mkdir -p "$P"; touch "$P/silver-bullet.md"
+assert_eq "no project: both exported" "1|1" "$(compat_env)"
+printf '{"recommended_tools":{"rtk":{"enabled_by_user":false}}}\n' >"$P/.silver-bullet.json"
+assert_eq "RTK declined in the project: both exported" "1|1" "$(compat_env SILVER_BULLET_PROJECT_ROOT="$P")"
+printf '{"recommended_tools":{"rtk":{"enabled_by_user":true,"enforcement_suspended":false}}}\n' >"$P/.silver-bullet.json"
+assert_eq "a leftover RTK opt-in no longer lifts the bypass" "1|1" "$(compat_env SILVER_BULLET_PROJECT_ROOT="$P")"
+assert_eq "the old verbatim switch changes nothing" "1|1" "$(compat_env SB_RTK_COMPAT_MODE=verbatim)"
+assert_eq "the old opted-in switch changes nothing" "1|1" "$(compat_env SB_RTK_COMPAT_MODE=opted-in)"
+assert_eq "an outer RTK_DISABLED=0 is overridden" "1|1" "$(compat_env RTK_DISABLED=0)"
 
-# --- Verbatim mode (harness scripts) ---
-reset_compat_env
-export SB_RTK_COMPAT_MODE=verbatim
-# shellcheck source=hooks/lib/rtk-compat.sh
-source "$COMPAT_LIB"
-assert_eq "verbatim mode exports RTK_DISABLED=1" "1" "${RTK_DISABLED:-}"
+# The library defines no functions any more (sb_rtk_compat_verbatim went with the RTK support).
+assert_eq "no helper functions" "" "$(env -i PATH="$PATH" bash -c 'source "$1"; declare -F' _ "$COMPAT_LIB")"
 
-# --- Opted-in mode (mock project config) ---
-TMP_CONFIG="$(mktemp -d)"
-cat >"$TMP_CONFIG/.silver-bullet.json" <<'EOF'
-{"recommended_tools":{"rtk":{"enabled_by_user":true,"enforcement_suspended":false}}}
-EOF
-touch "$TMP_CONFIG/silver-bullet.md"
+# What the bypass buys: with the library sourced, RTK neither rewrites nor filters git.
+out="$(bash -c 'source "$1"; printf "%s" "{\"tool_input\":{\"command\":\"git status\"}}" | rtk hook claude' _ "$COMPAT_LIB")"
+assert_eq "the RTK hook does not rewrite under the bypass" "{}" "$out"
+out="$(env -u RTK_DISABLED bash -c 'printf "%s" "{\"tool_input\":{\"command\":\"git status\"}}" | rtk hook claude')"
+assert_contains "without the bypass the stand-in rewrites (control)" "$out" "rtk git status"
+G="$TL_TMP/repo"; git init -q "$G"
+tl_run bash -c 'source "$1"; cd "$2" && rtk git status --porcelain' _ "$COMPAT_LIB" "$G"
+assert_eq "native git runs through the bypass" "0" "$TL_STATUS"
 
-reset_compat_env
-export SILVER_BULLET_PROJECT_ROOT="$TMP_CONFIG"
-# shellcheck source=hooks/lib/rtk-compat.sh
-source "$COMPAT_LIB"
-if [[ -z "${RTK_DISABLED:-}" ]]; then
-  PASS=$((PASS + 1))
-  printf 'PASS: opted-in mode omits RTK_DISABLED\n'
-else
-  FAIL=$((FAIL + 1))
-  printf 'FAIL: opted-in mode should omit RTK_DISABLED (got %q)\n' "${RTK_DISABLED:-}"
-fi
-
-# Nested git inside SB script context should bypass RTK filters when verbatim.
-if RTK_DISABLED=1 rtk git status >/dev/null 2>&1; then
-  PASS=$((PASS + 1))
-  printf 'PASS: RTK_DISABLED=1 runs native git status\n'
-else
-  FAIL=$((FAIL + 1))
-  printf 'FAIL: RTK_DISABLED=1 git status exited non-zero\n'
-fi
-
-# RTK hook should not rewrite when RTK_DISABLED=1 is in the command.
-hook_out="$(printf '%s' '{"tool_name":"Shell","tool_input":{"command":"RTK_DISABLED=1 git status"}}' | rtk hook cursor 2>/dev/null || true)"
-if [[ "$hook_out" == "{}" ]]; then
-  PASS=$((PASS + 1))
-  printf 'PASS: rtk hook cursor skips rewrite for RTK_DISABLED=1 prefix\n'
-else
-  FAIL=$((FAIL + 1))
-  printf 'FAIL: rtk hook cursor should return {} for RTK_DISABLED=1 prefix (got %s)\n' "$hook_out"
-fi
-
-# sb_rtk_compat_verbatim helper
-reset_compat_env
-export SILVER_BULLET_PROJECT_ROOT="$TMP_CONFIG"
-# shellcheck source=hooks/lib/rtk-compat.sh
-source "$COMPAT_LIB"
-sb_rtk_compat_verbatim
-assert_eq "sb_rtk_compat_verbatim sets RTK_DISABLED" "1" "${RTK_DISABLED:-}"
-
-printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
-[[ "$FAIL" -eq 0 ]]
+tl_results

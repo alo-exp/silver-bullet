@@ -34,7 +34,7 @@ else
   echo "       Claude: /plugin install alo-exp/silver-bullet"
   echo "       Codex:  install silver-bullet from the alo-labs-codex marketplace"
   echo "  2. In this repo, run: /sb:init"
-  echo "  3. Optional: uv tool install graphifyy  (tier-1 code intelligence)"
+  echo "  3. Optional: the context stack (Graphify, agentmemory, LeanCTX) comes from Optimax; /sb:init offers it (docs/OPTIMAX.md)"
 fi
 
 echo

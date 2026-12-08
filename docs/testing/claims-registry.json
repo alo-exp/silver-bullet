@@ -60,7 +60,7 @@
       "claim_id": "code-intel-stack",
       "text": "Graphify + agentmemory wire",
       "source_selector": "#code-intelligence",
-      "test_ids": ["enterprise-e2e-code-intel-preflight", "graphify-gate", "agentmemory-gate"]
+      "test_ids": ["optimax-adapter", "outcome-codeint-km-scorers"]
     },
     {
       "claim_id": "proof-sb-diagnostics",

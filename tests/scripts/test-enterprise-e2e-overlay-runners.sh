@@ -23,7 +23,7 @@ validation_overlay_check_registry() { echo "registry $1" >>"$F4_CALLS"; VALIDATI
 validation_overlay_check_evidence_gates_surface() { echo "evidence $1" >>"$F4_CALLS"; VALIDATION_OVERLAY_PASS=$((VALIDATION_OVERLAY_PASS + 1)); }
 validation_overlay_check_help_ship_readiness_page() { echo "help $1" >>"$F4_CALLS"; VALIDATION_OVERLAY_SKIP=$((VALIDATION_OVERLAY_SKIP + 1)); }
 validation_overlay_check_claims_audit() {
-  echo "claims $1 rtk=${RTK_DISABLED:-} compat=$SB_RTK_COMPAT_MODE marker=$SB_E2E_VALIDATION_OVERLAY dry=$SB_E2E_VALIDATION_OVERLAY_DRY_RUN" >>"$F4_CALLS"
+  echo "claims $1 rtk=${RTK_DISABLED:-} marker=$SB_E2E_VALIDATION_OVERLAY dry=$SB_E2E_VALIDATION_OVERLAY_DRY_RUN" >>"$F4_CALLS"
   [[ -z "${F4_VAL_FAIL:-}" ]] || VALIDATION_OVERLAY_FAIL=$((VALIDATION_OVERLAY_FAIL + 1))
 }
 validation_overlay_matrix_row_claims() { echo "rowclaims $1" >>"$F4_CALLS"; VALIDATION_OVERLAY_PASS=$((VALIDATION_OVERLAY_PASS + 1)); }
@@ -53,7 +53,7 @@ assert_eq "val default exits 0" "0" "$TL_STATUS"
 assert_contains "val banner shows dry-run" "$TL_OUT" "mode=dry-run"
 assert_contains "val banner shows staged root" "$TL_OUT" "SB_ROOT=$R"
 assert_contains "val summary counts" "$TL_OUT" "Validation overlay: 2 passed, 0 failed, 1 skipped (3 checks)"
-assert_contains "val exports verbatim RTK mode + marker + dry" "$(cat "$F4_CALLS")" "compat=verbatim marker=1 dry=1"
+assert_contains "val exports the overlay marker + dry" "$(cat "$F4_CALLS")" "marker=1 dry=1"
 assert_not_contains "val dry-run skips row claims" "$(cat "$F4_CALLS")" "rowclaims"
 assert_contains "val appends telemetry" "$(cat "$F4_CALLS")" "telemetry validation_overlay"
 assert_not_contains "val no json by default" "$TL_OUT" '"overlay"'

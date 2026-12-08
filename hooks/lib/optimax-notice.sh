@@ -16,9 +16,6 @@
 # Environment: SB_OPTIMAX_NOTICE_DISABLED=1 silences the notice and skips the host CLI call.
 #
 #   sb_optimax_notice_block PROJECT_ROOT PLUGIN_ROOT   prints the notice line, or nothing
-#   sb_optimax_notice_delegates TOOL                    succeeds when Optimax owns TOOL (graphify,
-#                                                       agentmemory, leanctx) and the detect cache,
-#                                                       under a day old, says Optimax is installed
 
 _SB_OPTIMAX_NOTICE_DAY=86400
 _SB_OPTIMAX_NOTICE_UNKNOWN_RETRY=3600
@@ -119,16 +116,4 @@ sb_optimax_notice_block() {
     printf 'SB OPTIMAX — the installed Optimax%s is older than the minimum %s, which Silver Bullet needs for the context stack. Mention it once and ask the user whether to update it (%s), then run %s; do not update without their consent.\n' \
       "${version:+ ${version}}" "$floor" "$update" "$stack"
   fi
-}
-
-sb_optimax_notice_delegates() {
-  local cache age
-  case "${1:-}" in
-    graphify | agentmemory | leanctx) ;;
-    *) return 1 ;;
-  esac
-  cache="${SB_RUNTIME_STATE_DIR:-}/optimax-detect-cache"
-  age="$(_sb_optimax_notice_age "$cache")" || return 1
-  (( age < _SB_OPTIMAX_NOTICE_DAY )) || return 1
-  [[ "$(awk 'NR == 1 { print $2 }' "$cache")" == installed ]]
 }

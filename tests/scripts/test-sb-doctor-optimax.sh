@@ -52,7 +52,7 @@ stack_mode '{"rc":0,"stdout":"{\"ok\":true}"}'
 run installed -- "$HD_PROJ"
 assert_eq "installed and verified exits 0" 0 "$TL_STATUS"
 assert_contains "installed + verify ok is PASS" "$TL_OUT" "PASS: D23 — Optimax 0.7.5 installed (minimum 0.7.5); context stack verify ok"
-assert_contains "the summary counts the new pass" "$TL_OUT" "22 PASS, 1 WARN, 0 FAIL"
+assert_contains "the summary counts the new pass" "$TL_OUT" "21 PASS, 0 WARN, 0 FAIL"
 assert_eq "verify ran read-only" "--platform claude verify --json" "$(cat "$STACKLOG")"
 
 run none -- "$HD_PROJ"
@@ -60,7 +60,7 @@ assert_eq "missing Optimax does not fail the doctor" 0 "$TL_STATUS"
 assert_contains "missing is WARN" "$TL_OUT" "WARN: D23 — Optimax is not installed"
 assert_contains "missing names the install command" "$TL_OUT" "claude plugin marketplace add alo-labs/agent-plugins && claude plugin install optimax@alo-labs"
 assert_contains "missing names the stack skill" "$TL_OUT" "/optimax:context-stack"
-assert_contains "the summary counts the warning" "$TL_OUT" "21 PASS, 2 WARN, 0 FAIL"
+assert_contains "the summary counts the warning" "$TL_OUT" "20 PASS, 1 WARN, 0 FAIL"
 assert_eq "a missing Optimax is never verified" "" "$(cat "$STACKLOG")"
 
 run old -- "$HD_PROJ"
@@ -80,7 +80,7 @@ assert_contains "an unverifiable stack is WARN" "$TL_OUT" "WARN: D23 — Optimax
 : >"$HOSTLOG"
 hd_run SILVER_BULLET_RUNTIME=claude SB_CLAUDE_BIN="$TL_TMP/no-such-claude" -- "$HD_PROJ"
 assert_contains "an unknown state is INFO" "$TL_OUT" "INFO: D23 — Optimax state unknown"
-assert_contains "INFO is not counted as a pass or a warning" "$TL_OUT" "21 PASS, 1 WARN, 0 FAIL"
+assert_contains "INFO is not counted as a pass or a warning" "$TL_OUT" "20 PASS, 0 WARN, 0 FAIL"
 
 # unsupported host
 RT=opencode

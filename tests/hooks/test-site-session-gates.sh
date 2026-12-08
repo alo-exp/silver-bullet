@@ -27,7 +27,6 @@ RECORD_VISUAL_HOOK="$REPO_ROOT/hooks/record-site-visual-evidence.sh"
 RECORD_HOOK="$REPO_ROOT/hooks/record-site-session.sh"
 PREVIEW_HOOK="$REPO_ROOT/hooks/site-preview-preflight.sh"
 CHROME_HOOK="$REPO_ROOT/hooks/site-chrome-guard.sh"
-MCP_RECORD_HOOK="$REPO_ROOT/hooks/record-recommended-mcp.sh"
 
 PASS=0
 FAIL=0
@@ -65,15 +64,6 @@ teardown() {
   PREVIEW_PID=""
   rm -rf "$TMPDIR_TEST" "$SB_TEST_DIR"
   rm -f "$SILVER_BULLET_STATE_FILE" "$SILVER_BULLET_BRANCH_FILE"
-}
-
-setup_with_agentmemory() {
-  setup
-  AM_STATE="${SB_TEST_DIR}/t$$-agentmemory-usage"
-  CURRENT_CONFIG_VERSION="$(jq -r '.config_version' "$REPO_ROOT/templates/silver-bullet.config.json.default")"
-  cat >"$TMPDIR_TEST/.silver-bullet.json" <<EOF
-{"sb_initiated":true,"config_version":"${CURRENT_CONFIG_VERSION}","orchestrator_mode":"parent","project":{"name":"test","active_workflow":"full-dev-cycle"},"skills":{"required_planning":["silver-quality-gates"]},"recommended_tools":{"agentmemory":{"enabled_by_user":true,"usage_state_file":"${AM_STATE}"}}}
-EOF
 }
 
 # mk_session JSON: write site-session.json in this project's scope with one counted edit unless JSON says otherwise.
@@ -343,26 +333,6 @@ out=$(run_hook "$CHROME_HOOK" PreToolUse "$(jq -n --arg fp "site/tokens.css" --a
 assert_deny "PreToolUse denies tokens.css font-face without override marker" "$out"
 out=$(run_hook "$CHROME_HOOK" PreToolUse "$(jq -n --arg fp "site/tokens.css" --arg ns '/* SB FONT TOKEN OVERRIDE */ @font-face { font-family: Bad; }' '{hook_event_name:"PreToolUse",tool_name:"Edit",tool_input:{file_path:$fp,new_string:$ns}}')")
 assert_permit "PreToolUse allows tokens.css with SB FONT TOKEN OVERRIDE" "$out"
-teardown
-
-echo "--- record-recommended-mcp ---"
-setup_with_agentmemory
-EXPECTED_AM_STATE="$AM_STATE"
-out=$(run_hook "$MCP_RECORD_HOOK" PostToolUse "$(jq -n '{hook_event_name:"PostToolUse",tool_name:"MCP",tool_input:{server:"user-agentmemory",toolName:"memory_recall"}}')")
-if [[ -f "$EXPECTED_AM_STATE" ]] && grep -qE '^[0-9]+$' "$EXPECTED_AM_STATE"; then
-  echo "  ok: records agentmemory MCP usage"
-  PASS=$((PASS + 1))
-else
-  echo "  FAIL: agentmemory MCP usage not recorded"
-  FAIL=$((FAIL + 1))
-fi
-if grep -q 'agentmemory usage recorded' <<<"$out"; then
-  echo "  ok: emits recorded confirmation message"
-  PASS=$((PASS + 1))
-else
-  echo "  FAIL: missing recorded confirmation"
-  FAIL=$((FAIL + 1))
-fi
 teardown
 
 echo "--- site-session gate scoping (#244/#245) ---"

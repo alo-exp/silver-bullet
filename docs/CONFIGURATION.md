@@ -78,7 +78,7 @@ These gates were built for Silver Bullet's own multi-host plugin releases, so th
 
 ## `recommended_tools`
 
-One object per optional tool: `graphify`, `agentmemory`, `alumnium`, `rtk`, `context_mode`, `leanctx`, `search_cli`. Each tool's gate hook enforces it only when the user opted in and enforcement is not suspended ([HOOKS.md](HOOKS.md)).
+One object per optional tool: `alumnium` and `search_cli`. The Alumnium gate enforces it only when the user opted in and enforcement is not suspended ([HOOKS.md](HOOKS.md)). The `graphify`, `agentmemory`, `rtk`, `context_mode` and `leanctx` keys of earlier releases are ignored, and `sb-migrate-config.sh` removes them: since 0.55.0 the context stack is Optimax's ([OPTIMAX.md](OPTIMAX.md)).
 
 Common fields:
 
@@ -87,7 +87,7 @@ Common fields:
 | `enabled_by_user` | `null` = no preference, `true` = the project recommends the tool, `false` = the project turns it off. Never consent: consent is per user ([CONSENT.md](CONSENT.md)) |
 | `enforcement_suspended` | `true` after a failed install, so the gate stays advisory |
 | `install_status`, `install_failure_reason` | Written by the installers and reconciler |
-| `required_when_enabled` | Whether an opted-in tool is mandatory (all but `search_cli`) |
+| `required_when_enabled` | Whether an opted-in tool is mandatory (`alumnium`) |
 | `install_commands`, `platform_install_commands` | Ignored (repository content is never run or shown as an instruction); install steps come from the built-in tables in `hooks/lib/recommended-tools.sh` |
 | `benefits_summary` | Ignored (repository content; see [CONSENT.md](CONSENT.md)). The consent text comes from built-in tables |
 
@@ -95,23 +95,14 @@ Tool-specific fields:
 
 | Tool | Fields |
 |------|--------|
-| `graphify` | `graph_path` (`graphify-out/graph.json`), `query_ttl_seconds` (how long a query counts as fresh), `query_budget`, `query_state_file`, `optimization` (profile and last apply/verify timestamps) |
-| `agentmemory` | `health_url`, `usage_ttl_seconds`, `usage_state_file`, `export_root` (`.agentmemory`), `optimization` |
 | `alumnium` | `mcp_server_name` |
-| `rtk` | `min_version`, `optimize_on_init`, `optimize_script` |
-| `context_mode` | `read_deny_bytes` (Read/Grep above this size are denied when enforced), `read_deny_bypass_env`, `min_node_version`, `optimize_on_init`, `optimize_script`; `license_note` is ignored (repository content; see [CONSENT.md](CONSENT.md)) |
-| `leanctx` | `min_version`, `cli_command` (ignored; the CLI name is built in, see [CONSENT.md](CONSENT.md)), `usage_ttl_seconds`, `usage_state_file`, `stack_mode`, `optimization_profile`, `primary_fts`, `mcp_server_name`, `mcp_tool_prefix`, `exclusive_surfaces` |
 | `search_cli` | `binary`, `provider_classes` (used by `sb:deep-research` when configured) |
-
-A legacy top-level `graphify.required` boolean is migrated into `recommended_tools.graphify.enabled_by_user` by `hooks/lib/recommended-tools.sh`.
 
 ### Optimax
 
-Optimax (the context-stack plugin) has no `.silver-bullet.json` key: Silver Bullet reads its state from the host (`claude plugin list --json`, `codex plugin list --json`). Environment switches (`SB_OPTIMAX_NOTICE_DISABLED`, `SB_OPTIMAX_SKIP_INSTALL`, the timeouts) are listed in [OPTIMAX.md](OPTIMAX.md). When Optimax is installed at the minimum version, the `recommended_tools` consent prompts of `/sb:init` and `/sb:update` are skipped and no `enabled_by_user` value is written.
+Optimax (the context-stack plugin) has no `.silver-bullet.json` key: Silver Bullet reads its state from the host (`claude plugin list --json`, `codex plugin list --json`). Environment switches (`SB_OPTIMAX_NOTICE_DISABLED`, `SB_OPTIMAX_SKIP_INSTALL`, the timeouts) are listed in [OPTIMAX.md](OPTIMAX.md).
 
-## `optimization_profiles`
-
-Named settings bundles for the five-tool stack, read by `hooks/lib/stack-optimizer.sh`, `hooks/lib/stack-compression-coordinator.sh` and `scripts/optimize-five-tool-stack.sh`: `synergy_max` (Graphify + agentmemory defaults), `cost_minimized` (marked future, not applied yet) and `five_tool_routed` (extends `synergy_max` and routes each surface — reads, grep, shell, web fetch, memory — to one tool).
+`optimization_profiles` (the five-tool stack's settings bundles) was removed in 0.55.0; `sb-migrate-config.sh` deletes it.
 
 ## Other sections
 
@@ -149,7 +140,6 @@ The template's `_comment` calls the profiles "advisory scaffolding"; the human-a
 | `hooks.stop_check.transient_path_ignore_patterns` | See `hooks` above | `stop-check.sh` |
 | `project.tech_stack` | Stack label stamped into `.planning/interface/STATE.md` | `scripts/stamp-interface-state.sh` |
 | `site_profile.enabled`, `.dir`, `.regression_scripts`, `.live_url`, `.preview_port`, `.preview_script`, `.live_evidence_max_age_seconds`, `.trusted_helpers`, `.stop_block_limit` | Opt-in profile of a project that publishes a website. Without `enabled: true` every site hook is inert. `dir` is the site folder (default `site`), `regression_scripts` are project-relative scripts the regression gate runs (only when committed as they stand), `live_url` is fetched by `scripts/site-live-evidence.sh`, `preview_port`/`preview_script` feed the preview preflight, the evidence age defaults to 86400 s, `trusted_helpers` are project-relative files the regression scripts run (committed-as-they-stand rule), `stop_block_limit` (default 3) bounds how many identical Stop blocks a gate repeats. See `silver-bullet.md` §8.2 | `hooks/lib/site-session.sh` (read from the verified record) |
-| `graphify.required` | Legacy; migrated to `recommended_tools.graphify.enabled_by_user` | `hooks/lib/recommended-tools.sh` |
 
 Example:
 

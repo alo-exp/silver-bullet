@@ -53,7 +53,7 @@ Do not execute other shell commands.
 Before determining version, verify the working tree is releasable:
 
 0. **CI green + RC matrix (mandatory):** run `bash scripts/pre-release-gate.sh` (site freshness,
-   five-tool pre-release when leanctx opted in, `run-all-tests.sh`, `run-rc-validation-matrix.sh`).
+   `run-all-tests.sh`, `run-rc-validation-matrix.sh`).
    Four cells: codex/claude × fresh/upgrade — **operator-local** with host CLIs + your API keys.
    Codex/Claude live cells do not run in GitHub CI (no first-party keys). CI `rc-validation.yml` is
    optional diagnostic only. **STOP** if any test fails — never tag or `gh release create` on red CI.

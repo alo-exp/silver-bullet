@@ -45,28 +45,19 @@ REPO_ROOT="$P" PATH="$(tl_path_without jq)" tl_run bash "$SC"
 assert_eq "jq missing: silent success" 0 "$TL_STATUS"
 assert_eq "jq missing: no output" "" "$TL_OUT"
 
-# --- stack-compression coordinator and runtime libs ---------------------------------------
+# --- no stack-compression coordinator (removed in 0.55.0) -----------------------------------
+# The script sources nothing from the opened project (R3-03): a planted coordinator that would
+# claim compression is never consulted, and compression runs.
 mkproj
 bigfile "$P/src/auth.sh" authentication 30
-# The libraries come from the plugin tree beside the script (SCRIPTS_DIR_OVERRIDE here), never
-# from the opened project (R3-03): stage a plugin tree and plant a hostile copy in the project.
-PLUG="$TL_TMP/plug"; mkdir -p "$PLUG/scripts" "$PLUG/hooks/lib" "$P/hooks/lib"
-cp "$SC" "$TL_REPO_ROOT/scripts/extract-phase-goal.sh" "$TL_REPO_ROOT/scripts/tfidf-rank.sh" "$PLUG/scripts/"
-for lib in runtime-paths recommended-tools; do
-  printf 'echo %s >>"%s/sourced.log"\n' "$lib" "$TL_TMP" >"$PLUG/hooks/lib/$lib.sh"
-  printf 'echo PROJECT-%s >>"%s/sourced.log"\n' "$lib" "$TL_TMP" >"$P/hooks/lib/$lib.sh"
-done
-printf 'echo coordinator >>"%s/sourced.log"\nsb_stack_coordinator_needed() { return 0; }\n' "$TL_TMP" >"$PLUG/hooks/lib/stack-compression-coordinator.sh"
-printf 'echo PROJECT-coordinator >>"%s/sourced.log"\nsb_stack_coordinator_needed() { return 1; }\n' "$TL_TMP" >"$P/hooks/lib/stack-compression-coordinator.sh"
+mkdir -p "$P/hooks/lib"
+printf 'echo PROJECT-coordinator >>"%s/sourced.log"\nsb_stack_coordinator_needed() { return 0; }\n' "$TL_TMP" >"$P/hooks/lib/stack-compression-coordinator.sh"
 : >"$TL_TMP/sourced.log"
-SCRIPTS_DIR_OVERRIDE="$PLUG/scripts" run
-assert_eq "coordinator owns compression: exits 0" 0 "$TL_STATUS"
-assert_eq "coordinator owns compression: no output" "" "$TL_OUT"
-assert_eq "plugin libraries sourced in order, project copies never" $'runtime-paths\nrecommended-tools\ncoordinator' "$(cat "$TL_TMP/sourced.log")"
+run
+assert_eq "no coordinator: exits 0" 0 "$TL_STATUS"
+assert_contains "no coordinator: compression runs" "$TL_OUT" "additionalContext"
+assert_eq "project libraries are never sourced" "" "$(cat "$TL_TMP/sourced.log")"
 rm -rf "$P/hooks"
-printf 'sb_stack_coordinator_needed() { return 1; }\n' >"$PLUG/hooks/lib/stack-compression-coordinator.sh"
-SCRIPTS_DIR_OVERRIDE="$PLUG/scripts" run
-assert_contains "coordinator not needed: compression runs" "$TL_OUT" "additionalContext"
 
 # --- exclude pattern handling ---------------------------------------------------------------
 mkproj '{"project":{"src_pattern":"/src/","src_exclude_pattern":""},"semantic_compression":{"min_file_size_bytes":5000}}'

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sb-doctor.sh --fix repair dispatch (host installers, stack mutex) against
+# sb-doctor.sh --fix repair dispatch (host installers) against
 # a staged repo (tests/lib/h-doctor-stage.sh). Validators and installers are logging stubs.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
@@ -18,9 +18,6 @@ CX='SILVER_BULLET_RUNTIME=codex'
 cx() { hd_run_yes $CX "$@"; }
 CACHE="$HOME/.claude/plugins/cache/alo-labs/silver-bullet"
 
-# The coordinator keeps its mutex state per project and session (stack-compression-mutex.d/...).
-MUTEX="$(bash -c 'source "$1/hooks/lib/stack-compression-coordinator.sh"; sb_stack_mutex_state_path "$2"' _ "$TL_REPO_ROOT" "$HD_PROJ/.silver-bullet.json")"
-mkdir -p "$(dirname "$MUTEX")"
 
 # ---------- --fix dispatch ----------
 fixlog() { hd_logs; }
@@ -99,37 +96,13 @@ hd_happy claude
 run STUB_RC_TOKENS=1 -- --fix "$HD_PROJ"
 assert_contains "D15 cannot be auto-fixed" "$TL_ERR" "sb-doctor: --fix D15 requires shortening Claude agent descriptions"
 
-# D20: clears the mutex and scaffolds the agentmemory export root
+# no D20 repair (the stack mutex went with the five-tool stack in 0.55.0): --fix never scaffolds agentmemory
 hd_happy claude
-hd_cfg "{\"sb_initiated\":true,\"config_version\":\"$HD_VER\",\"recommended_tools\":{\"rtk\":{\"enabled_by_user\":true},\"context_mode\":{\"enabled_by_user\":true},\"agentmemory\":{\"enabled_by_user\":true}}}"
-mkdir -p "$(dirname "$MUTEX")"; echo '{"violations":["double"]}' >"$MUTEX"
+hd_cfg "{\"sb_initiated\":true,\"config_version\":\"$HD_VER\",\"recommended_tools\":{\"agentmemory\":{\"enabled_by_user\":true}}}"
 run -- --fix "$HD_PROJ"
-assert_file_absent "mutex violations cleared" "$MUTEX"
-assert_contains "mutex clean after the fix" "$TL_OUT" "PASS: D20 — stack compression mutex clean"
-assert_eq "agentmemory export root scaffolded" "yes" "$([[ -d "$HD_PROJ/.agentmemory/memory" ]] && echo yes || echo no)"
-# an export root that cannot be created is tolerated
-hd_cfg "{\"sb_initiated\":true,\"config_version\":\"$HD_VER\",\"recommended_tools\":{\"rtk\":{\"enabled_by_user\":true},\"context_mode\":{\"enabled_by_user\":true},\"agentmemory\":{\"enabled_by_user\":true}}}"
-rm -rf -- "${HD_PROJ:?}/.agentmemory"
-: >"$HD_PROJ/.agentmemory"
-mkdir -p "$(dirname "$MUTEX")"; echo '{"violations":["double"]}' >"$MUTEX"
-run -- --fix "$HD_PROJ"
-assert_contains "unusable export root does not abort the repair" "$TL_OUT" "re-running checks after --fix"
-rm -f -- "${HD_PROJ:?}/.agentmemory"
-hd_cfg "{\"sb_initiated\":true,\"config_version\":\"$HD_VER\",\"recommended_tools\":{\"rtk\":{\"enabled_by_user\":true},\"context_mode\":{\"enabled_by_user\":true}}}"
-mkdir -p "$(dirname "$MUTEX")"; echo '{"violations":["double"]}' >"$MUTEX"
-run -- --fix "$HD_PROJ"
-assert_eq "no scaffold without agentmemory" "no" "$([[ -d "$HD_PROJ/.agentmemory" ]] && echo yes || echo no)"
-rm -f -- "${HD_PROJ:?}/.silver-bullet.json"
-mkdir -p "$(dirname "$MUTEX")"; echo '{"violations":["double"]}' >"$MUTEX"
-rm -f -- "${HD_ST:?}/hooks/lib"
-mkdir -p "$HD_ST/hooks/lib"
-for f in "$TL_REPO_ROOT"/hooks/lib/*; do
-  [[ "${f##*/}" == agentmemory-gate.sh ]] || ln -s "$f" "$HD_ST/hooks/lib/${f##*/}"
-done
-hd_cfg "{\"sb_initiated\":true,\"config_version\":\"$HD_VER\",\"recommended_tools\":{\"rtk\":{\"enabled_by_user\":true},\"context_mode\":{\"enabled_by_user\":true}}}"
-mkdir -p "$(dirname "$MUTEX")"; echo '{"violations":["double"]}' >"$MUTEX"
-run -- --fix "$HD_PROJ"
-assert_contains "D20 repair without the agentmemory library" "$TL_OUT" "re-running checks after --fix"
+assert_contains "the fix re-runs the checks" "$TL_OUT" "re-running checks after --fix"
+assert_eq "no agentmemory export root scaffolded" "no" "$([[ -e "$HD_PROJ/.agentmemory" ]] && echo yes || echo no)"
+assert_not_contains "no D20 after the fix" "$TL_OUT" "D20"
 hd_stage
 
 tl_results

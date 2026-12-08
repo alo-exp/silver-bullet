@@ -16,7 +16,7 @@ Silver Bullet's code is Bash hooks and scripts, Python helpers and generators, J
 | `tests/docs/` | Documentation checks: doc scheme, relative links, stated counts, hook reference freshness | Yes — *Documentation Tests* |
 | `tests/e2e-live/` | Live E2E harness (`run-e2e-live-tests.sh`, `scenarios/`) plus offline sanity tests of the harness itself | Sanity tests only — *E2E Live Harness Tests* |
 | `tests/tui-contract/` | `expect`-driven contracts for interactive host prompts (folder trust, bypass and API-key disclaimers, blocking-decision picker); fail without `expect` | Yes — *TUI Contract Tests* |
-| `tests/live/` | Live AI matrix (`run-live-tests.sh`): enforcement, skill recording, doc scheme, review-fix ladder, init migration, five-tool stack | No |
+| `tests/live/` | Live AI matrix (`run-live-tests.sh`): enforcement, skill recording, doc scheme, review-fix ladder, init migration | No |
 | `tests/enterprise-e2e-live/` | Structural checks for the operator-only enterprise E2E matrix | Only with `SB_ENTERPRISE_E2E_LIVE=1` |
 | `tests/skill-scenarios/` | One scenario fixture per skill (trigger phrase and workflow), plus capability fixtures | Checked by `tests/scripts/test-sb-skill-scenario-coverage.sh` |
 | `tests/fixtures/` | Shared JSON fixtures (model catalogs, quotas, scheduler, recommended tools) | — |

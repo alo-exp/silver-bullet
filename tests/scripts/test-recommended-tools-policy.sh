@@ -19,228 +19,67 @@ assert_grep() {
 }
 
 echo "=== recommended-tools policy contract tests ==="
+TEMPLATE="$REPO_ROOT/templates/silver-bullet.config.json.default"
+INIT="$REPO_ROOT/skills/silver-init/SKILL.md"
+UPDATE="$REPO_ROOT/skills/silver-update/SKILL.md"
 
-HOST_CLAUDE_GUIDE="$REPO_ROOT/scripts/lib/host-install-guides/claude.md"
-HOST_CODEX_GUIDE="$REPO_ROOT/scripts/lib/host-install-guides/codex.md"
+assert_absent() {
+  local label="$1" path="$2"
+  [[ ! -e "$path" ]] && pass "$label" || fail "$label — $path still exists"
+}
 
-assert_grep "silver-init re-prompts on update when null" \
-  "$REPO_ROOT/skills/silver-init/SKILL.md" \
-  "Update mode re-prompt"
+# The template ships the opt-in tools Silver Bullet still owns, pending (consent is the user's)
+[[ "$(jq -r '.recommended_tools | keys | join(" ")' "$TEMPLATE")" == "alumnium search_cli" ]] \
+  && pass "template lists only alumnium and search_cli" || fail "template lists only alumnium and search_cli"
+for t in alumnium search_cli; do
+  [[ "$(jq -r --arg t "$t" '.recommended_tools[$t].enabled_by_user' "$TEMPLATE")" == "null" ]] \
+    && pass "template $t enabled_by_user is null" || fail "template $t enabled_by_user is null"
+  [[ "$(jq -r --arg t "$t" '.recommended_tools[$t].enforcement_suspended' "$TEMPLATE")" == "false" ]] \
+    && pass "template $t enforcement_suspended defaults false" || fail "template $t enforcement_suspended defaults false"
+done
+jq -e '.recommended_tools.alumnium.platform_install_commands | has("cursor") | not' "$TEMPLATE" >/dev/null \
+  && pass "template has no Cursor platform install" || fail "template has no Cursor platform install"
+jq -e 'has("optimization_profiles") | not' "$TEMPLATE" >/dev/null \
+  && pass "template has no five-tool optimization profile" || fail "template has no five-tool optimization profile"
 
-assert_grep "silver-init fresh init always pending" \
-  "$REPO_ROOT/skills/silver-init/SKILL.md" \
-  "Fresh init default"
+# /sb:init and /sb:update reconcile only Alumnium and search-cli, through the user's consent
+assert_grep "silver-init names the tools SB still manages" "$INIT" "The opt-in tools Silver Bullet still manages are Alumnium and search-cli"
+assert_grep "silver-init records consent with the user" "$INIT" "scripts/sb-consent.sh"
+assert_grep "silver-init delegates to the reconciler" "$INIT" "scripts/reconcile-recommended-tools.sh"
+assert_grep "silver-init host detection" "$INIT" "hooks/lib/runtime-paths.sh"
+assert_grep "silver-init leaves enabled_by_user null" "$INIT" 'Leave `recommended_tools.<tool>.enabled_by_user` as the template has it (`null`)'
+assert_grep "silver-update reconciles Alumnium and search-cli" "$UPDATE" "Alumnium and search-cli; consented tools only"
+assert_grep "silver-update points at the RTK and Context Mode cleanup" "$UPDATE" "scripts/cleanup-legacy-stack.sh"
+assert_grep "silver-update names Optimax's retire command" "$UPDATE" "stack.py retire"
+for f in "$INIT" "$UPDATE"; do
+  if grep -qE 'sb-optimize-stack|install-leanctx-sb|enable-rtk-context-mode|### 1\.1b agentmemory|### 1\.1e RTK|### 1\.1f Context Mode|### 1\.1g LeanCTX' "$f"; then
+    fail "${f#"$REPO_ROOT"/} no longer runs the removed stack setup"
+  else
+    pass "${f#"$REPO_ROOT"/} no longer runs the removed stack setup"
+  fi
+done
 
-assert_grep "silver-init install failure suspends" \
-  "$REPO_ROOT/skills/silver-init/SKILL.md" \
-  "enforcement_suspended"
+# Docs: Alumnium stays, the removed tools' guides are gone
+assert_grep "ALUMNIUM.md exists" "$REPO_ROOT/docs/ALUMNIUM.md" "alumnium.ai"
+for d in RTK CONTEXT-MODE LEANCTX GRAPHIFY AGENTMEMORY FIVE-TOOL-STACK; do
+  assert_absent "docs/$d.md removed" "$REPO_ROOT/docs/$d.md"
+done
+for f in "$REPO_ROOT/templates/silver-bullet.md.base" "$REPO_ROOT/silver-bullet.md"; do
+  if grep -qE '### 2g-ii\. Token Compression|Five-Tool Parallel Routing' "$f"; then
+    fail "${f#"$REPO_ROOT"/} has no token-compression or five-tool routing section"
+  else
+    pass "${f#"$REPO_ROOT"/} has no token-compression or five-tool routing section"
+  fi
+done
 
-assert_grep "silver-update retries suspended install" \
-  "$REPO_ROOT/skills/silver-update/SKILL.md" \
-  "enforcement_suspended"
-
-assert_grep "silver-update re-prompts when null" \
-  "$REPO_ROOT/skills/silver-update/SKILL.md" \
-  "enabled_by_user"
-
-template_null="$(jq -r '.recommended_tools.graphify.enabled_by_user' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default")"
-[[ "$template_null" == "null" ]] && pass "template enabled_by_user is null" || fail "template enabled_by_user is null"
-
-assert_grep "silver-init hook install optional" \
-  "$REPO_ROOT/skills/silver-init/SKILL.md" \
-  "graphify hook install"
-
-jq -e '.recommended_tools.graphify.platform_install_commands | has("cursor") | not' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default" >/dev/null \
-  && pass "template has no Cursor graphify platform install" || fail "template has no Cursor graphify platform install"
-
-jq -e '.recommended_tools.graphify.platform_install_commands.claude.pre_index[0] == "graphify install --project"' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default" >/dev/null \
-  && pass "template claude pre_index command" || fail "template claude pre_index command"
-
-jq -e '.recommended_tools.graphify.install_commands | index("pipx install '\''graphifyy[mcp]'\''") != null' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default" >/dev/null \
-  && pass "template graphify pipx uses graphifyy[mcp]" || fail "template graphify pipx uses graphifyy[mcp]"
-
-jq -e '.recommended_tools.graphify.install_commands | index("uv tool install '\''graphifyy[mcp]'\''") != null' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default" >/dev/null \
-  && pass "template graphify uv uses graphifyy[mcp]" || fail "template graphify uv uses graphifyy[mcp]"
-
-template_suspended="$(jq -r '.recommended_tools.graphify.enforcement_suspended' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default")"
-[[ "$template_suspended" == "false" ]] && pass "template enforcement_suspended defaults false" || fail "template enforcement_suspended defaults false"
-
-claude_pre="$(jq -r '.recommended_tools.graphify.platform_install_commands.claude.pre_index[0]' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default")"
-claude_post="$(jq -r '.recommended_tools.graphify.platform_install_commands.claude.post_index[0]' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default")"
-[[ "$claude_pre" == "graphify install --project" && "$claude_post" == "graphify claude install --project" ]] \
-  && pass "template claude platform install" || fail "template claude platform install"
-
-codex_pre="$(jq -r '.recommended_tools.graphify.platform_install_commands.codex.pre_index[0]' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default")"
-codex_post="$(jq -r '.recommended_tools.graphify.platform_install_commands.codex.post_index[0]' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default")"
-[[ "$codex_pre" == "graphify install --project --platform codex" && "$codex_post" == "graphify codex install --project" ]] \
-  && pass "template codex platform install" || fail "template codex platform install"
-
-assert_grep "silver-init documents claude platform install" \
-  "$HOST_CLAUDE_GUIDE" \
-  "graphify claude install --project"
-
-assert_grep "silver-init documents codex platform install" \
-  "$HOST_CODEX_GUIDE" \
-  "graphify codex install --project"
-
-assert_grep "silver-init host detection" \
-  "$REPO_ROOT/skills/silver-init/SKILL.md" \
-  "hooks/lib/runtime-paths.sh"
-
-assert_grep "GRAPHIFY.md platform table" \
-  "$REPO_ROOT/docs/GRAPHIFY.md" \
-  "graphify claude install --project"
-
-am_template_null="$(jq -r '.recommended_tools.agentmemory.enabled_by_user' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default")"
-[[ "$am_template_null" == "null" ]] && pass "template agentmemory enabled_by_user is null" || fail "template agentmemory enabled_by_user is null"
-
-assert_grep "silver-init agentmemory opt-in section" \
-  "$REPO_ROOT/skills/silver-init/SKILL.md" \
-  "### 1.1b agentmemory"
-
-assert_grep "silver-update agentmemory retry" \
-  "$REPO_ROOT/skills/silver-update/SKILL.md" \
-  "Step 8b: agentmemory"
-
-rtk_template_null="$(jq -r '.recommended_tools.rtk.enabled_by_user' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default")"
-[[ "$rtk_template_null" == "null" ]] && pass "template rtk enabled_by_user is null" || fail "template rtk enabled_by_user is null"
-
-cm_template_null="$(jq -r '.recommended_tools.context_mode.enabled_by_user' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default")"
-[[ "$cm_template_null" == "null" ]] && pass "template context_mode enabled_by_user is null" || fail "template context_mode enabled_by_user is null"
-
-assert_grep "silver-init RTK opt-in section" \
-  "$REPO_ROOT/skills/silver-init/SKILL.md" \
-  "### 1.1e RTK"
-
-assert_grep "silver-init Context Mode opt-in section" \
-  "$REPO_ROOT/skills/silver-init/SKILL.md" \
-  "### 1.1f Context Mode"
-
-assert_grep "silver-update RTK retry" \
-  "$REPO_ROOT/skills/silver-update/SKILL.md" \
-  "Step 8c: RTK"
-
-assert_grep "silver-init stack optimize step" \
-  "$REPO_ROOT/skills/silver-init/SKILL.md" \
-  '${PLUGIN_ROOT}/scripts/sb-optimize-stack.sh" --apply'
-
-assert_grep "silver-update stack optimize step" \
-  "$REPO_ROOT/skills/silver-update/SKILL.md" \
-  "Step 8d: Optimize Graphify + agentmemory stack"
-
-assert_grep "silver-update Context Mode retry" \
-  "$REPO_ROOT/skills/silver-update/SKILL.md" \
-  "Step 8e: Context Mode"
-
-assert_grep "RTK.md exists" \
-  "$REPO_ROOT/docs/RTK.md" \
-  "rtk-ai/rtk"
-
-assert_grep "CONTEXT-MODE.md exists" \
-  "$REPO_ROOT/docs/CONTEXT-MODE.md" \
-  "ELv2"
-
-assert_grep "ALUMNIUM.md exists" \
-  "$REPO_ROOT/docs/ALUMNIUM.md" \
-  "alumnium.ai"
-
-assert_grep "silver-bullet 2g-ii token compression" \
-  "$REPO_ROOT/templates/silver-bullet.md.base" \
-  "### 2g-ii. Token Compression"
-
-assert_grep "silver-bullet 2g-iii leanctx routing" \
-  "$REPO_ROOT/templates/silver-bullet.md.base" \
-  "### 2g-iii. Five-Tool Parallel Routing (LeanCTX)"
-
-leanctx_template_null="$(jq -r '.recommended_tools.leanctx.enabled_by_user' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default")"
-[[ "$leanctx_template_null" == "null" ]] && pass "template leanctx enabled_by_user is null" || fail "template leanctx enabled_by_user is null"
-
-jq -e '.recommended_tools.leanctx.stack_mode == "parallel_routed"' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default" >/dev/null \
-  && pass "template leanctx stack_mode parallel_routed" || fail "template leanctx stack_mode parallel_routed"
-
-jq -e '.recommended_tools.leanctx.mcp_tool_prefix == "lctx_"' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default" >/dev/null \
-  && pass "template leanctx mcp_tool_prefix lctx_" || fail "template leanctx mcp_tool_prefix lctx_"
-
-jq -e '.recommended_tools.leanctx.platform_install_commands.claude.pre_index[0] == "bash scripts/install-leanctx-sb.sh --host claude --project-root \"$(pwd)\""' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default" >/dev/null \
-  && pass "template leanctx claude platform install" || fail "template leanctx claude platform install"
-
-jq -e '.recommended_tools.leanctx.platform_install_commands.codex.pre_index[0] == "bash scripts/install-leanctx-sb.sh --host codex --project-root \"$(pwd)\""' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default" >/dev/null \
-  && pass "template leanctx codex platform install" || fail "template leanctx codex platform install"
-
-jq -e '.recommended_tools.leanctx.platform_install_commands.opencode.pre_index[0] == "bash scripts/install-leanctx-sb.sh --host opencode --project-root \"$(pwd)\""' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default" >/dev/null \
-  && pass "template leanctx opencode platform install" || fail "template leanctx opencode platform install"
-
+# The built-in tables: one Alumnium platform line per host, from the plugin, never the project file
 # shellcheck source=../../hooks/lib/recommended-tools.sh
 # shellcheck disable=SC1091
 source "$REPO_ROOT/hooks/lib/recommended-tools.sh"
-export SILVER_BULLET_RUNTIME=claude
-leanctx_install_lines="$(sb_recommended_tool_platform_install_commands \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default" leanctx claude)"
-leanctx_install_count="$(printf '%s\n' "$leanctx_install_lines" | sed '/^$/d' | wc -l | tr -d ' ')"
-[[ "$leanctx_install_count" -eq 1 ]] \
-  && pass "recommended-tools leanctx emits single platform install line" \
-  || fail "recommended-tools leanctx emits single platform install line"
-grep -qF -- '--project-root "$(pwd)"' <<<"$leanctx_install_lines" \
-  && pass "recommended-tools leanctx platform install includes --project-root" \
-  || fail "recommended-tools leanctx platform install includes --project-root"
-
-jq -e '.optimization_profiles.five_tool_routed.routes | keys | length == 10' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default" >/dev/null \
-  && pass "template five_tool_routed has 10 routes" || fail "template five_tool_routed has 10 routes"
-
-jq -e '.optimization_profiles.five_tool_routed.routes.sb_read == "leanctx" and .optimization_profiles.five_tool_routed.routes.sb_shell == "rtk" and .optimization_profiles.five_tool_routed.routes.sb_webfetch == "context_mode"' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default" >/dev/null \
-  && pass "template five_tool_routed route owners" || fail "template five_tool_routed route owners"
-
-# Template parity: leanctx block matches between live config and template.
-# Consent and install state are per-project, not contract: the template ships
-# enabled_by_user: null to preserve the opt-in step for all five tools, and
-# install_status / install_failure_reason / enforcement_suspended are written at
-# runtime. Diffing those would fail on every project that granted consent, so
-# parity covers the contract only: min_version, mcp_tool_prefix, stack_mode,
-# primary_fts, install_commands, routes.
-LEANCTX_PARITY_FILTER='.recommended_tools.leanctx | del(.enabled_by_user, .install_status, .install_failure_reason, .enforcement_suspended)'
-jq -S "$LEANCTX_PARITY_FILTER" "$REPO_ROOT/templates/silver-bullet.config.json.default" > "${TMPDIR:-/tmp}/sb-leanctx-template.$$.json"
-jq -S "$LEANCTX_PARITY_FILTER" "$REPO_ROOT/.silver-bullet.json" > "${TMPDIR:-/tmp}/sb-leanctx-live.$$.json"
-diff -q "${TMPDIR:-/tmp}/sb-leanctx-template.$$.json" "${TMPDIR:-/tmp}/sb-leanctx-live.$$.json" >/dev/null \
-  && pass "leanctx block parity template vs live" || fail "leanctx block parity template vs live"
-rm -f "${TMPDIR:-/tmp}/sb-leanctx-template.$$.json" "${TMPDIR:-/tmp}/sb-leanctx-live.$$.json"
-
-assert_grep "LEANCTX.md exists" \
-  "$REPO_ROOT/docs/LEANCTX.md" \
-  "five_tool_routed"
-
-assert_grep "recommended-tools-opt-in leanctx section" \
-  "$REPO_ROOT/skills/silver-init/references/recommended-tools-opt-in.md" \
-  "### 1.1g LeanCTX"
-
-assert_grep "registry leanctx compression stack helper" \
-  "$REPO_ROOT/hooks/lib/recommended-tools-registry.sh" \
-  "sb_recommended_tool_is_compression_stack"
-
-assert_grep "recommended-tools stack surface owner" \
-  "$REPO_ROOT/hooks/lib/recommended-tools.sh" \
-  "sb_stack_surface_owner"
+for h in claude codex; do
+  n="$(sb_recommended_tool_platform_install_commands "$TEMPLATE" alumnium "$h" | sed '/^$/d' | wc -l | tr -d ' ')"
+  [[ "$n" -eq 1 ]] && pass "alumnium emits one $h platform install line" || fail "alumnium emits one $h platform install line (got $n)"
+done
 
 echo "Results: ${PASS} passed, ${FAIL} failed"
 [[ "$FAIL" -eq 0 ]] || exit 1
-

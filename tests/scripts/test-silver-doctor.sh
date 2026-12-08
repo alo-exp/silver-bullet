@@ -91,7 +91,7 @@ assert_contains "documents D14 cache bleed" "D14" "$SKILL"
 assert_contains "documents --fix flag" "--fix" "$SKILL"
 assert_contains "documents --dry-run" "--dry-run" "$SKILL"
 assert_contains "documents --deep" "--deep" "$SKILL"
-assert_contains "documents D10 reconciler" "D10-graphify" "$SKILL"
+assert_contains "documents D10 reconciler" "D10-search_cli" "$SKILL"
 assert_contains "sb-doctor has --dry-run" "--dry-run" "$DOCTOR"
 assert_contains "sb-doctor has doctor_run_reconciler" "doctor_run_reconciler" "$DOCTOR"
 for id in D14 D15 D16; do
@@ -205,7 +205,13 @@ rm -rf "$CODEX_HOME_FIXTURE"
 
 assert_contains "doctor sources runtime-paths" 'runtime-paths\.sh' "$DOCTOR"
 assert_contains "D13 host-scoped in doctor script" 'cross-host plugin path contamination' "$DOCTOR"
-assert_contains "D20 stack mutex check in doctor" 'D20' "$DOCTOR"
+if grep -qE 'record (pass|fail|warn) D20 ' "$DOCTOR"; then
+  echo "FAIL: the D20 stack mutex check went with the five-tool stack"
+  FAIL=$((FAIL + 1))
+else
+  echo "PASS: the D20 stack mutex check went with the five-tool stack"
+  PASS=$((PASS + 1))
+fi
 
 # D13 must only flag plugin paths belonging to a different supported host.
 run_d13_host_path_case() {
@@ -266,66 +272,6 @@ for d13_current_host in claude codex; do
   done
 done
 
-# RED-4: doctor D20 fix primitives clear dirty mutex and scaffold agentmemory export root.
-RED4_FIXTURE="$(mktemp -d)"
-RED4_STATE="$(mktemp -d)"
-export SB_RUNTIME_STATE_DIR="$RED4_STATE"
-export SB_RUNTIME_PRESERVE_STATE_DIR=1
-cp "$REPO_ROOT/templates/silver-bullet.config.json.default" "$RED4_FIXTURE/.silver-bullet.json"
-jq '.recommended_tools.leanctx.enabled_by_user = true
-  | .recommended_tools.rtk.enabled_by_user = true
-  | .recommended_tools.context_mode.enabled_by_user = true
-  | .recommended_tools.agentmemory.enabled_by_user = true
-  | .optimization_profiles.five_tool_routed = {
-      "stack_mode": "parallel_routed",
-      "primary_fts": "context_mode",
-      "routes": {
-        "sb_read": "leanctx",
-        "sb_grep": "context_mode",
-        "sb_shell": "rtk",
-        "sb_slice": "context_mode",
-        "sb_webfetch": "context_mode",
-        "sb_graph": "graphify",
-        "sb_remember": "agentmemory"
-      }
-    }' "$RED4_FIXTURE/.silver-bullet.json" >"${RED4_FIXTURE}/.silver-bullet.json.tmp"
-mv "${RED4_FIXTURE}/.silver-bullet.json.tmp" "$RED4_FIXTURE/.silver-bullet.json"
-sb_test_consent_reset_mirror "$RED4_FIXTURE/.silver-bullet.json" install,wire,enforce
-cp "$REPO_ROOT/silver-bullet.md" "$RED4_FIXTURE/silver-bullet.md"
-mkdir -p "$RED4_FIXTURE/docs/workflows" "$RED4_FIXTURE/scripts"
-cp "$REPO_ROOT/scripts/workflows.sh" "$RED4_FIXTURE/scripts/workflows.sh"
-chmod +x "$RED4_FIXTURE/scripts/workflows.sh"
-# shellcheck source=hooks/lib/stack-compression-coordinator.sh
-source "$REPO_ROOT/hooks/lib/stack-compression-coordinator.sh"
-# shellcheck source=hooks/lib/agentmemory-gate.sh
-source "$REPO_ROOT/hooks/lib/agentmemory-gate.sh"
-sb_stack_record_double_compression "$RED4_FIXTURE/.silver-bullet.json" "sb_shell" "leanctx" "rtk"
-doc_before="$(bash "$DOCTOR" "$RED4_FIXTURE" 2>&1 || true)"
-if [[ "$doc_before" == *"FAIL: D20"* ]]; then
-  echo "PASS: RED-4 doctor detects dirty mutex (D20 FAIL)"
-  PASS=$((PASS + 1))
-else
-  echo "FAIL: RED-4 doctor should FAIL D20 when mutex dirty"
-  FAIL=$((FAIL + 1))
-fi
-sb_stack_clear_mutex_violations "$RED4_FIXTURE/.silver-bullet.json"
-sb_agentmemory_scaffold_export_root "$RED4_FIXTURE" "$RED4_FIXTURE/.silver-bullet.json" || true
-if sb_stack_mutual_exclusion_is_clean "$RED4_FIXTURE/.silver-bullet.json"; then
-  echo "PASS: RED-4 D20 fix clears dirty mutex"
-  PASS=$((PASS + 1))
-else
-  echo "FAIL: RED-4 D20 fix should clear dirty mutex"
-  FAIL=$((FAIL + 1))
-fi
-if [[ -d "$RED4_FIXTURE/.agentmemory/memory" ]]; then
-  echo "PASS: RED-4 D20 fix scaffolds agentmemory export root"
-  PASS=$((PASS + 1))
-else
-  echo "FAIL: RED-4 D20 fix should scaffold .agentmemory/memory"
-  FAIL=$((FAIL + 1))
-fi
-rm -rf "$RED4_FIXTURE" "$RED4_STATE"
-unset SB_RUNTIME_STATE_DIR SB_RUNTIME_PRESERVE_STATE_DIR
 if grep -qE 'record (pass|fail|warn) (D8|D18|D19|D21|D22) ' "$DOCTOR"; then
   echo "FAIL: the Cursor-only checks D8, D18, D19, D21 and D22 are gone from the doctor"
   FAIL=$((FAIL + 1))
@@ -334,26 +280,12 @@ else
   PASS=$((PASS + 1))
 fi
 
-# D10 default-path five-tool coverage contracts
-if grep -q "CONTEXT_MODE_PLATFORM" "$SKILL" && grep -q "CONFIGURED ≠ LIVE\|CONFIGURED != LIVE\|configuration, not" "$SKILL"; then
-  echo "PASS: skill documents default CM doctor + CONFIGURED vs LIVE"
+# D10 default-path coverage contract: configured is not live
+if grep -q "CONFIGURED ≠ LIVE\|CONFIGURED != LIVE\|CONFIGURED (MCP key) is not LIVE\|configuration, not" "$SKILL"; then
+  echo "PASS: skill documents CONFIGURED vs LIVE"
   PASS=$((PASS + 1))
 else
-  echo "FAIL: skill missing default CM doctor / CONFIGURED vs LIVE wording"
-  FAIL=$((FAIL + 1))
-fi
-if grep -q "vendor_doctor_failed" "$REPO_ROOT/scripts/lib/recommended-tools/probe-context-mode.sh"; then
-  echo "PASS: context-mode probe maps vendor doctor failure on default path"
-  PASS=$((PASS + 1))
-else
-  echo "FAIL: context-mode probe missing vendor_doctor_failed"
-  FAIL=$((FAIL + 1))
-fi
-if grep -q "duplicate_mcp_keys" "$REPO_ROOT/scripts/lib/recommended-tools/probe-leanctx.sh"; then
-  echo "PASS: leanctx probe treats duplicate MCP keys as D10 evidence"
-  PASS=$((PASS + 1))
-else
-  echo "FAIL: leanctx probe missing duplicate_mcp_keys"
+  echo "FAIL: skill missing CONFIGURED vs LIVE wording"
   FAIL=$((FAIL + 1))
 fi
 
@@ -468,14 +400,13 @@ else
 fi
 rm -rf "$LIVE_SNAPSHOT" "${DOCTOR_TEST_TMP}/doctor-live.txt"
 
-# D10-routes is a supported five-tool component on every SB host; genuinely
-# repairable drift must FAIL and retain the actionable host repair.
-if grep -q 'record fail D10-routes "cross_tool \${cross}' "$DOCTOR"; then
-  echo "PASS: repairable cross_tool drift still records fail"
-  PASS=$((PASS + 1))
-else
-  echo "FAIL: repairable cross_tool drift no longer records fail"
+# D10-routes (cross_tool) went with the five-tool stack in 0.55.0.
+if grep -qE 'D10-routes|cross_tool' "$DOCTOR"; then
+  echo "FAIL: the doctor still reports cross_tool routes"
   FAIL=$((FAIL + 1))
+else
+  echo "PASS: the doctor no longer reports cross_tool routes"
+  PASS=$((PASS + 1))
 fi
 
 # Host capability must include the three supported SB agents.
@@ -533,13 +464,6 @@ if grep -q 'D10-search_cli' "$SKILL" && grep -q 'docs_pin' "$SKILL" && grep -q '
   PASS=$((PASS + 1))
 else
   echo "FAIL: skill D10 F4 row documents search_cli"
-  FAIL=$((FAIL + 1))
-fi
-if grep -q 'planned WS7, not D10 Graphify' "$SKILL"; then
-  echo "PASS: skill Omni footnote is planned WS7 not D10 Graphify"
-  PASS=$((PASS + 1))
-else
-  echo "FAIL: skill Omni footnote is planned WS7 not D10 Graphify"
   FAIL=$((FAIL + 1))
 fi
 if grep -q 'command -v' < <(awk '/search_cli/{f=1} f && /Health/{print; exit}' "$SKILL"); then
@@ -789,7 +713,7 @@ echo
 # --- Wave 2: D10 honesty + --fix proof + alias + stale split ---
 
 # Full F4 coverage table
-for tool in graphify agentmemory rtk context_mode leanctx alumnium search_cli cross_tool; do
+for tool in alumnium search_cli; do
   if grep -q "$tool" "$SKILL" && grep -q 'docs_pin' "$SKILL"; then
     echo "PASS: skill F4 mentions $tool and docs_pin"
     PASS=$((PASS + 1))
@@ -798,19 +722,12 @@ for tool in graphify agentmemory rtk context_mode leanctx alumnium search_cli cr
     FAIL=$((FAIL + 1))
   fi
 done
-if grep -qE 'D10-routes' "$SKILL" && grep -q 'no_five_tool_consent' "$SKILL"; then
-  echo "PASS: skill D10-routes documents no_five_tool_consent as PASS"
-  PASS=$((PASS + 1))
-else
-  echo "FAIL: skill D10-routes documents no_five_tool_consent as PASS"
+if grep -qE 'D10-routes|no_five_tool_consent|^\| *(graphify|agentmemory|rtk|context_mode|leanctx|cross_tool) *\|' "$SKILL"; then
+  echo "FAIL: skill F4 table still lists the five-tool stack"
   FAIL=$((FAIL + 1))
-fi
-if grep -q 'planned WS7, not D10 Graphify' "$SKILL" && ! grep -qE '^\| *omni' "$SKILL"; then
-  echo "PASS: Omni is footnote not F4 row"
-  PASS=$((PASS + 1))
 else
-  echo "FAIL: Omni is footnote not F4 row"
-  FAIL=$((FAIL + 1))
+  echo "PASS: skill F4 table no longer lists the five-tool stack"
+  PASS=$((PASS + 1))
 fi
 
 # /sb:doctor alias (the skill is the only entry point; no command stubs ship)
@@ -861,13 +778,13 @@ else
   FAIL=$((FAIL + 1))
 fi
 
-# Advisory mapping includes skill_package_skew
-if grep -q 'skill_package_skew' "$DOCTOR"; then
-  echo "PASS: doctor maps skill_package_skew as advisory WARN"
-  PASS=$((PASS + 1))
-else
-  echo "FAIL: doctor maps skill_package_skew as advisory WARN"
+# Advisory mapping lost the stack-only evidence (skill_package_skew, health_identity_unproven)
+if grep -qE 'skill_package_skew|health_identity_unproven' "$DOCTOR"; then
+  echo "FAIL: doctor still maps stack-only evidence as advisory"
   FAIL=$((FAIL + 1))
+else
+  echo "PASS: doctor no longer maps stack-only evidence as advisory"
+  PASS=$((PASS + 1))
 fi
 
 # unknown_key → WARN + nonzero
@@ -885,12 +802,7 @@ CANARY_PROJ="$(mktemp -d)"
 mkdir -p "$CANARY_HOME/.claude" "$CANARY_PROJ/scripts" "$CANARY_PROJ/docs/workflows"
 cp "$REPO_ROOT/templates/silver-bullet.config.json.default" "$CANARY_PROJ/.silver-bullet.json"
 jq '.sb_initiated = true
-  | .recommended_tools.graphify.enabled_by_user = true
-  | .recommended_tools.agentmemory.enabled_by_user = false
-  | .recommended_tools.rtk.enabled_by_user = false
-  | .recommended_tools.context_mode.enabled_by_user = false
-  | .recommended_tools.leanctx.enabled_by_user = false
-  | .recommended_tools.alumnium.enabled_by_user = false
+  | .recommended_tools.alumnium.enabled_by_user = true
   | .recommended_tools.search_cli.enabled_by_user = false' \
   "$CANARY_PROJ/.silver-bullet.json" >"${CANARY_PROJ}/.silver-bullet.json.tmp"
 mv "${CANARY_PROJ}/.silver-bullet.json.tmp" "$CANARY_PROJ/.silver-bullet.json"
@@ -905,30 +817,25 @@ canary_out="$(
     PATH="/usr/bin:/bin" RT_SKIP_VENDOR_DOCTOR=1 \
     bash "$DOCTOR" "$CANARY_PROJ" 2>&1 || true
 )"
-if [[ "$canary_out" == *"FAIL: D10-graphify"* ]] \
-  && [[ "$canary_out" != *"PASS: D10-graphify — graphify enabled (enforcement active)"* ]]; then
+if [[ "$canary_out" == *"FAIL: D10-alumnium"* ]] \
+  && [[ "$canary_out" != *"PASS: D10-alumnium — alumnium ready"* ]]; then
   echo "PASS: stale-loop canary (opted-in missing CLI) stays non-green"
   PASS=$((PASS + 1))
 else
   echo "FAIL: stale-loop canary (opted-in missing CLI) stays non-green"
-  printf '%s\n' "$canary_out" | grep 'D10-graphify' || true
+  printf '%s\n' "$canary_out" | grep 'D10-alumnium' || true
   FAIL=$((FAIL + 1))
 fi
 rm -rf "$CANARY_HOME" "$CANARY_PROJ"
 
-# Five-tool --fix fixture: RTK missing hook → --fix=host → hook present; second apply idempotent
+# Opt-in tool --fix fixture: Alumnium MCP server missing → --fix=host → server wired; second apply idempotent
 FIX_HOME="$(mktemp -d)"
 FIX_PROJ="$(mktemp -d)"
 FIX_BIN="$(mktemp -d)"
 mkdir -p "$FIX_HOME/.claude" "$FIX_HOME/.silver-bullet" "$FIX_PROJ/scripts" "$FIX_PROJ/docs/workflows"
 cp "$REPO_ROOT/templates/silver-bullet.config.json.default" "$FIX_PROJ/.silver-bullet.json"
 jq '.sb_initiated = true
-  | .recommended_tools.graphify.enabled_by_user = false
-  | .recommended_tools.agentmemory.enabled_by_user = false
-  | .recommended_tools.rtk.enabled_by_user = true
-  | .recommended_tools.context_mode.enabled_by_user = false
-  | .recommended_tools.leanctx.enabled_by_user = false
-  | .recommended_tools.alumnium.enabled_by_user = false
+  | .recommended_tools.alumnium.enabled_by_user = true
   | .recommended_tools.search_cli.enabled_by_user = false' \
   "$FIX_PROJ/.silver-bullet.json" >"${FIX_PROJ}/.silver-bullet.json.tmp"
 mv "${FIX_PROJ}/.silver-bullet.json.tmp" "$FIX_PROJ/.silver-bullet.json"
@@ -937,20 +844,20 @@ cp "$REPO_ROOT/scripts/workflows.sh" "$FIX_PROJ/scripts/workflows.sh"
 chmod +x "$FIX_PROJ/scripts/workflows.sh"
 printf '{"mcpServers":{}}\n' >"$FIX_HOME/.claude.json"
 printf '{"hooks":{"preToolUse":[{"command":"silver-bullet/hooks/session-start","matcher":"Shell"}]}}\n' >"$FIX_HOME/.claude/settings.json"
-cat >"${FIX_BIN}/rtk" <<'EOF'
+cat >"${FIX_BIN}/alumnium" <<'EOF'
 #!/usr/bin/env bash
 case "$1" in
   gain) exit 0 ;;
-  --version) echo "rtk 0.42.0"; exit 0 ;;
+  --version) echo "alumnium 0.12.0"; exit 0 ;;
   doctor) exit 2 ;;
   init) exit 0 ;;
   hook) exit 0 ;;
-  --help) echo "rtk hook helper"; exit 0 ;;
+  --help) echo "alumnium helper"; exit 0 ;;
   *) exit 0 ;;
 esac
 EOF
-chmod +x "${FIX_BIN}/rtk"
-# Mock reconciler: apply writes the RTK hook; verify/plan echo fixture JSON.
+chmod +x "${FIX_BIN}/alumnium"
+# Mock reconciler: apply wires the Alumnium MCP server; verify/plan echo fixture JSON.
 FIX_RECON="$FIX_HOME/mock-reconcile.sh"
 cat >"$FIX_RECON" <<EOF
 #!/usr/bin/env bash
@@ -963,17 +870,17 @@ while [[ \$# -gt 0 ]]; do
     *) shift ;;
   esac
 done
-hooks="$FIX_HOME/.claude/settings.json"
+hooks="$FIX_HOME/.claude.json"
 if [[ "\$mode" == "apply" ]]; then
-  printf '%s\\n' '{"hooks":{"preToolUse":[{"command":"rtk hook claude","matcher":"Shell"}]}}' >"\$hooks"
+  printf '%s\\n' '{"mcpServers":{"alumnium":{"command":"npx","args":["-y","alumnium","mcp"]}}}' >"\$hooks"
 fi
-if grep -q 'rtk hook claude' "\$hooks" 2>/dev/null; then
+if grep -q '"alumnium"' "\$hooks" 2>/dev/null; then
   cat <<'JSON'
-{"schema":"1.0.0","ok":true,"mode":"apply","components":[{"component":"rtk","consent":"enabled","canonical_state":"ready","activation_status":"full","repairable":false,"evidence":[]}]}
+{"schema":"1.0.0","ok":true,"mode":"apply","components":[{"component":"alumnium","consent":"enabled","canonical_state":"ready","activation_status":"full","repairable":false,"evidence":[]}]}
 JSON
 else
   cat <<'JSON'
-{"schema":"1.0.0","ok":true,"mode":"verify","components":[{"component":"rtk","consent":"enabled","canonical_state":"repairable","activation_status":"partial","repairable":true,"evidence":["shell_hook_missing"]}]}
+{"schema":"1.0.0","ok":true,"mode":"verify","components":[{"component":"alumnium","consent":"enabled","canonical_state":"repairable","activation_status":"partial","repairable":true,"evidence":["missing_mcp"]}]}
 JSON
 fi
 EOF
@@ -985,30 +892,30 @@ fix_out1="$(
     SB_DOCTOR_STUB_HOST_INSTALL="${FIX_HOME}/host-install.stamp" \
     bash "$DOCTOR" --fix=host "$FIX_PROJ" 2>/dev/null || true
 )"
-if grep -q 'rtk hook claude' "$FIX_HOME/.claude/settings.json" \
+if grep -q '"alumnium"' "$FIX_HOME/.claude.json" \
   && printf '%s' "$fix_out1" | jq -e '.fix_applied == true' >/dev/null 2>&1; then
-  echo "PASS: five-tool --fix=host writes missing RTK hook and fix_applied"
+  echo "PASS: opt-in tool --fix=host wires the missing Alumnium server and fix_applied"
   PASS=$((PASS + 1))
 else
-  echo "FAIL: five-tool --fix=host writes missing RTK hook and fix_applied"
+  echo "FAIL: opt-in tool --fix=host wires the missing Alumnium server and fix_applied"
   FAIL=$((FAIL + 1))
 fi
-hooks_before="$(cksum "$FIX_HOME/.claude/settings.json")"
+hooks_before="$(cksum "$FIX_HOME/.claude.json")"
 pty_yes env -u SB_RUNTIME_NAME HOME="$FIX_HOME" SILVER_BULLET_RUNTIME=claude \
   PATH="${FIX_BIN}:${PATH}" RT_SKIP_VENDOR_DOCTOR=1 \
   SB_DOCTOR_RECONCILER="$FIX_RECON" SB_DOCTOR_FORMAT=json \
   SB_DOCTOR_STUB_HOST_INSTALL="${FIX_HOME}/host-install.stamp" \
   bash "$DOCTOR" --fix=host "$FIX_PROJ" >/dev/null 2>&1 || true
-hooks_after="$(cksum "$FIX_HOME/.claude/settings.json")"
+hooks_after="$(cksum "$FIX_HOME/.claude.json")"
 if [[ "$hooks_before" == "$hooks_after" ]]; then
-  echo "PASS: five-tool second --fix=host is idempotent"
+  echo "PASS: opt-in tool second --fix=host is idempotent"
   PASS=$((PASS + 1))
 else
-  echo "FAIL: five-tool second --fix=host is idempotent"
+  echo "FAIL: opt-in tool second --fix=host is idempotent"
   FAIL=$((FAIL + 1))
 fi
 
-# --fix=local must not run D4 (hooks stay missing SB bridge); D20 mutex still cleared
+# --fix=local must not run D4 (hooks stay missing SB bridge)
 FIX_RECON_NOWWRITE="$FIX_HOME/mock-reconcile-nowrite.sh"
 cat >"$FIX_RECON_NOWWRITE" <<'EOF'
 #!/usr/bin/env bash
@@ -1022,16 +929,6 @@ printf '{"hooks":{"preToolUse":[{"command":"other-hook","matcher":"Shell"}]}}\n'
   >"$FIX_HOME/.claude/settings.json"
 hooks_local_before="$(cksum "$FIX_HOME/.claude/settings.json")"
 mkdir -p "$FIX_HOME/.claude/.silver-bullet"
-# The coordinator keeps its mutex state per project and session (stack-compression-mutex.d/...).
-FIX_MUTEX="$(env HOME="$FIX_HOME" SB_RUNTIME_STATE_DIR="$FIX_HOME/.claude/.silver-bullet" bash -c 'source "$1/hooks/lib/stack-compression-coordinator.sh"; sb_stack_mutex_state_path "$2"' _ "$REPO_ROOT" "$FIX_PROJ/.silver-bullet.json")"
-mkdir -p "$(dirname "$FIX_MUTEX")"
-printf '{"violations":[{"route":"sb_shell"}]}\n' >"$FIX_MUTEX"
-jq '.recommended_tools.leanctx.enabled_by_user = true
-  | .recommended_tools.rtk.enabled_by_user = true
-  | .recommended_tools.context_mode.enabled_by_user = true' \
-  "$FIX_PROJ/.silver-bullet.json" >"${FIX_PROJ}/.silver-bullet.json.tmp"
-mv "${FIX_PROJ}/.silver-bullet.json.tmp" "$FIX_PROJ/.silver-bullet.json"
-sb_test_consent_reset_mirror "$FIX_PROJ/.silver-bullet.json" install,wire,enforce
 pty_yes env -u SB_RUNTIME_NAME HOME="$FIX_HOME" SILVER_BULLET_RUNTIME=claude \
   PATH="${FIX_BIN}:${PATH}" RT_SKIP_VENDOR_DOCTOR=1 \
   SB_DOCTOR_RECONCILER="$FIX_RECON_NOWWRITE" \
@@ -1045,20 +942,9 @@ else
   echo "FAIL: --fix=local does not mutate host D4 hooks"
   FAIL=$((FAIL + 1))
 fi
-mutex_file="$FIX_MUTEX"
-if [[ ! -f "$mutex_file" ]] || [[ "$(jq -r '.violations | length' "$mutex_file" 2>/dev/null || echo 1)" == "0" ]]; then
-  echo "PASS: --fix=local still clears D20 mutex"
-  PASS=$((PASS + 1))
-else
-  echo "FAIL: --fix=local still clears D20 mutex"
-  FAIL=$((FAIL + 1))
-fi
-
-# --fix=all: two in-scope (D4 + D20) converge without break
+# --fix=all: the in-scope D4 repair runs and the fix is reported
 printf '{"hooks":{"preToolUse":[{"command":"other-hook","matcher":"Shell"}]}}\n' \
   >"$FIX_HOME/.claude/settings.json"
-mkdir -p "$(dirname "$FIX_MUTEX")"
-printf '{"violations":[{"route":"sb_shell"}]}\n' >"$FIX_MUTEX"
 FIX_STAMP="$FIX_HOME/host-install.stamp"
 rm -f "$FIX_STAMP"
 all_out="$(
@@ -1068,17 +954,12 @@ all_out="$(
     SB_DOCTOR_STUB_HOST_INSTALL="$FIX_STAMP" \
     bash "$DOCTOR" --fix=all "$FIX_PROJ" 2>/dev/null || true
 )"
-mutex_all_file="$FIX_MUTEX"
-mutex_all_clean=0
-[[ ! -f "$mutex_all_file" ]] && mutex_all_clean=1
-[[ -f "$mutex_all_file" && "$(jq -r '.violations | length' "$mutex_all_file" 2>/dev/null || echo 1)" == "0" ]] && mutex_all_clean=1
-if [[ "$mutex_all_clean" -eq 1 ]] \
-  && grep -qx D4 "$FIX_STAMP" 2>/dev/null \
+if grep -qx D4 "$FIX_STAMP" 2>/dev/null \
   && printf '%s' "$all_out" | jq -e '.fix_applied == true' >/dev/null 2>&1; then
-  echo "PASS: --fix=all ordered pass sets DOCTOR_FIX_APPLIED and clears D20"
+  echo "PASS: --fix=all ordered pass runs D4 and sets DOCTOR_FIX_APPLIED"
   PASS=$((PASS + 1))
 else
-  echo "FAIL: --fix=all ordered pass sets DOCTOR_FIX_APPLIED and clears D20"
+  echo "FAIL: --fix=all ordered pass runs D4 and sets DOCTOR_FIX_APPLIED"
   FAIL=$((FAIL + 1))
 fi
 rm -rf "$FIX_HOME" "$FIX_PROJ" "$FIX_BIN"

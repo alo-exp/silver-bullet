@@ -13,20 +13,20 @@ fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
 echo "=== recommended-tools registry ==="
 
 ids="$(sb_recommended_tool_ids | tr '\n' ' ')"
-[[ "$ids" == *graphify* ]] && pass "registry includes graphify" || fail "registry includes graphify"
-[[ "$ids" == *agentmemory* ]] && pass "registry includes agentmemory" || fail "registry includes agentmemory"
-[[ "$ids" == *alumnium* ]] && pass "registry includes alumnium" || fail "registry includes alumnium"
-[[ "$ids" == *rtk* ]] && pass "registry includes rtk" || fail "registry includes rtk"
-[[ "$ids" == *context_mode* ]] && pass "registry includes context_mode" || fail "registry includes context_mode"
+[[ "$ids" == "alumnium search_cli " ]] && pass "registry lists exactly alumnium and search_cli" || fail "registry lists exactly alumnium and search_cli (got: $ids)"
+for gone in graphify agentmemory rtk context_mode leanctx; do
+  [[ " $ids " != *" $gone "* ]] && pass "registry no longer lists $gone (Optimax owns it, or it was removed)" || fail "registry no longer lists $gone"
+done
 
 TEMPLATE="$REPO_ROOT/templates/silver-bullet.config.json.default"
-for tool_id in graphify agentmemory alumnium rtk context_mode; do
+for tool_id in alumnium search_cli; do
   if jq -e --arg id "$tool_id" '.recommended_tools[$id]' "$TEMPLATE" >/dev/null 2>&1; then
     pass "template defines recommended_tools.${tool_id}"
   else
     fail "template defines recommended_tools.${tool_id}"
   fi
 done
+[[ "$(jq -r '.recommended_tools | keys | join(" ")' "$TEMPLATE")" == "alumnium search_cli" ]] && pass "template defines no other recommended tool" || fail "template defines no other recommended tool"
 
 echo "Results: ${PASS} passed, ${FAIL} failed"
 [[ "$FAIL" -eq 0 ]] || exit 1

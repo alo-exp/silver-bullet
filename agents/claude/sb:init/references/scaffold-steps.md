@@ -165,18 +165,7 @@ Read `${PLUGIN_ROOT}/scripts/lib/install-claude/templates/CLAUDE.md.base`, perfo
 
 ### 3.4 Write config
 
-Read `${PLUGIN_ROOT}/templates/silver-bullet.config.json.default`, replace `{{PROJECT_NAME}}`, set `src_pattern` to the detected value (replacing default `/src/` if different), set **`sb_initiated` to `true`**, write `issue_tracker` from Phase 2.9 (`issue_tracker_value`), and merge `issue_tracker_adapter` from Phase 2.9 (`issue_tracker_adapter_value` or template default). Adapter `type` must match `issue_tracker` (`github`/`local`/`custom`). For `recommended_tools.graphify`, `agentmemory`, `rtk`, and `context_mode`, always default `enabled_by_user` to `null` on fresh init until Phase 1.1 records an explicit user choice (the user's consent itself is recorded with `bash "${PLUGIN_ROOT}/scripts/sb-consent.sh"`, not in this file); include suspension fields when install was attempted.
-
-### 3.4.1 Context Mode instruction fragment (when opted in)
-
-When Phase 1.1f opts in, inject `${PLUGIN_ROOT}/templates/context-mode-hint.md.base` into `silver-bullet.md` and the project instruction file (`project instruction file` or `AGENTS.md`):
-
-1. If sentinel `<!-- BEGIN context-mode hint (do not edit) -->` exists, replace the block idempotently (drop old block, append fresh template).
-2. Otherwise append the template block to each file.
-
-### 3.4.2 RTK awareness (Codex / optional)
-
-On active host when RTK is opted in, merge `${PLUGIN_ROOT}/templates/rtk-awareness.md.base` into `AGENTS.md` if not already present (after Context Mode routing template when both are enabled).
+Read `${PLUGIN_ROOT}/templates/silver-bullet.config.json.default`, replace `{{PROJECT_NAME}}`, set `src_pattern` to the detected value (replacing default `/src/` if different), set **`sb_initiated` to `true`**, write `issue_tracker` from Phase 2.9 (`issue_tracker_value`), and merge `issue_tracker_adapter` from Phase 2.9 (`issue_tracker_adapter_value` or template default). Adapter `type` must match `issue_tracker` (`github`/`local`/`custom`). Leave `recommended_tools.<tool>.enabled_by_user` as the template has it (`null`): the user's consent is recorded with `bash "${PLUGIN_ROOT}/scripts/sb-consent.sh"`, not in this file.
 
 ### 3.5 Copy workflow files
 

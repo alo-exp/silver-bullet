@@ -44,7 +44,7 @@ Fast preflight:
 |--------|---------|
 | `dependency-access-preflight.sh` | Verifies the live agent can see SB and the required dependency plugins before the expensive scenario run starts |
 | `hook-delivery-preflight.sh` | Runs one live agent turn and requires the hook audit entry that turn produced (a deny from `dev-cycle-check`) and an unchanged source file; piping a payload into the hook proves nothing about delivery and is not accepted. If it fails, parity is not established and the runner stops before the longer scenarios |
-| `recommended-tools-preflight.sh` | Verifies Graphify, agentmemory, RTK, Context Mode, and Alumnium opt-in when enabled |
+| `recommended-tools-preflight.sh` | Verifies the Alumnium opt-in when enabled (the context stack is Optimax's) |
 
 `run-e2e-live-tests.sh` calls preflights automatically before the scenario matrix. A runtime must pass plugin-access preflight and hook-delivery preflight before scenarios run.
 

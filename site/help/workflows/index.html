@@ -145,7 +145,7 @@ svg.lucide{display:inline-block;vertical-align:middle;width:1em;height:1em;strok
     <article class="doc-content">
 
       <h2 id="overview">Overview</h2>
-      <p><code>/sb</code> classifies intent and routes to a catalog-backed workflow (<code>sb:feature</code>, <code>sb:ui</code>, …) or a dynamic route. The current catalog contains <strong>26 workflows</strong>: <strong>22 task-shaped workflows</strong> and <strong>4 reusable components</strong>, composed from <strong>29 atomic flows</strong> and <strong>114 flow steps</strong>.</p>
+      <p><code>/sb</code> classifies intent and routes to a catalog-backed workflow (<code>sb:feature</code>, <code>sb:ui</code>, …) or a dynamic route. The current catalog contains <strong>26 workflows</strong>: <strong>22 task-shaped workflows</strong> and <strong>4 reusable components</strong>, composed from <strong>29 atomic flows</strong> and <strong>113 flow steps</strong>.</p>
       <p>Active composition state lives in <code>.planning/workflows/&lt;id&gt;.md</code> (Flow Log CSV rows). The retired single-file <code>WORKFLOW.md</code> model is legacy only. SB remains the lifecycle authority; explicit agent delegation runs as the supervised <code>AF-AGENT-DELEGATE</code> flow.</p>
 
       <div class="callout callout-info">
@@ -250,10 +250,8 @@ svg.lucide{display:inline-block;vertical-align:middle;width:1em;height:1em;strok
       <p>As of v0.54.0, hooks engage only when a project is SB-initiated: both <code>.silver-bullet.json</code> and <code>silver-bullet.md</code> must exist. Non-initiated workspaces receive no enforcement — run <code>/sb:init</code> first.</p>
       <p><strong>Recommended tools (opt-in):</strong></p>
       <ul>
-        <li><strong>Graphify</strong> — <code>recommended_tools.graphify.enabled_by_user</code> in <code>.silver-bullet.json</code>; preferred retrieval before planning, editing, review, and release</li>
-        <li><strong>agentmemory</strong> — <code>recommended_tools.agentmemory.enabled_by_user</code>; session capture and git-backed memory export. When both are enabled: <strong>save via agentmemory, retrieve via Graphify</strong></li>
-        <li><strong>RTK</strong> — <code>recommended_tools.rtk.enabled_by_user</code>; shell output compression via upstream PreToolUse hooks (<code>docs/RTK.md</code>)</li>
-        <li><strong>Context Mode</strong> — <code>recommended_tools.context_mode.enabled_by_user</code>; MCP compaction and PreCompact recovery (<code>docs/CONTEXT-MODE.md</code>, ELv2 license)</li>
+        <li><strong>Graphify, agentmemory, LeanCTX</strong> — the context stack, installed and wired by the Optimax plugin (<code>/optimax:context-stack</code>); Graphify is the preferred retrieval before planning, editing, review and release. When both are set up: <strong>save via agentmemory, retrieve via Graphify</strong></li>
+        <li><strong>Alumnium</strong> — <code>recommended_tools.alumnium.enabled_by_user</code>; browser and visual testing through MCP</li>
       </ul>
       <p>Consent, install, and enforcement-suspend flows run through <code>/sb:init</code> and <code>/sb:update</code>.</p>
 

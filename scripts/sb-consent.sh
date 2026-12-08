@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Silver Bullet consent CLI: record and query per-user consent for the opt-in tool stack
-# (Graphify, agentmemory, Alumnium, search-cli, RTK, Context Mode, LeanCTX).
+# (Alumnium, search-cli).
 #
 # Consent lives in the user's own config (see `sb-consent.sh path`), never in a repository.
 # A project's .silver-bullet.json can only recommend or disable a tool. The store format and
@@ -27,7 +27,7 @@ Commands:
   decline TOOL (--project DIR | --all-projects) [--capabilities LIST] [--source TEXT]
   revoke TOOL  (--project DIR | --all-projects) [--capabilities LIST] [--source TEXT]
 
-TOOL        graphify agentmemory alumnium search_cli rtk context_mode leanctx, or all
+TOOL        alumnium search_cli, or all
 CAPABILITY  install  install or upgrade the tool on this machine
             wire     change machine-wide host configuration for it
             enforce  let Silver Bullet's hooks apply the tool's blocking gates

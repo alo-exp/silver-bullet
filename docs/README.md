@@ -27,7 +27,7 @@ An index of the docs tree. Pages are grouped by audience; the last two sections 
 
 Context stack: [OPTIMAX.md](OPTIMAX.md) (Silver Bullet delegates the context stack to the Optimax plugin; detect, offer, verify).
 
-Optional tools (all opt-in): [GRAPHIFY.md](GRAPHIFY.md), [AGENTMEMORY.md](AGENTMEMORY.md), [CONTEXT-MODE.md](CONTEXT-MODE.md), [RTK.md](RTK.md), [LEANCTX.md](LEANCTX.md), [LEANCTX-OPERATING-GUIDE.md](LEANCTX-OPERATING-GUIDE.md), [ALUMNIUM.md](ALUMNIUM.md), [SEARCH-CLI.md](SEARCH-CLI.md), [STACK-OPTIMIZATION.md](STACK-OPTIMIZATION.md), [FIVE-TOOL-STACK.md](FIVE-TOOL-STACK.md), [AGENT-PI-OMNIROUTE.md](AGENT-PI-OMNIROUTE.md). Machine-level setup notes for the tool stacks are in `graphify-am/`, `rtk-cm/` and `research/graphify-agentmemory-optimization.md`.
+Optional tools (all opt-in): [ALUMNIUM.md](ALUMNIUM.md), [SEARCH-CLI.md](SEARCH-CLI.md), [AGENT-PI-OMNIROUTE.md](AGENT-PI-OMNIROUTE.md). Graphify, agentmemory and LeanCTX are Optimax's; Silver Bullet 0.55.0 removed its own support for them and for RTK and Context Mode (see [OPTIMAX.md](OPTIMAX.md#retiring-rtk-and-context-mode)).
 
 The public help center at [sb.alolabs.dev/help](https://sb.alolabs.dev/help/) (source: `site/help/`) is the user-facing guide.
 

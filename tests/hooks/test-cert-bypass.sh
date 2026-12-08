@@ -20,8 +20,6 @@ TEST_RUN_ID="$$"
 
 cleanup_all() {
   rm -rf "$TMPDIR_TEST" "${SB_TEST_DIR}/test-state-${TEST_RUN_ID}" \
-    "${SB_TEST_DIR}/t${TEST_RUN_ID}-graphify-query" \
-    "${SB_TEST_DIR}/t${TEST_RUN_ID}-agentmemory-usage" \
     "${SB_TEST_DIR}/trivial-test-${TEST_RUN_ID}"
 }
 trap cleanup_all EXIT
@@ -52,20 +50,8 @@ EOF
   "sb_initiated": true,
   "project": { "src_pattern": "/src/", "active_workflow": "full-dev-cycle" },
   "recommended_tools": {
-    "graphify": {
-      "enabled_by_user": true,
-      "usage_state_file": "${GRAPHIFY_STATE}",
-      "graph_path": "graphify-out/graph.json"
-    },
-    "agentmemory": {
-      "enabled_by_user": true,
-      "usage_state_file": "${AM_STATE}",
-      "export_root": ".agentmemory"
-    },
     "alumnium": { "enabled_by_user": true },
-    "leanctx": { "enabled_by_user": true },
-    "context_mode": { "enabled_by_user": true },
-    "rtk": { "enabled_by_user": true }
+    "search_cli": { "enabled_by_user": true }
   },
   "skills": { "required_planning": ["silver-quality-gates"] },
   "state": {
@@ -79,12 +65,10 @@ EOF
 setup() {
   TMPDIR_TEST="$(mktemp -d)"
   TMPSTATE="${SB_TEST_DIR}/test-state-${TEST_RUN_ID}"
-  GRAPHIFY_STATE="${SB_TEST_DIR}/t${TEST_RUN_ID}-graphify-query"
-  AM_STATE="${SB_TEST_DIR}/t${TEST_RUN_ID}-agentmemory-usage"
   TMPCFG="${TMPDIR_TEST}/.silver-bullet.json"
   TMPFILE="${TMPDIR_TEST}/src/app.js"
-  rm -f "$TMPSTATE" "$GRAPHIFY_STATE" "$AM_STATE"
-  mkdir -p "$(dirname "$TMPFILE")" "${TMPDIR_TEST}/graphify-out" "${TMPDIR_TEST}/.agentmemory/memory"
+  rm -f "$TMPSTATE"
+  mkdir -p "$(dirname "$TMPFILE")"
   touch "$TMPFILE"
   git -C "$TMPDIR_TEST" init -q
   git -C "$TMPDIR_TEST" config user.email "test@test.com"
@@ -111,14 +95,7 @@ run_gate() {
 echo "=== cert-bypass gate tests ==="
 
 GATES=(
-  graphify-gate.sh
-  agentmemory-gate.sh
   alumnium-gate.sh
-  leanctx-gate.sh
-  context-mode-gate.sh
-  rtk-gate.sh
-  token-compression-tools-gate.sh
-  stack-compression-coordinator.sh
   workflow-chain-guard.sh
   completion-audit.sh
 )
@@ -142,17 +119,6 @@ out="$(
   printf '%s' "$input" | bash "$REPO_ROOT/hooks/orchestrator-directive-guard.sh" 2>/dev/null
 )"
 assert_allow "SB_AGENT_CERT_RUN bypasses orchestrator-directive-guard" "$out"
-
-# shellcheck source=scripts/lib/agent-delegate-common.sh
-source "$REPO_ROOT/scripts/lib/agent-delegate-common.sh"
-export SB_AGENT_CERT_RUN=1
-if agent_delegate_preflight_recommended_tools "$TMPDIR_TEST" "$REPO_ROOT" "claude"; then
-  echo "  PASS: cert preflight skip in agent-delegate-common"
-  PASS=$((PASS + 1))
-else
-  echo "  FAIL: cert preflight skip in agent-delegate-common"
-  FAIL=$((FAIL + 1))
-fi
 
 echo "Results: ${PASS} passed, ${FAIL} failed"
 [[ "$FAIL" -eq 0 ]] || exit 1

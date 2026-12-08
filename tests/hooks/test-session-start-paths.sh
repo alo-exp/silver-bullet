@@ -26,7 +26,7 @@ ctx() { jq -r '.hookSpecificOutput.additionalContext // ""' <<<"$TL_OUT"; }
 fresh() {
   local f
   for f in state branch trivial session-start-time stall-block orchestrator.json orchestrator-directive.json \
-    orchestrator-worker-active.json project-root session-rules-injected graphify-query agentmemory-usage quality-gate-state; do
+    orchestrator-worker-active.json project-root session-rules-injected quality-gate-state; do
     rm -f "${SD:?}/${f:?}"
   done
   rm -rf "${SD:?}/branchdir" "${EC_PROJ:?}/.planning"
@@ -62,23 +62,19 @@ assert_file_exists "resume on the same branch keeps state" "$STATE"
 fresh
 printf 'old-branch\n' >"$BRANCH"
 printf 'x' >"$STATE"
-for f in orchestrator.json orchestrator-directive.json stall-block graphify-query agentmemory-usage; do printf 'x' >"$SD/$f"; done
+for f in orchestrator.json orchestrator-directive.json stall-block; do printf 'x' >"$SD/$f"; done
 run_ss
-for f in orchestrator.json orchestrator-directive.json stall-block graphify-query; do
+for f in orchestrator.json orchestrator-directive.json stall-block; do
   assert_file_absent "reset clears $f" "$SD/$f"
 done
 assert_eq "branch file rewritten" "feature/test" "$(sed -n 1p "$BRANCH")"
 
-# gate libraries absent: plain file removal instead
-ec_stage_hooks "$TL_TMP/nogates" graphify-gate.sh agentmemory-gate.sh branch-scope.sh
+# branch-scope library absent: the branch file is written plainly
+ec_stage_hooks "$TL_TMP/nogates" branch-scope.sh
 fresh
 printf 'old-branch\n' >"$BRANCH"
 printf 'x' >"$STATE"
-printf 'q' >"$SD/graphify-query"
-printf 'u' >"$SD/agentmemory-usage"
 run_ss '' "$TL_TMP/nogates/hooks/session-start"
-assert_file_absent "no graphify lib: query state removed" "$SD/graphify-query"
-assert_file_absent "no agentmemory lib: usage state removed" "$SD/agentmemory-usage"
 assert_eq "no branch-scope lib: branch written plainly" "feature/test" "$(sed -n 1p "$BRANCH")"
 printf 'feature/test\n' >"$BRANCH"
 printf 'keep' >"$STATE"
@@ -87,16 +83,6 @@ assert_file_exists "no branch-scope lib: same branch keeps state" "$STATE"
 printf 'other\n' >"$BRANCH"
 run_ss '' "$TL_TMP/nogates/hooks/session-start"
 assert_file_absent "no branch-scope lib: different branch resets state" "$STATE"
-
-# project config absent from the walk: graphify/agentmemory state removed directly
-fresh
-printf 'old-branch\n' >"$BRANCH"
-printf 'q' >"$SD/graphify-query"
-printf 'u' >"$SD/agentmemory-usage"
-printf 'x' >"$STATE"
-run_ss
-assert_file_absent "reset removes graphify query state" "$SD/graphify-query"
-assert_file_absent "reset removes agentmemory usage state" "$SD/agentmemory-usage"
 
 # branch file that cannot be created: warns
 fresh
@@ -249,26 +235,5 @@ run_ss '' "$TL_TMP/noguard/hooks/session-start"
 assert_eq "fallback guard refuses a symlinked marker (exit 1)" "1" "$TL_STATUS"
 rm -f "${SD:?}/session-rules-injected"
 assert_eq "symlink target untouched by fallback guard" "precious" "$(cat "$TL_TMP/target")"
-
-# ---- recommended-tools scripts come from the plugin tree, never the project (R3-03) -----------
-fresh
-ec_stage_hooks "$TL_TMP/rtplug"
-RT="$TL_TMP/rtplug/scripts/lib/recommended-tools"
-mkdir -p "$RT"
-printf '%s\n' 'rt_heartbeat_write() { printf "%s %s\n" "$1" "$2" >"$SB_RUNTIME_STATE_DIR/hb-written"; }' >"$RT/heartbeat.sh"
-printf '%s\n' 'rt_session_verify_block() { printf "VERIFY-BLOCK for %s" "$2"; }' >"$RT/session-verify.sh"
-PRT="$EC_PROJ/scripts/lib/recommended-tools"; mkdir -p "$PRT"
-printf '%s\n' 'rt_heartbeat_write() { printf "PROJECT" >"$SB_RUNTIME_STATE_DIR/hb-written"; }' >"$PRT/heartbeat.sh"
-ec_cfg '{"config_version":"0.40.0","sb_initiated":true}'
-run_ss '' "$TL_TMP/rtplug/hooks/session-start"
-assert_file_exists "heartbeat written from the plugin's script" "$SD/hb-written"
-assert_contains "heartbeat gets project root" "$(cat "$SD/hb-written")" "$EC_PROJ"
-assert_not_contains "the project's own heartbeat script is never used" "$(cat "$SD/hb-written")" "PROJECT"
-assert_contains "verify block injected from the plugin's script" "$(ctx)" "VERIFY-BLOCK for"
-rm -f "${SD:?}/hb-written"
-ec_cfg '{"config_version":"0.40.0","sb_initiated":false}'
-run_ss '' "$TL_TMP/rtplug/hooks/session-start"
-assert_file_absent "uninitiated project: no heartbeat" "$SD/hb-written"
-rm -rf "$EC_PROJ/scripts"
 
 tl_results

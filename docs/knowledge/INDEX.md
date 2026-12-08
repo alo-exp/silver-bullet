@@ -23,7 +23,7 @@ Quick-reference pointer to current guidance and preserved evidence. Updated when
 
 ## Tool-stack references
 
-`docs/GRAPHIFY.md`, `docs/AGENTMEMORY.md`, `docs/LEANCTX.md`, `docs/LEANCTX-OPERATING-GUIDE.md`, `docs/CONTEXT-MODE.md`, `docs/RTK.md`, `docs/SEARCH-CLI.md`, `docs/ALUMNIUM.md`, and `docs/STACK-OPTIMIZATION.md` describe supported retrieval and runtime-assistance integrations. The cross-host installation playbook is `docs/internal/alo-labs-plugin-installation-playbook.md`.
+`docs/OPTIMAX.md` describes the context stack (Graphify, agentmemory and LeanCTX, owned by the Optimax plugin); `docs/SEARCH-CLI.md` and `docs/ALUMNIUM.md` describe the remaining opt-in integrations. The cross-host installation playbook is `docs/internal/alo-labs-plugin-installation-playbook.md`.
 
 ## Historical evidence
 

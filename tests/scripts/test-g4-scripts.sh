@@ -152,11 +152,13 @@ fi
 MC="$TL_REPO_ROOT/scripts/sb-migrate-config.sh"
 mkdir -p "$TL_TMP/mig"; M="$TL_TMP/mig"
 rm -f "$M"/.silver-bullet.json*
-printf '%s\n' '{"sb_initiated":false,"recommended_tools":{"graphify":{"consent":"granted"}},"ci":{"provider":"circleci"},"custom_key":{"a":1},"skills":{"required_deploy":["my-own-skill"],"extra_group":["x"]},"project":{"name":"keepme"}}' >"$M/.silver-bullet.json"
+printf '%s\n' '{"sb_initiated":false,"recommended_tools":{"alumnium":{"consent":"granted"},"graphify":{"consent":"granted"},"leanctx":{"enabled_by_user":true}},"optimization_profiles":{"x":1},"ci":{"provider":"circleci"},"custom_key":{"a":1},"skills":{"required_deploy":["my-own-skill"],"extra_group":["x"]},"project":{"name":"keepme"}}' >"$M/.silver-bullet.json"
 chmod 640 "$M/.silver-bullet.json"
 tl_run bash "$MC" "$M"
 assert_eq "migration exits 0" 0 "$TL_STATUS"
-assert_eq "recommended_tools consent kept" granted "$(jq -r .recommended_tools.graphify.consent "$M/.silver-bullet.json")"
+assert_eq "recommended_tools consent kept" granted "$(jq -r .recommended_tools.alumnium.consent "$M/.silver-bullet.json")"
+assert_eq "keys of the tools SB no longer manages are dropped" "false|false|false" \
+  "$(jq -r '[(.recommended_tools | has("graphify")), (.recommended_tools | has("leanctx")), has("optimization_profiles")] | map(tostring) | join("|")' "$M/.silver-bullet.json")"
 assert_eq "ci settings kept" circleci "$(jq -r .ci.provider "$M/.silver-bullet.json")"
 assert_eq "unknown top-level keys kept" 1 "$(jq -r .custom_key.a "$M/.silver-bullet.json")"
 assert_eq "unlisted skills.* keys kept" x "$(jq -r '.skills.extra_group[0]' "$M/.silver-bullet.json")"

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests for scripts/reconcile-recommended-tools.sh — authorization, probes, idempotency
+# Tests for scripts/reconcile-recommended-tools.sh with the real probes (Alumnium and search-cli):
+# authorization, consent, probe evidence and the search-cli install pin.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -22,35 +23,21 @@ fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
 TMP="$(mktemp -d)"
 TEST_HOME="$(mktemp -d)"
 OFFLINE_TMP="$(mktemp -d)"
-# --mode apply repairs opted-in tools by installing them (npm install -g
-# context-mode, uv tool install graphifyy, curl … | sh for lean-ctx). Tests
-# must never install software or touch the network, so those commands are
-# failing stand-ins here: the reconciler's install-failure path runs on every
-# machine, whatever happens to be installed.
+# --mode apply repairs opted-in tools by installing them. Tests must never install software or
+# touch the network, so those commands are failing stand-ins here.
 # shellcheck source=tests/lib/offline-tools.sh
 source "$REPO_ROOT/tests/lib/offline-tools.sh"
 # shellcheck source=tests/lib/consent-helpers.sh
 source "$REPO_ROOT/tests/lib/consent-helpers.sh"
 sb_offline_tools_install "${OFFLINE_TMP}/bin"
-# patch-hooks replaces older LeanCTX hooks / rewrites Context Mode hooks only when the replacement
-# command exists (R6-25): these stand-ins make rtk and context-mode resolvable for those runs.
-RTK_STUB_BIN="${OFFLINE_TMP}/hookbin"
-mkdir -p "$RTK_STUB_BIN"
-printf '#!/bin/sh\nexit 0\n' >"$RTK_STUB_BIN/rtk"
-printf '#!/bin/sh\nexit 0\n' >"$RTK_STUB_BIN/context-mode"
-chmod +x "$RTK_STUB_BIN/rtk" "$RTK_STUB_BIN/context-mode"
 export HOME="$TEST_HOME"
 mkdir -p "${TEST_HOME}/.claude"
 printf '{"mcpServers":{}}\n' >"${TEST_HOME}/.claude.json"
-printf '{"hooks":{"preToolUse":[{"command":"rtk hook claude","matcher":"Shell"}]}}\n' >"${TEST_HOME}/.claude/settings.json"
 
-jq '.recommended_tools.graphify.enabled_by_user = false
-  | .recommended_tools.agentmemory.enabled_by_user = false
-  | .recommended_tools.rtk.enabled_by_user = false
-  | .recommended_tools.context_mode.enabled_by_user = false
-  | .recommended_tools.leanctx.enabled_by_user = false
+jq '.recommended_tools.alumnium.enabled_by_user = false
+  | .recommended_tools.search_cli.enabled_by_user = false
   | .sb_initiated = true' "$TEMPLATE" >"$TMP/.silver-bullet.json"
-  sb_test_consent_reset_mirror "$TMP/.silver-bullet.json" install,wire,enforce
+sb_test_consent_reset_mirror "$TMP/.silver-bullet.json" install,wire,enforce
 cp "$REPO_ROOT/silver-bullet.md" "$TMP/silver-bullet.md" 2>/dev/null || printf '# SB\n' >"$TMP/silver-bullet.md"
 git -C "$TMP" init -q
 
@@ -63,21 +50,23 @@ else
   fail "bash -n reconciler"
 fi
 
-for lib in common.sh paths.sh heartbeat.sh receipts.sh probe-graphify.sh probe-cross-tool.sh probe-search_cli.sh; do
+for lib in common.sh probe-alumnium.sh probe-search_cli.sh vendor-doctor.sh; do
   if bash -n "$REPO_ROOT/scripts/lib/recommended-tools/$lib" 2>/dev/null; then
     pass "bash -n $lib"
   else
     fail "bash -n $lib"
   fi
 done
+for gone in paths.sh heartbeat.sh receipts.sh probe-graphify.sh probe-agentmemory.sh probe-rtk.sh probe-context-mode.sh probe-leanctx.sh probe-cross-tool.sh; do
+  [[ ! -e "$REPO_ROOT/scripts/lib/recommended-tools/$gone" ]] && pass "removed in 0.55.0: $gone" || fail "removed in 0.55.0: $gone"
+done
 
 out="$(bash "$RECONCILE" --project-root "$TMP" --host claude --mode verify --format json 2>/dev/null || true)"
-echo "$out" | jq -e '.schema == "1.0.0" and (.components | length) >= 5' >/dev/null 2>&1 \
-  && pass "verify returns schema-v1 components" || fail "verify returns schema-v1 components"
+echo "$out" | jq -e '.schema == "1.0.0" and ([.components[].component] | sort) == ["alumnium","search_cli"]' >/dev/null 2>&1 \
+  && pass "verify returns schema-v1 components for alumnium and search_cli" || fail "verify returns schema-v1 components ($out)"
 
-echo "$out" | jq -e '.components[] | select(.component=="graphify") | .canonical_state == "disabled"' >/dev/null 2>&1 \
-  || echo "$out" | jq -e '.components[] | select(.component=="graphify") | .consent == "disabled"' >/dev/null 2>&1 \
-  && pass "graphify disabled when opted out" || fail "graphify disabled when opted out"
+echo "$out" | jq -e '.components[] | select(.component=="alumnium") | .canonical_state == "disabled"' >/dev/null 2>&1 \
+  && pass "alumnium disabled when opted out" || fail "alumnium disabled when opted out"
 
 auth_out="$(bash "$RECONCILE" --project-root "$TMP" --host claude --mode verify --entry-point init --format json 2>&1 || true)"
 grep -q 'fail closed\|authorization\|entry-point' <<<"$auth_out" \
@@ -95,435 +84,11 @@ plan_out="$(bash "$RECONCILE" --project-root "$TMP" --host claude --mode plan --
 echo "$plan_out" | jq -e '.mode == "plan"' >/dev/null 2>&1 \
   && pass "plan mode read-only json" || fail "plan mode read-only json"
 
-# Heartbeat schema
-export SB_RUNTIME_STATE_DIR="${TEST_HOME}/.silver-bullet"
-export SILVER_BULLET_RUNTIME=claude
-mkdir -p "$SB_RUNTIME_STATE_DIR"
-# shellcheck source=../../scripts/lib/recommended-tools/heartbeat.sh
-RT_PROJECT_ROOT="$TMP" RT_HOST=claude source "$REPO_ROOT/scripts/lib/recommended-tools/heartbeat.sh"
-hb="$(RT_PROJECT_ROOT="$TMP" RT_HOST=claude bash -c 'source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/heartbeat.sh"; rt_heartbeat_build_json "'"$TMP"'" claude' 2>/dev/null)"
-echo "$hb" | jq -e '.schema == "v1" and .sb_initiated == true' >/dev/null 2>&1 \
-  && pass "heartbeat schema-v1" || fail "heartbeat schema-v1"
+apply_ok="$(PATH="${OFFLINE_TMP}/bin:$PATH" bash "$RECONCILE" --project-root "$TMP" --host claude --mode apply --entry-point init --format json 2>/dev/null || true)"
+echo "$apply_ok" | jq -e '.entry_point == "init" and .ok == true' >/dev/null 2>&1 \
+  && pass "apply with nothing opted in is a no-op" || fail "apply with nothing opted in is a no-op ($apply_ok)"
 
-# heartbeat consent summary non-empty when .silver-bullet.json has consents
-jq '.recommended_tools.graphify.enabled_by_user = true
-  | .recommended_tools.agentmemory.enabled_by_user = false
-  | .recommended_tools.rtk.enabled_by_user = true
-  | .recommended_tools.context_mode.enabled_by_user = false
-  | .recommended_tools.leanctx.enabled_by_user = false
-  | .sb_initiated = true' "$TEMPLATE" >"$TMP/.silver-bullet.json"
-  sb_test_consent_reset_mirror "$TMP/.silver-bullet.json" install,wire,enforce
-consent_summary="$(RT_PROJECT_ROOT="$TMP" bash -c 'source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/heartbeat.sh"; rt_heartbeat_consent_summary' 2>/dev/null || true)"
-echo "$consent_summary" | jq -e 'length > 0 and .graphify == "enabled" and .rtk == "enabled"' >/dev/null 2>&1 \
-  && pass "heartbeat consent summary non-empty with consents" || fail "heartbeat consent summary non-empty with consents"
-
-# optimize-five-tool-stack requires explicit host + project-root
-OPT="$REPO_ROOT/scripts/optimize-five-tool-stack.sh"
-if bash "$OPT" --host claude --project-root "$TMP" --dry-run --skip-rtcm --skip-synergy --force >"${OFFLINE_TMP}/opt-req.log" 2>&1; then
-  pass "optimize-five-tool with required args"
-else
-  fail "optimize-five-tool with required args"
-  cat "${OFFLINE_TMP}/opt-req.log" >&2 || true
-fi
-if bash "$OPT" --dry-run --force 2>"${OFFLINE_TMP}/opt-miss.log"; then
-  fail "optimize-five-tool rejects missing args"
-else
-  grep -q 'required' "${OFFLINE_TMP}/opt-miss.log" && pass "optimize-five-tool rejects missing args" || fail "optimize-five-tool rejects missing args"
-fi
-
-# agentmemory-only consent: mcp batch merges agentmemory without graphify/leanctx
-TMP_AM_ONLY="$(mktemp -d)"
-export HOME="$TMP_AM_ONLY"
-mkdir -p "${TMP_AM_ONLY}/.claude"
-printf '{"mcpServers":{}}\n' >"${TMP_AM_ONLY}/.claude.json"
-jq '.recommended_tools.graphify.enabled_by_user = false
-  | .recommended_tools.agentmemory.enabled_by_user = true
-  | .recommended_tools.rtk.enabled_by_user = false
-  | .recommended_tools.context_mode.enabled_by_user = false
-  | .recommended_tools.leanctx.enabled_by_user = false
-  | .sb_initiated = true' "$TEMPLATE" >"$TMP_AM_ONLY/.silver-bullet.json"
-  sb_test_consent_reset_mirror "$TMP_AM_ONLY/.silver-bullet.json" install,wire,enforce
-cp "$REPO_ROOT/silver-bullet.md" "$TMP_AM_ONLY/silver-bullet.md" 2>/dev/null || printf '# SB\n' >"$TMP_AM_ONLY/silver-bullet.md"
-git -C "$TMP_AM_ONLY" init -q
-am_env='RT_PROJECT_ROOT="'"$TMP_AM_ONLY"'" RT_HOST=claude RT_MODE=apply RT_ENTRY_POINT=doctor-fix RT_REPO_ROOT="'"$REPO_ROOT"'"'
-am_batch="$(eval "$am_env bash -c 'source \"$REPO_ROOT\"/scripts/lib/recommended-tools/common.sh; rt_init_paths
-  source \"$REPO_ROOT\"/scripts/lib/recommended-tools/receipts.sh
-  rt_apply_host_mcp_batch'" 2>/dev/null || true)"
-echo "$am_batch" | jq -e '.actions[]? | select(. == "patch_mcp")' >/dev/null 2>&1 \
-  && pass "agentmemory-only mcp batch patches when agentmemory consented" \
-  || fail "agentmemory-only mcp batch patches when agentmemory consented"
-if jq -e '.mcpServers.agentmemory.command | contains("agentmemory")' "${TMP_AM_ONLY}/.claude.json" >/dev/null 2>&1 \
-  && jq -e '.mcpServers.agentmemory.args == ["mcp"]' "${TMP_AM_ONLY}/.claude.json" >/dev/null 2>&1; then
-  pass "agentmemory-only mcp batch adds agentmemory entry"
-else
-  fail "agentmemory-only mcp batch adds agentmemory entry"
-  cat "${TMP_AM_ONLY}/.claude.json" >&2 || true
-fi
-if jq -e '.mcpServers.graphify // .mcpServers.leanctx' "${TMP_AM_ONLY}/.claude.json" >/dev/null 2>&1; then
-  fail "agentmemory-only mcp batch skips graphify and leanctx without consent"
-else
-  pass "agentmemory-only mcp batch skips graphify and leanctx without consent"
-fi
-
-# every tool consented, agentmemory excluded (it belongs to Optimax): the shared MCP batch, which a
-# reconcile that keeps cross_tool still runs, must leave agentmemory's MCP entry alone
-printf '{"mcpServers":{}}\n' >"${TMP_AM_ONLY}/.claude.json"
-jq '.recommended_tools.graphify.enabled_by_user = true | .recommended_tools.agentmemory.enabled_by_user = true
-  | .recommended_tools.rtk.enabled_by_user = true | .recommended_tools.context_mode.enabled_by_user = true
-  | .recommended_tools.leanctx.enabled_by_user = true' "$TMP_AM_ONLY/.silver-bullet.json" >"$TMP_AM_ONLY/all.json"
-mv "$TMP_AM_ONLY/all.json" "$TMP_AM_ONLY/.silver-bullet.json"
-sb_test_consent_reset_mirror "$TMP_AM_ONLY/.silver-bullet.json" install,wire,enforce
-eval "RT_EXCLUDE=agentmemory $am_env bash -c 'source \"$REPO_ROOT\"/scripts/lib/recommended-tools/common.sh; rt_init_paths
-  source \"$REPO_ROOT\"/scripts/lib/recommended-tools/receipts.sh
-  rt_apply_host_mcp_batch'" >/dev/null 2>&1 || true
-if jq -e '.mcpServers.agentmemory' "${TMP_AM_ONLY}/.claude.json" >/dev/null 2>&1; then
-  fail "an excluded tool's MCP entry is never written by the shared batch"
-else
-  pass "an excluded tool's MCP entry is never written by the shared batch"
-fi
-export HOME="$TEST_HOME"
-
-# idempotent host batch: second apply must not set changed=true
-TMP_IDEM="$(mktemp -d)"
-export HOME="$TMP_IDEM"
-mkdir -p "${TMP_IDEM}/.claude/hooks/toolstack"
-printf '{"mcpServers":{}}\n' >"${TMP_IDEM}/.claude.json"
-printf '{"hooks":{"preToolUse":[{"command":"rtk hook claude","matcher":"Shell"}]}}\n' >"${TMP_IDEM}/.claude/settings.json"
-jq '.recommended_tools.graphify.enabled_by_user = true
-  | .recommended_tools.rtk.enabled_by_user = true
-  | .recommended_tools.context_mode.enabled_by_user = true
-  | .sb_initiated = true' "$TEMPLATE" >"$TMP_IDEM/.silver-bullet.json"
-  sb_test_consent_reset_mirror "$TMP_IDEM/.silver-bullet.json" install,wire,enforce
-cp "$REPO_ROOT/silver-bullet.md" "$TMP_IDEM/silver-bullet.md" 2>/dev/null || printf '# SB\n' >"$TMP_IDEM/silver-bullet.md"
-git -C "$TMP_IDEM" init -q
-# deploy minimal toolstack hook stubs so patch-hooks can reference them
-for stub in graphify-gate.sh context-mode-gate.sh rtk-gate.sh stack-compression-coordinator.sh \
-  shell-compression.sh session-bootstrap.sh record-graphify-query.sh; do
-  printf '#!/usr/bin/env bash\nexit 0\n' >"${TMP_IDEM}/.claude/hooks/toolstack/${stub}"
-  chmod +x "${TMP_IDEM}/.claude/hooks/toolstack/${stub}"
-done
-idem_env='RT_PROJECT_ROOT="'"$TMP_IDEM"'" RT_HOST=claude RT_MODE=apply RT_ENTRY_POINT=doctor-fix RT_REPO_ROOT="'"$REPO_ROOT"'"'
-hooks_first="$(eval "$idem_env bash -c 'source \"$REPO_ROOT\"/scripts/lib/recommended-tools/common.sh; rt_init_paths
-  source \"$REPO_ROOT\"/scripts/lib/recommended-tools/receipts.sh
-  rt_apply_host_hooks_batch'" 2>/dev/null || true)"
-hooks_second="$(eval "$idem_env bash -c 'source \"$REPO_ROOT\"/scripts/lib/recommended-tools/common.sh; rt_init_paths
-  source \"$REPO_ROOT\"/scripts/lib/recommended-tools/receipts.sh
-  rt_apply_host_hooks_batch'" 2>/dev/null || true)"
-echo "$hooks_second" | jq -e '.changed == false' >/dev/null 2>&1 \
-  && pass "idempotent hooks batch second run changed=false" || fail "idempotent hooks batch second run changed=false"
-echo "$hooks_first" | jq -e '.changed == true or (.actions | length) > 0' >/dev/null 2>&1 \
-  && pass "idempotent hooks batch first run may change config" || pass "idempotent hooks batch first run (no-op acceptable)"
-
-printf '{"mcpServers":{"graphify":{"command":"graphify-mcp","args":["--transport","stdio"]}}}\n' \
-  >"${TMP_IDEM}/.claude.json"
-mcp_first="$(eval "$idem_env bash -c 'source \"$REPO_ROOT\"/scripts/lib/recommended-tools/common.sh; rt_init_paths
-  source \"$REPO_ROOT\"/scripts/lib/recommended-tools/receipts.sh
-  rt_apply_host_mcp_batch'" 2>/dev/null || true)"
-mcp_second="$(eval "$idem_env bash -c 'source \"$REPO_ROOT\"/scripts/lib/recommended-tools/common.sh; rt_init_paths
-  source \"$REPO_ROOT\"/scripts/lib/recommended-tools/receipts.sh
-  rt_apply_host_mcp_batch'" 2>/dev/null || true)"
-echo "$mcp_second" | jq -e '.changed == false' >/dev/null 2>&1 \
-  && pass "idempotent mcp batch second run changed=false" || fail "idempotent mcp batch second run changed=false"
-echo "$mcp_first" | jq -e '.changed == true' >/dev/null 2>&1 \
-  && pass "idempotent mcp batch preconfigured unchanged" || fail "idempotent mcp batch preconfigured unchanged"
-
-# first-time mcp.json creation sets changed=true in batch
-TMP_MCP_CREATE="$(mktemp -d)"
-export HOME="$TMP_MCP_CREATE"
-mkdir -p "${TMP_MCP_CREATE}/.claude"
-rm -f "${TMP_MCP_CREATE}/.claude.json"
-printf '{"hooks":{"preToolUse":[]}}\n' >"${TMP_MCP_CREATE}/.claude/settings.json"
-jq '.recommended_tools.graphify.enabled_by_user = true
-  | .sb_initiated = true' "$TEMPLATE" >"$TMP_MCP_CREATE/.silver-bullet.json"
-  sb_test_consent_reset_mirror "$TMP_MCP_CREATE/.silver-bullet.json" install,wire,enforce
-cp "$REPO_ROOT/silver-bullet.md" "$TMP_MCP_CREATE/silver-bullet.md" 2>/dev/null || printf '# SB\n' >"$TMP_MCP_CREATE/silver-bullet.md"
-git -C "$TMP_MCP_CREATE" init -q
-mcp_create_env='RT_PROJECT_ROOT="'"$TMP_MCP_CREATE"'" RT_HOST=claude RT_MODE=apply RT_ENTRY_POINT=doctor-fix RT_REPO_ROOT="'"$REPO_ROOT"'"'
-mcp_create="$(eval "$mcp_create_env bash -c 'source \"$REPO_ROOT\"/scripts/lib/recommended-tools/common.sh; rt_init_paths
-  source \"$REPO_ROOT\"/scripts/lib/recommended-tools/receipts.sh
-  rt_apply_host_mcp_batch'" 2>/dev/null || true)"
-if command -v graphify-mcp >/dev/null 2>&1; then
-  echo "$mcp_create" | jq -e '.changed == true' >/dev/null 2>&1 \
-    && pass "first-time mcp.json creation sets changed=true in batch" || fail "first-time mcp.json creation sets changed=true in batch"
-  [[ -f "${TMP_MCP_CREATE}/.claude.json" ]] \
-    && pass "first-time mcp batch creates mcp.json" || fail "first-time mcp batch creates mcp.json"
-  jq -e '.mcpServers.graphify.command | endswith("graphify-mcp")' "${TMP_MCP_CREATE}/.claude.json" >/dev/null 2>&1 \
-    && pass "first-time mcp batch adds graphify when handshake available" \
-    || fail "first-time mcp batch adds graphify when handshake available"
-else
-  echo "$mcp_create" | jq -e '.changed == false' >/dev/null 2>&1 \
-    && pass "first-time mcp batch is a no-op without handshake" || fail "first-time mcp batch no-op without handshake"
-  pass "first-time mcp graphify entry (graphify-mcp absent — skipped)"
-fi
-
-# patch-mcp: empty mcp.json must not spuriously write mcpServers wrapper
-TMP_MCP_EMPTY="$(mktemp -d)"
-export HOME="$TMP_MCP_EMPTY"
-mkdir -p "${TMP_MCP_EMPTY}/.claude"
-printf '{}\n' >"${TMP_MCP_EMPTY}/.claude.json"
-empty_before="$(cat "${TMP_MCP_EMPTY}/.claude.json")"
-RT_PATCH_GRAPHIFY=0 RT_PATCH_LEANCTX=0 python3 "$REPO_ROOT/scripts/lib/global-toolstack/patch-mcp.py" >/dev/null 2>&1 || true
-empty_after="$(cat "${TMP_MCP_EMPTY}/.claude.json")"
-[[ "$empty_before" == "$empty_after" ]] && pass "patch-mcp no flags skips empty mcp.json" || fail "patch-mcp no flags skips empty mcp.json"
-RT_PATCH_GRAPHIFY=1 RT_PATCH_LEANCTX=0 python3 "$REPO_ROOT/scripts/lib/global-toolstack/patch-mcp.py" >/dev/null 2>&1 || true
-if command -v graphify-mcp >/dev/null 2>&1; then
-  jq -e '.mcpServers.graphify' "${TMP_MCP_EMPTY}/.claude.json" >/dev/null 2>&1 \
-    && pass "patch-mcp graphify patch adds entry when handshake available" \
-    || pass "patch-mcp graphify patch no write when handshake unavailable"
-else
-  [[ "$(cat "${TMP_MCP_EMPTY}/.claude.json")" == "$empty_before" ]] \
-    && pass "patch-mcp graphify patch no write without graphify-mcp" \
-    || fail "patch-mcp graphify patch no write without graphify-mcp"
-fi
-export HOME="$TEST_HOME"
-
-# cross_tool: invalid heartbeat must not report ready
-TMP_HB="$(mktemp -d)"
-jq '.recommended_tools.graphify.enabled_by_user = true
-  | .recommended_tools.agentmemory.enabled_by_user = true
-  | .recommended_tools.rtk.enabled_by_user = true
-  | .recommended_tools.context_mode.enabled_by_user = true
-  | .recommended_tools.leanctx.enabled_by_user = true
-  | .sb_initiated = true' "$TEMPLATE" >"$TMP_HB/.silver-bullet.json"
-  sb_test_consent_reset_mirror "$TMP_HB/.silver-bullet.json" install,wire,enforce
-cp "$REPO_ROOT/silver-bullet.md" "$TMP_HB/silver-bullet.md" 2>/dev/null || printf '# SB\n' >"$TMP_HB/silver-bullet.md"
-git -C "$TMP_HB" init -q
-cross_out="$(bash "$RECONCILE" --project-root "$TMP_HB" --host claude --mode verify --format json 2>/dev/null || true)"
-echo "$cross_out" | jq -e '.components[] | select(.component=="cross_tool") | .canonical_state == "repairable"' >/dev/null 2>&1 \
-  && pass "cross_tool repairable when heartbeat absent" || fail "cross_tool repairable when heartbeat absent"
-echo "$cross_out" | jq -e '.components[] | select(.component=="cross_tool") | .activation_status == "none"' >/dev/null 2>&1 \
-  && pass "cross_tool activation none without heartbeat" || fail "cross_tool activation none without heartbeat"
-echo "$cross_out" | jq -e '.components[] | select(.component=="cross_tool") | (.evidence | index("heartbeat_absent_or_invalid")) != null' >/dev/null 2>&1 \
-  && pass "cross_tool evidence heartbeat_absent_or_invalid" || fail "cross_tool evidence heartbeat_absent_or_invalid"
-
-# valid heartbeat + agentmemory mcp_not_configured: forced convergence merges MCP on apply
-TMP_HB_VALID="$(mktemp -d)"
-TMP_HB_VALID_CANON="$(cd "$TMP_HB_VALID" && pwd -P)"
-export HOME="$TMP_HB_VALID"
-mkdir -p "${TMP_HB_VALID}/.claude"
-mkdir -p "${TMP_HB_VALID}/bin"
-cat >"${TMP_HB_VALID}/bin/agentmemory" <<'EOF'
-#!/usr/bin/env bash
-[[ "${1:-}" == "status" ]] && printf 'Connected\n'
-EOF
-chmod +x "${TMP_HB_VALID}/bin/agentmemory"
-export PATH="${TMP_HB_VALID}/bin:${PATH}"
-printf '{"mcpServers":{}}\n' >"${TMP_HB_VALID}/.claude.json"
-printf '{"hooks":{"preToolUse":[{"command":"rtk hook claude","matcher":"Shell"}]}}\n' >"${TMP_HB_VALID}/.claude/settings.json"
-jq '.recommended_tools.graphify.enabled_by_user = true
-  | .recommended_tools.agentmemory.enabled_by_user = true
-  | .recommended_tools.rtk.enabled_by_user = true
-  | .recommended_tools.context_mode.enabled_by_user = true
-  | .recommended_tools.leanctx.enabled_by_user = true
-  | .sb_initiated = true' "$TEMPLATE" >"$TMP_HB_VALID/.silver-bullet.json"
-  sb_test_consent_reset_mirror "$TMP_HB_VALID/.silver-bullet.json" install,wire,enforce
-cp "$REPO_ROOT/silver-bullet.md" "$TMP_HB_VALID/silver-bullet.md" 2>/dev/null || printf '# SB\n' >"$TMP_HB_VALID/silver-bullet.md"
-git -C "$TMP_HB_VALID" init -q
-mkdir -p "${TMP_HB_VALID}/.agentmemory/memory"
-export SB_RUNTIME_STATE_DIR="${TMP_HB_VALID}/.silver-bullet"
-export SB_RUNTIME_PRESERVE_STATE_DIR=1
-export SILVER_BULLET_RUNTIME=claude
-export SILVER_BULLET_SESSION_ID="hb-valid-convergence-test"
-hb_valid_payload="$(SB_RUNTIME_STATE_DIR="${TMP_HB_VALID}/.silver-bullet" SB_RUNTIME_PRESERVE_STATE_DIR=1 \
-  SILVER_BULLET_RUNTIME=claude SILVER_BULLET_SESSION_ID="hb-valid-convergence-test" \
-  RT_PROJECT_ROOT="$TMP_HB_VALID_CANON" RT_HOST=claude bash -c \
-  'source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/heartbeat.sh"
-  rt_heartbeat_build_json "'"$TMP_HB_VALID_CANON"'" claude' 2>/dev/null || true)"
-printf '%s' "$hb_valid_payload" >"${TMP_HB_VALID}/.hb-payload.json"
-SB_RUNTIME_STATE_DIR="${TMP_HB_VALID}/.silver-bullet" SB_RUNTIME_PRESERVE_STATE_DIR=1 \
-  SILVER_BULLET_RUNTIME=claude SILVER_BULLET_SESSION_ID="hb-valid-convergence-test" \
-  RT_PROJECT_ROOT="$TMP_HB_VALID_CANON" RT_HOST=claude bash -c \
-  'source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/heartbeat.sh"
-  project_id="$(rt_project_id)"
-  worktree_id="$(rt_worktree_id "'"$TMP_HB_VALID_CANON"'")"
-  session_id="$(rt_current_session_id)"
-  path="$(rt_heartbeat_path "$project_id" "$worktree_id" "$session_id")"
-  mkdir -p "$(dirname "$path")"
-  rt_atomic_write_json "$path" "$(cat "'"$TMP_HB_VALID"'/.hb-payload.json")"' 2>/dev/null || true
-rm -f "${TMP_HB_VALID}/.hb-payload.json"
-hb_valid_verify="$(SB_RUNTIME_STATE_DIR="${TMP_HB_VALID}/.silver-bullet" SB_RUNTIME_PRESERVE_STATE_DIR=1 \
-  SILVER_BULLET_RUNTIME=claude SILVER_BULLET_SESSION_ID="hb-valid-convergence-test" \
-  bash "$RECONCILE" --project-root "$TMP_HB_VALID_CANON" --host claude --mode verify --format json 2>/dev/null || true)"
-echo "$hb_valid_verify" | jq -e '.components[] | select(.component=="cross_tool") | .canonical_state == "ready"' >/dev/null 2>&1 \
-  && pass "cross_tool ready when heartbeat valid" || fail "cross_tool ready when heartbeat valid"
-echo "$hb_valid_verify" | jq -e '.components[] | select(.component=="agentmemory") | (.evidence | index("mcp_not_configured")) != null' >/dev/null 2>&1 \
-  && pass "agentmemory mcp_not_configured with valid cross_tool heartbeat" \
-  || fail "agentmemory mcp_not_configured with valid cross_tool heartbeat"
-SB_RUNTIME_STATE_DIR="${TMP_HB_VALID}/.silver-bullet" SB_RUNTIME_PRESERVE_STATE_DIR=1 \
-  SILVER_BULLET_RUNTIME=claude SILVER_BULLET_SESSION_ID="hb-valid-convergence-test" \
-  bash "$RECONCILE" --project-root "$TMP_HB_VALID_CANON" --host claude --mode apply --entry-point doctor-fix --format json >/dev/null 2>&1 || true
-jq -e '.mcpServers.agentmemory.command | endswith("agentmemory")' "${TMP_HB_VALID}/.claude.json" >/dev/null 2>&1 \
-  && pass "forced convergence merges agentmemory MCP when cross_tool ready" \
-  || fail "forced convergence merges agentmemory MCP when cross_tool ready"
-export HOME="$TEST_HOME"
-unset SB_RUNTIME_STATE_DIR SB_RUNTIME_PRESERVE_STATE_DIR SILVER_BULLET_RUNTIME SILVER_BULLET_SESSION_ID
-
-# cross_tool repair: consent-gated — no host MCP/hook mutations when all tools disabled
-TMP_CONSENT="$(mktemp -d)"
-jq '.recommended_tools.graphify.enabled_by_user = false
-  | .recommended_tools.agentmemory.enabled_by_user = false
-  | .recommended_tools.rtk.enabled_by_user = false
-  | .recommended_tools.context_mode.enabled_by_user = false
-  | .recommended_tools.leanctx.enabled_by_user = false
-  | .sb_initiated = true' "$TEMPLATE" >"$TMP_CONSENT/.silver-bullet.json"
-  sb_test_consent_reset_mirror "$TMP_CONSENT/.silver-bullet.json" install,wire,enforce
-cp "$REPO_ROOT/silver-bullet.md" "$TMP_CONSENT/silver-bullet.md" 2>/dev/null || printf '# SB\n' >"$TMP_CONSENT/silver-bullet.md"
-git -C "$TMP_CONSENT" init -q
-repair_json="$(RT_PROJECT_ROOT="$TMP_CONSENT" RT_HOST=claude RT_MODE=apply RT_ENTRY_POINT=doctor-fix RT_SCOPE=host \
-  bash -c 'source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/common.sh"; rt_init_paths
-  source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/heartbeat.sh"
-  source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/receipts.sh"
-  source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/probe-rtk.sh"
-  source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/probe-cross-tool.sh"
-  rt_repair_cross_tool' 2>/dev/null || true)"
-echo "$repair_json" | jq -e '[.actions[]? | select(. == "patch_mcp" or . == "patch_hooks" or . == "install_leanctx_sb" or . == "optimize_rtk_context_mode")] | length == 0' >/dev/null 2>&1 \
-  && pass "cross_tool repair skips host mutations without consent" || fail "cross_tool repair skips host mutations without consent"
-echo "$repair_json" | jq -e '.restart_required == false' >/dev/null 2>&1 \
-  && pass "cross_tool repair no restart without config changes" || fail "cross_tool repair no restart without config changes"
-
-# cross_tool: no consented tools → ready with activation none (not repairable heartbeat drift)
-no_consent_out="$(bash "$RECONCILE" --project-root "$TMP_CONSENT" --host claude --mode verify --format json 2>/dev/null || true)"
-echo "$no_consent_out" | jq -e '.components[] | select(.component=="cross_tool") | .canonical_state == "ready"' >/dev/null 2>&1 \
-  && pass "cross_tool ready when no five-tool consent" || fail "cross_tool ready when no five-tool consent"
-echo "$no_consent_out" | jq -e '.components[] | select(.component=="cross_tool") | .activation_status == "none"' >/dev/null 2>&1 \
-  && pass "cross_tool activation none without consent" || fail "cross_tool activation none without consent"
-echo "$no_consent_out" | jq -e '.components[] | select(.component=="cross_tool") | (.evidence | index("no_five_tool_consent")) != null' >/dev/null 2>&1 \
-  && pass "cross_tool evidence no_five_tool_consent" || fail "cross_tool evidence no_five_tool_consent"
-
-# patch-mcp fail-closed defaults: no env → no mutation
-TMP_MCP_DEFAULT="$(mktemp -d)"
-export HOME="$TMP_MCP_DEFAULT"
-mkdir -p "${TMP_MCP_DEFAULT}/.claude"
-printf '{"mcpServers":{"other":{"command":"noop"}}}\n' >"${TMP_MCP_DEFAULT}/.claude.json"
-before="$(cat "${TMP_MCP_DEFAULT}/.claude.json")"
-RT_PATCH_GRAPHIFY='' RT_PATCH_LEANCTX='' python3 "$REPO_ROOT/scripts/lib/global-toolstack/patch-mcp.py" >/dev/null 2>&1 || true
-after="$(cat "${TMP_MCP_DEFAULT}/.claude.json")"
-[[ "$before" == "$after" ]] && pass "patch-mcp defaults fail-closed" || fail "patch-mcp defaults fail-closed"
-export HOME="$TEST_HOME"
-
-# graphify repair: RT_PATCH_LEANCTX=0 even when leanctx consented
-TMP_GF_REPAIR="$(mktemp -d)"
-export HOME="$TMP_GF_REPAIR"
-mkdir -p "${TMP_GF_REPAIR}/.claude"
-printf '{"mcpServers":{}}\n' >"${TMP_GF_REPAIR}/.claude.json"
-jq '.recommended_tools.graphify.enabled_by_user = true
-  | .recommended_tools.leanctx.enabled_by_user = true
-  | .sb_initiated = true' "$TEMPLATE" >"$TMP_GF_REPAIR/.silver-bullet.json"
-  sb_test_consent_reset_mirror "$TMP_GF_REPAIR/.silver-bullet.json" install,wire,enforce
-cp "$REPO_ROOT/silver-bullet.md" "$TMP_GF_REPAIR/silver-bullet.md" 2>/dev/null || printf '# SB\n' >"$TMP_GF_REPAIR/silver-bullet.md"
-git -C "$TMP_GF_REPAIR" init -q
-if command -v graphify-mcp >/dev/null 2>&1; then
-  RT_PROJECT_ROOT="$TMP_GF_REPAIR" RT_HOST=claude RT_MODE=apply RT_ENTRY_POINT=doctor-fix RT_REPO_ROOT="$REPO_ROOT" \
-    bash -c 'source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/common.sh"; rt_init_paths
-    source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/repair-graphify.sh"
-    rt_repair_graphify_mcp_config' 2>/dev/null || true
-  if jq -e '.mcpServers.leanctx' "${TMP_GF_REPAIR}/.claude.json" >/dev/null 2>&1; then
-    fail "graphify repair skips leanctx MCP without RT_PATCH_LEANCTX"
-  else
-    pass "graphify repair skips leanctx MCP without RT_PATCH_LEANCTX"
-  fi
-else
-  pass "graphify repair leanctx consent (graphify-mcp absent — skipped)"
-fi
-export HOME="$TEST_HOME"
-
-# verify exits non-zero when repairable
-verify_rc=0
-bash "$RECONCILE" --project-root "$TMP_HB" --host claude --mode verify --format json >/dev/null 2>&1 || verify_rc=$?
-[[ "$verify_rc" -ne 0 ]] && pass "verify exits non-zero when not fully ready" || fail "verify exits non-zero when not fully ready"
-
-# cross_tool batch: component repairs run optimize/install; patch-hooks/patch-mcp owned by cross_tool
-TMP_DOUBLE="$(mktemp -d)"
-export HOME="$TMP_DOUBLE"
-mkdir -p "${TMP_DOUBLE}/.claude"
-mkdir -p "${TMP_DOUBLE}/bin"
-cat >"${TMP_DOUBLE}/bin/lean-ctx" <<'EOF'
-#!/usr/bin/env bash
-case "${1:-}" in
-  --version) printf 'lean-ctx test-stub 0.0.0\n' ;;
-  init)
-    [[ "${2:-}" == "--help" ]] && printf 'Usage: lean-ctx init\n'
-    ;;
-  proxy)
-    [[ "${2:-}" == "--help" ]] && printf 'Usage: lean-ctx proxy\n'
-    ;;
-esac
-EOF
-chmod +x "${TMP_DOUBLE}/bin/lean-ctx"
-export PATH="${TMP_DOUBLE}/bin:${PATH}"
-printf '{"mcpServers":{}}\n' >"${TMP_DOUBLE}/.claude.json"
-printf '{"hooks":{"preToolUse":[]}}\n' >"${TMP_DOUBLE}/.claude/settings.json"
-jq '.recommended_tools.graphify.enabled_by_user = true
-  | .recommended_tools.rtk.enabled_by_user = true
-  | .recommended_tools.context_mode.enabled_by_user = true
-  | .recommended_tools.leanctx.enabled_by_user = true
-  | .sb_initiated = true' "$TEMPLATE" >"$TMP_DOUBLE/.silver-bullet.json"
-  sb_test_consent_reset_mirror "$TMP_DOUBLE/.silver-bullet.json" install,wire,enforce
-cp "$REPO_ROOT/silver-bullet.md" "$TMP_DOUBLE/silver-bullet.md" 2>/dev/null || printf '# SB\n' >"$TMP_DOUBLE/silver-bullet.md"
-git -C "$TMP_DOUBLE" init -q
-export RT_CROSS_TOOL_BATCH=1
-leanctx_repair="$(RT_PROJECT_ROOT="$TMP_DOUBLE" RT_HOST=claude RT_MODE=apply RT_ENTRY_POINT=doctor-fix RT_REPO_ROOT="$REPO_ROOT" \
-  bash -c 'source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/common.sh"; rt_init_paths
-  source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/probe-leanctx.sh"
-  rt_repair_leanctx' 2>/dev/null || true)"
-rtk_repair="$(RT_PROJECT_ROOT="$TMP_DOUBLE" RT_HOST=claude RT_MODE=apply RT_ENTRY_POINT=doctor-fix RT_REPO_ROOT="$REPO_ROOT" \
-  bash -c 'source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/common.sh"; rt_init_paths
-  source "'"$REPO_ROOT"'/scripts/lib/recommended-tools/probe-rtk.sh"
-  rt_repair_rtk' 2>/dev/null || true)"
-unset RT_CROSS_TOOL_BATCH
-echo "$leanctx_repair" | jq -e '[.actions[]? | select(. == "install_leanctx_sb")] | length > 0' >/dev/null 2>&1 \
-  && pass "leanctx repair runs install under cross_tool batch" || fail "leanctx repair runs install under cross_tool batch"
-echo "$rtk_repair" | jq -e '[.actions[]? | select(. == "optimize_rtk_context_mode")] | length > 0' >/dev/null 2>&1 \
-  && pass "rtk repair runs optimize under cross_tool batch" || fail "rtk repair runs optimize under cross_tool batch"
-export HOME="$TEST_HOME"
-
-export HOME="$TEST_HOME"
-
-# Session id sanitization rejects path traversal in heartbeat paths
-# shellcheck source=../../scripts/lib/recommended-tools/paths.sh
-source "$REPO_ROOT/scripts/lib/recommended-tools/paths.sh"
-safe="$(rt_sanitize_session_id 'valid-session_01')"
-[[ "$safe" == "valid-session_01" ]] && pass "session id keeps safe chars" || fail "session id keeps safe chars"
-unsafe="$(rt_sanitize_session_id '../../etc/passwd')"
-[[ "$unsafe" != *"/"* && "$unsafe" != *".."* ]] \
-  && pass "session id sanitizes path traversal" || fail "session id sanitizes path traversal"
-hb_path="$(rt_heartbeat_path "proj" "wt" "../../evil")"
-[[ "$hb_path" != *"/evil"* && "$hb_path" == *".json" ]] \
-  && pass "heartbeat path uses sanitized session id" || fail "heartbeat path uses sanitized session id"
-
-# Reentrancy: apply mode must not recurse through optimize/installer back into
-# itself. Regression guard — the cycle reconcile -> optimize-rtk-context-mode ->
-# install-recommended-tools-global -> install-recommended-tools-claude ->
-# reconcile previously spawned processes until the CI runner was reclaimed.
-TMP_REENTRY="$(mktemp -d)"
-TMP_REENTRY_HOME="$(mktemp -d)"
-jq '.recommended_tools.graphify.enabled_by_user = true
-  | .recommended_tools.agentmemory.enabled_by_user = true
-  | .recommended_tools.rtk.enabled_by_user = true
-  | .recommended_tools.context_mode.enabled_by_user = true
-  | .recommended_tools.leanctx.enabled_by_user = true
-  | .sb_initiated = true' "$TEMPLATE" >"$TMP_REENTRY/.silver-bullet.json"
-  sb_test_consent_reset_mirror "$TMP_REENTRY/.silver-bullet.json" install,wire,enforce
-printf '# SB\n' >"$TMP_REENTRY/silver-bullet.md"
-git -C "$TMP_REENTRY" init -q
-mkdir -p "${TMP_REENTRY_HOME}/.claude"
-printf '{"mcpServers":{}}\n' >"${TMP_REENTRY_HOME}/.claude.json"
-printf '{"hooks":{"preToolUse":[{"command":"rtk hook claude","matcher":"Shell"}]}}\n' >"${TMP_REENTRY_HOME}/.claude/settings.json"
-reentry_rc=0
-HOME="$TMP_REENTRY_HOME" timeout 120 bash "$RECONCILE" \
-  --project-root "$TMP_REENTRY" --host claude --mode apply --entry-point doctor-fix \
-  --format json >/dev/null 2>&1 || reentry_rc=$?
-[[ "$reentry_rc" -ne 124 ]] \
-  && pass "apply with all tools consented terminates (no reconcile/installer recursion)" \
-  || fail "apply with all tools consented terminates (no reconcile/installer recursion)"
-rm -rf "$TMP_REENTRY" "$TMP_REENTRY_HOME"
-
-grep -q 'TOOLSTACK_INSTALL_IN_PROGRESS=1 bash "\$opt"' \
-  "$REPO_ROOT/scripts/lib/recommended-tools/probe-rtk.sh" \
-  && pass "rtk repair marks nested optimizer as in-progress" \
-  || fail "rtk repair marks nested optimizer as in-progress"
-
-# --- D10 five-tool default-path coverage ---
+# --- D10 default-path coverage (real probes) ---
 # Keep vendor doctor skipped for the historical cases above, then exercise it
 # explicitly in this block.
 export RT_SKIP_VENDOR_DOCTOR="${RT_SKIP_VENDOR_DOCTOR:-1}"
@@ -533,22 +98,6 @@ D10_PROJ="$(mktemp -d)"
 D10_BIN="$(mktemp -d)"
 mkdir -p "${D10_HOME}/.claude"
 export HOME="$D10_HOME"
-mkdir -p "${D10_HOME}/.silver-bullet/five-tool-stack"
-cat >"${D10_HOME}/.silver-bullet/five-tool-stack/instances.json" <<EOF
-{
-  "schema": "v1",
-  "scope": "user-global",
-  "profile": "five_tool_routed",
-  "tools": {
-    "graphify": {"command": "${D10_BIN}/graphify-mcp", "args": ["--transport", "stdio"]},
-    "agentmemory": {"command": "${D10_BIN}/agentmemory", "args": ["mcp"]},
-    "context_mode": {"command": "${D10_BIN}/context-mode", "args": []},
-    "leanctx": {"command": "${D10_BIN}/lean-ctx", "args": ["mcp"]},
-    "rtk": {"command": "${D10_BIN}/rtk", "args": []}
-  }
-}
-EOF
-export SB_GLOBAL_TOOLSTACK_MANIFEST="${D10_HOME}/.silver-bullet/five-tool-stack/instances.json"
 cp "$TEMPLATE" "${D10_PROJ}/.silver-bullet.json"
 printf '# SB\n' >"${D10_PROJ}/silver-bullet.md"
 git -C "$D10_PROJ" init -q
@@ -580,157 +129,6 @@ d10_probe() {
     ' _ "$REPO_ROOT"
 }
 
-# Graphify: CLI + graphify-mcp present, MCP server key missing
-d10_enable graphify
-printf '#!/usr/bin/env bash\nexit 0\n' >"${D10_BIN}/graphify"
-printf '#!/usr/bin/env bash\nexit 0\n' >"${D10_BIN}/graphify-mcp"
-chmod +x "${D10_BIN}/graphify" "${D10_BIN}/graphify-mcp"
-gfy_json="$(d10_probe probe-graphify.sh rt_probe_graphify 2>/dev/null || true)"
-echo "$gfy_json" | jq -e '.evidence | index("mcp_not_configured") != null' >/dev/null 2>&1 \
-  && pass "D10 graphify FAILs when MCP server missing" \
-  || fail "D10 graphify FAILs when MCP server missing (${gfy_json:-empty})"
-
-# agentmemory: CLI present, health endpoint down
-d10_enable agentmemory
-printf '#!/usr/bin/env bash\nexit 0\n' >"${D10_BIN}/agentmemory"
-chmod +x "${D10_BIN}/agentmemory"
-am_json="$(d10_probe probe-agentmemory.sh rt_probe_agentmemory 2>/dev/null || true)"
-echo "$am_json" | jq -e '.evidence | (index("server_unhealthy") != null or index("cli_missing") != null or index("mcp_not_configured") != null)' >/dev/null 2>&1 \
-  && pass "D10 agentmemory FAILs when health is down" \
-  || fail "D10 agentmemory FAILs when health is down (${am_json:-empty})"
-
-# RTK: CLI looks valid, claude hook missing
-d10_enable rtk
-cat >"${D10_BIN}/rtk" <<'EOF'
-#!/usr/bin/env bash
-case "$1" in
-  gain) exit 0 ;;
-  --version) echo "rtk 0.42.0"; exit 0 ;;
-  doctor) echo "no doctor"; exit 2 ;;
-  --help) echo "rtk hook helper"; exit 0 ;;
-  *) exit 0 ;;
-esac
-EOF
-chmod +x "${D10_BIN}/rtk"
-rtk_json="$(d10_probe probe-rtk.sh rt_probe_rtk 2>/dev/null || true)"
-echo "$rtk_json" | jq -e '.evidence | index("shell_hook_missing") != null' >/dev/null 2>&1 \
-  && pass "D10 rtk FAILs when claude hook missing" \
-  || fail "D10 rtk FAILs when claude hook missing (${rtk_json:-empty})"
-
-# RTK: a valid release without a vendor `doctor` subcommand is ready with an
-# advisory, not repairable.  The probe must inspect the command index before
-# invoking the generic vendor-doctor wrapper.
-printf '{"hooks":{"preToolUse":[{"command":"rtk hook claude"}]}}\n' >"${D10_HOME}/.claude/settings.json"
-cat >"${D10_BIN}/rtk" <<'EOF'
-#!/usr/bin/env bash
-case "$1" in
-  gain) exit 0 ;;
-  --version) echo "rtk 0.42.0"; exit 0 ;;
-  help) echo "Commands: hook init verify"; exit 0 ;;
-  doctor) echo "no doctor"; exit 2 ;;
-  *) exit 0 ;;
-esac
-EOF
-chmod +x "${D10_BIN}/rtk"
-rtk_skip_json="$(d10_probe probe-rtk.sh rt_probe_rtk 2>/dev/null || true)"
-echo "$rtk_skip_json" | jq -e '.canonical_state == "ready" and (.evidence | index("vendor_skip") != null)' >/dev/null 2>&1 \
-  && pass "D10 rtk passes with vendor_skip when doctor subcommand is absent" \
-  || fail "D10 rtk vendor doctor absence should be advisory (${rtk_skip_json:-empty})"
-
-# LeanCTX: duplicate leanctx + lean-ctx MCP keys
-d10_enable leanctx
-printf '#!/usr/bin/env bash\nexit 0\n' >"${D10_BIN}/lean-ctx"
-chmod +x "${D10_BIN}/lean-ctx"
-cat >"${D10_HOME}/.claude.json" <<'EOF'
-{
-  "mcpServers": {
-    "leanctx": {
-      "command": "lean-ctx",
-      "env": {
-        "LEANCTX_MCP_TOOL_PREFIX": "lctx_",
-        "LEANCTX_DISABLE_SHELL_MCP": "1",
-        "LEANCTX_DISABLE_SANDBOX_MCP": "1",
-        "LEANCTX_DISABLE_FETCH_MCP": "1",
-        "LEANCTX_DISABLE_FTS": "1"
-      }
-    },
-    "lean-ctx": { "command": "lean-ctx" }
-  }
-}
-EOF
-lc_json="$(d10_probe probe-leanctx.sh rt_probe_leanctx 2>/dev/null || true)"
-echo "$lc_json" | jq -e '.evidence | index("duplicate_mcp_keys") != null' >/dev/null 2>&1 \
-  && pass "D10 leanctx FAILs on duplicate leanctx+lean-ctx MCP keys" \
-  || fail "D10 leanctx FAILs on duplicate MCP keys (${lc_json:-empty})"
-
-# Codex: duplicate detection must inspect Codex TOML, not the unrelated
-# Claude MCP file in the same HOME.  This fixture intentionally leaves a
-# Claude duplicate while giving Codex one canonical LeanCTX server.
-mkdir -p "${D10_HOME}/.codex"
-cat >"${D10_HOME}/.codex/config.toml" <<'EOF'
-[mcp_servers.leanctx]
-command = "lean-ctx"
-args = ["mcp"]
-
-[mcp_servers.leanctx.env]
-LEANCTX_MCP_TOOL_PREFIX = "lctx_"
-LEANCTX_DISABLE_SHELL_MCP = "1"
-LEANCTX_DISABLE_SANDBOX_MCP = "1"
-LEANCTX_DISABLE_FETCH_MCP = "1"
-LEANCTX_DISABLE_FTS = "1"
-EOF
-cat >"${D10_BIN}/lean-ctx" <<'EOF'
-#!/usr/bin/env bash
-case "$1" in
-  --version) echo "lean-ctx 3.9.9"; exit 0 ;;
-  *) exit 0 ;;
-esac
-EOF
-chmod +x "${D10_BIN}/lean-ctx"
-printf '{"mcpServers":{"leanctx":{"command":"lean-ctx"},"lean-ctx":{"command":"lean-ctx"}}}\n' \
-  >"${D10_HOME}/.claude.json"
-codex_lc_json="$(d10_probe probe-leanctx.sh rt_probe_leanctx codex 2>/dev/null || true)"
-echo "$codex_lc_json" | jq -e '.canonical_state == "ready" and (.evidence | index("duplicate_mcp_keys") == null)' >/dev/null 2>&1 \
-  && pass "D10 leanctx Codex probe ignores Claude duplicate MCP keys" \
-  || fail "D10 leanctx Codex probe reads Codex TOML only (${codex_lc_json:-empty})"
-
-# Context Mode: vendor doctor on the default (non --deep) path
-unset RT_SKIP_VENDOR_DOCTOR
-d10_enable context_mode
-printf '{"mcpServers":{"context-mode":{"command":"context-mode"}}}\n' >"${D10_HOME}/.claude.json"
-cat >"${D10_PROJ}/silver-bullet.md" <<'EOF'
-# SB
-<!-- BEGIN context-mode hint (do not edit) -->
-Use ctx_execute, ctx_index, ctx_search, ctx_batch_execute instead of raw dumps.
-<!-- END context-mode hint (do not edit) -->
-EOF
-CM_STAMP="${D10_HOME}/cm-doctor.stamp"
-: >"$CM_STAMP"
-cat >"${D10_BIN}/context-mode" <<EOF
-#!/usr/bin/env bash
-if [[ "\$1" == "doctor" ]]; then
-  echo invoked >> "${CM_STAMP}"
-  exit \${CM_DOCTOR_RC:-0}
-fi
-exit 0
-EOF
-chmod +x "${D10_BIN}/context-mode"
-export CM_DOCTOR_RC=1
-cm_json="$(d10_probe probe-context-mode.sh rt_probe_context_mode 2>/dev/null || true)"
-echo "$cm_json" | jq -e '.evidence | index("vendor_doctor_failed") != null' >/dev/null 2>&1 \
-  && pass "D10 context_mode FAILs when vendor doctor fails on default path" \
-  || fail "D10 context_mode FAILs when vendor doctor fails (${cm_json:-empty})"
-if grep -q invoked "$CM_STAMP"; then
-  pass "D10 context-mode doctor invoked without --deep"
-else
-  fail "D10 context-mode doctor invoked without --deep"
-fi
-export CM_DOCTOR_RC=0
-: >"$CM_STAMP"
-cm_ok="$(d10_probe probe-context-mode.sh rt_probe_context_mode 2>/dev/null || true)"
-echo "$cm_ok" | jq -e '.evidence | index("vendor_doctor_failed") == null' >/dev/null 2>&1 \
-  && pass "D10 context_mode passes vendor doctor on default path" \
-  || fail "D10 context_mode passes vendor doctor (${cm_ok:-empty})"
 # Alumnium: not opted in → N/A (pending/disabled), not FAIL
 jq '.recommended_tools.alumnium.enabled_by_user = null' \
   "${D10_PROJ}/.silver-bullet.json" >"${D10_PROJ}/.silver-bullet.json.tmp"
@@ -815,13 +213,6 @@ RT_SCOPE=project rt_scope_includes_component search_cli \
 RT_SCOPE=host rt_scope_includes_component search_cli \
   && fail "host scope excludes search_cli" \
   || pass "host scope excludes search_cli"
-
-if grep -q 'rt_any_five_tool_mutation_allowed' "$REPO_ROOT/scripts/lib/recommended-tools/common.sh" \
-  && grep -q search_cli < <(grep -A8 'rt_any_five_tool_mutation_allowed()' "$REPO_ROOT/scripts/lib/recommended-tools/common.sh"); then
-  fail "search_cli must not join rt_any_five_tool_mutation_allowed"
-else
-  pass "search_cli must not join rt_any_five_tool_mutation_allowed"
-fi
 
 if grep -q 'source "${RT_LIB}/probe-search_cli.sh"' "$REPO_ROOT/scripts/reconcile-recommended-tools.sh" \
   && grep -q 'rt_run_component search_cli' "$REPO_ROOT/scripts/reconcile-recommended-tools.sh"; then
@@ -958,134 +349,6 @@ echo "$sc_tamper" | jq -e '.failures | index("install_pin_mismatch") != null' >/
 
 export RT_SKIP_VENDOR_DOCTOR=1
 
-# --- Wave 2: D10 honesty ---
-cp "$TEMPLATE" "${D10_PROJ}/.silver-bullet.json"
-printf '{"mcpServers":{}}\n' >"${D10_HOME}/.claude.json"
-printf '{"hooks":{"preToolUse":[]}}\n' >"${D10_HOME}/.claude/settings.json"
-export HOME="$D10_HOME"
-
-# RTK min_version below pin is FAIL (version_mismatch + min_version)
-d10_enable rtk
-cat >"${D10_BIN}/rtk" <<'EOF'
-#!/usr/bin/env bash
-case "$1" in
-  gain) exit 0 ;;
-  --version) echo "rtk 0.1.0"; exit 0 ;;
-  doctor) echo "no doctor"; exit 2 ;;
-  --help) echo "rtk hook helper"; exit 0 ;;
-  *) exit 0 ;;
-esac
-EOF
-chmod +x "${D10_BIN}/rtk"
-rtk_min="$(d10_probe probe-rtk.sh rt_probe_rtk 2>/dev/null || true)"
-echo "$rtk_min" | jq -e '.evidence | index("min_version") != null' >/dev/null 2>&1 \
-  && echo "$rtk_min" | jq -e '.canonical_state == "failed" or .canonical_state == "repairable"' >/dev/null 2>&1 \
-  && pass "D10 rtk below pin FAILs min_version" \
-  || fail "D10 rtk below pin FAILs min_version (${rtk_min:-empty})"
-
-# Context Mode: docs pin is min_node_version 22.5 — bump pin to force min_version FAIL
-d10_enable context_mode
-jq '.recommended_tools.context_mode.min_node_version = "99.0"' \
-  "${D10_PROJ}/.silver-bullet.json" >"${D10_PROJ}/.silver-bullet.json.tmp"
-mv "${D10_PROJ}/.silver-bullet.json.tmp" "${D10_PROJ}/.silver-bullet.json"
-cm_min="$(d10_probe probe-context-mode.sh rt_probe_context_mode 2>/dev/null || true)"
-echo "$cm_min" | jq -e '.evidence | (index("min_version") != null or index("node_version") != null)' >/dev/null 2>&1 \
-  && echo "$cm_min" | jq -e '.canonical_state == "failed" or .canonical_state == "repairable"' >/dev/null 2>&1 \
-  && pass "D10 context_mode below node pin FAILs min_version" \
-  || fail "D10 context_mode below node pin FAILs min_version (${cm_min:-empty})"
-jq 'del(.recommended_tools.context_mode.min_node_version)' \
-  "${D10_PROJ}/.silver-bullet.json" >"${D10_PROJ}/.silver-bullet.json.tmp"
-mv "${D10_PROJ}/.silver-bullet.json.tmp" "${D10_PROJ}/.silver-bullet.json"
-
-# LeanCTX min_version below 3.9.9
-d10_enable leanctx
-cat >"${D10_BIN}/lean-ctx" <<'EOF'
-#!/usr/bin/env bash
-if [[ "${1:-}" == "--version" ]]; then echo "lean-ctx 3.0.0"; exit 0; fi
-exit 0
-EOF
-chmod +x "${D10_BIN}/lean-ctx"
-lc_min="$(d10_probe probe-leanctx.sh rt_probe_leanctx 2>/dev/null || true)"
-echo "$lc_min" | jq -e '.evidence | index("min_version") != null' >/dev/null 2>&1 \
-  && echo "$lc_min" | jq -e '.canonical_state == "failed" or .canonical_state == "repairable"' >/dev/null 2>&1 \
-  && pass "D10 leanctx below pin FAILs min_version" \
-  || fail "D10 leanctx below pin FAILs min_version (${lc_min:-empty})"
-
-# Vendor skip recorded; skip is not Health by itself (missing hook still FAIL)
-export RT_SKIP_VENDOR_DOCTOR=1
-d10_enable rtk
-cat >"${D10_BIN}/rtk" <<'EOF'
-#!/usr/bin/env bash
-case "$1" in
-  gain) exit 0 ;;
-  --version) echo "rtk 0.42.0"; exit 0 ;;
-  doctor) echo skipped; exit 2 ;;
-  --help) echo "rtk hook helper"; exit 0 ;;
-  *) exit 0 ;;
-esac
-EOF
-chmod +x "${D10_BIN}/rtk"
-printf '{"hooks":{"preToolUse":[]}}\n' >"${D10_HOME}/.claude/settings.json"
-rtk_skip_fail="$(d10_probe probe-rtk.sh rt_probe_rtk 2>/dev/null || true)"
-echo "$rtk_skip_fail" | jq -e '.evidence | index("shell_hook_missing") != null' >/dev/null 2>&1 \
-  && echo "$rtk_skip_fail" | jq -e '.canonical_state != "ready"' >/dev/null 2>&1 \
-  && pass "D10 vendor skip does not PASS rtk with missing hook" \
-  || fail "D10 vendor skip does not PASS rtk with missing hook (${rtk_skip_fail:-empty})"
-
-printf '{"hooks":{"preToolUse":[{"command":"rtk hook claude","matcher":"Shell"}]}}\n' \
-  >"${D10_HOME}/.claude/settings.json"
-rtk_skip_ok="$(d10_probe probe-rtk.sh rt_probe_rtk 2>/dev/null || true)"
-echo "$rtk_skip_ok" | jq -e '.evidence | index("vendor_skip") != null' >/dev/null 2>&1 \
-  && echo "$rtk_skip_ok" | jq -e '.canonical_state == "ready"' >/dev/null 2>&1 \
-  && pass "D10 rtk records vendor_skip when remaining checks pass" \
-  || fail "D10 rtk records vendor_skip when remaining checks pass (${rtk_skip_ok:-empty})"
-
-# Graphify skill/package skew helper
-cat >"${D10_BIN}/graphify" <<'EOF'
-#!/usr/bin/env bash
-echo "warning: skill is from graphify 0.9.35, package is 0.9.48. Run 'graphify install' to update." >&2
-echo "graphify 0.9.48"
-exit 0
-EOF
-chmod +x "${D10_BIN}/graphify"
-gfy_skew="$(
-  RT_PROJECT_ROOT="$D10_PROJ" RT_HOST=claude RT_MODE=verify RT_REPO_ROOT="$REPO_ROOT" \
-    HOME="$D10_HOME" PATH="${D10_BIN}:${PATH}" \
-    bash -c '
-      set -euo pipefail
-      source "$1/scripts/lib/recommended-tools/common.sh"
-      rt_init_paths
-      source "$1/scripts/lib/recommended-tools/probe-graphify.sh"
-      if rt_probe_graphify_skill_package_skew; then echo SKEW; else echo NOSKEW; fi
-    ' _ "$REPO_ROOT" 2>/dev/null || true
-)"
-[[ "$gfy_skew" == *SKEW* ]] \
-  && pass "D10 graphify skill/package skew helper detects CLI warning" \
-  || fail "D10 graphify skill/package skew helper detects CLI warning (${gfy_skew:-empty})"
-
-# duplicate_key alias on leanctx duplicate MCP
-d10_enable leanctx
-printf '#!/usr/bin/env bash\necho "lean-ctx 3.9.9"; exit 0\n' >"${D10_BIN}/lean-ctx"
-chmod +x "${D10_BIN}/lean-ctx"
-cat >"${D10_HOME}/.claude.json" <<'EOF'
-{
-  "mcpServers": {
-    "leanctx": { "command": "lean-ctx", "env": {
-      "LEANCTX_MCP_TOOL_PREFIX": "lctx_",
-      "LEANCTX_DISABLE_SHELL_MCP": "1",
-      "LEANCTX_DISABLE_SANDBOX_MCP": "1",
-      "LEANCTX_DISABLE_FETCH_MCP": "1",
-      "LEANCTX_DISABLE_FTS": "1"
-    }},
-    "lean-ctx": { "command": "lean-ctx" }
-  }
-}
-EOF
-lc_dup="$(d10_probe probe-leanctx.sh rt_probe_leanctx 2>/dev/null || true)"
-echo "$lc_dup" | jq -e '.evidence | index("duplicate_key") != null' >/dev/null 2>&1 \
-  && echo "$lc_dup" | jq -e '.canonical_state == "failed" or .canonical_state == "repairable"' >/dev/null 2>&1 \
-  && pass "D10 leanctx FAILs duplicate_key (not D22-downgraded)" \
-  || fail "D10 leanctx FAILs duplicate_key (${lc_dup:-empty})"
 
 # unknown_key in recommended_tools JSON
 jq '.recommended_tools.not_a_real_tool = {"enabled_by_user": true}' \
@@ -1106,14 +369,13 @@ else
   fail "unknown component id is not dispatched as installer"
 fi
 
-# F-7-1 parity: every recommended_tools key + cross_tool is in RT_COMPONENT_IDS, registry, rt_run_component
+# F-7-1 parity: every recommended_tools key is in RT_COMPONENT_IDS, registry, rt_run_component
 parity_ok=1
 while IFS= read -r key; do
   grep -q "$key" "$REPO_ROOT/scripts/lib/recommended-tools/common.sh" || parity_ok=0
   grep -q "$key" "$REPO_ROOT/hooks/lib/recommended-tools-registry.sh" || parity_ok=0
   grep -q "rt_run_component $key" "$REPO_ROOT/scripts/reconcile-recommended-tools.sh" || parity_ok=0
 done < <(jq -r '.recommended_tools | keys[]' "$REPO_ROOT/templates/silver-bullet.config.json.default")
-grep -q 'rt_run_component cross_tool' "$REPO_ROOT/scripts/reconcile-recommended-tools.sh" || parity_ok=0
 [[ "$parity_ok" -eq 1 ]] && pass "F-7-1 config↔allowlist↔registry↔rt_run_component parity" \
   || fail "F-7-1 config↔allowlist↔registry↔rt_run_component parity"
 

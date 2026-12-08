@@ -1,7 +1,5 @@
 # shellcheck shell=bash
-# Shared prelude and classification for the opt-in tool-stack hooks (graphify, agentmemory,
-# RTK, Context Mode, LeanCTX, Alumnium, the stack coordinator, the token-compression gate
-# and the usage recorders).
+# Shared prelude and classification for the opt-in tool hooks (today: the Alumnium gate).
 #
 #   sb_opt_in_hook_begin HOOK TOOL...   read the payload and exit 0 (allow, record nothing)
 #       unless the user has a consent record for one of the TOOLs and the working directory
@@ -14,13 +12,10 @@
 #   sb_opt_in_target_paths               every file path the payload edits, one per line
 #   sb_opt_in_normalize_path PATH [BASE] absolute path with '.', '..' and symlinked
 #       directories (and a symlinked leaf) resolved physically; the leaf need not exist
-#   sb_opt_in_path_under PATH DIR        status 0 when normalized PATH is DIR or inside it
 #   sb_opt_in_shell_needs_gate TOOL CMD  status 0 when a shell command must pass the gate:
 #       a command that delivers (commit, PR, release, or an opaque program word) an install, or that the
 #       shared analyzer finds writing a file. TOOL's own setup/retrieval commands and
 #       commands proven read-only are exempt; tests, builds and inspections are not gated.
-#   sb_opt_in_shell_is_delivery CMD      status 0 when CMD commits, opens/merges a PR, releases, deploys or could
-#   sb_opt_in_shell_is_install CMD       status 0 for a machine-wide install or a download piped to a shell
 #   sb_opt_in_rtk_unwrap CMD             CMD without a leading RTK_DISABLED=… / rtk prefix
 
 # Hooks and scripts source libraries by absolute path; no `pwd` runs here, so a fault in the
@@ -94,6 +89,7 @@ sb_opt_in_hook_begin() {
   fi
   hook_event="$(printf '%s' "$input" | jq -r '.hook_event_name // "PreToolUse" | strings' 2>/dev/null || true)"
   hook_event="${hook_event:-PreToolUse}"
+  # shellcheck disable=SC2034  # read by the sourcing hook
   tool_name="$(printf '%s' "$input" | jq -r '.tool_name // "" | strings' 2>/dev/null || true)"
 }
 
@@ -124,65 +120,6 @@ sb_opt_in_command_string() {
     | if ($c | type) == "string" then $c
       elif ($c | type) == "array" then ($c | map(tostring | @sh) | join(" "))
       else "" end' 2>/dev/null || true
-}
-
-# sb_opt_in_edit_targets_exempt CHECK: status 0 when the payload names no target or CHECK
-# PATH CONFIG accepts every target (an apply_patch touching one exempt file and one source
-# file is not exempt). Sets file_path to the first target for the audit record.
-sb_opt_in_edit_targets_exempt() {
-  local check="${1:-}" path
-  file_path=""
-  while IFS= read -r path; do
-    [[ -n "$path" ]] || continue
-    [[ -n "$file_path" ]] || file_path="$path"
-    "$check" "$path" "${config_file:-}" || return 1
-  done < <(sb_opt_in_target_paths)
-  return 0
-}
-
-# sb_opt_in_mcp_call: status 0 for an MCP tool call, setting mcp_server, mcp_tool and
-# mcp_args. Hosts that name MCP tools mcp__<server>__<tool> are handled by the first case; others send
-# MCP with the server and tool in tool_input.
-sb_opt_in_mcp_call() {
-  local rest
-  mcp_server=""
-  mcp_tool=""
-  mcp_args="{}"
-  case "${tool_name:-}" in
-    mcp__*__*)
-      rest="${tool_name#mcp__}"
-      mcp_tool="${rest##*__}"
-      mcp_server="${rest%__*}"
-      mcp_args="$(printf '%s' "${input:-}" | jq -c '.tool_input // {}' 2>/dev/null || printf '{}')"
-      ;;
-    MCP)
-      mcp_server="$(printf '%s' "${input:-}" | jq -r '.tool_input.server // .tool_input.mcpServer // "" | strings' 2>/dev/null || true)"
-      mcp_tool="$(printf '%s' "${input:-}" | jq -r '.tool_input.toolName // .tool_input.name // "" | strings' 2>/dev/null || true)"
-      # shellcheck disable=SC2034  # read by the sourcing hook
-      mcp_args="$(printf '%s' "${input:-}" | jq -c '.tool_input.arguments // .tool_input.args // {}' 2>/dev/null || printf '{}')"
-      ;;
-    *) return 1 ;;
-  esac
-  [[ -n "$mcp_server" && -n "$mcp_tool" ]]
-}
-
-# sb_opt_in_shell_succeeded: status 0 when the PostToolUse payload shows the shell command
-# succeeded: an explicit exit code of 0, or, when no exit code is reported, non-empty
-# output and no interruption or error flag. A missing exit code is never taken as success.
-sb_opt_in_shell_succeeded() {
-  [[ "$(printf '%s' "${input:-}" | jq -r '
-    (.tool_response // null) as $r
-    | if ($r | type) != "object" then "unknown"
-      elif (($r.exit_code // $r.exitCode) != null) then
-        (if (($r.exit_code // $r.exitCode) | tostring) == "0" then "ok" else "fail" end)
-      elif ($r.interrupted == true or $r.is_error == true or $r.isError == true) then "fail"
-      elif ((($r.stdout // $r.output // "") | tostring | length) > 0) then "ok"
-      else "unknown" end' 2>/dev/null)" == "ok" ]]
-}
-
-# sb_opt_in_mcp_succeeded: status 0 unless the MCP result is flagged as an error.
-sb_opt_in_mcp_succeeded() {
-  ! printf '%s' "${input:-}" | jq -e '(.tool_response // {}) | type == "object" and (.is_error == true or .isError == true)' >/dev/null 2>&1
 }
 
 # Every path an Edit/Write/MultiEdit/apply_patch payload targets, one per line.
@@ -239,15 +176,6 @@ sb_opt_in_normalize_path() {
   done
 }
 
-# sb_opt_in_path_under PATH DIR: status 0 when PATH (normalized) is DIR (normalized) or
-# below it. Component-wise: graphify-out/../src never counts as inside graphify-out.
-sb_opt_in_path_under() {
-  local path dir
-  path="$(sb_opt_in_normalize_path "${1:-}")" || return 1
-  dir="$(sb_opt_in_normalize_path "${2:-}")" || return 1
-  [[ "$path" == "$dir" || "$path" == "${dir%/}"/* ]]
-}
-
 sb_opt_in_rtk_unwrap() {
   local cmd="${1:-}" re='^[[:space:]]*(RTK_DISABLED=[^[:space:]]*[[:space:]]+)?rtk[[:space:]]+(.+)$'
   if [[ "$cmd" =~ $re ]]; then
@@ -290,47 +218,16 @@ _sb_opt_in_program() {
 # retrieval.
 _sb_opt_in_tool_owns_program() {
   case "${1:-}:${2:-}" in
-    graphify:graphify | graphify:graphifyy | agentmemory:agentmemory | rtk:rtk \
-      | context_mode:context-mode | leanctx:lean-ctx | leanctx:leanctx | alumnium:alumnium)
+    alumnium:alumnium)
       return 0
       ;;
   esac
   return 1
 }
 
-# Status 0 for a read-only call of the agentmemory REST API on loopback: every option is
-# one curl reads with (an allowlist, so no output, config or upload option slips through)
-# and every URL is http(s)://localhost:3111/agentmemory/... or 127.0.0.1.
-_sb_opt_in_agentmemory_curl() {
-  local squashed="${1:-}" word url_seen=0
-  local -a words
-  read -r -a words <<<"$squashed"
-  [[ "${words[0]##*/}" == "curl" ]] || return 1
-  for word in "${words[@]:1}"; do
-    word="${word#[\"\']}"
-    word="${word%[\"\']}"
-    case "$word" in
-      http://localhost:3111/agentmemory/* | http://127.0.0.1:3111/agentmemory/* \
-        | https://localhost:3111/agentmemory/* | https://127.0.0.1:3111/agentmemory/*)
-        url_seen=1
-        ;;
-      *://*) return 1 ;;
-      --data | --data-raw | --data-binary | --data-urlencode | --header | --request | --max-time \
-        | --json | --silent | --show-error | --fail | --location | --get | --include | --compressed \
-        | --data=* | --data-raw=* | --header=* | --request=* | --max-time=* | --json=*)
-        ;;
-      --*) return 1 ;;
-      -*)
-        [[ "$word" =~ ^-([sSfLiG]+|[XHdm])$ ]] || return 1
-        ;;
-    esac
-  done
-  [[ "$url_seen" == 1 ]]
-}
-
 # Status 0 when CMD is one of TOOL's own commands: a simple command running the tool's CLI,
-# Silver Bullet's own setup scripts (absolute path into this plugin), the agentmemory REST
-# API on loopback, or an exact built-in install/start instruction for the tool.
+# Silver Bullet's own setup scripts (absolute path into this plugin), or an exact built-in
+# install instruction for the tool.
 sb_opt_in_tool_command() {
   local tool="${1:-}" cmd="${2:-}" squashed program line host
   squashed="$(_sb_opt_in_squash "$cmd")"
@@ -345,30 +242,12 @@ sb_opt_in_tool_command() {
         [[ "$squashed" != *..* ]] && return 0
         ;;
     esac
-    if [[ "$tool" == "agentmemory" ]] && _sb_opt_in_agentmemory_curl "$squashed"; then
-      return 0
-    fi
   fi
   host="$(sb_runtime_host)"
   while IFS= read -r line; do
     [[ "$(_sb_opt_in_squash "$line")" == "$squashed" ]] && return 0
-  done < <(
-    sb_recommended_tool_full_install_lines "" "$tool" "$host"
-    printf '\n'
-    _sb_opt_in_tool_extra_lines "$tool"
-  )
+  done < <(sb_recommended_tool_full_install_lines "" "$tool" "$host")
   return 1
-}
-
-# Remedy commands the deny messages print that are not install lines.
-_sb_opt_in_tool_extra_lines() {
-  case "${1:-}" in
-    agentmemory)
-      printf '%s\n' 'nohup agentmemory > ~/.agentmemory/server.log 2>&1 &' \
-        'mkdir -p ~/.agentmemory && nohup agentmemory > ~/.agentmemory/server.log 2>&1 &'
-      ;;
-    rtk) printf '%s\n' 'brew uninstall rtk 2>/dev/null; brew tap rtk-ai/rtk && brew install rtk' ;;
-  esac
 }
 
 # Shell classification uses the shared analyzer (shell-analysis.sh): one python3 run per
@@ -408,22 +287,6 @@ _sb_opt_in_classify() {
         or ($p == "uv" and ($w[0:2] == ["tool", "install"]))] | any' <<<"$SB_SA_JSON" >/dev/null 2>&1 \
     && _SB_OPT_IN_INSTALL=1
   return 0
-}
-
-# Status 0 when CMD commits, opens or merges a PR, creates a release, deploys, or could
-# (git merge/cherry-pick/revert/am, `git --no-pager commit`, aliases, `$G commit`, eval).
-sb_opt_in_shell_is_delivery() {
-  [[ -n "${1:-}" ]] || return 1
-  _sb_opt_in_classify "$1"
-  [[ "$_SB_OPT_IN_DELIVERY" == 1 ]]
-}
-
-# Status 0 when CMD installs software machine-wide (sudo, a global package install, brew,
-# pipx/cargo/go/gem/uv tool install).
-sb_opt_in_shell_is_install() {
-  [[ -n "${1:-}" ]] || return 1
-  _sb_opt_in_classify "$1"
-  [[ "$_SB_OPT_IN_INSTALL" == 1 ]]
 }
 
 # A shell command is gated when it writes files, delivers or installs; ordinary test, build

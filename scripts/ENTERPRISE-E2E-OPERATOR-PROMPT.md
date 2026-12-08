@@ -49,20 +49,18 @@ Enterprise E2E live test — Silver Bullet validation on `enterprise-grade-test-
 - **Do not commit** SB init artifacts from the test app to GitHub.
 - **429 / Token Plan** — wait **60s** (`SB_E2E_MATRIX_QUOTA_RETRY_INTERVAL=60`) and retry the **same row**; not an auth failure.
 - **Network blips** — retry with backoff (120–300s); not auth failures.
-- **Harness parsing:** `RTK_DISABLED=1` / `SB_RTK_COMPAT_MODE=verbatim` on `run-enterprise-e2e-live-test.sh`, matrix runner, `install-claude.sh`.
-- **graphify update** in SB repo before substantive SB edits; `graphify update .` in test app after Session 0 when Graphify is enabled.
+- **Harness parsing:** `RTK_DISABLED=1` (hooks/lib/rtk-compat.sh) on `run-enterprise-e2e-live-test.sh`, matrix runner, `install-claude.sh`.
+- **graphify update** in SB repo before substantive SB edits; `graphify update .` in test app after Session 0 when Graphify is installed.
 
-### Mandatory recommended tools (opt in on both repos)
+### Tools on both repos
 
-| Tool | Role |
-|------|------|
-| **Graphify** | `graphify query` before each session/row; `graphify update .` after code edits |
-| **agentmemory** | Save session evidence via MCP; **retrieve via Graphify**, not raw dumps |
-| **Alumnium** | Browser/visual MCP for UI workflows |
-| **RTK** | Shell token compression (agent sessions) |
-| **Context Mode** | MCP / large-file compression |
+| Tool | Role | Set up with |
+|------|------|-------------|
+| **Graphify** | `graphify query` before each session/row; `graphify update .` after code edits | Optimax: `/optimax:context-stack` (Codex: `$context-stack`) |
+| **agentmemory** | Save session evidence via MCP; **retrieve via Graphify**, not raw dumps | Optimax, as above |
+| **Alumnium** | Browser/visual MCP for UI workflows | `bash scripts/sb-consent.sh grant alumnium --project <repo>` (the `recommended_tools.alumnium` key only recommends or turns it off) |
 
-Set `recommended_tools.<tool>.enabled_by_user: true` in each repo's `.silver-bullet.json`.
+Silver Bullet no longer installs or gates Graphify or agentmemory (0.55.0), and RTK and Context Mode are retired; `recommended_tools` keys for them are ignored.
 
 ### Validation vs pre-release overlays
 
@@ -120,7 +118,7 @@ Registry: `docs/testing/pre-release-claims-registry.json`
 4. **Review-fix-ladder** — 8 rungs, **2 consecutive clean verify passes** each (`/sb:review-fix-ladder` in SB repo).
 5. **Full test suite:** `bash tests/run-all-tests.sh` → 0 failures.
 6. **install-claude.sh** after every SB fix commit before re-running failed matrix rows.
-7. **Session 0** — `/sb:init` in test app TUI; opt in tools; `graphify update .` in test app; stop after init.
+7. **Session 0** — `/sb:init` in test app TUI; set up the context stack with Optimax if it is missing; `graphify update .` in test app; stop after init.
 8. **Matrix rows 1–22** — one TUI session per row (rows 21–22 inside parent rows 3 and 4).
 9. **Dual-role monitoring** — drive matrix in shell A; `monitor-enterprise-e2e-matrix.sh` + `watch-enterprise-e2e-tui.sh` in parallel.
 10. Update round ledger with Pass/Fail, `failure_class` (on Fail: `harness` | `product` | `environmental`), `graphify_query_ref`, `agentmemory_export_ref`.
@@ -144,8 +142,7 @@ Helper: `bash scripts/lib/matrix-failure-class.sh .e2e-row{N}-attempt.log`
 
 Matrix launch requires Session 0 unless waived:
 
-- Ledger Session 0 **Pass** for Graphify + agentmemory (or Enterprise preflight), **or**
-- Fixture `.silver-bullet.json` has graphify + agentmemory `enabled_by_user: true`.
+- Ledger Session 0 **Pass** for Enterprise preflight (an older ledger's Graphify + agentmemory row still counts).
 
 Waiver (document reason): `SB_E2E_SESSION0_SKIP=1` + `SB_E2E_SESSION0_SKIP_REASON=...`
 
@@ -172,8 +169,6 @@ SB plugin: install from <sb-repo> via bash scripts/install-claude.sh (pin SHA in
 Constraints:
 - API key auth only — do NOT login or logout
 - Use /sb and /sb:* slash commands only (interactive TUI)
-- Opt in Graphify + agentmemory + RTK + context_mode (enabled_by_user: true) if not already
-- Run graphify update . after init when Graphify enabled
 - Do not copy SB dogfood config from the plugin repo
 
 If Session 0 not done: run /sb:init now, then stop.
@@ -213,9 +208,9 @@ When done, summarize: route invoked, skills recorded, artifacts created, test st
 - Ladder nominal model slugs in `review-fix-ladder.py` are separate (Claude TUI matrix); this policy applies to **Cursor Task subagents only**.
 
 - **Pls do that yourself. Never pause for operator.**
-- Automate Session 0 prep when possible: set `recommended_tools.graphify|agentmemory|rtk|context_mode.enabled_by_user` to `true` in `<test-app>/.silver-bullet.json` programmatically if TUI is unavailable; then `graphify update . --no-cluster` in the test app.
+- Automate Session 0 prep when possible: if the test app has no context stack yet, set it up with Optimax (`/optimax:context-stack`); then `graphify update . --no-cluster` in the test app.
 - On **Claude API 429 / quota / Token Plan**: retry every **1 minute** (`SB_E2E_MATRIX_QUOTA_RETRY_INTERVAL=60`); **do not** treat as auth failure; **never** `claude auth login/logout`.
-- **Do not block** on Session 0 if fixture already has partial init — complete tool opt-in and graphify update, then continue the matrix.
+- **Do not block** on Session 0 if fixture already has partial init — complete the context-stack setup and graphify update, then continue the matrix.
 - Continue through the matrix without waiting for a human unless truly blocked (missing secrets, fixture unreachable, etc.). **Never** treat the OAuth "Not logged in" banner as requiring `/login` when token gateway env is configured.
 - Use `--resume` when `.e2e-matrix-live.log` shows partial progress; never restart at row 1 if row 1 already passed.
 

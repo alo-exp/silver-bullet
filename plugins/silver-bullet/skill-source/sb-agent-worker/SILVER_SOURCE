@@ -22,8 +22,8 @@ You are the **external implementer** spawned by an SB `AGENT-DELEGATE` native wo
 
 ## Mandatory tooling (when available)
 
-1. **Graphify first** — `graphify query` before Read/Grep exploration.
-2. **agentmemory** — save decisions, defects, and session evidence.
+1. **Graphify first** — `graphify query` before Read/Grep exploration (when `graphify-out/` exists).
+2. **agentmemory (when wired)** — save decisions, defects, and session evidence.
 
 ## Bounded scope
 

@@ -119,7 +119,7 @@ for bad_id in 'fix "login" bug' 'a\b' '../../etc' '.' '..' 'a/b' "$(printf 'a%.0
   assert_contains "--task-id rejection explained" "$TL_ERR" "--task-id must match"
 done
 flag --quota-retry; assert_eq "--quota-retry" 1 "$SB_AM_QUOTA_RETRY"
-flag --skip-preflight; assert_eq "--skip-preflight" 1 "$SB_AM_SKIP_PREFLIGHT"
+rc=0; flag --skip-preflight || rc=$?; assert_eq "--skip-preflight is still accepted (a no-op since 0.55.0)" 0 "$rc"; assert_eq "--skip-preflight consumes one word" 1 "$SB_AM_SHIFT"
 rc=0; flag --delegation-mode x || rc=$?; assert_eq "--delegation-mode not consumed" 1 "$rc"
 rc=0; flag --other || rc=$?; assert_eq "unknown flag not consumed" 1 "$rc"
 

@@ -94,10 +94,6 @@ else
   USE_EXEC=0
 fi
 
-if ! agent_delegate_preflight_recommended_tools "$WORK_DIR" "$SB_ROOT" "codex"; then
-  printf 'ERROR: recommended-tools preflight failed — fix Graphify/agentmemory before delegation\n' >&2
-  exit 2
-fi
 
 AGENT_SH="${SB_ROOT}/scripts/lib/agent-adapters/codex.sh"
 [[ -f "$AGENT_SH" ]] || {

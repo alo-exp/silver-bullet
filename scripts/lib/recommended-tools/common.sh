@@ -2,19 +2,16 @@
 # Shared reconciliation helpers — consent, state precedence, authorization.
 # Sourced only by scripts/reconcile-recommended-tools.sh and sibling libs (not executable).
 
-# shellcheck disable=SC2034  # read by the sibling heartbeat.sh
-RT_RECONCILER_VERSION="1.0.0"
 # shellcheck disable=SC2034  # read by scripts/reconcile-recommended-tools.sh
 RT_RESULT_SCHEMA_VERSION="1.0.0"
 
 # shellcheck disable=SC2034  # read by scripts/reconcile-recommended-tools.sh
-RT_COMPONENT_IDS=(graphify agentmemory rtk context_mode leanctx alumnium search_cli cross_tool)
-# shellcheck disable=SC2034  # read by the sibling probe-cross-tool.sh
-RT_FIVE_TOOL_ROUTES=(
-  sb_wire:leanctx sb_read:leanctx sb_grep:context_mode sb_shell:rtk
-  sb_slice:context_mode sb_webfetch:context_mode sb_graph:graphify
-  sb_remember:agentmemory sb_pathjail:leanctx sb_injection:leanctx
-)
+RT_COMPONENT_IDS=(alumnium search_cli)
+# recommended_tools keys of the tools Silver Bullet managed before 0.55.0 (Optimax owns Graphify,
+# agentmemory and LeanCTX; RTK and Context Mode were dropped). Projects still carry them: they are
+# ignored, not reported as unknown keys.
+# shellcheck disable=SC2034  # read by scripts/reconcile-recommended-tools.sh
+RT_LEGACY_COMPONENT_IDS=(graphify agentmemory rtk context_mode leanctx)
 RT_VALID_HOSTS=(claude codex opencode pi goose hermes)
 
 _rt_repo_root() {
@@ -38,26 +35,6 @@ rt_init_paths() {
   if [[ -f "${RT_HOOKS_LIB}/recommended-tools.sh" ]]; then
     # shellcheck source=/dev/null
     source "${RT_HOOKS_LIB}/recommended-tools.sh"
-  fi
-  if [[ -f "${RT_HOOKS_LIB}/graphify-gate.sh" ]]; then
-    # shellcheck source=/dev/null
-    source "${RT_HOOKS_LIB}/graphify-gate.sh"
-  fi
-  if [[ -f "${RT_HOOKS_LIB}/agentmemory-gate.sh" ]]; then
-    # shellcheck source=/dev/null
-    source "${RT_HOOKS_LIB}/agentmemory-gate.sh"
-  fi
-  if [[ -f "${RT_HOOKS_LIB}/rtk-gate.sh" ]]; then
-    # shellcheck source=/dev/null
-    source "${RT_HOOKS_LIB}/rtk-gate.sh"
-  fi
-  if [[ -f "${RT_HOOKS_LIB}/context-mode-gate.sh" ]]; then
-    # shellcheck source=/dev/null
-    source "${RT_HOOKS_LIB}/context-mode-gate.sh"
-  fi
-  if [[ -f "${RT_HOOKS_LIB}/leanctx-gate.sh" ]]; then
-    # shellcheck source=/dev/null
-    source "${RT_HOOKS_LIB}/leanctx-gate.sh"
   fi
   if [[ -f "${RT_HOOKS_LIB}/alumnium-gate.sh" ]]; then
     # shellcheck source=/dev/null
@@ -161,10 +138,6 @@ rt_host_supported() {
   esac
 }
 
-rt_five_tool_host_supported() {
-  rt_host_supported "${1:-}"
-}
-
 rt_host_mcp_config_path() {
   local host="${1:-${RT_HOST:-claude}}"
   case "$host" in
@@ -175,11 +148,6 @@ rt_host_mcp_config_path() {
       else
         printf '%s/.codex/config.toml' "${HOME}"
       fi
-      ;;
-    opencode) printf '%s/.config/opencode/opencode.json' "${HOME}" ;;
-    pi)
-      printf '%s/extensions/silver-bullet-five-tool-stack/config.json' \
-        "${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}"
       ;;
     *) return 1 ;;
   esac
@@ -203,68 +171,10 @@ rt_host_mcp_server_configured() {
     claude)
       jq -e --arg server "$server" '.mcpServers[$server] // empty' "$path" >/dev/null 2>&1
       ;;
-    opencode)
-      if [[ "$server" == "context-mode" ]]; then
-        jq -e '(.plugin // [] | any(.[]?; (type == "string") and (. == "context-mode" or startswith("context-mode@") or endswith("/build/adapters/opencode/plugin.js")))) or (.mcp["context-mode"] // .mcp["user-context-mode"] // empty)' \
-          "$path" >/dev/null 2>&1
-      else
-        jq -e --arg server "$server" '.mcp[$server] // empty' "$path" >/dev/null 2>&1
-      fi
-      ;;
-    pi)
-      local key="$server"
-      [[ "$key" == "context-mode" ]] && key="context_mode"
-      jq -e --arg server "$key" '.servers[$server].enabled == true' "$path" >/dev/null 2>&1
-      ;;
-    codex)
+    *)
       rt_codex_toml_has_server "$path" "$server"
       ;;
-    *) return 1 ;;
   esac
-}
-
-rt_stable_id() {
-  local input="${1:-}"
-  [[ -n "$input" ]] || return 1
-  if command -v shasum >/dev/null 2>&1; then
-    printf '%s' "$input" | shasum -a 256 | awk '{print substr($1,1,16)}'
-  else
-    printf '%s' "$input" | sha256sum | awk '{print substr($1,1,16)}'
-  fi
-}
-
-rt_git_toplevel() {
-  local start="${1:-${RT_PROJECT_ROOT:-$PWD}}"
-  git -C "$start" rev-parse --show-toplevel 2>/dev/null || true
-}
-
-rt_git_main_worktree_root() {
-  local start="${1:-${RT_PROJECT_ROOT:-$PWD}}"
-  local main_root
-  main_root="$(git -C "$start" worktree list --porcelain 2>/dev/null | awk '/^worktree /{print $2; exit}')"
-  if [[ -z "$main_root" ]]; then
-    main_root="$(rt_git_toplevel "$start")"
-  fi
-  [[ -n "$main_root" ]] || return 1
-  (cd "$main_root" && pwd -P)
-}
-
-rt_worktree_id() {
-  local root="${1:-}"
-  [[ -n "$root" ]] || root="$(rt_git_toplevel)"
-  [[ -n "$root" ]] || return 1
-  root="$(cd "$root" && pwd -P)"
-  rt_stable_id "$root"
-}
-
-rt_project_id() {
-  local root
-  root="$(rt_git_main_worktree_root "${RT_PROJECT_ROOT:-}")" || return 1
-  rt_stable_id "$root"
-}
-
-rt_cross_tool_batch_active() {
-  [[ "${RT_CROSS_TOOL_BATCH:-}" == "1" ]]
 }
 
 rt_evidence_json_array() {
@@ -358,46 +268,19 @@ rt_validate_authorization() {
 
 rt_scope_includes_component() {
   local component="${1:-}"
-  local scope="${RT_SCOPE:-all}"
-  rt_component_excluded "$component" && return 1
-  case "$scope" in
-    all) return 0 ;;
-    project)
-      case "$component" in
-        graphify|agentmemory|cross_tool) return 0 ;;
-        *) return 1 ;;
-      esac
-      ;;
-    host)
-      case "$component" in
-        rtk|context_mode|leanctx|alumnium|cross_tool) return 0 ;;
-        *) return 1 ;;
-      esac
-      ;;
-    packages)
-      case "$component" in
-        graphify|agentmemory|rtk|context_mode|leanctx|alumnium|search_cli) return 0 ;;
-        *) return 1 ;;
-      esac
-      ;;
+  case "${RT_SCOPE:-all}:${component}" in
+    all:alumnium | all:search_cli | host:alumnium | packages:alumnium | packages:search_cli) return 0 ;;
     *) return 1 ;;
   esac
 }
 
-# rt_component_excluded COMPONENT: named in --exclude (RT_EXCLUDE, comma-separated), so owned by
-# another plugin (Optimax): never probed, repaired or changed, not even by the shared batches.
-rt_component_excluded() {
-  [[ ",${RT_EXCLUDE:-}," == *",${1:-},"* ]]
-}
-
 # rt_mutation_allowed TOOL [CAPABILITY]: may this run change the machine for TOOL? Only in apply
 # mode with a valid entry point, when the user granted CAPABILITY (install or wire; default:
-# either), the tool is not excluded, and neither the user nor the project file turned the tool off.
+# either), and neither the user nor the project file turned the tool off.
 # Package installs pass install, host-configuration writes pass wire.
 rt_mutation_allowed() {
   local tool_id="${1:-}" cap="${2:-}"
   [[ "${RT_MODE:-verify}" == "apply" ]] || return 1
-  rt_component_excluded "$tool_id" && return 1
   rt_validate_authorization || return 1
   [[ "$(rt_consent_for "$tool_id")" == "enabled" ]] || return 1
   rt_is_suspended "$tool_id" && return 1
@@ -407,92 +290,4 @@ rt_mutation_allowed() {
     sb_consent_granted "$tool_id" install || sb_consent_granted "$tool_id" wire || return 1
   fi
   return 0
-}
-
-# rt_wire_skipped_notice TOOL: tell the user a host-config step was skipped for lack of consent.
-rt_wire_skipped_notice() {
-  printf 'skipped: no consent (capability wire) for %s\n' "${1:-}" >&2
-}
-
-rt_any_five_tool_mutation_allowed() {
-  local tool
-  for tool in graphify agentmemory rtk context_mode leanctx; do
-    rt_mutation_allowed "$tool" && return 0
-  done
-  return 1
-}
-
-rt_atomic_write_json() {
-  local dest="${1:-}" content="${2:-}"
-  [[ -n "$dest" && -n "$content" ]] || return 1
-  if [[ -L "$dest" ]]; then
-    return 1
-  fi
-  local dir tmp
-  dir="$(dirname "$dest")"
-  mkdir -p "$dir" 2>/dev/null || true
-  tmp="$(mktemp "${dir}/.rt-atomic.XXXXXX")"
-  printf '%s\n' "$content" >"$tmp"
-  mv -f "$tmp" "$dest"
-}
-
-# rt_lock_is_stale LOCK: the lock directory names a process that is gone or, with no pid
-# recorded, was created more than two minutes ago.
-rt_lock_is_stale() {
-  local lock_path="${1:-}" holder=""
-  [[ -d "$lock_path" ]] || return 1
-  if [[ -f "${lock_path}/pid" ]]; then
-    if IFS= read -r holder <"${lock_path}/pid"; then :; fi
-    if [[ "$holder" =~ ^[0-9]{1,9}$ ]]; then
-      kill -0 "$holder" 2>/dev/null && return 1
-      return 0
-    fi
-  fi
-  [[ -n "$(find "$lock_path" -maxdepth 0 -mmin +2 2>/dev/null)" ]]
-}
-
-# rt_reclaim_stale_lock LOCK: remove a lock whose owner died. Waiters that all judged the same lock
-# stale must not each delete it (the second delete would remove the lock the first waiter just took),
-# so removal is serialized by a second mkdir lock and the staleness is checked again under it.
-rt_reclaim_stale_lock() {
-  local lock_path="${1:-}" guard="${1:-}.reclaim"
-  if mkdir "$guard" 2>/dev/null; then
-    if rt_lock_is_stale "$lock_path"; then
-      rm -rf -- "$lock_path" 2>/dev/null || { rmdir "$guard" 2>/dev/null; return 1; }
-    fi
-    rmdir "$guard" 2>/dev/null || true
-  elif [[ -n "$(find "$guard" -maxdepth 0 -mmin +2 2>/dev/null)" ]]; then
-    # a reclaimer that died holding the guard: clear it so the next pass can proceed
-    rmdir "$guard" 2>/dev/null || true
-  fi
-  return 0
-}
-
-# rt_with_lock LOCK TIMEOUT COMMAND...: run COMMAND holding the mkdir lock. The lock is released
-# when COMMAND returns (no RETURN trap: it would outlive this call and fire again when the
-# caller returns, deleting a lock somebody else holds), and a lock whose owner died is recovered.
-rt_with_lock() {
-  local lock_path="${1:-}" timeout_s="${2:-30}" rc=0 start now
-  shift 2
-  [[ -n "$lock_path" ]] || return 1
-  # A parent that cannot be created is a permanent error, not contention: fail at once.
-  mkdir -p "$(dirname "$lock_path")" 2>/dev/null || return 1
-  start="$(date +%s)"
-  while ! mkdir "$lock_path" 2>/dev/null; do
-    if rt_lock_is_stale "$lock_path"; then
-      rt_reclaim_stale_lock "$lock_path" || return 1
-      # Retry at once only when the stale lock is gone; otherwise another waiter is reclaiming it,
-      # so fall through to the timeout check and the sleep.
-      [[ -d "$lock_path" ]] || continue
-    fi
-    now="$(date +%s)"
-    if (( now - start > timeout_s )); then
-      return 1
-    fi
-    sleep 0.1
-  done
-  if printf '%s\n' "$$" >"${lock_path}/pid" 2>/dev/null; then :; fi
-  "$@" || rc=$?
-  if rm -rf -- "$lock_path" 2>/dev/null; then :; fi
-  return "$rc"
 }

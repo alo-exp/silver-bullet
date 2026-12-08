@@ -25,14 +25,11 @@ Called by skills and hooks while Silver Bullet runs in a project.
 | Script | Purpose |
 |--------|---------|
 | `install-claude.sh`, `install-codex.sh` | Install or refresh Silver Bullet for one host (from this checkout, or `--public-release` from the marketplace) |
+| `cleanup-legacy-stack.sh` | One-time cleanup, on OpenCode and Pi, of what Silver Bullet before 0.55.0 set up for Graphify, agentmemory, LeanCTX, RTK and Context Mode (the hosts Optimax supports use its `stack.py retire`); dry run by default, `--apply` removes with backups, `--tools` keeps the tools you still use |
 | `uninstall-cursor-legacy.sh` | One-time cleanup of what an older Silver Bullet left in the Cursor config directory (Cursor is no longer a supported host); `--dry-run` previews, nothing is installed |
-| `install-recommended-tools-global.sh` | Always-on rules / instruction artifacts for the recommended tools |
-| `reconcile-recommended-tools.sh` | Canonical five-tool reconciliation engine (Graphify, agentmemory, Context Mode, LeanCTX, RTK) |
-| `sb-consent.sh` | Record and query your per-user consent (install, wire, enforce) for the opt-in tool stack; the store lives outside every repository (see [docs/CONSENT.md](../docs/CONSENT.md)) |
-| `install-leanctx-sb.sh` | Host-aware LeanCTX install in library mode |
-| `optimize-five-tool-stack.sh`, `optimize-rtk-context-mode.sh` | Apply the five-tool routed profile, or the RTK + Context Mode host optimization |
-| `enable-alumnium.sh`, `enable-rtk-context-mode.sh` | Verify Alumnium, RTK and Context Mode install and wiring |
-| `graphify-am-global-setup.sh`, `sb-optimize-stack.sh`, `sb-verify-synergy.sh` | Graphify + agentmemory global setup, optimization and synergy audit (`--write-setup-report` writes `SETUP_REPORT.md`) |
+| `reconcile-recommended-tools.sh` | Consent-aware probe and repair engine for the opt-in tools (Alumnium, search-cli), behind `/sb:doctor` D10 |
+| `sb-consent.sh` | Record and query your per-user consent (install, wire, enforce) for the opt-in tools (Alumnium, search-cli); the store lives outside every repository (see [docs/CONSENT.md](../docs/CONSENT.md)) |
+| `enable-alumnium.sh` | Verify Alumnium install and wiring |
 | `install-omniroute-launchagent.sh` | macOS LaunchAgent for the OmniRoute proxy |
 | `start-minimax-openai-proxy.sh`, `minimax-openai-proxy.mjs` | Local proxy that fixes MiniMax responses for Alumnium |
 | `prune-stale-claude-user-hooks.sh` | Remove stale Silver Bullet entries (SB hook scripts that no longer exist) from the Claude user settings; other hooks and files are never touched |
@@ -42,7 +39,7 @@ Called by skills and hooks while Silver Bullet runs in a project.
 | Script | Purpose |
 |--------|---------|
 | `sb-bootstrap.sh` | Onboarding probe with next steps |
-| `sb-diagnostics.sh` | Capability tier, hook config, jq, Graphify, package version (`SB_DIAG_FORMAT=json`) |
+| `sb-diagnostics.sh` | Capability tier, hook config, jq, package version (`SB_DIAG_FORMAT=json`) |
 | `sb-doctor.sh` | Install and project-activation audit behind `/sb:doctor` (`--deep`, `--dry-run`, `--fix=...`) |
 | `sb-prerequisite-repair.sh` | Report-only prerequisite repair (prints the jq install command, refreshes the plugin cache alias), called from `session-start` |
 | `phase-lock.sh` | Phase-ownership lock helper; the phase-lock hooks run this plugin copy, never a script from the project |
@@ -130,4 +127,4 @@ Runbook: [docs/ENTERPRISE-E2E-LIVE-TEST.md](../docs/ENTERPRISE-E2E-LIVE-TEST.md)
 | `agent-claude/`, `agent-codex/`, `agent-opencode/`, `agent-pi/` | Per-host delegation pieces: `preflight.sh`, `invoke.sh`, `monitor.sh`, `env.sh`, `lib.sh` |
 | `agent-mode/` | Agent-mode control script and a mock interactive host for tests |
 | `enterprise-e2e/` | The enterprise E2E harness (matrix, live test, preflight, smoke, checkpoints, config) |
-| `lib/` | Sourced helpers: per-host installer libraries (`install-claude/`, `install-codex/`), recommended-tools and global-toolstack libraries, the five-tool runtime (`five_tool_runtime/`), host install guides, enterprise E2E and delegation helpers, review-fix-ladder Python modules |
+| `lib/` | Sourced helpers: per-host installer libraries (`install-claude/`, `install-codex/`), recommended-tools libraries (Alumnium and search-cli), host install guides, enterprise E2E and delegation helpers, review-fix-ladder Python modules |

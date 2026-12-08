@@ -1,11 +1,10 @@
 # shellcheck shell=bash
 # Test helper: record the user's consent for the opt-in tool stack in a throwaway store.
 #
-# Silver Bullet's opt-in gates (graphify, agentmemory, rtk, context_mode, leanctx, alumnium,
-# the stack coordinator) only act when the *user* granted "enforce" (hooks/lib/user-consent.sh);
-# a committed .silver-bullet.json never does. Tests that exercise a gate therefore grant consent
-# first. The store is redirected into a fresh temp directory through XDG_CONFIG_HOME, so a test
-# never writes the real user's consent file, whatever HOME is.
+# Silver Bullet's opt-in gates (alumnium and search_cli) only act when the *user* granted "enforce"
+# (hooks/lib/user-consent.sh); a committed .silver-bullet.json never does. Tests that exercise a
+# gate therefore grant consent first. The store is redirected into a fresh temp directory through
+# XDG_CONFIG_HOME, so a test never writes the real user's consent file, whatever HOME is.
 #
 #   source ".../tests/lib/consent-helpers.sh"
 #   sb_test_consent_sandbox            # fresh empty store (XDG_CONFIG_HOME -> temp dir)

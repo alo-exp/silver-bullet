@@ -8,7 +8,7 @@ var IDX = [
     "url": "/help/getting-started/",
     "anchor": "what-is-sb",
     "title": "What Silver Bullet does",
-    "text": "Silver Bullet is an Agentic Process Orchestrator for AI-native software engineering and DevOps. docs/apo-catalog.json is the source of truth for 29 AF-* atomic flows, 26 WF-* workflows (22 task-shaped plus 4 reusable components), and 114 flow steps. SB owns routing, planning, execution, verification, review, ship, release, hooks, traceability, and recovery."
+    "text": "Silver Bullet is an Agentic Process Orchestrator for AI-native software engineering and DevOps. docs/apo-catalog.json is the source of truth for 29 AF-* atomic flows, 26 WF-* workflows (22 task-shaped plus 4 reusable components), and 113 flow steps. SB owns routing, planning, execution, verification, review, ship, release, hooks, traceability, and recovery."
   },
   {
     "page": "Getting Started",
@@ -29,7 +29,7 @@ var IDX = [
     "url": "/help/",
     "anchor": "",
     "title": "Silver Bullet Help Center",
-    "text": "Silver Bullet v0.54.0 Help Center — APO catalog docs/apo-catalog.json, Process Workflow Atomic Flow Flow Step hierarchy, 29 AF-* atomic flows, 26 workflows (22 task-shaped plus 4 reusable components), 114 flow steps, three-host install, dev and DevOps workflow guides, command reference, troubleshooting, and search."
+    "text": "Silver Bullet v0.54.0 Help Center — APO catalog docs/apo-catalog.json, Process Workflow Atomic Flow Flow Step hierarchy, 29 AF-* atomic flows, 26 workflows (22 task-shaped plus 4 reusable components), 113 flow steps, three-host install, dev and DevOps workflow guides, command reference, troubleshooting, and search."
   },
   {
     "page": "Release History",
@@ -119,8 +119,8 @@ var IDX = [
     "page": "Core Concepts",
     "url": "/help/concepts/documentation.html",
     "anchor": "token-compression",
-    "title": "Token Compression RTK Context Mode",
-    "text": "RTK and Context Mode are separate opt-in recommended tools for shell and MCP token compression. RTK uses rtk-ai/rtk PreToolUse hooks. Context Mode uses MCP compaction and PreCompact recovery with ELv2 license. Install gates verify wiring; usage is instructional in silver-bullet.md section 2g-ii."
+    "title": "Context Stack Optimax Graphify agentmemory LeanCTX",
+    "text": "Graphify, agentmemory and LeanCTX are installed and wired by the Optimax plugin (/optimax:context-stack). Silver Bullet detects, offers and verifies Optimax. Its RTK and Context Mode support is retired: use Optimax stack.py retire on Claude Code and Codex, or scripts/cleanup-legacy-stack.sh on OpenCode and Pi."
   },
   {
     "page": "Core Concepts",
@@ -204,21 +204,21 @@ var IDX = [
     "url": "/help/workflows/",
     "anchor": "overview",
     "title": "Orchestration workflows",
-    "text": "Workflow catalog from docs/apo-catalog.json: 29 AF-* atomic flows, 26 WF-* workflows (22 task-shaped plus 4 reusable components), 114 flow steps, V-loop contracts, composer routes /sb:feature /sb:bugfix /sb:ui /sb:devops /sb:deep-research /sb:release /sb:fast plus /sb:spec /sb:ingest /sb:validate. WF-POST-EXEC-GATES chains AF-REVIEW AF-VERIFY AF-SECURE AF-VALIDATE AF-QUALITY-GATE AF-BRANCH-FINISH AF-COMPLETION-AUDIT AF-SHIP."
+    "text": "Workflow catalog from docs/apo-catalog.json: 29 AF-* atomic flows, 26 WF-* workflows (22 task-shaped plus 4 reusable components), 113 flow steps, V-loop contracts, composer routes /sb:feature /sb:bugfix /sb:ui /sb:devops /sb:deep-research /sb:release /sb:fast plus /sb:spec /sb:ingest /sb:validate. WF-POST-EXEC-GATES chains AF-REVIEW AF-VERIFY AF-SECURE AF-VALIDATE AF-QUALITY-GATE AF-BRANCH-FINISH AF-COMPLETION-AUDIT AF-SHIP."
   },
   {
     "page": "Workflows",
     "url": "/help/workflows/",
     "anchor": "atomic-flows",
     "title": "APO atomic flow catalog",
-    "text": "docs/apo-catalog.json defines 29 AF-* atomic flows, 26 WF-* workflows (22 task-shaped plus 4 reusable components), and 114 flow steps. Process Workflow Atomic Flow Flow Step hierarchy with V-loop contracts, composition trees, WF-POST-EXEC-GATES, and legacy FLOW 1-18 migration aliases only."
+    "text": "docs/apo-catalog.json defines 29 AF-* atomic flows, 26 WF-* workflows (22 task-shaped plus 4 reusable components), and 113 flow steps. Process Workflow Atomic Flow Flow Step hierarchy with V-loop contracts, composition trees, WF-POST-EXEC-GATES, and legacy FLOW 1-18 migration aliases only."
   },
   {
     "page": "Getting Started",
     "url": "/help/getting-started/",
     "anchor": "hook-activation",
     "title": "Hook activation guard v0.54.0",
-    "text": "Hooks engage only when .silver-bullet.json and silver-bullet.md exist. Non-initiated workspaces receive no enforcement until /sb:init runs. Recommended tools Graphify, agentmemory, RTK, and Context Mode are opt-in via recommended_tools in config."
+    "text": "Hooks engage only when .silver-bullet.json and silver-bullet.md exist. Non-initiated workspaces receive no enforcement until /sb:init runs. Alumnium and search-cli are opt-in via recommended_tools in config; Graphify, agentmemory and LeanCTX come from the Optimax plugin."
   },
   {
     "page": "Reference",
@@ -554,7 +554,7 @@ var IDX = [
     "url": "/help/reference/",
     "anchor": "config",
     "title": "Configuration",
-    "text": "Current .silver-bullet.json config_version 0.54.0 version 0.54.0 includes project active_workflow, skills required_planning and required_deploy, all_tracked skills, devops_plugins, release gates, recommended_tools Graphify agentmemory RTK Context Mode opt-in, and state paths under SB_RUNTIME_HOME_ROOT."
+    "text": "Current .silver-bullet.json config_version 0.54.0 version 0.54.0 includes project active_workflow, skills required_planning and required_deploy, all_tracked skills, devops_plugins, release gates, recommended_tools Alumnium search-cli opt-in, and state paths under SB_RUNTIME_HOME_ROOT."
   },
   {
     "page": "Reference",

@@ -68,7 +68,7 @@ bash scripts/sb-diagnostics.sh
 SB_DIAG_FORMAT=json bash scripts/sb-diagnostics.sh
 ```
 
-Checks: `jq`, hook config presence, Graphify availability, package version,
+Checks: `jq`, hook config presence, package version,
 state root, inferred runtime name, and capability tier. The scripts take no runtime
 argument; set `SILVER_BULLET_RUNTIME` to check a specific host.
 
@@ -132,17 +132,9 @@ Project-scoped legacy v1 hook entries may appear in `.claude/settings.json` or `
 - `skills/silver-init/SKILL.md` — project bootstrap and runtime probe
 - `docs/CODEX-CLOUD.md` — running SB in Codex Cloud (tier 0–1), MCP limits, desktop/cloud split
 
-## Reload receipts and host evidence
+## Opt-in tool state
 
-Runtime state for five-tool reconciliation lives under `${SB_RUNTIME_STATE_DIR}/recommended-tools/` (heartbeats, reload receipts). Paths resolve via `hooks/lib/runtime-paths.sh` — never by probing arbitrary home directories.
-
-| Artifact | Path pattern |
-|----------|----------------|
-| Heartbeat | `heartbeats/<project-id>/<worktree-id>/<session-id>.json` |
-| Reload receipt | `reload-receipts/<host>/<project-id>/<worktree-id>/<receipt-id>.json` |
-| Host-global receipt | `reload-receipts/<host>/_host-global/_host-global/<receipt-id>.json` |
-
-Skills supply host MCP attestation on stdin (`--host-evidence-stdin`) immediately after real tool calls. Attestations convey liveness only — not consent or repair authorization. Canonical `ready` requires no active receipt and full activation.
+The recommended-tools reconciler (Alumnium and search-cli) keeps no state of its own: it reads the host configuration found through `hooks/lib/runtime-paths.sh`, never by probing arbitrary home directories. The heartbeats, reload receipts and host evidence of the five-tool stack were removed in 0.55.0.
 
 ### Kay limits
 

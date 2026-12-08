@@ -216,9 +216,4 @@ run_core "sleep() { SECONDS=\$((SECONDS + 200)); }; sb_run_detached_pty() { echo
 assert_eq "install: timeout with a failing tail still fails" 1 "$TL_STATUS"
 assert_contains "install: timeout message" "$TL_ERR" "install-claude timed out after 300s"
 
-# --- rtk binary lookup failing --------------------------------------------------------------------------------
-run_core "sb_recommended_tool_enforced() { return 0; }; sb_rtk_cli_path() { return 1; }; enterprise_e2e_preflight_rtk '$CFG' h 0" 
-assert_eq "rtk: a failing binary lookup is a failed preflight" 1 "$TL_STATUS"
-assert_contains "rtk: missing binary message" "$TL_ERR" "rtk CLI missing or wrong binary"
-
 tl_results

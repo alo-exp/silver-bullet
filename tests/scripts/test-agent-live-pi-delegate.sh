@@ -173,18 +173,15 @@ tl_run timeout 60 bash "$DELEGATE" --sb-root "$SB" --skip-preflight --work-dir "
 assert_eq "interactive pin without a TUI exits 3" "3" "$TL_STATUS"
 assert_contains "interactive pin without a TUI says mode-unavailable" "$TL_ERR" "mode-unavailable"
 
-# ---------------------------------------------------------------- recommended-tools preflight
-alh_script "0|ok"
-tl_run timeout 60 bash "$DELEGATE" --sb-root "$SB" --work-dir "$W" --prompt p
-assert_eq "preflight without the enterprise lib warns and continues" "0" "$TL_STATUS"
-assert_contains "preflight warns about the missing enterprise lib" "$TL_ERR" "missing enterprise preflight lib"
+# ---------------------------------------------------------------- no recommended-tools preflight
+# 0.55.0 removed the code-intelligence preflight: a delegation without --skip-preflight runs the
+# adapter even when the enterprise library's old preflight entry point would fail.
 mkdir -p "$SB/scripts/enterprise-e2e/lib"
 printf 'enterprise_e2e_code_intel_preflight() { return 1; }\n' >"$SB/scripts/enterprise-e2e/lib/core.sh"
 alh_script "0|ok"
 tl_run timeout 60 bash "$DELEGATE" --sb-root "$SB" --work-dir "$W" --prompt p
-assert_eq "preflight failure exits 2" "2" "$TL_STATUS"
-assert_contains "preflight failure message" "$TL_ERR" "recommended-tools preflight failed"
-assert_eq "preflight failure never reaches the adapter" "0" "$(alh_attempts)"
+assert_eq "without --skip-preflight the delegation runs" "0" "$TL_STATUS"
+assert_not_contains "no recommended-tools preflight runs" "$TL_ERR" "recommended-tools preflight"
 rm -rf "$SB/scripts/enterprise-e2e"
 
 # ---------------------------------------------------------------- missing adapter / CLI
