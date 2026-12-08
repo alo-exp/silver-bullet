@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **Review-fix ladder: LOW and NIT findings no longer break a clean pass.** Policy F now counts a review as clean when it has no valid HIGH or MED findings. LOW and NIT findings are still filed, ACCEPTed and applied, and `verify_1` must confirm them; the cycle then counts toward the two-clean streak provided nothing else changed after the apply. The encoder judges severity from the captured review, so a triage row cannot downgrade a HIGH. A failed verify still resets the streak, and a run whose status predates this change counts every ACCEPT as before.
+
 ### Added
 - `tests/scripts/test-secret-scan-workflow.sh` pins the gitleaks job limit at 90 minutes and requires the explanatory comment above it (the full-history scan measured about 21-35 minutes in CI).
 - `dev/solution-research/`: the solution-research skill's development suite (451 unittest tests), `build.sh`, `install.sh` and `DESIGN.md`, kept at the repository root outside the plugin root so a plugin install never carries them (`export-ignore`). `tests/scripts/test-solution-research-dev.sh` runs the suite in CI. The golden regression test is skipped when `SR_GOLDEN_RUN` is unset and fails when it names a missing or incomplete folder.

@@ -661,6 +661,107 @@ class CycleTest(RflCase):
         self.assertEqual((out["ok"], out["next"]), (True, "review"))
         self.assertEqual(self.status()["streak"], [])  # an accepted fix never counts as clean
 
+    # ---- Low and NIT findings never break a clean pass (they are still applied) ----
+    def low_cycle(self, severity="LOW", captured=None, change="x = 2\n", after_apply=None):
+        """review with one finding -> ACCEPT -> apply -> verify_1 PASS -> signals_1."""
+        self.review([{**FINDING, "severity": captured or severity}])
+        self.write_policy(accept_policy(severity=severity))
+        native.complete_triage(self.root, self.run_dir)
+        (self.root / "src" / "a.py").write_text(change)
+        native.record_apply(self.root, self.run_dir)
+        if after_apply:
+            after_apply()
+        issued = self.ticket("verify_1")
+        self.reply(issued["ticket"], {"verdict": "VERIFY_PASS", "checks": [{"finding_id": "F1", "status": "resolved", "evidence": "ok"}], "gaps": []})
+        return native.run_signals(self.root, self.run_dir)
+
+    def test_a_low_only_accept_counts_as_a_clean_pass(self):
+        self.start()
+        out = self.low_cycle("LOW")
+        self.assertEqual((out["ok"], out["next"]), (True, "review"))
+        self.assertEqual(len(self.status()["streak"]), 1)
+        self.assertTrue((self.rung_dir() / "APPLY.md").is_file())  # the Low fix is still applied
+
+    def test_a_nit_only_accept_counts_as_a_clean_pass(self):
+        self.start()
+        self.low_cycle("NIT")
+        self.assertEqual(len(self.status()["streak"]), 1)
+
+    def test_a_low_fix_keeps_the_streak_and_completes_the_rung(self):
+        self.start()
+        self.clean_cycle()
+        out = self.low_cycle("LOW")
+        self.assertEqual(out["next"], "verify_2")
+        self.assertEqual(self.status()["consecutive_clean_reviews"], 2)
+
+    def test_a_clean_review_after_a_low_fix_continues_the_streak(self):
+        self.start()
+        self.low_cycle("LOW")
+        out = self.clean_cycle()
+        self.assertEqual(out["next"], "verify_2")
+
+    def test_a_med_accept_still_resets_the_streak(self):
+        self.start()
+        self.clean_cycle()
+        out = self.low_cycle("MED")
+        self.assertEqual(out["next"], "review")
+        self.assertEqual(self.status()["streak"], [])
+
+    def test_severity_comes_from_the_captured_review_not_the_triage(self):
+        self.start()
+        self.clean_cycle()
+        self.low_cycle("LOW", captured="HIGH")  # the parent cannot downgrade a captured HIGH to keep the streak
+        self.assertEqual(self.status()["streak"], [])
+
+    def test_a_low_and_a_high_accept_together_reset_the_streak(self):
+        self.start()
+        self.clean_cycle()
+        self.review([{**FINDING, "severity": "LOW"}, {**FINDING, "id": "F2", "severity": "HIGH"}])
+        policy = accept_policy(ids=("F1", "F2"), severity="LOW")
+        policy["triage"][1]["severity"] = "HIGH"
+        policy["issues"] = {"HIGH": [{"id": "F2", "title": "t"}], "MED": "none", "LOW": [{"id": "F1", "title": "t"}], "NIT": "none"}
+        self.write_policy(policy)
+        native.complete_triage(self.root, self.run_dir)
+        (self.root / "src" / "a.py").write_text("x = 2\n")
+        native.record_apply(self.root, self.run_dir)
+        issued = self.ticket("verify_1")
+        self.reply(issued["ticket"], {"verdict": "VERIFY_PASS", "checks": [{"finding_id": i, "status": "resolved", "evidence": "ok"} for i in ("F1", "F2")], "gaps": []})
+        native.run_signals(self.root, self.run_dir)
+        self.assertEqual(self.status()["streak"], [])
+
+    def test_a_change_after_the_low_fix_is_not_clean(self):
+        self.start()
+        self.clean_cycle()
+        self.low_cycle("LOW", after_apply=lambda: (self.root / "src" / "a.py").write_text("x = 7\n"))
+        self.assertEqual(self.status()["streak"], [])
+
+    def test_a_change_between_a_low_fix_and_the_next_review_resets_the_streak(self):
+        self.start()
+        self.low_cycle("LOW")
+        (self.root / "src" / "a.py").write_text("x = 8\n")
+        self.clean_cycle()
+        self.assertEqual(len(self.status()["streak"]), 1)
+
+    def test_a_failed_verify_of_a_low_fix_still_resets_the_streak(self):
+        self.start()
+        self.clean_cycle()
+        self.review([{**FINDING, "severity": "LOW"}])
+        self.write_policy(accept_policy(severity="LOW"))
+        native.complete_triage(self.root, self.run_dir)
+        (self.root / "src" / "a.py").write_text("x = 2\n")
+        native.record_apply(self.root, self.run_dir)
+        self.assertEqual(len(self.status()["streak"]), 1)  # applying a Low fix keeps the streak
+        issued = self.ticket("verify_1")
+        self.reply(issued["ticket"], {"verdict": "VERIFY_FAIL", "checks": [{"finding_id": "F1", "status": "open", "evidence": "x"}], "gaps": []})
+        self.assertEqual(self.status()["streak"], [])
+
+    def test_resume_after_a_low_fix_keeps_the_streak(self):
+        self.start()
+        self.low_cycle("LOW")
+        native.clear_live(self.root)
+        native.resume_run(self.root, "demo")
+        self.assertEqual(len(self.status()["streak"]), 1)
+
     def test_verify_pass_that_skips_an_accepted_id_is_a_fail(self):
         self.start()
         self.review([FINDING])

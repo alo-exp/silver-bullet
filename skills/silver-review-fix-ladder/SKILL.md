@@ -1,6 +1,6 @@
 ---
 name: silver-review-fix-ladder
-description: "Progressively review and fix scoped artifacts or user-confirmed repo-wide work by escalating through a ladder of native Claude subagents (haiku, sonnet, opus at set efforts). Policy F: two consecutive CLEAN reviews (zero ACCEPT findings, captured by the hook, unchanged worktree) at each rung before the next model. Policy G / pack-ledger: the encoder's ticket brief is the only legal hop brief. Canonical verify overlay: verify_1 every cycle, verify_2 on CLEAN. Claude Code only; on Codex the ladder stops with a clear not-yet-verified message. Use for pre-ship confidence, launch-critical artifacts, and repo alignment checks against context-derived goals."
+description: "Progressively review and fix scoped artifacts or user-confirmed repo-wide work by escalating through a ladder of native Claude subagents (haiku, sonnet, opus at set efforts). Policy F: two consecutive CLEAN reviews (no HIGH or MED ACCEPT findings, captured by the hook, unchanged worktree) at each rung before the next model; LOW and NIT findings are still applied but never break a clean pass. Policy G / pack-ledger: the encoder's ticket brief is the only legal hop brief. Canonical verify overlay: verify_1 every cycle, verify_2 on CLEAN. Claude Code only; on Codex the ladder stops with a clear not-yet-verified message. Use for pre-ship confidence, launch-critical artifacts, and repo alignment checks against context-derived goals."
 user-invocable: false
 ---
 
@@ -29,7 +29,7 @@ Applies to **all rungs**.
 | **C** | Per-rung report artifacts (`POLICY-C.json` / `.md`) |
 | **D** | Ladder-complete matrix |
 | **E** | Rung-prompt user-approval (launch gate) |
-| **F** | Ladder completion: 2 consecutive captured CLEAN reviews on an unchanged worktree; an applied fix resets that rung's streak; the encoder derives the streak, it is never self-reported |
+| **F** | Ladder completion: 2 consecutive captured CLEAN reviews on an unchanged worktree; an applied HIGH or MED fix resets that rung's streak (LOW/NIT fixes do not); the encoder derives the streak, it is never self-reported |
 | **G** | Hop review / **pack-ledger**: `--write-review-brief` content (inside every ticket brief) is the only legal review brief; do not re-report ledger rows; file all valid residuals at this SHA, all severities including nits; CLEAN only if none remain; ACCEPT → pack APPLY; invalid REJECT |
 
 ### Policy A — triage
@@ -153,11 +153,12 @@ After you show the bullets, ask the user to type exactly `RFL APPROVE <run-id>` 
 
 ### Policy F — two consecutive CLEAN reviews per rung (HARD)
 
-Per rung (**same model/effort**): keep issuing review tickets until **two consecutive captured review passes** produce **zero valid (ACCEPT-worthy) findings** at an **unchanged worktree fingerprint**. Do **not** start the next ladder model until `consecutive_clean_reviews == 2` (the encoder moves to `verify_2` only then).
+Per rung (**same model/effort**): keep issuing review tickets until **two consecutive captured review passes** produce **no valid (ACCEPT-worthy) HIGH or MED findings** at an **unchanged worktree fingerprint**. Do **not** start the next ladder model until `consecutive_clean_reviews == 2` (the encoder moves to `verify_2` only then).
 
-- **Valid** = would be ACCEPT. Valid findings break the streak.
+- **Valid** = would be ACCEPT. Valid **HIGH** and **MED** findings break the streak.
+- **LOW** and **NIT** findings never break the streak (0.55.0). They are still filed, ACCEPTed and applied like any other (APPLY completeness), and `verify_1` must report them resolved; the cycle counts as clean once that verify passes and nothing else changed after the apply. The severity is the one the encoder captured from the review, never the triage row's.
 - **Wrong / REJECT-as-wrong** findings do **not** break the streak: a captured CLEAN, or a captured NOT CLEAN whose every finding you triaged as wrong with a reason, counts.
-- Any **ACCEPT** finding → APPLY → `verify_1` → the streak resets to 0 (by construction: the worktree changed). Then review the **same** model again. **FORBIDDEN** to ask that model to patch; the launcher applies ACCEPT.
+- Any **HIGH** or **MED** ACCEPT → APPLY → `verify_1` → the streak resets to 0. A failed `verify_1` resets it too, whatever the severity. Then review the **same** model again. **FORBIDDEN** to ask that model to patch; the launcher applies ACCEPT.
 - A file change between two reviews resets the streak. The streak is computed by the encoder from captured reviews; there is no command to record it by hand.
 - A skip (`SKIPPED.md`) is **not** a CLEAN streak; it is the skip path.
 

@@ -169,8 +169,9 @@ def _assert_consecutive_clean_reviews(
             (
                 f"consecutive_clean_reviews={n} < {CONSECUTIVE_CLEAN_REQUIRED}; "
                 "do not start the next ladder model until two consecutive reviews "
-                "have zero ACCEPT findings at an unchanged worktree (REJECT does not "
-                "break the streak; an applied fix resets it to 0). The encoder derives "
+                "have no HIGH or MED ACCEPT findings at an unchanged worktree (REJECT, "
+                "LOW and NIT do not break the streak; an applied HIGH or MED fix resets "
+                "it to 0). The encoder derives "
                 "the streak from captured reviews: issue another review ticket."
             )
         ]

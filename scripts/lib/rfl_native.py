@@ -80,6 +80,7 @@ MAX_FILES = 2000
 MAX_SCOPE = 200
 MAX_SIGNALS = 20
 SEVERITIES = ("HIGH", "MED", "LOW", "NIT")
+NON_BLOCKING_SEVERITIES = ("LOW", "NIT")  # filed and applied, but never break a clean pass
 ABORT_TTL_SECONDS = 30 * 60
 SESSION_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 STALE_POINTER_SECONDS = 24 * 3600
@@ -1427,7 +1428,8 @@ def _record_result(root: Path, run_dir: Path, status: dict[str, Any], ticket: di
     if phase == "review":
         status["phase"] = "triage"
         status["cycle"] = {"ticket": ticket["ticket"], "digest": ticket["fingerprint"]["digest"], "verdict": result["verdict"],
-                           "findings": [f["id"] for f in result["findings"]], "accepts": None}
+                           "findings": [f["id"] for f in result["findings"]], "accepts": None,
+                           "severities": {f["id"]: f["severity"] for f in result["findings"]}}
     else:
         accepted = [str(r.get("id")) for r in rfl_policy_c.accept_rows(rung_dir)]
         resolved = {c["finding_id"] for c in result["checks"] if c["status"] == "resolved"}
@@ -1461,12 +1463,27 @@ def complete_triage(project_root: Path, run_dir: Path) -> dict[str, Any]:
     if missing:
         raise RflError("POLICY-C triage must decide every captured finding id; missing: " + ", ".join(missing))
     cycle["accepts"] = accepts
+    cycle["material_accepts"] = _material_accepts(cycle, rfl_policy_c.accept_rows(rung_dir))
     if accepts:
         status["phase"], status["apply_baseline"] = "apply", cycle["digest"]
     else:
         status["phase"] = "verify_1"
     save_status(root, run_dir, status)
     return {"ok": True, "accepts": accepts, "next": status["phase"]}
+
+
+def _material_accepts(cycle: dict[str, Any], rows: list[dict[str, Any]]) -> int:
+    """ACCEPTed findings that break a clean pass: every severity but LOW and NIT, judged by the severity
+    the encoder captured from the review (never the parent's triage row); an id the capture has no
+    severity for counts as material."""
+    severities = cycle.get("severities") or {}
+    return sum(1 for r in rows if severities.get(str(r.get("id"))) not in NON_BLOCKING_SEVERITIES)
+
+
+def _cycle_material_accepts(cycle: dict[str, Any]) -> int:
+    """The cycle's material ACCEPT count; a status written before 0.55.0 has none, so every ACCEPT counts."""
+    value = cycle.get("material_accepts")
+    return cycle["accepts"] if value is None else value
 
 
 @_locked
@@ -1489,7 +1506,10 @@ def record_apply(project_root: Path, run_dir: Path) -> dict[str, Any]:
         if name and name in now["files"] and now["files"][name] == before.get(name) and status["cycle"]["verdict"] == "NOT CLEAN":
             raise RflError(f"ACCEPT row {row.get('id')} names {name}, which did not change")
     write_atomic(rung_dir / "APPLY.md", f"# APPLY\n\nrecorded_at: {now_iso()}\nfingerprint: {now['digest']}\n")
-    status["phase"], status["streak"] = "verify_1", []
+    status["phase"] = "verify_1"
+    status["cycle"]["applied_digest"] = now["digest"]
+    if _cycle_material_accepts(status["cycle"]):
+        status["streak"] = []
     save_status(root, run_dir, status)
     return {"ok": True, "next": "verify_1"}
 
@@ -1524,9 +1544,14 @@ def run_signals(project_root: Path, run_dir: Path) -> dict[str, Any]:
     if not ok:
         status["phase"], status["apply_baseline"], status["streak"] = "apply", now["digest"], []
     elif n == 1:
-        clean = cycle["accepts"] == 0 and cycle["digest"] == now["digest"] and cycle["verdict"] in ("CLEAN", "NOT CLEAN")
-        entry = {"ticket": cycle["ticket"], "digest": cycle["digest"]}
-        status["streak"] = (status["streak"] + [entry] if status["streak"] and status["streak"][-1]["digest"] == entry["digest"] else [entry]) if clean else []
+        # Low and NIT findings never break a clean pass: a cycle whose ACCEPTs are all Low/NIT is clean once
+        # its fixes are applied and verified, provided nothing else changed after the apply.
+        expected = cycle.get("applied_digest") if cycle["accepts"] else cycle["digest"]
+        clean = (_cycle_material_accepts(cycle) == 0 and expected == now["digest"]
+                 and cycle["verdict"] in ("CLEAN", "NOT CLEAN"))
+        entry = {"ticket": cycle["ticket"], "digest": now["digest"]}
+        # the streak continues only when this review saw the worktree the previous clean cycle ended on
+        status["streak"] = (status["streak"] + [entry] if status["streak"] and status["streak"][-1]["digest"] == cycle["digest"] else [entry]) if clean else []
         status["phase"] = "verify_2" if len(status["streak"]) >= rfl_policy_c.CONSECUTIVE_CLEAN_REQUIRED else "review"
     else:
         status["phase"] = "advance"
@@ -1595,7 +1620,10 @@ def resume_run(project_root: Path, run_id: str, charter_file: Path | None = None
         dropped = status["open_ticket"]
         _release_ticket(root, run_dir, status, read_ticket(root, run_dir, dropped), "cancelled_by_resume")
     charter = load_charter(run_dir)
-    if fingerprint(root, charter["scope"])["digest"] != (status["cycle"] or {}).get("digest", fingerprint(root, charter["scope"])["digest"]):
+    now_digest = fingerprint(root, charter["scope"])["digest"]
+    cycle = status["cycle"] or {}
+    known = {d for d in (cycle.get("digest", now_digest), cycle.get("applied_digest")) if d}  # a Low fix moves the digest
+    if now_digest not in known:
         status["streak"] = []
     save_status(root, run_dir, status)
     set_live(root, run_id)

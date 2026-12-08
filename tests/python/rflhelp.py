@@ -28,13 +28,17 @@ CLEAN_POLICY = {
 }
 
 
-def accept_policy(ids=("F1",), rejected=(), file="src/a.py"):
-    rows = [{"id": i, "severity": "HIGH", "decision": "ACCEPT", "reason": "valid", "file": file} for i in ids]
+def accept_policy(ids=("F1",), rejected=(), file="src/a.py", severity="HIGH"):
+    rows = [{"id": i, "severity": severity, "decision": "ACCEPT", "reason": "valid", "file": file} for i in ids]
     rows += [{"id": i, "severity": "LOW", "decision": "REJECT-as-wrong", "reason": "wrong"} for i in rejected]
-    issues = {"HIGH": [{"id": i, "title": "t"} for i in ids], "MED": "none", "LOW": [{"id": i, "title": "t"} for i in rejected] or "none", "NIT": "none"}
+    issues = {sev: "none" for sev in ("HIGH", "MED", "LOW", "NIT")}
+    if ids:
+        issues[severity] = [{"id": i, "title": "t"} for i in ids]
+    if rejected:
+        issues["LOW"] = (issues["LOW"] if isinstance(issues["LOW"], list) else []) + [{"id": i, "title": "t"} for i in rejected]
     return {**CLEAN_POLICY, "verdict": "NOT CLEAN", "issues": issues, "triage": rows,
             "disposition": "ACCEPT-apply" if ids else "REJECT-as-wrong",
-            "resolved": [{"id": i, "severity": "HIGH", "title": "t", "decision": "ACCEPT", "resolved": "yes"} for i in ids] if ids else "none"}
+            "resolved": [{"id": i, "severity": severity, "title": "t", "decision": "ACCEPT", "resolved": "yes"} for i in ids] if ids else "none"}
 
 
 def mint_token(root, kind, run_id, session_id="s1"):
