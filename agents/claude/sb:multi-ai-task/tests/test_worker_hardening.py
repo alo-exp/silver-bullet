@@ -410,7 +410,30 @@ def _wait_dead(pid: int, seconds: float) -> bool:
 
 def _kill_if_alive(pid: int) -> None:
     if _alive(pid):
-        os.kill(pid, signal.SIGKILL)
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass  # exited and was reaped between the check and the kill
+
+class KillIfAliveTests(HermeticCase):
+    def test_already_reaped_pid_is_tolerated(self) -> None:
+        # The process can exit and be reaped between the liveness check and the kill.
+        with mock.patch.object(sys.modules[__name__], "_alive", return_value=True), \
+                mock.patch.object(os, "kill", side_effect=ProcessLookupError):
+            _kill_if_alive(424242)
+
+    def test_live_pid_gets_sigkill(self) -> None:
+        with mock.patch.object(sys.modules[__name__], "_alive", return_value=True), \
+                mock.patch.object(os, "kill") as kill:
+            _kill_if_alive(424242)
+        kill.assert_called_once_with(424242, signal.SIGKILL)
+
+    def test_dead_pid_is_not_signalled(self) -> None:
+        with mock.patch.object(sys.modules[__name__], "_alive", return_value=False), \
+                mock.patch.object(os, "kill") as kill:
+            _kill_if_alive(424242)
+        kill.assert_not_called()
+
 
 class PhaseInstructionTests(PopenCase):
     def test_triangulate_lists_the_optional_matrix_entries_key(self) -> None:
