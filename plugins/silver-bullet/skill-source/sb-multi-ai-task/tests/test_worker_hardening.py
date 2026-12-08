@@ -317,8 +317,10 @@ class ProcessGroupTimeoutTests(HermeticCase):
             result = ld.run_cursor_worker(logical_model_id="composer-2.5", prompt="p", output_dir=self.subdir("o"), timeout_sec=1)
         self.assertEqual((result.status, result.error), ("partial", "timeout"))
         grandchild = int(pid_file.read_text().strip())
-        self.addCleanup(_kill_if_alive, grandchild)
-        self.assertTrue(_wait_dead(grandchild, 5), f"grandchild {grandchild} survived the worker timeout")
+        if not _wait_dead(grandchild, 5):
+            # Clean up only on failure: once the grandchild is confirmed dead, its pid may be reused.
+            _kill_if_alive(grandchild)
+            self.fail(f"grandchild {grandchild} survived the worker timeout")
 
 
 class CursorHostAdapterHardeningTests(PopenCase):
@@ -395,6 +397,8 @@ def _alive(pid: int) -> bool:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
+    except PermissionError:
+        return False  # the pid now belongs to another user, so our process has exited
     return _state(pid) not in {"Z", "X"}
 
 
@@ -415,6 +419,7 @@ def _kill_if_alive(pid: int) -> None:
         except ProcessLookupError:
             pass  # exited and was reaped between the check and the kill
 
+
 class KillIfAliveTests(HermeticCase):
     def test_already_reaped_pid_is_tolerated(self) -> None:
         # The process can exit and be reaped between the liveness check and the kill.
@@ -427,6 +432,10 @@ class KillIfAliveTests(HermeticCase):
                 mock.patch.object(os, "kill") as kill:
             _kill_if_alive(424242)
         kill.assert_called_once_with(424242, signal.SIGKILL)
+
+    def test_pid_owned_by_another_user_counts_as_gone(self) -> None:
+        with mock.patch.object(os, "kill", side_effect=PermissionError):
+            self.assertFalse(_alive(424242))
 
     def test_dead_pid_is_not_signalled(self) -> None:
         with mock.patch.object(sys.modules[__name__], "_alive", return_value=False), \
