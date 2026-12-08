@@ -705,9 +705,10 @@ enterprise_e2e_fixture_run_lock_file() {
   printf '%s/sb-e2e-run.lock\n' "$git_dir"
 }
 
-# Start time of a pid as `ps -o lstart=` prints it; empty when ps cannot see the pid.
+# Start time of a pid as `ps -o lstart=` prints it in UTC (so runs with different TZ settings agree);
+# empty when ps cannot see the pid.
 _enterprise_e2e_pid_start() {
-  LC_ALL=C ps -o lstart= -p "${1:?}" 2>/dev/null | sed 's/^ *//; s/ *$//' || true
+  LC_ALL=C TZ=UTC ps -o lstart= -p "${1:?}" 2>/dev/null | sed 's/^ *//; s/ *$//' || true
 }
 
 # _enterprise_e2e_pid_alive PID [START]: the process exists and, when START is known, is the same
@@ -754,6 +755,7 @@ enterprise_e2e_acquire_fixture_run_lock() {
         echo "       Check that no enterprise E2E run uses ${fixture_dir}, then remove that directory and retry." >&2
       else
         echo "ERROR: fixture checkout ${fixture_dir} was locked by another enterprise E2E run just now (lock ${lock})." >&2
+        [[ -n "$holder" ]] || echo "       If no enterprise E2E run is starting, a run died while taking the lock: remove ${guard} and retry." >&2
       fi
       return 1
     fi

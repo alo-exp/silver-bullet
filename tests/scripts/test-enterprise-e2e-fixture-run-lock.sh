@@ -25,7 +25,7 @@ core "enterprise_e2e_acquire_fixture_run_lock '$TL_TMP/plain'; echo ok"
 assert_eq "not a git checkout: nothing to lock, the run goes on" "ok" "$TL_OUT"
 
 # acquire: the run's own pid, exported for the runs it launches; release removes only its own lock
-core "enterprise_e2e_acquire_fixture_run_lock; echo \"\$\$ \$SB_E2E_FIXTURE_RUN_LOCK \$(sed -n 1p '$LOCK')\"; sed -n 2p '$LOCK'; LC_ALL=C ps -o lstart= -p \$\$ | sed 's/^ *//; s/ *\$//'; [[ ! -e '$LOCK.guard' ]] && echo noguard; enterprise_e2e_release_fixture_run_lock; [[ ! -e '$LOCK' ]] && echo released"
+core "enterprise_e2e_acquire_fixture_run_lock; echo \"\$\$ \$SB_E2E_FIXTURE_RUN_LOCK \$(sed -n 1p '$LOCK')\"; sed -n 2p '$LOCK'; LC_ALL=C TZ=UTC ps -o lstart= -p \$\$ | sed 's/^ *//; s/ *\$//'; [[ ! -e '$LOCK.guard' ]] && echo noguard; enterprise_e2e_release_fixture_run_lock; [[ ! -e '$LOCK' ]] && echo released"
 read -r me exported holder <<<"$(sed -n 1p <<<"$TL_OUT")"
 assert_eq "acquire records the run's pid" "$me" "$holder"
 assert_eq "acquire records the run's start time, so a reused pid is not the holder" "$(sed -n 3p <<<"$TL_OUT")" "$(sed -n 2p <<<"$TL_OUT")"
@@ -83,9 +83,11 @@ printf '%s\n%s\n' "$REUSED" "Thu Jan  1 00:00:00 1970" >"$LOCK"
 core "enterprise_e2e_acquire_fixture_run_lock; echo \"\$\$\""
 assert_eq "a reused pid is not the holder: the lock is stale" "$TL_OUT" "$(sed -n 1p "$LOCK")"
 # the same live pid with its real start time is the holder
-printf '%s\n%s\n' "$REUSED" "$(LC_ALL=C ps -o lstart= -p "$REUSED" | sed 's/^ *//; s/ *$//')" >"$LOCK"
+printf '%s\n%s\n' "$REUSED" "$(LC_ALL=C TZ=UTC ps -o lstart= -p "$REUSED" | sed 's/^ *//; s/ *$//')" >"$LOCK"
 core "enterprise_e2e_acquire_fixture_run_lock"
 assert_eq "a live holder with a matching start time is respected" 1 "$TL_STATUS"
+core "TZ=Asia/Kolkata; export TZ; enterprise_e2e_acquire_fixture_run_lock"
+assert_eq "the holder's start time matches whatever TZ the second run uses" 1 "$TL_STATUS"
 kill "$REUSED" 2>/dev/null || true
 wait "$REUSED" 2>/dev/null || true
 
@@ -139,6 +141,7 @@ mkdir "$LOCK.guard"
 core "enterprise_e2e_acquire_fixture_run_lock"
 assert_eq "a guard without a holder record is refused" 1 "$TL_STATUS"
 assert_contains "the refusal says another run locked it" "$TL_ERR" "was locked by another enterprise E2E run just now"
+assert_contains "the refusal says how to recover from a run that died mid-acquire" "$TL_ERR" "remove ${LOCK}.guard and retry"
 rmdir "$LOCK.guard"
 
 # the lock file cannot be written: the run refuses and leaves neither a temporary file nor a guard
