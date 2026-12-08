@@ -70,7 +70,7 @@ Then investigate with `gh run list --limit 3` and `gh run view <run-id> --log-fa
 |---------|-----|
 | The wrong files trigger enforcement | Adjust `project.src_pattern` (default `/src/`) and `project.src_exclude_pattern` (default `__tests__|\.test\.`) |
 | Old skill names or an old `config_version` | Run `/sb:update`, or `bash scripts/sb-migrate-config.sh` to merge the config forward from the template; `sb-doctor.sh` reports a stale `config_version` |
-| An opt-in tool gate blocks (Graphify, agentmemory, RTK, Context Mode, LeanCTX, Alumnium) | Install and wire the tool, or set its `recommended_tools.<tool>.enabled_by_user` to `false` |
+| The Alumnium opt-in gate blocks | Install and wire Alumnium, or set `recommended_tools.alumnium.enabled_by_user` to `false` |
 
 [CONFIGURATION.md](CONFIGURATION.md) describes every key.
 

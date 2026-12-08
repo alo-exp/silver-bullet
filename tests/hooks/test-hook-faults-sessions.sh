@@ -339,14 +339,10 @@ hook prompt-reminder.sh "$EC_PROJ" "$(prompt 'continue')"
 assert_contains "reminder: only regular workflow files are listed" "$(ctx)" "Active composed workflows: 20260428T120000Z-REAL01-silver-feature"
 assert_not_contains "reminder: directories are skipped" "$(ctx)" "dir.md"
 # helper libraries that return nothing
-ec_stage_hooks "$TL_TMP/helpers" orchestrator-state.sh orchestrator-directive.sh graphify-gate.sh agentmemory-gate.sh token-compression-tools-gate.sh stack-optimizer.sh
+ec_stage_hooks "$TL_TMP/helpers" orchestrator-state.sh orchestrator-directive.sh
 HL="$TL_TMP/helpers/hooks/lib"
 printf '%s\n' 'sb_orchestrator_sync_directive_from_state() { return 1; }' >"$HL/orchestrator-state.sh"
 printf '%s\n' 'sb_orchestrator_directive_context_block() { return 1; }' 'sb_orchestrator_directive_from_pending_outcome() { return 1; }' >"$HL/orchestrator-directive.sh"
-printf '%s\n' 'sb_graphify_required() { return 0; }' 'sb_graphify_prompt_reminder_line() { return 1; }' >"$HL/graphify-gate.sh"
-printf '%s\n' 'sb_agentmemory_required() { return 0; }' 'sb_agentmemory_prompt_reminder_line() { return 1; }' >"$HL/agentmemory-gate.sh"
-printf '%s\n' 'sb_token_tool_enforced() { return 0; }' 'sb_token_tool_usage_is_fresh() { return 1; }' 'sb_token_tool_prompt_reminder_line() { return 1; }' >"$HL/token-compression-tools-gate.sh"
-printf '%s\n' 'sb_stack_optimization_prompt_line() { return 1; }' >"$HL/stack-optimizer.sh"
 pr_reset
 printf '{}' >"$SD/outcomes-session.json"
 hook prompt-reminder.sh "$EC_PROJ" "$(prompt 'carry on with the parser')" "$TL_TMP/helpers/hooks/prompt-reminder.sh"

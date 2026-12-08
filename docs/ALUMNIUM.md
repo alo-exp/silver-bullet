@@ -2,7 +2,7 @@
 
 Silver Bullet integrates [Alumnium](https://alumnium.ai/) ([alumnium-hq/alumnium](https://github.com/alumnium-hq/alumnium)) as an opt-in recommended tool for **browser and visual testing** — natural-language `do` / `check` / `get` / `wait` against web and mobile apps via MCP.
 
-Alumnium is **not** token compression. It complements Graphify (retrieval), agentmemory (capture), RTK (shell output), and Context Mode (MCP compaction). See `silver-bullet.md` §8.1 for skill routing and fallback hierarchy.
+Alumnium is **not** token compression or a context tool; Silver Bullet no longer manages those (the Optimax plugin does).
 
 ## Opt-In Policy
 

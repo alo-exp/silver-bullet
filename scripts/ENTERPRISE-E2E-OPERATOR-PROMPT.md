@@ -144,8 +144,7 @@ Helper: `bash scripts/lib/matrix-failure-class.sh .e2e-row{N}-attempt.log`
 
 Matrix launch requires Session 0 unless waived:
 
-- Ledger Session 0 **Pass** for Graphify + agentmemory (or Enterprise preflight), **or**
-- Fixture `.silver-bullet.json` has graphify + agentmemory `enabled_by_user: true`.
+- Ledger Session 0 **Pass** for Enterprise preflight (an older ledger's Graphify + agentmemory row still counts).
 
 Waiver (document reason): `SB_E2E_SESSION0_SKIP=1` + `SB_E2E_SESSION0_SKIP_REASON=...`
 
@@ -172,8 +171,6 @@ SB plugin: install from <sb-repo> via bash scripts/install-claude.sh (pin SHA in
 Constraints:
 - API key auth only — do NOT login or logout
 - Use /sb and /sb:* slash commands only (interactive TUI)
-- Opt in Graphify + agentmemory + RTK + context_mode (enabled_by_user: true) if not already
-- Run graphify update . after init when Graphify enabled
 - Do not copy SB dogfood config from the plugin repo
 
 If Session 0 not done: run /sb:init now, then stop.

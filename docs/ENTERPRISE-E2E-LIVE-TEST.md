@@ -160,14 +160,13 @@ cd <test-app>
 claude
 ```
 
-In TUI: run **`/sb:init`**, opt in Graphify + agentmemory, `graphify update .`, **do not commit** SB init artifacts.
+In TUI: run **`/sb:init`** and **do not commit** SB init artifacts.
 
 ### Session 0 gate (before matrix rows)
 
 `run-enterprise-e2e-live-test.sh` blocks matrix launch unless Session 0 is satisfied:
 
-- Ledger Session 0 table shows **Pass** for Graphify + agentmemory (or Enterprise preflight), **or**
-- Fixture `.silver-bullet.json` has `recommended_tools.graphify.enabled_by_user` and `recommended_tools.agentmemory.enabled_by_user` both `true`.
+- Ledger Session 0 table shows **Pass** for Enterprise preflight (an older ledger's Graphify + agentmemory row still counts).
 
 Debug / operator waiver (log reason):
 

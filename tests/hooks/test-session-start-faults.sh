@@ -22,7 +22,7 @@ survived() { # label: the hook ran to its end despite the fault (an early ERR-tr
 }
 fresh() {
   local f
-  for f in state branch trivial session-start-time stall-block orchestrator.json orchestrator-directive.json orchestrator-worker-active.json project-root session-rules-injected graphify-query agentmemory-usage; do
+  for f in state branch trivial session-start-time stall-block orchestrator.json orchestrator-directive.json orchestrator-worker-active.json project-root session-rules-injected; do
     rm -f "${SD:?}/${f:?}"
   done
   rm -rf "${EC_PROJ:?}/.planning" "${EC_PROJ:?}/scripts"
@@ -31,12 +31,10 @@ fresh() {
 }
 
 # ---- every sourced helper library failing ------------------------------------
-ec_stage_hooks "$TL_TMP/failing" sb-project-gate.sh graphify-gate.sh agentmemory-gate.sh capability-tier.sh \
+ec_stage_hooks "$TL_TMP/failing" sb-project-gate.sh capability-tier.sh \
   enforcement-tier-gate.sh enterprise-policy.sh orchestrator-directive.sh orchestrator-state.sh orchestrator-parent.sh check-sb-update.sh
 L="$TL_TMP/failing/hooks/lib"
 printf '%s\n' 'sb_project_root_cache_write() { return 1; }' >"$L/sb-project-gate.sh"
-printf '%s\n' 'sb_graphify_clear_query_state() { return 1; }' >"$L/graphify-gate.sh"
-printf '%s\n' 'sb_agentmemory_clear_usage_state() { return 1; }' >"$L/agentmemory-gate.sh"
 printf '%s\n' 'sb_capability_tier_banner() { return 1; }' 'sb_capability_runtime_name() { return 1; }' 'sb_capability_tier_number() { return 1; }' >"$L/capability-tier.sh"
 printf '%s\n' 'sb_enforcement_tier_effective() { return 1; }' 'sb_enforcement_tier_session_banner() { printf "TIER-BANNER-%s" "$1"; }' >"$L/enforcement-tier-gate.sh"
 printf '%s\n' 'sb_enterprise_policy_persist_active_marker() { return 1; }' 'sb_enterprise_policy_apply_session_mode_default() { return 1; }' \
@@ -56,29 +54,6 @@ assert_contains "failing helper libraries: the tier banner still renders with ti
 assert_contains "failing helper libraries: core rules still injected" "$(ctx)" "Non-Negotiable Rules"
 assert_file_absent "failing helper libraries: the branch reset still happened" "$SD/state"
 assert_file_absent "failing helper libraries: cached root not written" "$SD/project-root"
-
-# ---- recommended-tools scripts that fail --------------------------------------
-fresh
-RT="$EC_PROJ/scripts/lib/recommended-tools"
-mkdir -p "$RT"
-printf '%s\n' 'rt_resolve_lib_script() { return 1; }' >"$RT/paths.sh"
-printf '%s\n' 'rt_heartbeat_write() { return 1; }' >"$RT/heartbeat.sh"
-printf '%s\n' 'return 1' >"$RT/session-verify.sh"
-run_ss
-survived "failing recommended-tools scripts"
-assert_contains "failing recommended-tools scripts: rules still injected" "$(ctx)" "Non-Negotiable Rules"
-rm -f "$RT/paths.sh"
-printf '%s\n' 'rt_heartbeat_write() { return 1; }' >"$RT/heartbeat.sh"
-printf '%s\n' 'rt_session_verify_block() { return 1; }' >"$RT/session-verify.sh"
-ec_fail jq '*"sb_initiated"*'
-run_ss
-ec_unfail jq
-assert_eq "unreadable sb_initiated: heartbeat skipped, exit 0" "0" "$TL_STATUS"
-rm -f "${SD:?}/hb"
-printf '%s\n' 'rt_heartbeat_write() { return 1; }' >"$RT/heartbeat.sh"
-run_ss
-survived "heartbeat write failing"
-rm -rf "${EC_PROJ:?}/scripts"
 
 # ---- unreadable stdin / failing mkdir / rm / jq / stat ------------------------
 fresh
@@ -155,7 +130,7 @@ printf 'old-branch\n' >"$SD/branch"
 run_ss "$TL_TMP/nobs/hooks/session-start"
 assert_eq "state symlink target untouched" "precious" "$(cat "$TL_TMP/target")"
 assert_file_absent "state symlink removed" "$SD/state"
-# reset path with a failing rm and a failing graphify-query removal
+# reset path with a failing rm
 fresh
 printf 'old-branch\n' >"$SD/branch"
 printf 'x' >"$SD/state"
@@ -241,19 +216,6 @@ run_ss
 ec_unfail rm
 survived "failing doc-scheme-gaps removal"
 
-# ---- gate libraries absent and their plain-file cleanup failing ---------------------
-ec_stage_hooks "$TL_TMP/nogates" graphify-gate.sh agentmemory-gate.sh
-for victim in graphify-query agentmemory-usage; do
-  fresh
-  printf 'old-branch\n' >"$SD/branch"
-  printf 'x' >"$SD/state"
-  printf 'q' >"$SD/$victim"
-  ec_fail rm "*\"$victim\"*"
-  run_ss "$TL_TMP/nogates/hooks/session-start"
-  ec_unfail rm
-  survived "failing removal of $victim without its gate library"
-done
-
 # ---- a branch file that cannot be rewritten (printf failing after the file was opened) ---------
 fresh
 printf 'old-branch\n' >"$SD/branch"
@@ -262,15 +224,7 @@ tl_run bash -c 'printf() { if [[ "${1:-}" == "%s\n" && "${2:-}" == "feature/test
 assert_contains "reset path: unwritable branch file is reported" "$TL_ERR" "branch file write failed"
 assert_not_contains "reset path: unwritable branch file: no redirect diagnostics" "$TL_ERR" "Permission denied"
 
-# ---- recommended-tools scripts: verify script failing to load, consent helper failing ------------
-fresh
-RT="$EC_PROJ/scripts/lib/recommended-tools"
-mkdir -p "$RT"
-printf '%s\n' 'return 1' >"$RT/session-verify.sh"
-run_ss
-survived "session-verify.sh that cannot be loaded"
-assert_contains "session-verify.sh that cannot be loaded: rules still injected" "$(ctx)" "Non-Negotiable Rules"
-rm -rf "${EC_PROJ:?}/scripts"
+# ---- recommended-tools consent helper failing ------------------------------------------------
 ec_stage_hooks "$TL_TMP/consentfail" recommended-tools.sh
 printf '%s\n' 'sb_recommended_tool_consent_prompt_block() { return 1; }' >"$TL_TMP/consentfail/hooks/lib/recommended-tools.sh"
 fresh

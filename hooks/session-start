@@ -576,10 +576,8 @@ if [[ -f "$_lib_dir/orchestrator-directive.sh" ]]; then
       # Claude has no SubagentStart — inject worker banner on SessionStart (#275).
       # Do NOT tell workers to set SB_ORCHESTRATOR_WORKER=1 themselves (dead / spoofable).
       worker_ctx="SB WORKER SUBAGENT (mandatory)
-  1. graphify query before exploration (never skip when graphify-out/ exists).
-  2. agentmemory MCP — save decisions/defects/evidence after meaningful work.
-  3. Invoke assigned skill before substantive edits.
-  4. Write evidence artifact path (.planning/ or agentmemory export) before exit summary."
+  1. Invoke assigned skill before substantive edits.
+  2. Write evidence artifact path (.planning/) before exit summary."
       combined="${combined:+$combined
 
 ---

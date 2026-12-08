@@ -22,10 +22,7 @@ tl_init
 # will fix themselves. Remove each entry when its owner lands the rewrite.
 ALLOWLIST=(
   # H-recommended-1
-  scripts/install-leanctx-sb.sh
   scripts/lib/recommended-tools/probe-alumnium.sh
-  scripts/lib/recommended-tools/probe-leanctx.sh
-  scripts/lib/recommended-tools/probe-rtk.sh
   # F-enterprise-2
 )
 
