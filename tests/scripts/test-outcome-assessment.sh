@@ -18,6 +18,15 @@ OUT_DIR="$(mktemp -d "${TMPDIR}/sb-outcome-out.XXXXXX")"
 # shellcheck source=tests/scripts/lib/enterprise-e2e-fixture.sh
 source "${REPO_ROOT}/tests/scripts/lib/enterprise-e2e-fixture.sh"
 enterprise_e2e_test_fixture_init "$REPO_ROOT"
+# Evidence is judged against the fixture baseline and fails closed outside a git work tree, so a
+# temporary fixture becomes a repository whose first commit is the baseline: everything this test
+# adds afterwards is new work.
+if [[ -n "${enterprise_e2e_test_fixture_temp:-}" ]]; then
+  git -C "$FIXTURE" init -q
+  git -C "$FIXTURE" -c user.email=e2e@test -c user.name=E2E -c commit.gpgsign=false commit -q --allow-empty -m baseline
+  SB_E2E_TEST_APP_BASELINE_SHA="$(git -C "$FIXTURE" rev-parse HEAD)"
+  export SB_E2E_TEST_APP_BASELINE_SHA
+fi
 # shellcheck disable=SC2154  # set by enterprise_e2e_test_fixture_init (sourced fixture lib)
 trap 'rm -rf "$STATE_DIR" "$OUT_DIR" ${enterprise_e2e_test_fixture_temp:+"$enterprise_e2e_test_fixture_temp"}' EXIT
 

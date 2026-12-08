@@ -687,40 +687,109 @@ enterprise_e2e_release_live_test_lock() {
 # falls back to it) while each expects its own branch, so a run takes this lock before any branch
 # check or checkout and holds it until it exits; a second host fails fast instead of switching the
 # checkout under the first. The lock lives in the checkout's own git dir, so separate worktrees never
-# block each other. A run that starts another run (live-test.sh launching matrix.sh) hands the lock
-# down through SB_E2E_FIXTURE_RUN_LOCK: the child takes it over, so a detached child keeps it alive.
+# block each other.
+#
+# The lock file holds the holder's pid on line 1 and its start time (`ps -o lstart=`) on line 2, so a
+# reused pid never passes for the holder; a holder owned by another user still counts as alive (ps
+# sees it even where `kill -0` fails with EPERM). Every change to the lock file happens inside a guard
+# directory (`<lock>.guard`, made with mkdir, which is atomic): two runs that find the same stale lock
+# can never both take it. A guard whose maker died is never removed automatically (that would race);
+# the run refuses and names the directory to remove.
+#
+# A run that starts another run (live-test.sh launching matrix.sh) hands the lock down: the child
+# takes it over only when SB_E2E_FIXTURE_RUN_LOCK names this lock AND the holder is the child's parent
+# or another ancestor, so an inherited variable alone never takes a lock from an unrelated run.
 enterprise_e2e_fixture_run_lock_file() {
   local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}" git_dir
   git_dir="$(git -C "$fixture_dir" rev-parse --absolute-git-dir 2>/dev/null)" || return 1
-  [[ -n "$git_dir" ]] || return 1
   printf '%s/sb-e2e-run.lock\n' "$git_dir"
 }
 
+# Start time of a pid as `ps -o lstart=` prints it; empty when ps cannot see the pid.
+_enterprise_e2e_pid_start() {
+  LC_ALL=C ps -o lstart= -p "${1:?}" 2>/dev/null | sed 's/^ *//; s/ *$//' || true
+}
+
+# _enterprise_e2e_pid_alive PID [START]: the process exists and, when START is known, is the same
+# process (not a reuse of the pid). Without a usable ps, `kill -0` decides; EPERM means it exists.
+_enterprise_e2e_pid_alive() {
+  local pid="${1:-}" start="${2:-}" now err
+  [[ "$pid" =~ ^[0-9]+$ && "$pid" -gt 0 ]] || return 1
+  now="$(_enterprise_e2e_pid_start "$pid")"
+  if [[ -n "$now" ]]; then
+    [[ -z "$start" || "$now" == "$start" ]]
+    return
+  fi
+  err="$(kill -0 "$pid" 2>&1)" && return 0
+  [[ "$err" == *"ermitted"* ]]
+}
+
+# _enterprise_e2e_pid_is_ancestor PID: PID is this shell's parent or a further ancestor.
+_enterprise_e2e_pid_is_ancestor() {
+  local want="${1:-}" cur="$$" hops=0
+  [[ "$want" =~ ^[0-9]+$ ]] || return 1
+  while (( hops++ < 64 )); do
+    cur="$(ps -o ppid= -p "$cur" 2>/dev/null | tr -d '[:space:]')"
+    [[ "$cur" =~ ^[0-9]+$ && "$cur" -gt 1 ]] || break
+    [[ "$cur" == "$want" ]] && return 0
+  done
+  return 1
+}
+
 enterprise_e2e_acquire_fixture_run_lock() {
-  local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}" lock pid
+  local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}" lock guard pid start me_start tries=0 holder="" holder_start=""
   # not a git checkout: there is no branch to switch, and the branch gates refuse it anyway
   lock="$(enterprise_e2e_fixture_run_lock_file "$fixture_dir")" || return 0
+  guard="${lock}.guard"
+  me_start="$(_enterprise_e2e_pid_start "$$")"
+  until mkdir "$guard" 2>/dev/null; do
+    tries=$((tries + 1))
+    if (( tries >= 20 )); then
+      if [[ -f "$guard/holder" ]]; then
+        holder="$(sed -n 1p "$guard/holder")"
+        holder_start="$(sed -n 2p "$guard/holder")"
+      fi
+      if [[ -n "$holder" ]] && ! _enterprise_e2e_pid_alive "$holder" "$holder_start"; then
+        echo "ERROR: a run that died while taking the fixture lock left ${guard} behind (pid ${holder})." >&2
+        echo "       Check that no enterprise E2E run uses ${fixture_dir}, then remove that directory and retry." >&2
+      else
+        echo "ERROR: fixture checkout ${fixture_dir} was locked by another enterprise E2E run just now (lock ${lock})." >&2
+      fi
+      return 1
+    fi
+    sleep 0.1
+  done
+  printf '%s\n%s\n' "$$" "$me_start" >"$guard/holder"
+  if [[ -L "$lock" || ( -e "$lock" && ! -f "$lock" ) ]]; then
+    rm -rf "$guard"
+    echo "ERROR: the fixture lock ${lock} is not a regular file; remove it and retry." >&2
+    return 1
+  fi
   if [[ -f "$lock" ]]; then
-    pid="$(tr -d '[:space:]' <"$lock" 2>/dev/null || true)"
-    if [[ -n "$pid" && "$pid" != "$$" ]] && kill -0 "$pid" 2>/dev/null \
-      && [[ "${SB_E2E_FIXTURE_RUN_LOCK:-}" != "$lock" ]]; then
+    pid="$(sed -n 1p "$lock" | tr -d '[:space:]')"
+    start="$(sed -n 2p "$lock")"
+    if [[ -n "$pid" && "$pid" != "$$" ]] && _enterprise_e2e_pid_alive "$pid" "$start" \
+      && ! { [[ "${SB_E2E_FIXTURE_RUN_LOCK:-}" == "$lock" ]] && _enterprise_e2e_pid_is_ancestor "$pid"; }; then
+      rm -rf "$guard"
       echo "ERROR: fixture checkout ${fixture_dir} is in use by another enterprise E2E run (pid ${pid}; lock ${lock})." >&2
       echo "       Wait for it, or give this host its own worktree (test_app_root; see TEST-APP-BRANCH-POLICY.md)." >&2
       return 1
     fi
-    rm -f "$lock"
   fi
-  if ! (set -o noclobber; printf '%s\n' "$$" >"$lock") 2>/dev/null; then
-    echo "ERROR: fixture checkout ${fixture_dir} was locked by another enterprise E2E run just now (lock ${lock})." >&2
+  if ! { printf '%s\n%s\n' "$$" "$me_start" >"${lock}.$$" && mv -f "${lock}.$$" "$lock"; } 2>/dev/null; then
+    rm -f "${lock}.$$"
+    rm -rf "$guard"
+    echo "ERROR: could not write the fixture lock ${lock}." >&2
     return 1
   fi
+  rm -rf "$guard"
   export SB_E2E_FIXTURE_RUN_LOCK="$lock"
 }
 
 enterprise_e2e_release_fixture_run_lock() {
   local lock="${SB_E2E_FIXTURE_RUN_LOCK:-}"
   [[ -n "$lock" && -f "$lock" ]] || return 0
-  if [[ "$(tr -d '[:space:]' <"$lock" 2>/dev/null || true)" == "$$" ]]; then
+  if [[ "$(sed -n 1p "$lock" | tr -d '[:space:]')" == "$$" ]]; then
     rm -f "$lock"
   fi
   return 0

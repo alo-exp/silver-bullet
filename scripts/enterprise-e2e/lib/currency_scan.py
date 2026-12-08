@@ -18,6 +18,19 @@ as currenc never match.
 Paths come from `git diff-tree -z`, so names with spaces, tabs or non-ASCII characters are read as
 they are. Whitespace-only edits (-w), pure renames (-M), deletions and merges add no lines and never
 count; the commit subject never counts.
+
+Known limits of the lexer. Each is a deliberate simplification for a fixture check, not a parser, and
+each errs in the direction named:
+- JS/TS regex literals are not recognised: a quote or comment marker inside one (/"x/ or /'/) can
+  shift the lexer, so currency after it may be missed (a false negative).
+- Block comments do not nest: in Rust and Kotlin, `/* a /* b */ currency */` ends the comment at the
+  first `*/`, so the word reads as code (a false positive).
+- Template literals are one string: a nested `${`...`}` with its own backticks is not tracked.
+- A Python triple-quoted string that opens a continuation line (after a backslash or inside brackets)
+  reads as a docstring, so currency inside it is missed (a false negative).
+- PHP attributes (`#[Currency]`) read as a `#` line comment (a false negative).
+- Ruby heredocs (`<<~SQL`) are not recognised: their body reads as code (a false positive when it
+  names currency, or a missed comment marker).
 """
 
 import re
