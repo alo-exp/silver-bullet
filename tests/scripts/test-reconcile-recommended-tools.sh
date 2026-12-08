@@ -164,6 +164,23 @@ if jq -e '.mcpServers.graphify // .mcpServers.leanctx' "${TMP_AM_ONLY}/.claude.j
 else
   pass "agentmemory-only mcp batch skips graphify and leanctx without consent"
 fi
+
+# every tool consented, agentmemory excluded (it belongs to Optimax): the shared MCP batch, which a
+# reconcile that keeps cross_tool still runs, must leave agentmemory's MCP entry alone
+printf '{"mcpServers":{}}\n' >"${TMP_AM_ONLY}/.claude.json"
+jq '.recommended_tools.graphify.enabled_by_user = true | .recommended_tools.agentmemory.enabled_by_user = true
+  | .recommended_tools.rtk.enabled_by_user = true | .recommended_tools.context_mode.enabled_by_user = true
+  | .recommended_tools.leanctx.enabled_by_user = true' "$TMP_AM_ONLY/.silver-bullet.json" >"$TMP_AM_ONLY/all.json"
+mv "$TMP_AM_ONLY/all.json" "$TMP_AM_ONLY/.silver-bullet.json"
+sb_test_consent_reset_mirror "$TMP_AM_ONLY/.silver-bullet.json" install,wire,enforce
+eval "RT_EXCLUDE=agentmemory $am_env bash -c 'source \"$REPO_ROOT\"/scripts/lib/recommended-tools/common.sh; rt_init_paths
+  source \"$REPO_ROOT\"/scripts/lib/recommended-tools/receipts.sh
+  rt_apply_host_mcp_batch'" >/dev/null 2>&1 || true
+if jq -e '.mcpServers.agentmemory' "${TMP_AM_ONLY}/.claude.json" >/dev/null 2>&1; then
+  fail "an excluded tool's MCP entry is never written by the shared batch"
+else
+  pass "an excluded tool's MCP entry is never written by the shared batch"
+fi
 export HOME="$TEST_HOME"
 
 # idempotent host batch: second apply must not set changed=true

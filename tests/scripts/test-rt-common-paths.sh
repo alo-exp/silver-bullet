@@ -351,6 +351,8 @@ assert_eq "install consent allows an install" "0" "$(rc_of rt_mutation_allowed r
 assert_eq "install consent does not allow a host-config write" "1" "$(rc_of rt_mutation_allowed rtk wire)"
 sb_test_consent_grant rtk wire
 assert_eq "wire consent allows a host-config write" "0" "$(rc_of rt_mutation_allowed rtk wire)"
+assert_eq "an excluded tool (--exclude) is never changed, consent or not" "1" "$(RT_EXCLUDE=graphify,rtk rc_of rt_mutation_allowed rtk wire)"
+assert_eq "excluding another tool leaves this one alone" "0" "$(RT_EXCLUDE=graphify,rtk_x rc_of rt_mutation_allowed rtk wire)"
 sb_test_consent_revoke_all
 sb_test_consent_grant rtk enforce
 assert_eq "an enforce-only grant makes the tool enabled" "enabled" "$(rt_consent_for rtk)"

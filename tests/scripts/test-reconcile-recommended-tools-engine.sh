@@ -254,6 +254,11 @@ assert_eq "--exclude rejects an unknown component" 2 "$TL_STATUS"
 assert_contains "--exclude names the unknown component" "$TL_ERR" "nonsense"
 run_r X=1 -- "${R_ARGS[@]}" --exclude
 assert_eq "--exclude without a value is a usage error" 2 "$TL_STATUS"
+for bad in $'graphify\nrtk' 'graphify rtk' ',rtk' 'rtk,' 'rtk,,leanctx' 'RTK'; do
+  run_r X=1 -- "${R_ARGS[@]}" --exclude "$bad"
+  assert_eq "--exclude refuses a malformed list ($(printf %q "$bad"))" 2 "$TL_STATUS"
+  assert_not_contains "a malformed --exclude runs nothing ($(printf %q "$bad"))" "$(logs)" "probe"
+done
 
 # ---------- apply: cross-tool repair re-probes siblings ----------
 run_r STUB_PROBE_cross_tool="$(comp cross_tool repairable true)" STUB_PROBE_AFTER_cross_tool="$(comp cross_tool ready)" \

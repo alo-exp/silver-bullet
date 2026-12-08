@@ -13,7 +13,7 @@
   - `install-claude.sh` and `install-codex.sh`: `--with-optimax` and `--no-optimax`; by default they print the exact commands, and at a terminal they ask. A failed Optimax step never fails the Silver Bullet install.
   - `sb-doctor`: check D23 (read-only: detect and `stack.py verify --json`; `--fix` never installs).
   - `session-start`: one line per project per day when Optimax is missing or too old (startup and clear only; cached; `SB_OPTIMAX_NOTICE_DISABLED=1` silences it).
-  - `/sb:init` and `/sb:update`: an "Ensure Optimax" step. When Optimax is installed, the per-tool Graphify, agentmemory and LeanCTX consent flows are skipped (marked superseded in the skills), and session start stops asking for those three while a fresh check says Optimax is installed. RTK and Context Mode are not part of Optimax, so their flows still run, and the recommended-tools reconciler is told to leave the Optimax tools alone (`reconcile-recommended-tools.sh --exclude`). Without Optimax nothing changes.
+  - `/sb:init` and `/sb:update`: an "Ensure Optimax" step. When Optimax is installed, the per-tool Graphify, agentmemory and LeanCTX consent flows are skipped (marked superseded in the skills), and session start stops asking for those three while a fresh check says Optimax is installed. RTK and Context Mode are not part of Optimax, so their flows still run, and the recommended-tools reconciler is told to leave the Optimax tools alone (`reconcile-recommended-tools.sh --exclude`: an excluded tool is never probed, repaired or changed, not even by the shared hook and MCP batches; a malformed list is refused). Without Optimax nothing changes.
   - A stack verify that exits 0 but prints a report that cannot be read counts as unverified, never as a pass.
 
 ### Changed

@@ -74,6 +74,15 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -n "$RT_EXCLUDE" ]]; then
+  # one line of comma-separated names: anything else (a line break, a space, an empty entry) would be
+  # read differently by the check below and by the matching, so it is refused
+  case "$RT_EXCLUDE" in
+    *[!a-z_,]* | ,* | *, | *,,*)
+      echo "ERROR: --exclude takes comma-separated component names without spaces or empty entries" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
   IFS=',' read -r -a _rt_excluded <<<"$RT_EXCLUDE"
   for _rt_x in "${_rt_excluded[@]}"; do
     case "$_rt_x" in
