@@ -251,6 +251,10 @@ assert_contains "no-stack hint" "$(field "$TL_OUT" hint)" "stack.py"
 call "$CB" -- sb_optimax_stack_verify pi
 assert_eq "verify on an unsupported host is unverified" unverified "$(field "$TL_OUT" status)"
 assert_contains "unsupported hint" "$(field "$TL_OUT" hint)" "Claude Code and Codex"
+call "$CB" -- sb_optimax_stack_verify claude 'not json'
+assert_eq "unreadable detect JSON exits 0" 0 "$TL_STATUS"
+assert_eq "unreadable detect JSON is unverified" unverified "$(field "$TL_OUT" status)"
+assert_contains "unreadable detect JSON reads as an unknown state" "$(field "$TL_OUT" hint)" "state: unknown"
 stack_mode '{"rc":0,"stdout":"{}"}'
 
 # ---------- ensure ----------
@@ -322,8 +326,18 @@ assert_not_contains "CI suppresses the prompt even on a tty" "$TL_ERR" "[y/N]"
 call_pty 'y\n' "$CB" SB_OPTIMAX_SKIP_INSTALL=1 FAKE_LIST_FILE="$LISTS/claude-none.json" -- sb_optimax_ensure claude ask
 assert_not_contains "SB_OPTIMAX_SKIP_INSTALL=1 suppresses the prompt" "$TL_ERR" "[y/N]"
 
+# ---------- detection that fails or answers garbage never escapes ensure ----------
+call "$CB" -- eval 'sb_optimax_detect() { echo "not json"; }; sb_optimax_ensure claude ask'
+assert_eq "ensure: unreadable detection exits 0" 0 "$TL_STATUS"
+assert_contains "ensure: unreadable detection is reported as unknown" "$TL_ERR" "could not determine"
+assert_eq "ensure: unreadable detection installs nothing" "" "$(cat "$FAKE_LOG")"
+call "$CB" -- eval 'sb_optimax_detect() { return 1; }; sb_optimax_ensure claude ask'
+assert_eq "ensure: failing detection exits 0" 0 "$TL_STATUS"
+assert_contains "ensure: failing detection is reported as unknown" "$TL_ERR" "could not determine"
+assert_eq "ensure: failing detection installs nothing" "" "$(cat "$FAKE_LOG")"
+
 # ---------- a crashing probe never escapes the adapter ----------
-BROKEN="$TL_TMP/broken-lib"
+BROKEN="$TL_TMP/broken/lib"  # ".../lib/<file>" lets coverage map the copy to scripts/lib
 mkdir -p "$BROKEN"
 cp "$TL_REPO_ROOT/scripts/lib/optimax.sh" "$TL_REPO_ROOT/scripts/lib/command-timeout.sh" "$BROKEN/"
 printf 'raise SystemExit("probe crashed")\n' >"$BROKEN/optimax_probe.py"
