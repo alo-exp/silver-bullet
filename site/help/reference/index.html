@@ -473,7 +473,7 @@ h1,h2,h3,h4,h5,h6,.logo,.section-title,.section-label,.tagline,.btn,.tag,.nav-ct
 
       <!-- APO CATALOG ARTIFACTS -->
       <h2 id="composable-flows">APO Catalog, Generated Views &amp; Migration</h2>
-      <p><span class="historical" data-historical>Introduced in v0.51.5,</span> <code>docs/apo-catalog.json</code> is the sole authority for the Silver Bullet process model. It defines Process → Workflow → Atomic Flow → Flow Step/Skill, including 29 canonical atomic flows, 26 workflows (22 task-shaped plus 4 reusable components), 114 flow steps, V-loops, evidence records, intent ledgers, composition logs, tool policies, and runtime mappings.</p>
+      <p><span class="historical" data-historical>Introduced in v0.51.5,</span> <code>docs/apo-catalog.json</code> is the sole authority for the Silver Bullet process model. It defines Process → Workflow → Atomic Flow → Flow Step/Skill, including 29 canonical atomic flows, 26 workflows (22 task-shaped plus 4 reusable components), 113 flow steps, V-loops, evidence records, intent ledgers, composition logs, tool policies, and runtime mappings.</p>
 
       <h3 id="catalog-generated-views">Catalog source of truth</h3>
       <ul>
@@ -533,7 +533,7 @@ h1,h2,h3,h4,h5,h6,.logo,.section-title,.section-label,.tagline,.btn,.tag,.nav-ct
       </table></div>
 
       <h3 id="recommended-tools">Recommended Tools (opt-in)</h3>
-      <p><code>recommended_tools.alumnium.enabled_by_user</code> and <code>recommended_tools.search_cli.enabled_by_user</code> live in <code>.silver-bullet.json</code>. Once opted in, a tool is mandatory when the selected catalog flow declares it relevant and must either produce evidence or record a catalog-backed failure/skip reason. Graphify, agentmemory and LeanCTX are installed by Optimax and have no <code>recommended_tools</code> keys since 0.55.0.</p>
+      <p><code>recommended_tools.alumnium.enabled_by_user</code> and <code>recommended_tools.search_cli.enabled_by_user</code> live in <code>.silver-bullet.json</code>. Once opted in, a tool is mandatory when the selected catalog flow declares it relevant and must either produce evidence or record a catalog-backed failure/skip reason. Graphify, agentmemory and LeanCTX are installed by Optimax and have no <code>recommended_tools</code> keys of their own any more.</p>
 
       <div class="divider"></div>
 

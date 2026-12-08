@@ -145,6 +145,9 @@ SCRIPTS_ALLOWLIST = {
     # The Optimax adapter: Optimax exists only on Claude Code and Codex, so the adapter names both hosts and
     # reads the Codex home directory.
     "scripts/lib/optimax.sh",
+    # The one-time cleanup of what Silver Bullet before 0.55.0 set up for the five-tool stack on OpenCode
+    # and Pi: it names those hosts' config files and points Claude Code and Codex users at Optimax.
+    "scripts/cleanup-legacy-stack.sh",
 }
 
 # Never scan (generated mirrors, host bundles, tests, docs, site).

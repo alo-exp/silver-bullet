@@ -25,7 +25,7 @@ Called by skills and hooks while Silver Bullet runs in a project.
 | Script | Purpose |
 |--------|---------|
 | `install-claude.sh`, `install-codex.sh` | Install or refresh Silver Bullet for one host (from this checkout, or `--public-release` from the marketplace) |
-| `cleanup-legacy-stack.sh` | One-time cleanup, on OpenCode and Pi, of what Silver Bullet before 0.55.0 set up for Graphify, agentmemory, LeanCTX, RTK and Context Mode (Claude Code and Codex use Optimax's `stack.py retire`); dry run by default, `--apply` removes with backups, `--tools` keeps the tools you still use |
+| `cleanup-legacy-stack.sh` | One-time cleanup, on OpenCode and Pi, of what Silver Bullet before 0.55.0 set up for Graphify, agentmemory, LeanCTX, RTK and Context Mode (the hosts Optimax supports use its `stack.py retire`); dry run by default, `--apply` removes with backups, `--tools` keeps the tools you still use |
 | `uninstall-cursor-legacy.sh` | One-time cleanup of what an older Silver Bullet left in the Cursor config directory (Cursor is no longer a supported host); `--dry-run` previews, nothing is installed |
 | `reconcile-recommended-tools.sh` | Consent-aware probe and repair engine for the opt-in tools (Alumnium, search-cli), behind `/sb:doctor` D10 |
 | `sb-consent.sh` | Record and query your per-user consent (install, wire, enforce) for the opt-in tools (Alumnium, search-cli); the store lives outside every repository (see [docs/CONSENT.md](../docs/CONSENT.md)) |

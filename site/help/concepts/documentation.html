@@ -268,7 +268,7 @@ graphify query "task context plus relevant files" --graph graphify-out/graph.jso
 
       <h2 id="token-compression">Context Stack (Optimax)</h2>
       <p>Graphify, agentmemory and <strong>LeanCTX</strong> (compact reads, search and sandboxed analysis) are installed and wired by the <strong>Optimax</strong> plugin (<code>/optimax:context-stack</code>, or <code>$context-stack</code> on Codex), with your consent. Silver Bullet detects Optimax, offers it, and verifies it in <code>sb-doctor</code>; its rules tell the agent to query the graph and use memory whenever they are there.</p>
-      <p>Since 0.55.0 Silver Bullet has no code of its own for these tools, and its RTK and Context Mode support is retired. Remove what earlier releases set up with Optimax's <code>stack.py retire</code> (Claude Code and Codex) or <code>bash scripts/cleanup-legacy-stack.sh</code> (OpenCode and Pi; a dry run unless you pass <code>--apply</code>). See <code>docs/OPTIMAX.md</code>.</p>
+      <p>Silver Bullet has no code of its own for these tools any more, and its RTK and Context Mode support is retired. Remove what earlier releases set up with Optimax's <code>stack.py retire</code> (Claude Code and Codex) or <code>bash scripts/cleanup-legacy-stack.sh</code> (OpenCode and Pi; a dry run unless you pass <code>--apply</code>). See <code>docs/OPTIMAX.md</code>.</p>
 
       <div class="divider"></div>
 
