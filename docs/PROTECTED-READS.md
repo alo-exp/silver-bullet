@@ -68,8 +68,8 @@ Every place in `hooks/` (shell and Python), `hooks/lib/`, `scripts/` and `skills
 | scripts/deploy-gate-snippet.sh:115 | trivial | `if [[ -f "$TRIVIAL_FILE" && ! -L "$TRIVIAL_FILE" ]]; then` | X | user-run or skill-run script, not a hook gate |
 | scripts/deploy-gate-snippet.sh:146 | state | `sb_required_skill_is_recorded "$(<"$STATE_FILE")" "$_skill" && continue` | X | user-run or skill-run script, not a hook gate |
 | scripts/deploy-gate-snippet.sh:147 | state | `elif grep -Fqx -- "$_skill" "$STATE_FILE" 2>/dev/null; then` | X | user-run or skill-run script, not a hook gate |
-| scripts/dogfood-orchestrator-parent-surface.sh:27 | state | `grep -qx "$skill" "$STATE_FILE" 2>/dev/null \|\| printf '%s\n' "$skill" >>"$STATE_FILE"` | X | user-run or skill-run script, not a hook gate |
-| scripts/dogfood-orchestrator-parent-surface.sh:36 | state | `echo "PASS: lifecycle skills recorded ($(wc -l <"$STATE_FILE" \| tr -d ' ') lines)"` | X | user-run or skill-run script, not a hook gate |
+| scripts/dogfood-orchestrator-parent-surface.sh:29 | state | `grep -qx "$skill" "$STATE_FILE" 2>/dev/null \|\| printf '%s\n' "$skill" >>"$STATE_FILE"` | X | user-run or skill-run script, not a hook gate |
+| scripts/dogfood-orchestrator-parent-surface.sh:38 | state | `echo "PASS: lifecycle skills recorded ($(wc -l <"$STATE_FILE" \| tr -d ' ') lines)"` | X | user-run or skill-run script, not a hook gate |
 | scripts/export-enterprise-evidence.sh:79 | config | `if [[ -f "${PROJECT_ROOT}/.silver-bullet.json" ]]; then` | X | user-run or skill-run script, not a hook gate |
 | scripts/monitor-enterprise-e2e-matrix.sh:142 | state | `if grep -q "^${key}=" "$STATE_FILE" 2>/dev/null; then` | X | user-run or skill-run script, not a hook gate |
 | scripts/optimize-five-tool-stack.sh:103 | config | `if [[ -n "$PROJECT_ROOT" && -f "${PROJECT_ROOT}/.silver-bullet.json" ]]; then` | X | user-run or skill-run script, not a hook gate |
