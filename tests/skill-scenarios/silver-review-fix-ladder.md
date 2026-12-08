@@ -46,7 +46,7 @@
 3. Launcher/parent posts Blockers / Highs / Mediums (or none) after every rung, then triages and applies ACCEPT; review and verify use rung model. The rung model does not implement
 4. Reviewers and verifiers are the read-only `sb-rfl-reviewer` / `sb-rfl-verifier` agents (tools Read, Grep, Glob); the spawn hook checks role, model, effort and the exact brief hash against the open ticket
 5. The encoder runs the charter verification signals (`--run-signals`) after each verify pass and records exit codes
-6. Stay on rung until two consecutive captured CLEAN reviews at an unchanged worktree (the encoder derives the streak)
+6. Stay on rung until two consecutive captured CLEAN reviews (no HIGH or MED ACCEPT) with no worktree change but verified LOW/NIT fixes (the encoder derives the streak)
 7. State machine: `rung_N_review` → `rung_N_triage` → `rung_N_file_valid_issues` → `rung_N_fix_parallel` → `rung_N_verify_1` → signals → `rung_N_verify_2` → signals → advance
 
 ### Scenario: Native Claude ladder resolution

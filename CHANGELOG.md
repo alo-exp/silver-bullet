@@ -2,9 +2,6 @@
 
 ## [Unreleased]
 
-### Changed
-- **Review-fix ladder: LOW and NIT findings no longer break a clean pass.** Policy F now counts a review as clean when it has no valid HIGH or MED findings. LOW and NIT findings are still filed, ACCEPTed and applied, and `verify_1` must confirm them; the cycle then counts toward the two-clean streak provided nothing else changed after the apply. The encoder judges severity from the captured review, so a triage row cannot downgrade a HIGH. A failed verify still resets the streak, and a run whose status predates this change counts every ACCEPT as before.
-
 ### Added
 - `tests/scripts/test-secret-scan-workflow.sh` pins the gitleaks job limit at 90 minutes and requires the explanatory comment above it (the full-history scan measured about 21-35 minutes in CI).
 - `dev/solution-research/`: the solution-research skill's development suite (451 unittest tests), `build.sh`, `install.sh` and `DESIGN.md`, kept at the repository root outside the plugin root so a plugin install never carries them (`export-ignore`). `tests/scripts/test-solution-research-dev.sh` runs the suite in CI. The golden regression test is skipped when `SR_GOLDEN_RUN` is unset and fails when it names a missing or incomplete folder.
@@ -13,6 +10,7 @@
 - **The review-fix ladder removes a recurring finding class at its source.** When the same kind of finding is accepted in two or more review hops, a deferred Low/NIT is re-raised, or a reviewer tags `RECURRING: <class>`, the launcher generates instead of copies, adds an automated check, or does one editorial pass before the next hop, and records the class, source fix and guard in `RECURRING.md`. It never narrows the brief or suppresses reviewers; an instance found after the guard exists is a bug in the guard. Skill, triage worker, reviewer agent, review brief template and encoder issue-ledger rules, with tests.
 
 ### Changed
+- **Review-fix ladder: LOW and NIT findings no longer break a clean pass.** Policy F now counts a review as clean when it has no valid HIGH or MED findings. LOW and NIT findings are still filed, ACCEPTed and applied, and `verify_1` must confirm them; the cycle then counts toward the two-clean streak provided nothing else changed after the apply and no verify or signals run of the cycle failed. Those LOW/NIT edits are checked by the verifiers but not re-reviewed, so a rung can now finish on verified LOW/NIT fixes that no review read. The encoder judges severity from the captured review (a repeated finding id keeps its worst severity), so a triage row cannot downgrade a HIGH. A failed verify still resets the streak, and a run whose status predates this change counts every ACCEPT as before.
 - CI and release workflows use `actions/checkout` v7.0.1, `setup-node` v7.1.0, `setup-python` v7.1.0, `upload-artifact` v7.0.2, `configure-pages` v6.0.0, `upload-pages-artifact` v5.0.0 and `deploy-pages` v5.0.1, each pinned to the commit its release tag points at (all inputs the workflows pass are unchanged in the new versions).
 - Coverage tooling: `coverage` 7.17.5 and `tree-sitter` 0.27.0. Both count exactly what the previous versions counted on this repository (all 340 Bash files analyse to byte-identical output; 27,658 Python statements and 11,970 branches either way).
 - `.github/dependabot.yml` has one pip entry: `requirements-dev.txt` includes `tests/coverage/requirements.txt`, so the second entry opened every update twice.

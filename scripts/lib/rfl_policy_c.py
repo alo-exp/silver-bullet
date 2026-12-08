@@ -112,7 +112,8 @@ def _triage_accept_count(payload: dict[str, Any] | None) -> int:
 
 
 def review_pass_is_clean(payload: dict[str, Any] | None) -> bool:
-    """True when this review has zero ACCEPT-worthy (valid) findings."""
+    """True when the triage ACCEPTs nothing, at any severity. This is the strict triage-only view: the
+    Policy F streak in rfl_native lets an applied LOW/NIT fix count as clean, judged by captured severity."""
     if not payload:
         return False
     verdict = str(payload.get("verdict") or "").strip().upper().replace("_", " ")
@@ -169,8 +170,8 @@ def _assert_consecutive_clean_reviews(
             (
                 f"consecutive_clean_reviews={n} < {CONSECUTIVE_CLEAN_REQUIRED}; "
                 "do not start the next ladder model until two consecutive reviews "
-                "have no HIGH or MED ACCEPT findings at an unchanged worktree (REJECT, "
-                "LOW and NIT do not break the streak; an applied HIGH or MED fix resets "
+                "have no HIGH or MED ACCEPT findings with no worktree change but verified "
+                "LOW/NIT fixes (REJECT, LOW and NIT do not break the streak; an applied HIGH or MED fix resets "
                 "it to 0). The encoder derives "
                 "the streak from captured reviews: issue another review ticket."
             )

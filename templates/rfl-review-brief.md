@@ -19,7 +19,7 @@ You are the review-fix ladder reviewer (ticket {ticket}, rung {n}, phase review)
 - Valid nits must be filed. CLEAN only if nothing valid remains.
 - Triage (launcher) still REJECTS invalid items (already encoded, false cite, KEEP REJECT collision).
 - All **ACCEPT**ed items — including nits — are **APPLY'd as a pack** that pass (order-dependent findings together).
-- Orthogonal to Policy F (ladder completion): two consecutive captured CLEAN reviews on an unchanged worktree; an applied HIGH or MED fix resets that rung's streak to 0 (LOW and NIT fixes do not). Still file every valid finding, all severities.
+- Orthogonal to Policy F (ladder completion): two consecutive captured CLEAN reviews with no worktree change but verified LOW/NIT fixes; an applied HIGH or MED fix resets that rung's streak to 0 (LOW and NIT fixes do not). Still file every valid finding, all severities.
 - Flag recurrence: tag a finding `RECURRING: <class>` when it is the same kind as an ACCEPTed ledger row from an earlier hop (not a REJECT) or re-raises a deferred Low/NIT. The launcher eliminates the class at its source before the next hop; still file every instance, and if a guard for that class already exists, report that the guard missed it.
 
 ## Issue ledger (already identified — do not re-report)

@@ -1429,7 +1429,7 @@ def _record_result(root: Path, run_dir: Path, status: dict[str, Any], ticket: di
         status["phase"] = "triage"
         status["cycle"] = {"ticket": ticket["ticket"], "digest": ticket["fingerprint"]["digest"], "verdict": result["verdict"],
                            "findings": [f["id"] for f in result["findings"]], "accepts": None,
-                           "severities": {f["id"]: f["severity"] for f in result["findings"]}}
+                           "severities": _captured_severities(result["findings"])}
     else:
         accepted = [str(r.get("id")) for r in rfl_policy_c.accept_rows(rung_dir)]
         resolved = {c["finding_id"] for c in result["checks"] if c["status"] == "resolved"}
@@ -1439,6 +1439,7 @@ def _record_result(root: Path, run_dir: Path, status: dict[str, Any], ticket: di
         if not ok:
             status["apply_baseline"] = ticket["fingerprint"]["digest"]
             status["streak"] = []
+            _taint(status)
     save_status(root, run_dir, status)
     return {"captured": True, "phase": phase, "verdict": result["verdict"], "next": status["phase"]}
 
@@ -1472,6 +1473,23 @@ def complete_triage(project_root: Path, run_dir: Path) -> dict[str, Any]:
     return {"ok": True, "accepts": accepts, "next": status["phase"]}
 
 
+def _captured_severities(findings: list[dict[str, Any]]) -> dict[str, str]:
+    """Finding id -> captured severity. A reviewer that repeats an id keeps the worst severity it gave,
+    so a repeated id can never downgrade a HIGH or MED to LOW."""
+    out: dict[str, str] = {}
+    for f in findings:
+        old = out.get(f["id"])
+        if old is None or SEVERITIES.index(f["severity"]) < SEVERITIES.index(old):
+            out[f["id"]] = f["severity"]
+    return out
+
+
+def _taint(status: dict[str, Any]) -> None:
+    """A verify or signals failure sends the cycle back to apply: whatever is applied next was never
+    reviewed, so the cycle can no longer count as a clean pass."""
+    status["cycle"]["failed"] = True
+
+
 def _material_accepts(cycle: dict[str, Any], rows: list[dict[str, Any]]) -> int:
     """ACCEPTed findings that break a clean pass: every severity but LOW and NIT, judged by the severity
     the encoder captured from the review (never the parent's triage row); an id the capture has no
@@ -1481,7 +1499,8 @@ def _material_accepts(cycle: dict[str, Any], rows: list[dict[str, Any]]) -> int:
 
 
 def _cycle_material_accepts(cycle: dict[str, Any]) -> int:
-    """The cycle's material ACCEPT count; a status written before 0.55.0 has none, so every ACCEPT counts."""
+    """The cycle's material ACCEPT count; a status written before severities were captured has none,
+    so every ACCEPT counts."""
     value = cycle.get("material_accepts")
     return cycle["accepts"] if value is None else value
 
@@ -1543,11 +1562,13 @@ def run_signals(project_root: Path, run_dir: Path) -> dict[str, Any]:
     cycle = status["cycle"]
     if not ok:
         status["phase"], status["apply_baseline"], status["streak"] = "apply", now["digest"], []
+        _taint(status)
     elif n == 1:
         # Low and NIT findings never break a clean pass: a cycle whose ACCEPTs are all Low/NIT is clean once
-        # its fixes are applied and verified, provided nothing else changed after the apply.
+        # its fixes are applied and verified, provided nothing else changed after the apply and no verify
+        # or signals run of this cycle failed (a fix applied after a failure was never reviewed).
         expected = cycle.get("applied_digest") if cycle["accepts"] else cycle["digest"]
-        clean = (_cycle_material_accepts(cycle) == 0 and expected == now["digest"]
+        clean = (_cycle_material_accepts(cycle) == 0 and expected == now["digest"] and not cycle.get("failed")
                  and cycle["verdict"] in ("CLEAN", "NOT CLEAN"))
         entry = {"ticket": cycle["ticket"], "digest": now["digest"]}
         # the streak continues only when this review saw the worktree the previous clean cycle ended on
