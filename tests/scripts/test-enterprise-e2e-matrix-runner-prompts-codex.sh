@@ -25,7 +25,8 @@ CLAUSE_P="$(SB_E2E_PRODUCT_WORK_GATE=1 matrix_product_commit_clause)"
 # codex: route is translated; the generic product clause appears for qualifying rows
 CODEX=(SILVER_BULLET_RUNTIME=codex SB_E2E_LIVE_RUNTIME=codex)
 p="$(prompt_of 7 "${CODEX[@]}" SB_E2E_PRODUCT_WORK_GATE=1)"
-assert_contains "codex row 7 uses the dollar route" "$p" 'prompt#1 /sb '
+assert_contains "codex row 7 uses the dollar route" "$p" 'prompt#1 $sb '
+assert_not_contains "codex row 7 never leads with the slash route" "$p" 'prompt#1 /sb '
 assert_contains "codex row 7 generic product clause" "$p" "$CLAUSE_P"
 p="$(prompt_of 7 "${CODEX[@]}")"
 assert_not_contains "codex row 7 without gate has no clause" "$p" "§5b product gate"
@@ -47,6 +48,8 @@ for r in 5 20; do
 done
 p="$(prompt_of 1 "${CODEX[@]}")"
 assert_contains "codex row 1 prompt carries the evidence clause" "$p" "§5b row 1 gate"
-assert_contains "codex router prompt keeps the slash route in the card" "$p" "prompt#1 /sb I need to add order validation"
+assert_contains "codex router prompt leads with the dollar route" "$p" 'prompt#1 $sb I need to add order validation'
+p="$(prompt_of 1)"
+assert_contains "claude router prompt keeps the slash route" "$p" 'prompt#1 /sb I need to add order validation'
 
 tl_results

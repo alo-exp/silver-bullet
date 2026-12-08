@@ -83,7 +83,7 @@ matrix_agent_child_lines() {
   host="$(enterprise_e2e_matrix_host)"
   case "$host" in
     codex)
-      pgrep -fl 'codex-interactive-invoke\.expect|/codex ' 2>/dev/null | grep -v grep || true
+      pgrep -fl 'codex-interactive-invoke\.(expect|py)|/codex ' 2>/dev/null | grep -v grep || true
       ;;
     *)
       pgrep -fl 'claude-interactive-invoke\.expect|/claude --model' 2>/dev/null | grep -v grep || true
@@ -271,7 +271,7 @@ matrix_agent_child_pids() {
   local host root pid cmd pattern
   host="$(enterprise_e2e_matrix_host)"
   case "$host" in
-    codex) pattern='codex-interactive-invoke\.expect' ;;
+    codex) pattern='codex-interactive-invoke\.(expect|py)' ;;  # the live adapter runs the .py driver
     *) pattern='claude-interactive-invoke\.expect|/claude --model' ;;
   esac
   # A missing or junk pid file makes `pgrep -P` fail and print nothing: no agent is signalled.

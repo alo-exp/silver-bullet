@@ -108,9 +108,12 @@ matrix_router_workflow_prompt() {
   local slug="$1"
   local prompt_card="$2"
   local evidence_path="$3"
+  # The host's route to the SB router: /sb on Claude, $sb on Codex (0.173+ sends any leading /word to its
+  # built-in command dispatcher, which answers "Unrecognized command '/sb'").
+  local route="${4:-/sb}"
 
-  printf '/sb %s Enterprise E2E matrix validation. Route this through the %s workflow via the Silver Bullet orchestrator; parent must not implement product code inline. Matrix autonomous mode: apply autonomous_default for decision_class blocking clarify — issue SB OVERRIDE when planning-file-guard blocks evidence writes; do not present interactive disposition menus. Create workflow evidence at %s. Stop when the workflow is complete.' \
-    "$prompt_card" "$slug" "$evidence_path"
+  printf '%s %s Enterprise E2E matrix validation. Route this through the %s workflow via the Silver Bullet orchestrator; parent must not implement product code inline. Matrix autonomous mode: apply autonomous_default for decision_class blocking clarify — issue SB OVERRIDE when planning-file-guard blocks evidence writes; do not present interactive disposition menus. Create workflow evidence at %s. Stop when the workflow is complete.' \
+    "$route" "$prompt_card" "$slug" "$evidence_path"
 }
 
 skill_prompt() {

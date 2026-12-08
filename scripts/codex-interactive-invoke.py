@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 
+STATE_MARKER = "7501;state="
+STATE_RE = re.compile(r"7501;state=([A-Za-z_-]*)")
 ANSI_RE = re.compile(r"\x1b(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
 SPINNER_CHARS_RE = re.compile(r"[\u2800-\u28FF⌛⏳…]+")
 ACTIVITY_NOISE_RE = re.compile(
@@ -104,13 +106,22 @@ def native_prompt_ready(text: str) -> bool:
         return "›" in text or "❯" in text
     # Codex CLI 0.173+ has neither line: its header shows the path and then "permissions:" once the config
     # has loaded (the first frame shows "loading" and already draws the composer, so it is not ready yet).
-    # Ready needs the composer redrawn after that header and, when Codex reports its state (OSC 7501), the
-    # last reported state to be idle.
+    # Ready needs the composer redrawn after that header and, when Codex reports its state (OSC 7501) after
+    # the header, that state to be idle; a state from before the header is stale.
     header = text.rfind("permissions:")
     if header < 0 or max(text.rfind("›"), text.rfind("❯")) < header:
         return False
-    state = text.rfind("7501;state=")
-    return state < 0 or text.startswith("7501;state=idle", state)
+    state = text.rfind(STATE_MARKER)
+    return state < header or codex_state(text) == "idle"
+
+
+def codex_state(text: str) -> Optional[str]:
+    """The last state Codex reported (OSC 7501 "state=<name>"), or None if it reported none.
+
+    strip_ansi() removes only the ESC ] introducer and the ST terminator of the OSC, so its payload
+    "7501;state=idle:app=codex" stays in the plain text; the tests pin that."""
+    found = STATE_RE.findall(text)
+    return found[-1] if found else None
 
 
 def activity_fingerprint(text: str) -> str:
@@ -384,6 +395,12 @@ def main() -> int:
                     text_since_prompt = append_terminal_text(text_since_prompt, plain)
                     if plain.strip():
                         saw_post_submit_output = True
+                    if "unrecognizedcommand" in compact_text(text_since_prompt):
+                        # e.g. a leading /word Codex does not know: the prompt never reached the model.
+                        tail = " ".join(apply_terminal_overwrites(text_since_prompt).split())[-300:]
+                        print(f"ERROR: Codex rejected the prompt as a command: {tail!r}", file=sys.stderr)
+                        terminate_child(child_pid)
+                        return 1
                 new_activity_fp = activity_fingerprint(text_buffer)
                 if new_activity_fp != activity_fp:
                     activity_fp = new_activity_fp
@@ -451,8 +468,15 @@ def main() -> int:
                     terminate_child(child_pid)
                     return 0
 
-            if not prompt_submitted and prompt_typed_at is not None and now - prompt_typed_at >= 1.0:
+            if (
+                not prompt_submitted
+                and prompt_typed_at is not None
+                and now - max(prompt_typed_at, startup_clock) >= 1.0
+                and not hook_trust_confirmation_pending
+                and codex_state(screen_tail) in (None, "idle")
+            ):
                 # Codex may draw the typed prompt and then go quiet: submit on time, not only on new output.
+                # Never within a second of an auto-answered dialog, and never while Codex reports it is busy.
                 os.write(master_fd, b"\r")
                 prompt_submitted = True
                 prompt_submitted_at = now
@@ -477,6 +501,21 @@ def main() -> int:
 
             if prompt_submitted and not saw_post_submit_output and prompt_submitted_at is not None and now - prompt_submitted_at >= ready_timeout:
                 print("ERROR: timed out waiting for Codex to accept the submitted prompt", file=sys.stderr)
+                terminate_child(child_pid)
+                return 1
+
+            if (
+                prompt_typed_at is not None
+                and not prompt_submitted
+                and startup_timeout > 0
+                and now - max(prompt_typed_at, startup_clock) > startup_timeout
+            ):
+                tail = " ".join(apply_terminal_overwrites(screen_tail).split())[-300:]
+                print(
+                    f"ERROR: the prompt was typed but Codex never became idle to submit it within {startup_timeout}s; "
+                    f"last screen text: {tail!r}",
+                    file=sys.stderr,
+                )
                 terminate_child(child_pid)
                 return 1
 

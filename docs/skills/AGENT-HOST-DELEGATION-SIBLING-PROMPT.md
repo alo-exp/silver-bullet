@@ -253,7 +253,7 @@ Complete **every** item before merging a new `/sb:agent-<host>` skill.
 | Env | Default | Purpose |
 |-----|---------|---------|
 | `CODEX_INTERACTIVE_READY_TIMEOUT` | 120 via delegate | Model/MCP boot |
-| `CODEX_INTERACTIVE_STARTUP_TIMEOUT` | 180 (never below the ready timeout; 0 disables) | Interactive-input mode only: fail if the TUI never looks ready for the prompt. The prompt-argument flow is exempt |
+| `CODEX_INTERACTIVE_STARTUP_TIMEOUT` | 180 (never below the ready timeout; 0 or less disables) | Interactive-input mode only: fail if the TUI never looks ready for the prompt. The prompt-argument flow is exempt |
 | `CODEX_INTERACTIVE_IDLE_TIMEOUT` | 3600 via delegate | Idle watchdog |
 | `SB_AGENT_CODEX_LIGHTWEIGHT` | 1 | Ephemeral `CODEX_HOME`, MCP stripped |
 | `SB_AGENT_CODEX_SKIP_MCP` | 1 when lightweight | Faster child boot |

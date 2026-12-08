@@ -112,6 +112,22 @@ class PureHelpersTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SB_AGENT_CODEX_LIGHTWEIGHT": "1"}):
             self.assertTrue(m.native_prompt_ready(m.strip_ansi(CODEX_0173_LOADING + CODEX_0173_LOADED)))
 
+    def test_codex_state_reads_the_osc_7501_payload_left_by_strip_ansi(self):
+        self.assertIsNone(m.codex_state("no state here"))
+        plain = m.strip_ansi("\x1b]7501;state=working:app=codex\x1b\\ x \x1b]7501;state=idle:app=codex\x1b\\")
+        self.assertIn("7501;state=idle:app=codex", plain)  # strip_ansi keeps the OSC payload
+        self.assertEqual(m.codex_state(plain), "idle")
+        self.assertEqual(m.codex_state(plain + " 7501;state=working:app=codex"), "working")
+
+    def test_native_prompt_ready_ignores_a_state_from_before_the_header(self):
+        loading = m.strip_ansi(CODEX_0173_LOADING)
+        loaded = m.strip_ansi(CODEX_0173_LOADED)
+        stale_idle = loading + "7501;state=idle:app=codex " + loaded.replace("7501;state=idle:app=codex", "")
+        with mock.patch.dict(os.environ, {"SB_AGENT_CODEX_LIGHTWEIGHT": "0"}):
+            self.assertTrue(m.native_prompt_ready(stale_idle))
+            self.assertFalse(m.native_prompt_ready(stale_idle + " 7501;state=working:app=codex"))
+            self.assertTrue(m.native_prompt_ready(stale_idle + " 7501;state=working:app=codex 7501;state=idle:app=codex"))
+
     def test_activity_fingerprint_ignores_noise(self):
         a = m.activity_fingerprint("\x1b[2mWorking (3s • esc to interrupt)\x1b[0m ⠋ real text 12/40")
         b = m.activity_fingerprint("Working (9s • esc to interrupt) ⠙ real text 33/40")
@@ -786,6 +802,46 @@ class MainLoopTest(MainBase):
                               CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_INTERACTIVE_STARTUP_TIMEOUT="180")
         self.assertEqual(rc, 1)
         self.assertIn("Some banner", s.stderr)
+
+    TYPED = (CODEX_0173_LOADING + CODEX_0173_LOADED).encode()
+    WORKING = b"\x1b]7501;state=working:app=codex\x1b\\"
+    IDLE = b"\x1b]7501;state=idle:app=codex\x1b\\"
+
+    def test_timed_submit_waits_while_codex_reports_busy(self):
+        rc, s = self.run_main([step(1, self.TYPED), step(1.5, self.WORKING), step(5), step(5.1, b"")],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes()])  # typed, never submitted while busy
+
+    def test_prompt_is_submitted_once_codex_is_idle_again(self):
+        rc, s = self.run_main([step(1, self.TYPED), step(1.5, self.WORKING), step(5), step(6, self.IDLE), step(6.1, b"")],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes(), b"\r"])
+
+    def test_timed_submit_waits_a_second_after_an_answered_dialog(self):
+        steps = [step(1, self.TYPED), step(1.5, b"Continue anyway? [y/n]: "), step(2.2), step(2.3, b"")]
+        rc, s = self.run_main(steps, CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes(), b"y\r"])  # no stray Enter into the next screen
+        steps = [step(1, self.TYPED), step(1.5, b"Continue anyway? [y/n]: "), step(2.6), step(2.7, b"")]
+        rc, s = self.run_main(steps, CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes(), b"y\r", b"\r"])
+
+    def test_timed_submit_never_fires_into_a_pending_hook_confirmation(self):
+        rc, s = self.run_main([step(1, self.TYPED), step(1.2, b"Hooks need review"), step(3), step(3.1, b"")],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_AUTO_TRUST_HOOKS="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes(), b"2\r", b"\x1b[B\r"])
+
+    def test_typed_prompt_that_never_gets_submitted_fails_fast(self):
+        rc, s = self.run_main([step(1, self.TYPED), step(1.5, self.WORKING), step(182)],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_INTERACTIVE_STARTUP_TIMEOUT="180")
+        self.assertEqual((rc, s.terminated), (1, [FAKE_PID]))
+        self.assertIn("never became idle to submit it within 180s", s.stderr)
+
+    def test_a_prompt_rejected_as_a_command_fails_fast(self):
+        rc, s = self.run_main([step(1, self.TYPED), step(2.1), step(2.5, b"Unrecognized command '/sb'. Type \"/\" for a list")],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual((rc, s.terminated), (1, [FAKE_PID]))
+        self.assertIn("Codex rejected the prompt as a command", s.stderr)
+        self.assertIn("Unrecognized command", s.stderr)
 
     def test_unrecognised_startup_screen_fails_fast_in_interactive_mode(self):
         rc, s = self.run_main([step(5, b"Some new Codex banner\n"), step(181)],

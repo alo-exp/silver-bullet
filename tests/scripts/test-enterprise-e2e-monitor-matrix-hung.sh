@@ -74,6 +74,13 @@ assert_contains "codex: TERM wrapper by exact pid" "$calls" "kill -TERM 7003"
 assert_contains "codex: KILL survivor by exact pid" "$calls" "kill -KILL 7003"
 assert_not_contains "codex host leaves claude alone" "$calls" "kill -TERM 7001"
 
+# the live Codex adapter runs the Python PTY driver, not the expect script
+hung_setup
+echo "python3 scripts/codex-interactive-invoke.py" >"$P/ps.7003.command"
+f4_mon_run SB_E2E_LIVE_RUNTIME=codex
+calls="$(cat "$F4_CALLS")"
+assert_contains "codex: TERM the Python driver by exact pid" "$calls" "kill -TERM 7003"
+
 # a batch runner with no descendants signals nothing (and the restart handling still runs)
 hung_setup
 rm -f "$P/pgrep.-P 7000"
