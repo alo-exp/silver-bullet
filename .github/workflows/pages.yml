@@ -1,44 +1,105 @@
-name: Deploy to GitHub Pages
+# Managed by the Ālo Labs site kit: `npx alo-site doctor` fails when this file is edited, and
+# `npx alo-site upgrade <version>` rewrites it from site.config.yaml.
+name: "Deploy Silver Bullet website"
 
 on:
   push:
     branches: [main]
-    paths: [site/**]
+    paths:
+      - 'site/**'
+      - 'docs/**'
+      - 'package.json'
+      - '.github/workflows/pages.yml'
+  # Pull requests run the build job only; deploy stays gated to the main branch below.
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'docs/**'
+      - 'package.json'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-concurrency:
-  group: pages
-  # Latest site push wins; avoids serial deploys when main gets rapid site/** commits.
-  cancel-in-progress: true
-
+# JavaScript actions run on Node 24 ahead of GitHub's own switch.
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+# Production runs are serialized. Each pull request gets its own group so it
+# never queues behind, or holds up, a deployment.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.event.number) || 'github-pages' }}
+  cancel-in-progress: false
+
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Read Pages configuration
+        id: pages
+        # A pull request may lack Pages access, so it skips this step and the
+        # build falls back to the url in site.config.yaml (SITE_URL is empty).
+        # On the branch a failed lookup fails the run rather than being hidden.
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Test website and deployment contract
+        run: npm test
+      - name: Build public website
+        run: npm run build
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+      - name: Install isolated browser for acceptance
+        run: npx playwright install --with-deps chromium
+      - name: Test rendered website before publication
+        id: browser
+        run: npm run test:browser
+      # Consumer: the reviewer repairing a failed rendered acceptance run.
+      - name: Preserve failure screenshots for repair
+        if: failure() && steps.browser.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-failure-diagnostics
+          path: site/test-results/**/test-failed-*.png
+          retention-days: 1
+          if-no-files-found: ignore
+      - name: Upload generated website for deployment
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/dist
+          retention-days: 1
+
   deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      # Publish only the public site: local preview/asset tooling stays in the repo.
-      - name: Stage public site
-        run: |
-          rsync -a --delete \
-            --exclude '*.py' --exclude '*.sh' --exclude '*.plist' --exclude '.claude/' \
-            site/ _site/
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with:
-          path: _site
-      - id: deployment
+      - name: Deploy generated website
+        id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

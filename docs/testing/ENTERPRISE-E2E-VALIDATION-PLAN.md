@@ -66,7 +66,7 @@ Document in operator prompt: run tri-host smoke after pre-release overlay dry-ru
 | Layer | Effectiveness plan | Validation plan (this doc) |
 |-------|-------------------|----------------------------|
 | Question | Is the harness reliable? | Does SB deliver what users expect from marketing/docs? |
-| Primary source | Matrix ledgers, runbook, scripts | `site/index.html`, `site/help/**`, README |
+| Primary source | Matrix ledgers, runbook, scripts | `site/landing.html`, `site/content/help/**`, README |
 | Pass signal | 22/22 ledger, RCS ≥ 85 | Validation overlay green + mapped gate claims ✅ |
 | Failure example | Monitor/ledger drift | Help Center version stale; V-01 onboarding SLO unmeasured |
 
@@ -94,14 +94,14 @@ Document in operator prompt: run tri-host smoke after pre-release overlay dry-ru
 
 ## 5. Help Center staleness re-verification process
 
-**Run before every validation mapping session** (or when site/help changes):
+**Run before every validation mapping session** (or when the site's Help changes):
 
-1. **Version sync** — `package.json` version vs `site/help/index.html` meta (see [staleness audit](./help-center-staleness-audit-2026-06-29.md)).
+1. **Version sync** — `site/site.config.yaml` reads the version from `package.json` (a typed version must equal it). The [staleness audit](./help-center-staleness-audit-2026-06-29.md) records the check on the earlier site.
 2. **Catalog SOT** — Help index references `docs/apo-catalog.json`; counts match (22 workflows, 27 atomic flows).
-3. **Workflow page coverage** — Map `WF-*` catalog IDs → `site/help/workflows/silver-*.html` slugs; internal workflows (`WF-POST-EXEC-GATES`, `WF-VALIDATE-SUBSTEP`) are documented exceptions.
+3. **Workflow page coverage** — Map `WF-*` catalog IDs → `site/content/help/workflows/silver-*.md` pages; internal workflows (`WF-POST-EXEC-GATES`, `WF-VALIDATE-SUBSTEP`) are documented exceptions.
 4. **Tri-host surface** — Help mentions Claude and Codex; repo has `install-*.sh`.
 5. **Invariant checks** — `python3 scripts/check-apo-invariants.py site-doc-freshness` and `apo-hierarchy-integrity`.
-6. **Optional live fetch** — Compare deployed `https://sb.alolabs.dev/help/` to local `site/help/` after publish (not required for overlay dry-run).
+6. **Optional live fetch** — Compare deployed `https://sb.alolabs.dev/help/` to local `site/content/help/` after publish (not required for overlay dry-run).
 
 **Staleness severity:**
 

@@ -2,8 +2,8 @@
   "version": 2,
   "description": "Feature-level homepage and help claims verified in pre-release (overlay dry-run structural, claims-audit, matrix rows, install scripts). Not in validation overlay gates.",
   "sources": {
-    "homepage": "site/index.html",
-    "help_center": "site/help/",
+    "homepage": "site/landing.html",
+    "help_center": "site/content/help/",
     "catalog": "docs/apo-catalog.json",
     "homepage_registry": "docs/testing/claims-registry.json"
   },
@@ -16,8 +16,8 @@
   "claims": [
     {
       "claim_id": "hero-apo-title",
-      "surface": "homepage",
-      "text": "Agentic Process Orchestrator for the AI Era",
+      "surface": "help_center",
+      "text": "APO stands for Agentic Process Orchestrator",
       "verification_tier": "matrix_overlay",
       "check_id": "apo-catalog-workflow-count",
       "test_ids": [
@@ -28,7 +28,7 @@
     {
       "claim_id": "hero-tri-host",
       "surface": "homepage",
-      "text": "Claude Code or Codex",
+      "text": "Claude Code and Codex",
       "verification_tier": "tri_host_smoke",
       "proof_level": "structurally_tested",
       "check_id": "tri-host-install-smoke",
@@ -42,7 +42,7 @@
     {
       "claim_id": "help-tri-host",
       "surface": "help_center",
-      "text": "Claude Code and Codex",
+      "text": "Silver Bullet is a plugin for Claude Code and Codex",
       "verification_tier": "tri_host_smoke",
       "check_id": "tri-host-install-smoke",
       "test_ids": [
@@ -52,7 +52,7 @@
     {
       "claim_id": "help-router-workflow",
       "surface": "help_center",
-      "text": "/sb router composes workflows dynamically",
+      "text": "The router: describe the task in plain words and it picks the workflow.",
       "verification_tier": "matrix_overlay",
       "check_id": "help-page-exists-silver-router",
       "test_ids": [
@@ -62,7 +62,7 @@
     {
       "claim_id": "mechanism-catalog-counts",
       "surface": "homepage",
-      "text": "29 atomic flows composed into 22 task-shaped workflows and 4 reusable components",
+      "text": "composed from one catalog of atomic",
       "verification_tier": "contract",
       "check_id": "apo-catalog-counts",
       "test_ids": [
@@ -72,19 +72,19 @@
     {
       "claim_id": "hero-busl-no-telemetry",
       "surface": "homepage",
-      "text": "BUSL 1.1 Source-Available",
+      "text": "Source available under BUSL 1.1",
       "verification_tier": "contract",
       "check_id": "license-surface-consistency",
       "test_ids": [
         "claims-audit",
-        "site-structural-consistency"
+        "site-content-freshness"
       ],
-      "notes": "BUSL 1.1 source availability and no-plugin-telemetry wording are qualified by the homepage, Terms, Privacy Policy, and repository LICENSE."
+      "notes": "BUSL 1.1 source availability and no-telemetry wording are qualified by the homepage and the repository LICENSE."
     },
     {
       "claim_id": "mechanism-twelve-hooks",
       "surface": "homepage",
-      "text": "twelve hook layers that physically block unsafe progress",
+      "text": "twelve enforcement layers",
       "verification_tier": "structural",
       "check_id": "hook-scripts-present",
       "test_ids": [
@@ -95,7 +95,7 @@
     {
       "claim_id": "mechanism-dynamic-silver",
       "surface": "homepage",
-      "text": "Dynamic Workflow Composition",
+      "text": "It reads the intent and composes a workflow",
       "verification_tier": "matrix_overlay",
       "proof_level": "live_e2e_partial",
       "check_id": "help-page-exists-silver-router",
@@ -106,8 +106,8 @@
     },
     {
       "claim_id": "code-intel-stack",
-      "surface": "homepage",
-      "text": "Graphify + agentmemory wire",
+      "surface": "help_center",
+      "text": "Graphify, agentmemory, RTK, Context Mode, LeanCTX, Alumnium and search-cli",
       "verification_tier": "matrix_overlay",
       "check_id": "code-intel-preflight-wiring",
       "test_ids": [
@@ -119,47 +119,51 @@
     {
       "claim_id": "proof-sb-diagnostics",
       "surface": "homepage",
-      "text": "sb-diagnostics.sh",
+      "text": "Check the install and the project.",
       "verification_tier": "structural",
       "check_id": "sb-diagnostics-exists",
       "test_ids": [
         "sb-diagnostics-script"
-      ]
+      ],
+      "notes": "The homepage names /sb:doctor; the install diagnostics it runs are scripts/sb-diagnostics.sh."
     },
     {
       "claim_id": "catalog-contract-footer",
-      "surface": "homepage",
-      "text": "26 Catalog Workflows: 22 Task-Shaped + 4 Components. 29 Atomic Flows.",
+      "surface": "help_center",
+      "text": "Catalog workflow `WF-SILVER-FEATURE`",
       "verification_tier": "contract",
       "check_id": "apo-catalog-counts",
       "test_ids": [
+        "site-content-freshness",
         "validate-apo-catalog"
       ]
     },
     {
       "claim_id": "help-catalog-version",
       "surface": "help_center",
-      "text": "Help Center documents current SB version",
+      "text": "Site version is read from package.json at build time (site/site.config.yaml)",
       "verification_tier": "structural",
       "check_id": "help-version-sync",
       "test_ids": [
-        "help-center-staleness"
+        "help-center-staleness",
+        "site-content-freshness"
       ]
     },
     {
       "claim_id": "help-workflow-pages",
       "surface": "help_center",
-      "text": "All 22 public catalog workflows have dedicated Help Center workflow pages; all 4 reusable components are covered in aggregate workflow documentation",
+      "text": "Every user-facing catalog workflow has its own Help page under site/content/help/workflows/, whose composition line matches the catalog; the two internal components are listed in internal_workflows_without_help_page",
       "verification_tier": "structural",
       "check_id": "help-workflow-coverage",
       "test_ids": [
-        "help-center-staleness"
+        "help-center-staleness",
+        "site-content-freshness"
       ]
     },
     {
       "claim_id": "help-apo-catalog-sot",
       "surface": "help_center",
-      "text": "APO catalog (docs/apo-catalog.json)",
+      "text": "docs/apo-catalog.json",
       "verification_tier": "contract",
       "check_id": "help-catalog-sot-reference",
       "test_ids": [

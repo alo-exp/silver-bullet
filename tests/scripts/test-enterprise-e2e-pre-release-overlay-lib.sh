@@ -64,11 +64,11 @@ assert_contains "registry: no jq message" "$TL_OUT" "SKIP: pre-release registry 
 # --- router help page -------------------------------------------------------
 R="$TL_TMP/t2"
 po pre_release_overlay_check_router_help_page "$R"
-assert_contains "router page: missing" "$TL_OUT" "FAIL: help page missing: silver-router.html"
-mkdir -p "$R/site/help/workflows"
-: >"$R/site/help/workflows/silver-router.html"
+assert_contains "router page: missing" "$TL_OUT" "FAIL: help page missing: silver-router.md"
+mkdir -p "$R/site/content/help/workflows"
+: >"$R/site/content/help/workflows/silver-router.md"
 po pre_release_overlay_check_router_help_page "$R"
-assert_contains "router page: present" "$TL_OUT" "PASS: help page exists: silver-router.html"
+assert_contains "router page: present" "$TL_OUT" "PASS: help page exists: silver-router.md"
 
 # --- run_feature_checks fans out to the registry and every shared check ------
 R="$TL_TMP/t3"

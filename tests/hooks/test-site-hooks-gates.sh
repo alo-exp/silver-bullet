@@ -55,6 +55,10 @@ dg_assert_ok "chrome: outside an SB project => inert: exits 0"
 dg_run "$P/sub" "$H" "$(edit_json Edit "$P/site/tokens.css" '@font-face{}')"
 assert_eq "chrome: project found by walking up => font-face denied" "deny" "$(decision)"
 assert_contains "chrome: deny reason names the override" "$TL_OUT" "SB FONT TOKEN OVERRIDE"
+# The hook ships to every project, so its advice names no file that only Silver Bullet's own repo had.
+for stale in apply-site-chrome design-system/DESIGN.md site/_chrome; do
+  assert_not_contains "chrome: font deny names no SB-repo file ($stale)" "$TL_OUT" "$stale"
+done
 dg_run "$P" "$H" "$(edit_json Edit "$P/site/tokens.css" 'font-family: Comic Sans')"
 assert_eq "chrome: raw font-family denied" "deny" "$(decision)"
 dg_run "$P" "$H" "$(edit_json Edit "$P/site/tokens.css" 'font-family: verdana, sans-serif')"
@@ -71,6 +75,10 @@ dg_run "$P" "$H" "$(edit_json Edit "$P/site/tokens.css" '@font-face{} /* SB FONT
 assert_eq "chrome: override marker allows font edit" "none" "$(decision)"
 dg_run "$P" "$H" "$(edit_json Write "$P/site/help/a.html" '<nav class="nav-inner">x</nav>')"
 assert_eq "chrome: inline nav in help html denied" "deny" "$(decision)"
+assert_contains "chrome: nav deny says where chrome comes from" "$TL_OUT" "shared layout"
+for stale in apply-site-chrome design-system/DESIGN.md site/_chrome; do
+  assert_not_contains "chrome: nav deny names no SB-repo file ($stale)" "$TL_OUT" "$stale"
+done
 dg_run "$P" "$H" "$(edit_json Write "$P/site/help/a.html" '<footer class="x footer-inner">')"
 assert_eq "chrome: inline footer denied" "deny" "$(decision)"
 dg_run "$P" "$H" "$(edit_json Write "$P/site/help/a.html" '<p>plain</p>')"

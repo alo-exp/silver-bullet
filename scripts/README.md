@@ -59,8 +59,7 @@ Called by skills and hooks while Silver Bullet runs in a project.
 | `generate-hook-reference.py` | Generate `docs/HOOKS.md` from `hooks/hooks.json` (`--check` for freshness) |
 | `generate-apo-artifacts.py`, `generate-apo-catalog.py` | Generate the catalog views from `docs/apo-catalog.json`, and catalog data |
 | `generate-sentinel-skills-manifest.sh` | Scaffold the SENTINEL per-skill audit manifest |
-| `apply-site-chrome.py` | Rewrite every site page's nav and footer from `site/_chrome/` (edits files in place; no options) |
-| `regenerate-site-certification-status.sh` | Regenerate the certification JSON mirrored on the site |
+| `site-preview.sh` | Build `site/` with the site kit and serve it on `127.0.0.1:8765` in the background (`start`, `stop`, `status`, `restart`); the site profile's `preview_script` |
 | `site-live-evidence.sh` | Fetch the site profile's `live_url`, match `--marker` texts and record live-publish evidence for the current HEAD (the sanctioned writer; the state directory is protected) |
 
 ## Validate and audit
@@ -102,7 +101,6 @@ See [docs/RELEASE.md](../docs/RELEASE.md) for the order.
 | `run-sb-live-tests-claude.sh`, `run-sb-live-tests-codex.sh`, `run-sb-live-tests-kay.sh` | Run the live and E2E-live suites pinned to one runtime |
 | `claude-interactive-invoke.expect`, `codex-interactive-invoke.expect`, `codex-interactive-invoke.py` | Drive interactive host TUIs for live tests |
 | `agent-claude-autonomous-test.sh`, `sb-tri-criteria-e2e.sh`, `dogfood-orchestrator-parent-surface.sh` | Autonomous and orchestrator end-to-end drivers |
-| `run-visual-qa-pipeline.sh` | Visual QA pipeline for the site |
 
 ## Enterprise E2E
 

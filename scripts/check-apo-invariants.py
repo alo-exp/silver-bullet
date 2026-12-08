@@ -241,14 +241,14 @@ def router_coverage(catalog: dict) -> list[tuple[str, str, str]]:
 def site_doc_freshness(catalog: dict) -> list[tuple[str, str, str]]:
     silver = (REPO_ROOT / "silver-bullet.md").read_text(encoding="utf-8")
     template = (REPO_ROOT / "templates" / "silver-bullet.md.base").read_text(encoding="utf-8")
-    site = (REPO_ROOT / "site" / "help" / "workflows" / "index.html").read_text(encoding="utf-8")
+    site = (REPO_ROOT / "site" / "content" / "help" / "workflows" / "index.md").read_text(encoding="utf-8")
     public_paths = [
         REPO_ROOT / "README.md",
         REPO_ROOT / "silver-bullet.md",
         REPO_ROOT / "templates" / "silver-bullet.md.base",
         *sorted((REPO_ROOT / "docs").glob("*.md")),
-        *sorted((REPO_ROOT / "site").rglob("*.html")),
-        REPO_ROOT / "site" / "help" / "search.js",
+        REPO_ROOT / "site" / "landing.html",
+        *sorted((REPO_ROOT / "site" / "content").rglob("*.md")),
     ]
     stale_phrases = (
         "18 atomic flows",

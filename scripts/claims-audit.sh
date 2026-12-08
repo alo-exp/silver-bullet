@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# CI audit: homepage marketing claims must be registered in docs/testing/claims-registry.json.
+# CI audit: homepage claims must be registered in docs/testing/claims-registry.json.
 #
 # Heuristics:
-#   1. Every claim text in the registry must appear in site/index.html
-#   2. Every data-claim="..." attribute on site/index.html must exist in the registry
+#   1. Every claim text in the registry must appear in site/landing.html (the site kit landing page)
+#   2. Every data-claim="..." attribute on site/landing.html must exist in the registry
 #   3. Curated hero/mechanism phrases (registry texts) cover key promises
 #
 # Usage: RTK_DISABLED=1 bash scripts/claims-audit.sh
@@ -11,7 +11,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REGISTRY="${REPO_ROOT}/docs/testing/claims-registry.json"
-SITE="${REPO_ROOT}/site/index.html"
+SITE="${REPO_ROOT}/site/landing.html"
 
 PASS=0
 FAIL=0

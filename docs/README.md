@@ -27,7 +27,7 @@ An index of the docs tree. Pages are grouped by audience; the last two sections 
 
 Optional tools (all opt-in): [GRAPHIFY.md](GRAPHIFY.md), [AGENTMEMORY.md](AGENTMEMORY.md), [CONTEXT-MODE.md](CONTEXT-MODE.md), [RTK.md](RTK.md), [LEANCTX.md](LEANCTX.md), [LEANCTX-OPERATING-GUIDE.md](LEANCTX-OPERATING-GUIDE.md), [ALUMNIUM.md](ALUMNIUM.md), [SEARCH-CLI.md](SEARCH-CLI.md), [STACK-OPTIMIZATION.md](STACK-OPTIMIZATION.md), [FIVE-TOOL-STACK.md](FIVE-TOOL-STACK.md), [AGENT-PI-OMNIROUTE.md](AGENT-PI-OMNIROUTE.md). Machine-level setup notes for the tool stacks are in `graphify-am/`, `rtk-cm/` and `research/graphify-agentmemory-optimization.md`.
 
-The public help center at [sb.alolabs.dev/help](https://sb.alolabs.dev/help/) (source: `site/help/`) is the user-facing guide.
+The website's Help at [sb.alolabs.dev/help](https://sb.alolabs.dev/help/) (source: `site/content/help/`) is the user-facing guide. Its Docs section publishes many of the files in this folder in place; the list is `externalDocs` in `site/site.config.yaml`.
 
 ## Contributing
 
@@ -57,7 +57,7 @@ The public help center at [sb.alolabs.dev/help](https://sb.alolabs.dev/help/) (s
 | [RELEASE.md](RELEASE.md) | The release process, start to finish |
 | [SECURITY.md](SECURITY.md) | Security posture (the disclosure policy is the root `SECURITY.md`) |
 | [ENTERPRISE-E2E-LIVE-TEST.md](ENTERPRISE-E2E-LIVE-TEST.md) | Enterprise live-test runbook |
-| [internal/](internal/) | Maintainer runbooks: [pre-release-quality-gate.md](internal/pre-release-quality-gate.md), [site-publishing.md](internal/site-publishing.md), [help-center-guidelines.md](internal/help-center-guidelines.md), update and packaging guides, plus superseded analyses marked as such |
+| [internal/](internal/) | Maintainer runbooks: [pre-release-quality-gate.md](internal/pre-release-quality-gate.md), [site-publishing.md](internal/site-publishing.md), update and packaging guides, plus superseded analyses marked as such (among them [help-center-guidelines.md](internal/help-center-guidelines.md), replaced by the site kit) |
 | [testing/](testing/) | Release and enterprise validation runbooks, claim registries, the manual smoke protocol |
 | [pm/](pm/) | Marketing and product research notes |
 

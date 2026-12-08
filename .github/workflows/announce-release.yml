@@ -100,7 +100,7 @@ jobs:
             --arg subtitle "$TITLE" \
             --arg body "$BODY" \
             --arg url "$URL" \
-            --arg logo "https://sb.alolabs.dev/logo.png" \
+            --arg logo "https://raw.githubusercontent.com/alo-exp/silver-bullet/main/.github/assets/sb-logo.png" \
             --arg thread_key "$THREAD_KEY" \
             '{
               text: $title,

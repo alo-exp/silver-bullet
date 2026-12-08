@@ -305,7 +305,6 @@
   "files": [
    "scripts/_review_fix_ladder_impl.py",
    "scripts/agent-mode/mock-interactive.py",
-   "scripts/apply-site-chrome.py",
    "scripts/check-apo-invariants.py",
    "scripts/codex-interactive-invoke.py",
    "scripts/generate-apo-artifacts.py",
@@ -460,11 +459,9 @@
    "scripts/post-release-host-verify.sh",
    "scripts/post-release-refresh.sh",
    "scripts/pre-release-gate.sh",
-   "scripts/regenerate-site-certification-status.sh",
    "scripts/resolve-instruction-ledger.sh",
    "scripts/run-apo-authoring-compliance.sh",
    "scripts/run-rc-validation-matrix.sh",
-   "scripts/run-visual-qa-pipeline.sh",
    "scripts/sb-migrate-config.sh",
    "scripts/sb-migrate-initiated.sh",
    "scripts/sb-migrate-orchestrator-parent.sh",
@@ -593,15 +590,7 @@
   "id": "P-site-js",
   "missing": 1429,
   "files": [
-   ".planning/scripts/phase-lock.sh",
-   "site/chrome.js",
-   "site/gen_og_image.py",
-   "site/help/common.js",
-   "site/help/concepts/certification-status.js",
-   "site/help/search.js",
-   "site/install-preview-launchagent.sh",
-   "site/preview-server-daemon.sh",
-   "site/serve.sh"
+   ".planning/scripts/phase-lock.sh"
   ],
   "baseline": ".planning/scripts/phase-lock.sh (bash): statements 253/349, functions 19/21\nsite/chrome.js (js/ts): not loaded by any test (~48 lines)\nsite/gen_og_image.py (python): statements 0/177, branches 0/30\nsite/help/common.js (js/ts): not loaded by any test (~82 lines)\nsite/help/concepts/certification-status.js (js/ts): not loaded by any test (~51 lines)\nsite/help/search.js (js/ts): not loaded by any test (~713 lines)\nsite/install-preview-launchagent.sh (bash): statements 0/35, functions 0/0\nsite/preview-server-daemon.sh (bash): statements 0/21, functions 0/1\nsite/serve.sh (bash): statements 0/176, functions 0/15"
  }

@@ -27,7 +27,9 @@ validation_overlay_wf_help_slug() {
   local base="${wf_id#WF-SILVER-}"
   base="${base#WF-}"
   base="$(printf '%s' "$base" | tr '[:upper:]' '[:lower:]' | tr '_' '-')"
-  if [[ "$base" == router || "$base" == feature || "$base" == bugfix ]]; then
+  if [[ "$base" == agent-delegate-entry ]]; then
+    printf 'silver-agent-delegate\n'
+  elif [[ "$base" == router || "$base" == feature || "$base" == bugfix ]]; then
     printf 'silver-%s\n' "$base"
   elif [[ "$base" == post-exec-gates || "$base" == validate-substep ]]; then
     printf '\n'
@@ -67,30 +69,48 @@ validation_overlay_check_apo_catalog_counts() {
   fi
 }
 
+# The website is built by the Ālo Labs site kit: pages under site/content/, the landing page in
+# site/landing.html, and the version from site/site.config.yaml, which reads package.json at build time.
 validation_overlay_check_help_version_sync() {
   local root="$1"
-  local pkg_ver help_ver
+  local config="${root}/site/site.config.yaml"
+  local pkg_ver site_ver
   if ! command -v jq >/dev/null 2>&1; then
     validation_overlay_skip "help version sync (jq missing)"
     return
   fi
   pkg_ver="$(jq -r '.version // empty' "${root}/package.json" 2>/dev/null || true)"
-  help_ver="$(grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' "${root}/site/help/index.html" 2>/dev/null | head -1 | tr -d 'v' || true)"
-  if [[ -z "$pkg_ver" || -z "$help_ver" ]]; then
-    validation_overlay_fail "help version sync — could not read package ($pkg_ver) or help ($help_ver)"
+  if grep -qE '^version:[[:space:]]*\{[[:space:]]*file:[[:space:]]*\.\./package\.json,[[:space:]]*key:[[:space:]]*version[[:space:]]*\}' "$config" 2>/dev/null; then
+    site_ver="$pkg_ver"
+  else
+    site_ver="$(sed -nE 's/^version:[[:space:]]*"?v?([0-9]+\.[0-9]+\.[0-9]+)"?[[:space:]]*$/\1/p' "$config" 2>/dev/null | head -1 || true)"
+  fi
+  if [[ -z "$pkg_ver" || -z "$site_ver" ]]; then
+    validation_overlay_fail "help version sync — could not read package ($pkg_ver) or site ($site_ver)"
     return
   fi
-  if [[ "$pkg_ver" == "$help_ver" ]]; then
-    validation_overlay_pass "help center version matches package.json (${pkg_ver})"
-  else
-    validation_overlay_fail "help center version ${help_ver} != package.json ${pkg_ver}"
+  if [[ "$pkg_ver" != "$site_ver" ]]; then
+    validation_overlay_fail "site version ${site_ver} != package.json ${pkg_ver}"
+    return
   fi
+  # A release version typed into the landing page or a Help page drifts from the built {{version}}.
+  local page typed stale=0
+  while IFS= read -r page; do
+    [[ -f "$page" ]] || continue
+    while IFS= read -r typed; do
+      [[ -n "$typed" && "$typed" != "$pkg_ver" ]] || continue
+      validation_overlay_fail "${page#"$root"/} types version ${typed}, package.json is ${pkg_ver}"
+      stale=1
+    done < <(grep -oE '\bv[0-9]+\.[0-9]+\.[0-9]+\b' "$page" 2>/dev/null | sed 's/^v//' | sort -u || true)
+  done < <({ printf '%s\n' "${root}/site/landing.html"; find "${root}/site/content/help" -name '*.md' 2>/dev/null | sort; } || true)
+  ((stale == 0)) && validation_overlay_pass "site version matches package.json (${pkg_ver})"
+  return 0
 }
 
 validation_overlay_check_help_workflow_coverage() {
   local root="$1"
   local catalog="${root}/docs/apo-catalog.json"
-  local help_dir="${root}/site/help/workflows"
+  local help_dir="${root}/site/content/help/workflows"
   if [[ ! -f "$catalog" || ! -d "$help_dir" ]]; then
     validation_overlay_fail "help workflow coverage — missing catalog or help dir"
     return
@@ -108,10 +128,10 @@ validation_overlay_check_help_workflow_coverage() {
       validation_overlay_pass "help optional for internal workflow ${wf_id}"
       continue
     fi
-    if [[ -f "${help_dir}/${slug}.html" ]]; then
-      validation_overlay_pass "help page exists for ${wf_id} -> ${slug}.html"
+    if [[ -f "${help_dir}/${slug}.md" ]]; then
+      validation_overlay_pass "help page exists for ${wf_id} -> ${slug}.md"
     else
-      validation_overlay_fail "help page missing for ${wf_id} (expected ${slug}.html)"
+      validation_overlay_fail "help page missing for ${wf_id} (expected ${slug}.md)"
       missing=$((missing + 1))
     fi
   done < <(jq -r '.workflows[].id' "$catalog")
@@ -177,7 +197,7 @@ validation_overlay_check_sb_diagnostics() {
 
 validation_overlay_check_help_catalog_sot() {
   local root="$1"
-  if grep -qF 'docs/apo-catalog.json' "${root}/site/help/index.html" 2>/dev/null; then
+  if grep -qF 'docs/apo-catalog.json' "${root}/site/content/help/index.md" 2>/dev/null; then
     validation_overlay_pass "help index references docs/apo-catalog.json"
   else
     validation_overlay_fail "help index missing docs/apo-catalog.json reference"
@@ -188,7 +208,7 @@ validation_overlay_check_help_tri_host() {
   local root="$1"
   local found=0
   for host in Claude Codex; do
-    if grep -q "$host" "${root}/site/help/index.html" 2>/dev/null; then
+    if grep -q "$host" "${root}/site/content/help/index.md" 2>/dev/null; then
       found=$((found + 1))
     fi
   done
@@ -258,16 +278,16 @@ validation_overlay_check_registry() {
 
 validation_overlay_check_help_ship_readiness_page() {
   local root="$1"
-  if [[ -f "${root}/site/help/workflows/silver-ship-readiness.html" ]]; then
-    validation_overlay_pass "help page exists: silver-ship-readiness.html"
+  if [[ -f "${root}/site/content/help/workflows/silver-ship-readiness.md" ]]; then
+    validation_overlay_pass "help page exists: silver-ship-readiness.md"
   else
-    validation_overlay_fail "help page missing: silver-ship-readiness.html"
+    validation_overlay_fail "help page missing: silver-ship-readiness.md"
   fi
 }
 
 validation_overlay_check_evidence_gates_surface() {
   local root="$1"
-  if grep -qF 'blocks unsafe commits' "${root}/site/index.html" 2>/dev/null; then
+  if grep -qF 'blocks unsafe commits' "${root}/site/landing.html" 2>/dev/null; then
     validation_overlay_pass "homepage documents evidence-gates outcome"
   else
     validation_overlay_fail "homepage missing evidence-gates outcome copy"

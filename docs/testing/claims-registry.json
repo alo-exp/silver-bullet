@@ -1,90 +1,142 @@
 {
-  "version": 2,
-  "description": "Homepage marketing claims mapped to verification test IDs (site/index.html).",
+  "version": 3,
+  "description": "Homepage claims mapped to verification test IDs. Every text must appear verbatim in site/landing.html (the site kit's landing page source); scripts/claims-audit.sh enforces it.",
   "claims": [
     {
-      "claim_id": "hero-apo-title",
-      "text": "Agentic Process Orchestrator for the AI Era",
-      "source_selector": "#hero-main .version-badge",
-      "test_ids": ["validate-apo-catalog", "enterprise-e2e-row-1"]
+      "claim_id": "hero-headline",
+      "text": "Make your coding agent ship with",
+      "source_selector": "#hero h1",
+      "test_ids": [
+        "completion-audit",
+        "claims-audit"
+      ]
     },
     {
       "claim_id": "hero-tagline",
-      "text": "THE PROCESS LAYER OF AI-DRIVEN DEV",
-      "source_selector": "#hero-main .hero-tagline-caps",
-      "test_ids": ["claims-audit"]
-    },
-    {
-      "claim_id": "hero-reliability-evidence",
-      "text": "with Enforced Evidence",
-      "source_selector": "#hero-main .hero-headline",
-      "test_ids": ["completion-audit", "claims-audit"]
-    },
-    {
-      "claim_id": "hero-busl-no-telemetry",
-      "text": "BUSL 1.1 Source-Available",
-      "source_selector": "#hero-main .hero-cta-note",
-      "test_ids": ["claims-audit", "license-terms", "privacy-docs"]
-    },
-    {
-      "claim_id": "hero-tri-host",
-      "text": "Claude Code or Codex",
-      "source_selector": "#hero-main .hero-intro",
-      "test_ids": ["install-claude", "install-codex"]
+      "text": "The process layer of AI-driven development",
+      "source_selector": "#hero .lead",
+      "test_ids": [
+        "claims-audit"
+      ]
     },
     {
       "claim_id": "hero-evidence-gates",
-      "text": "blocks unsafe commits, PRs, and releases until the evidence is real",
-      "source_selector": "#hero-main .hero-intro",
-      "test_ids": ["completion-audit", "enterprise-e2e-rows-14-16"]
+      "text": "blocks unsafe commits, pull requests and releases until the evidence is real",
+      "source_selector": "#hero .lead",
+      "test_ids": [
+        "completion-audit",
+        "enterprise-e2e-rows-14-16"
+      ]
     },
     {
-      "claim_id": "mechanism-catalog-counts",
-      "text": "29 atomic flows composed into 22 task-shaped workflows and 4 reusable components",
-      "source_selector": "#mechanism",
-      "test_ids": ["validate-apo-catalog"]
+      "claim_id": "hero-tri-host",
+      "text": "Claude Code and Codex",
+      "source_selector": "#hero .pill",
+      "test_ids": [
+        "install-claude",
+        "install-codex"
+      ]
+    },
+    {
+      "claim_id": "hero-small-work",
+      "text": "stays out of the way for small",
+      "source_selector": "#hero .lead",
+      "test_ids": [
+        "enterprise-e2e-outcome-assess"
+      ]
     },
     {
       "claim_id": "mechanism-twelve-hooks",
-      "text": "twelve hook layers that physically block unsafe progress",
-      "source_selector": "#mechanism",
-      "test_ids": ["hook-unit-tests", "hook-delivery-preflight"]
+      "text": "twelve enforcement layers",
+      "source_selector": "#features",
+      "test_ids": [
+        "hook-unit-tests",
+        "hook-delivery-preflight"
+      ]
     },
     {
-      "claim_id": "mechanism-dynamic-silver",
-      "text": "Dynamic Workflow Composition",
-      "source_selector": "#mechanism",
-      "test_ids": ["enterprise-e2e-row-1", "tui-contract-bypass-disclaimer"]
+      "claim_id": "mechanism-catalog",
+      "text": "composed from one catalog of atomic",
+      "source_selector": "#features",
+      "test_ids": [
+        "validate-apo-catalog",
+        "site-content-freshness"
+      ]
     },
     {
-      "claim_id": "code-intel-stack",
-      "text": "Graphify + agentmemory wire",
-      "source_selector": "#code-intelligence",
-      "test_ids": ["enterprise-e2e-code-intel-preflight", "graphify-gate", "agentmemory-gate"]
+      "claim_id": "mechanism-router",
+      "text": "It reads the intent and composes a workflow",
+      "source_selector": "#how",
+      "test_ids": [
+        "enterprise-e2e-row-1"
+      ]
     },
     {
-      "claim_id": "proof-sb-diagnostics",
-      "text": "sb-diagnostics.sh",
-      "source_selector": "#proof",
-      "test_ids": ["sb-diagnostics-script"]
+      "claim_id": "floor-planning",
+      "text": "Commits and pushes on a working branch need only the planning steps",
+      "source_selector": "#workflows",
+      "test_ids": [
+        "completion-audit",
+        "stop-check"
+      ]
     },
     {
-      "claim_id": "proof-enforcement-tier",
-      "text": "enforcement tier your host actually supports",
-      "source_selector": "#proof",
-      "test_ids": ["runtime-compatibility-doc"]
+      "claim_id": "floor-delivery",
+      "text": "Pull requests, deploys and releases need the full delivery evidence, and red CI blocks them",
+      "source_selector": "#workflows",
+      "test_ids": [
+        "completion-audit",
+        "ci-status-check"
+      ]
     },
     {
-      "claim_id": "catalog-contract-footer",
-      "text": "26 Catalog Workflows: 22 Task-Shaped + 4 Components. 29 Atomic Flows.",
-      "source_selector": "#workflow",
-      "test_ids": ["validate-apo-catalog"]
+      "claim_id": "trust-state",
+      "text": "Only the hooks write the state",
+      "source_selector": "#trust",
+      "test_ids": [
+        "state-tamper-guard"
+      ]
     },
     {
-      "claim_id": "hero-capabilities",
-      "text": "Engineering Best Practices",
-      "source_selector": "#hero-main .hero-features-list",
-      "test_ids": ["enterprise-e2e-matrix"]
+      "claim_id": "trust-consent",
+      "text": "Consent comes from you, not the repository",
+      "source_selector": "#trust",
+      "test_ids": [
+        "recommended-tools-consent"
+      ]
+    },
+    {
+      "claim_id": "trust-override",
+      "text": "every override is kept in the project's log",
+      "source_selector": "#trust",
+      "test_ids": [
+        "orchestrator-override-log"
+      ]
+    },
+    {
+      "claim_id": "trust-inert",
+      "text": "The hooks do nothing in a repository until",
+      "source_selector": "#trust",
+      "test_ids": [
+        "sb-project-gate"
+      ]
+    },
+    {
+      "claim_id": "hero-busl",
+      "text": "Source available under BUSL 1.1",
+      "source_selector": "#trust",
+      "test_ids": [
+        "claims-audit",
+        "license-terms"
+      ]
+    },
+    {
+      "claim_id": "hero-no-telemetry",
+      "text": "it sends no telemetry",
+      "source_selector": "#how",
+      "test_ids": [
+        "privacy-docs"
+      ]
     }
   ]
 }

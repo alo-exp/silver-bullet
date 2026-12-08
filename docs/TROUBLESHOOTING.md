@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Common problems with Silver Bullet in a project, and how to fix them. The help center has a longer, user-oriented version at [sb.alolabs.dev/help/troubleshooting/](https://sb.alolabs.dev/help/troubleshooting/) (source: `site/help/troubleshooting/index.html`), including recovery from failed sessions and missing optional skills.
+Common problems with Silver Bullet in a project, and how to fix them. This page is also published as [Troubleshooting](https://sb.alolabs.dev/help/troubleshooting/) in the website's Help, next to [When a gate blocks you](https://sb.alolabs.dev/help/gates/).
 
 ## Start here
 

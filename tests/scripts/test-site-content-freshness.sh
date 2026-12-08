@@ -1,132 +1,287 @@
 #!/usr/bin/env bash
+# Content freshness for the public website (site/, built with the Ālo Labs site kit).
+#
+# The kit's own tests and build (npm test, npm run build, npm run test:browser in site/, run by
+# .github/workflows/pages.yml) check the rendered pages, links and headings. This test checks what
+# only Silver Bullet knows: that the site's claims still match the product — the version source,
+# the install commands, the workflow catalog and the counts it states — without Node.
 set -euo pipefail
 
 PASS=0
 FAIL=0
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-CURRENT_VERSION="$(jq -r '.version' "$REPO_ROOT/package.json")"
+SITE="$REPO_ROOT/site"
 
 pass() {
   echo "PASS: $1"
-  (( PASS++ )) || true
+  PASS=$((PASS + 1))
 }
 
 fail() {
   echo "FAIL: $1"
-  (( FAIL++ )) || true
+  FAIL=$((FAIL + 1))
 }
 
 assert_contains() {
   local desc="$1" needle="$2" file="$3"
-  if grep -qE "$needle" "$file"; then
+  if grep -qF -- "$needle" "$file"; then
     pass "$desc"
   else
-    fail "$desc — missing [$needle] in ${file#$REPO_ROOT/}"
+    fail "$desc — missing [$needle] in ${file#"$REPO_ROOT"/}"
   fi
 }
 
 assert_not_contains() {
-  local desc="$1" needle="$2" path="$3"
-  if ! grep -R -n -E "$needle" "$path" >"${TMPDIR:-/tmp}/sb-site-freshness.$$" 2>/dev/null; then
+  local desc="$1" pattern="$2" hits
+  shift 2
+  hits="$(grep -n -E -- "$pattern" "$@" 2>/dev/null || true)"
+  if [[ -z "$hits" ]]; then
     pass "$desc"
   else
     fail "$desc — unexpected matches:"
-    sed 's/^/  /' "${TMPDIR:-/tmp}/sb-site-freshness.$$"
+    printf '%s\n' "$hits" | sed "s|$REPO_ROOT/||; s/^/  /"
   fi
-  rm -f "${TMPDIR:-/tmp}/sb-site-freshness.$$"
 }
 
-assert_contains "homepage displays current package version" "v${CURRENT_VERSION}" "$REPO_ROOT/site/index.html"
-assert_contains "Help Center displays current package version" "v${CURRENT_VERSION}" "$REPO_ROOT/site/help/index.html"
-assert_contains "reference config sample uses current package version" "\"version\"</span>: <span class=\"str\">\"${CURRENT_VERSION}\"" "$REPO_ROOT/site/help/reference/index.html"
-assert_contains "search index config entry uses current package version" "version ${CURRENT_VERSION}" "$REPO_ROOT/site/help/search.js"
-assert_contains "homepage documents Codex public marketplace package" "public alo-labs/agent-plugins marketplace package|public alo-labs/agent-plugins Codex marketplace package|public alo-labs/agent-plugins" "$REPO_ROOT/site/index.html"
-assert_contains "homepage workflow table documents verify-tests in post-exec VERIFY" "<code>verify-tests</code>" "$REPO_ROOT/site/index.html"
-assert_contains "homepage workflow table documents VALIDATE as needed in post-exec SECURE" "VALIDATE</code> as needed" "$REPO_ROOT/site/index.html"
-assert_contains "Help Center documents Codex public marketplace package" "public <code>alo-labs/agent-plugins</code> marketplace package" "$REPO_ROOT/site/help/getting-started/index.html"
-assert_contains "search index documents Codex public marketplace package" "public alo-labs/agent-plugins Codex marketplace package" "$REPO_ROOT/site/help/search.js"
-assert_contains "package metadata includes supported host runtimes" "Claude Code and Codex" "$REPO_ROOT/package.json"
-assert_contains "Help Center search indexes Graphify project memory" "Graphify project memory|graphify update \\. --no-cluster|graphify-out/graph\\.json" "$REPO_ROOT/site/help/search.js"
-assert_contains "Documentation scheme explains Graphify retrieval" "Graphify Retrieval|graphify update \\. --no-cluster|graphify-out/graph\\.json" "$REPO_ROOT/site/help/concepts/documentation.html"
-assert_contains "Getting Started links Graphify dependency docs" "Graphify Retrieval|python3\\.12 -m pip install graphifyy|uv tool install graphifyy" "$REPO_ROOT/site/help/getting-started/index.html"
-assert_contains "homepage ecosystem grid uses three desktop columns" "\\.ecosystem-grid\\{display:grid;grid-template-columns:repeat\\(3,minmax\\(0,1fr\\)\\);gap:24px\\}" "$REPO_ROOT/site/index.html"
-assert_contains "homepage ecosystem feature rows avoid flex text-column overflow" "\\.ecosystem-card \\.plugin-features li\\{[^}]*position:relative;[^}]*padding-left:20px;[^}]*overflow-wrap:break-word" "$REPO_ROOT/site/index.html"
-assert_contains "homepage ecosystem feature command text wraps only at overflow" "\\.ecosystem-card \\.plugin-features code\\{[^}]*white-space:normal;[^}]*overflow-wrap:break-word" "$REPO_ROOT/site/index.html"
-assert_not_contains "public site omits deprecated dependency-comparison language" "[Aa]bsorbed|Dependency Boundary|dependency boundary|[Gg][Ss][Dd]|[Ss]uperpowers|[Aa]nthropic" "$REPO_ROOT/site"
-assert_not_contains "site HTML defaults to light theme" "<html[^>]+data-theme=\"dark\"" "$REPO_ROOT/site"
-assert_not_contains "site startup scripts do not default silver-bullet-theme to dark" "silver-bullet-theme'\\)==='light'\\?'light':'dark'|applyTheme\\(s==='light'\\?false:true\\)|saved \\? saved === 'dark' : true" "$REPO_ROOT/site"
-assert_not_contains "site startup scripts do not default sb-theme to dark" "localStorage\\.getItem\\('sb-theme'\\)[[:space:]]*\\|\\|[[:space:]]*'dark'" "$REPO_ROOT/site"
+# The site's own source: the landing page, the Markdown pages and the config. Kit-managed files
+# (AGENTS.md, CLAUDE.md, content/CONTRACT.md, playwright.config.js) are checked by `alo-site doctor`.
+SOURCES=("$SITE/landing.html" "$SITE/site.config.yaml" "$SITE/project.css")
+while IFS= read -r f; do SOURCES+=("$f"); done < <(find "$SITE/content" -name '*.md' ! -name CONTRACT.md | sort)
+HELP_SOURCES=()
+while IFS= read -r f; do HELP_SOURCES+=("$f"); done < <(find "$SITE/content/help" -name '*.md' | sort)
 
-while IFS= read -r html_file; do
-  rel="${html_file#$REPO_ROOT/site}"
-  if [[ "$rel" == */index.html ]]; then
-    url="${rel%index.html}"
-  else
-    url="${rel%.html}.html"
-  fi
-  url="${url%/}"
-  if [[ "$url" == "/help" ]]; then
-    pattern='"url": "/help/"'
-  elif [[ "$url" == *.html ]]; then
-    printf -v pattern '"url": "%s"' "$url"
-  else
-    printf -v pattern '"url": "%s(/|/index.html)?"' "$url"
-  fi
-  assert_contains "Help Center search indexes ${rel#/}" "$pattern" "$REPO_ROOT/site/help/search.js"
-done < <(find "$REPO_ROOT/site/help" -name '*.html' -print | sort)
-
-assert_not_contains "public site does not mention stale v0.37.16" "v?0\\.37\\.16" "$REPO_ROOT/site"
-assert_not_contains "Help Center install docs do not advertise retired runtime installer paths" "forge-sb-install|silver-init|Forge Runtime" "$REPO_ROOT/site/help"
-assert_not_contains "public workflow docs do not route to missing SB-local MultAI skill" "sb:multai" "$REPO_ROOT/site"
-assert_not_contains "package metadata does not advertise stale fixed-step Claude-only workflow" "20-step|24-step|for Claude Code\\." "$REPO_ROOT/package.json"
-assert_contains "changelog lists v0.51.1 release article" 'id="v0-51-1"' "$REPO_ROOT/site/changelog/index.html"
-assert_contains "changelog lists v0.51.0 release article" 'id="v0-51-0"' "$REPO_ROOT/site/changelog/index.html"
-assert_contains "release workflow documents 4-stage pre-release gate" 'id="four-stage-gate"' "$REPO_ROOT/site/help/workflows/silver-release.html"
-assert_contains "release workflow documents 100% site scan" "100% public site scan|100% site scan" "$REPO_ROOT/site/help/workflows/silver-release.html"
-assert_contains "orchestrator mode documents composer_chain" "composer_chain" "$REPO_ROOT/site/help/concepts/orchestrator-mode.html"
-assert_contains "enterprise status documents tri-criteria harness" "Tri-criteria E2E harness" "$REPO_ROOT/site/help/concepts/autonomous-enterprise-status.html"
-assert_contains "pre-release gate script runs site freshness" "test-site-content-freshness.sh" "$REPO_ROOT/scripts/pre-release-gate.sh"
-assert_contains "Help Center documents current workflow total" "26 workflows" "$REPO_ROOT/site/help/index.html"
-assert_contains "Help Center documents task-shaped and reusable workflow split" "22 task-shaped plus 4 reusable components" "$REPO_ROOT/site/help/index.html"
-assert_contains "Help Center documents current atomic-flow total" "29 AF-\* atomic flows" "$REPO_ROOT/site/help/index.html"
-assert_contains "Help Center documents current flow-step total" "114 flow steps" "$REPO_ROOT/site/help/index.html"
-assert_contains "workflow index documents agent delegation entry" "WF-AGENT-DELEGATE-ENTRY" "$REPO_ROOT/site/help/workflows/index.html"
-assert_contains "workflow index documents multi-AI task flow" "AF-MULTI-AI-TASK" "$REPO_ROOT/site/help/workflows/index.html"
-assert_contains "search index includes agent delegation page" "silver-agent-delegate\.html" "$REPO_ROOT/site/help/search.js"
-assert_not_contains "current Help content omits stale operational catalog versions" "v0\.48\.3" "$REPO_ROOT/site/help"
-
-python3 "$REPO_ROOT/tests/scripts/check-site-help-consistency.py"
-
-bash "$REPO_ROOT/tests/scripts/test-site-chrome-regression.sh"
-
-echo
-# --- Superseded release versions under site/ ------------------------------
-# Generic replacement for per-version hardcoded checks. The release process
-# bumps package.json but has never swept site/, so every release left stale
-# "As of vX.Y.Z" product claims behind (v0.51.7 left 66 across 28 files).
-#
-# Legitimate history is respected via the site's own existing convention:
-# `<span class="historical" data-historical>(introduced in vX.Y.Z)</span>`, or
-# a line that calls itself Historical. Those lines are skipped, so documenting
-# when a feature landed stays possible.
-#
-# Allowlisted files: the changelog (release history is its purpose) and the
-# gaps report (a labelled point-in-time audit snapshot).
-_stale_version_hits="$(
-  grep -rnE 'v0\.(4[0-9]|5[0-9])\.[0-9]+' \
-    "$REPO_ROOT/site" \
-    --include='*.html' --include='*.js' --include='*.py' 2>/dev/null \
-  | grep -vE 'site/changelog/index\.html|site/gaps/index\.html' \
-  | grep -vE 'data-historical|class="historical"|[Hh]istorical' \
-  | grep -vE "v${CURRENT_VERSION}" \
-  || true
-)"
-if [[ -z "$_stale_version_hits" ]]; then
-  pass "no superseded release version strings under site/ (outside changelog/gaps and historical markers)"
+# --- Version: read from package.json at build time, never typed into a page ---------------
+if grep -qE '^version:[[:space:]]*\{[[:space:]]*file:[[:space:]]*\.\./package\.json,[[:space:]]*key:[[:space:]]*version[[:space:]]*\}' "$SITE/site.config.yaml"; then
+  pass "site version is read from package.json"
 else
-  fail "no superseded release version strings under site/ — found $(printf '%s\n' "$_stale_version_hits" | grep -c . || true) hit(s), e.g. $(printf '%s' "$_stale_version_hits" | head -3 | sed "s|$REPO_ROOT/||" | tr '\n' ' ')"
+  fail "site version is read from package.json — site.config.yaml must say: version: { file: ../package.json, key: version }"
 fi
+assert_contains "homepage shows the built version" 'v{{version}}' "$SITE/landing.html"
+DOCS_SOURCES=()
+while IFS= read -r f; do DOCS_SOURCES+=("$f"); done < <(find "$SITE/content/docs" -name '*.md' | sort)
+assert_not_contains "site source types no release version (use {{version}})" 'v?0\.[0-9]+\.[0-9]+' "$SITE/landing.html" "${HELP_SOURCES[@]}" "${DOCS_SOURCES[@]}"
+
+# --- Install: the same marketplace commands on the homepage, the install page and the quick start
+for cmd in \
+  '/plugin marketplace add alo-labs/agent-plugins' \
+  '/plugin install silver-bullet@alo-labs' \
+  'codex plugin marketplace add alo-labs/agent-plugins --sparse .agents/plugins' \
+  'codex plugin add silver-bullet@alo-labs-codex' \
+  '/sb:init'; do
+  for f in landing.html content/help/install.md content/help/quick-start.md; do
+    assert_contains "install command in ${f}: ${cmd}" "$cmd" "$SITE/$f"
+  done
+done
+assert_contains "package metadata includes supported host runtimes" "Claude Code and Codex" "$REPO_ROOT/package.json"
+assert_not_contains "package metadata does not advertise a stale fixed-step Claude-only workflow" '20-step|24-step|for Claude Code\.' "$REPO_ROOT/package.json"
+
+# --- Retired names and paths stay off the public site --------------------------------------
+assert_not_contains "public site omits deprecated dependency-comparison language" \
+  '[Aa]bsorbed|Dependency Boundary|dependency boundary|[Gg][Ss][Dd]|[Ss]uperpowers|[Aa]nthropic' "${SOURCES[@]}"
+assert_not_contains "help does not advertise retired runtime installer paths" 'forge-sb-install|silver-init|Forge Runtime' "${HELP_SOURCES[@]}"
+assert_not_contains "public workflow docs do not route to the missing SB-local MultAI skill" 'sb:multai' "${SOURCES[@]}"
+
+# --- Workflow pages follow the catalog ------------------------------------------------------
+py_out="$(REPO_ROOT="$REPO_ROOT" python3 - <<'PY' || true
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+root = Path(os.environ["REPO_ROOT"])
+site = root / "site"
+catalog = json.loads((root / "docs" / "apo-catalog.json").read_text(encoding="utf-8"))
+flows = {f["id"]: f for f in catalog["atomic_flows"]}
+workflows = {w["id"]: w for w in catalog["workflows"]}
+pages_dir = site / "content" / "help" / "workflows"
+failures = 0
+passes = 0
+
+
+def result(ok: bool, name: str, detail: str = "") -> None:
+    global failures, passes
+    if ok:
+        passes += 1
+        print(f"PASS: {name}")
+    else:
+        failures += 1
+        print(f"FAIL: {name}" + (f" — {detail}" if detail else ""))
+
+
+# Internal components have no page of their own; every other workflow has one, named after its slug.
+INTERNAL = {"WF-POST-EXEC-GATES", "WF-VALIDATE-SUBSTEP"}
+PAGE_FOR = {"WF-SILVER-ROUTER": "silver-router", "WF-AGENT-DELEGATE-ENTRY": "silver-agent-delegate"}
+
+
+def page_slug(wf: dict) -> str:
+    if wf["id"] in PAGE_FOR:
+        return PAGE_FOR[wf["id"]]
+    slug = wf["slug"]
+    return slug if slug.startswith("silver-") else f"silver-{slug}"
+
+
+def chain_line(wf: dict) -> str:
+    # An optional step is marked, so the line never reads as a fixed sequence of alternatives.
+    refs = " → ".join(f"`{node['ref']}`" + (" (optional)" if node.get("optional") else "")
+                      for node in wf["composition_tree"])
+    return f"Catalog workflow `{wf['id']}`: {refs}."
+
+
+for wf in catalog["workflows"]:
+    if wf["id"] in INTERNAL:
+        continue
+    page = pages_dir / f"{page_slug(wf)}.md"
+    if not page.is_file():
+        result(False, f"help page for {wf['id']}", f"missing {page.relative_to(root)}")
+        continue
+    text = page.read_text(encoding="utf-8")
+    result(chain_line(wf) in text, f"{page.name} lists the catalog composition of {wf['id']}",
+           f"expected the line: {chain_line(wf)}")
+    for flow_id in re.findall(r"^\| `(AF-[A-Z-]+)` \| (.+?) \|$", text, re.M):
+        result(flow_id[0] in flows and flows[flow_id[0]]["work_product"] == flow_id[1],
+               f"{page.name}: {flow_id[0]} work product matches the catalog")
+    rows = [row[0] for row in re.findall(r"^\| `(AF-[A-Z-]+)` \| (.+?) \|$", text, re.M)]
+    steps = [node["ref"] for node in wf["composition_tree"] if node["ref"].startswith("AF-")]
+    result(rows == steps, f"{page.name}: the step table lists every atomic flow of {wf['id']}, in catalog order",
+           f"page {rows}, catalog {steps}")
+
+# Pages for single atomic-flow commands name a flow that exists and the workflows that use it.
+workflow_pages = {f"{page_slug(w)}.md" for w in catalog["workflows"] if w["id"] not in INTERNAL}
+for page in sorted(pages_dir.glob("silver-*.md")):
+    text = page.read_text(encoding="utf-8")
+    match = re.search(r"This command is the atomic flow `(AF-[A-Z-]+)`, whose work product is: (.+?)\n", text)
+    if page.name not in workflow_pages:
+        result(match is not None, f"{page.name}: a command page that is no catalog workflow names its atomic flow")
+    if not match:
+        continue
+    flow = flows.get(match.group(1))
+    result(flow is not None, f"{page.name}: atomic flow {match.group(1)} exists")
+    if flow is None:
+        continue
+    expected = flow["work_product"][0].lower() + flow["work_product"][1:]
+    result(match.group(2) == expected, f"{page.name}: {flow['id']} work product matches the catalog")
+    users = sorted(w["id"] for w in catalog["workflows"]
+                   if any(node.get("ref") == flow["id"] for node in w["composition_tree"]))
+    listed = re.search(r"It is a step in (.+?)\.\n", text)
+    named = sorted(re.findall(r"`(WF-[A-Z-]+)`", listed.group(1))) if listed else []
+    result(named == users, f"{page.name}: the workflows that use {flow['id']} match the catalog",
+           f"page {named}, catalog {users}")
+
+# Workflow listings keep the SDLC order of silver-bullet.md section 8.2: entry/router, discovery/planning,
+# primary delivery, fast/specialized, infrastructure, ship/release, shared post-delivery gates, operations.
+SDLC = ["silver-router", "silver-clarify", "silver-ingest", "silver-spec", "silver-validate", "silver-deep-research",
+        "silver-compare", "silver-deep-research-multi-ai", "silver-multi-ai-task", "silver-new-workflow",
+        "silver-feature", "silver-ui", "silver-bugfix", "silver-fast", "silver-refactor", "silver-test",
+        "silver-content", "silver-agent-delegate", "silver-devops", "silver-release", "silver-deploy",
+        "silver-canary", "silver-review-triad", "silver-ship-readiness", "silver-incident", "silver-forensics",
+        "silver-retro", "silver-benchmark", "silver-process-maintenance"]
+result(sorted(SDLC) == sorted(p.stem for p in pages_dir.glob("silver-*.md")),
+       "every workflow page has an SDLC rank", "add the new page to SDLC in this test")
+orders = {}
+for page in pages_dir.glob("silver-*.md"):
+    match = re.search(r"^order:\s*(\d+)\s*$", page.read_text(encoding="utf-8"), re.M)
+    orders[page.stem] = int(match.group(1)) if match else -1
+listed = [orders.get(slug, -1) for slug in SDLC]
+result(-1 not in listed and listed == sorted(listed) and len(set(listed)) == len(listed), "Help sidebar lists workflow pages in SDLC order",
+       ", ".join(f"{slug}={orders.get(slug)}" for slug in SDLC))
+
+
+def in_order(label: str, text: str, markers: list[str]) -> None:
+    positions = [text.find(marker) for marker in markers]
+    missing = [m for m, p in zip(markers, positions) if p < 0]
+    result(not missing and positions == sorted(positions), f"{label} keeps SDLC order",
+           f"missing {missing}" if missing else "rows out of order")
+
+
+in_order("workflows overview", (pages_dir / "index.md").read_text(encoding="utf-8"),
+         ["## Start with /sb", "### /sb:deep-research", "### /sb:feature", "### /sb:devops", "### /sb:release", "### /sb:incident"])
+landing_rows = re.findall(r"<td><code>(/sb[^<]*)</code></td>", (site / "landing.html").read_text(encoding="utf-8"))
+expected_rows = ["/sb", "/sb:feature", "/sb:ui", "/sb:bugfix", "/sb:fast", "/sb:devops", "/sb:release"]
+result(landing_rows == expected_rows, "homepage workflow table keeps SDLC order", f"rows {landing_rows}")
+
+# Every workflow page is linked from the workflows overview.
+overview = (pages_dir / "index.md").read_text(encoding="utf-8")
+for page in sorted(pages_dir.glob("silver-*.md")):
+    result(f"]({page.name})" in overview, f"workflows overview links {page.name}")
+
+# Counts stated anywhere on the site match the catalog.
+counts = {"atomic flows": len(flows), "flow steps": len(catalog.get("flow_steps", [])), "workflows": len(workflows)}
+sources = [site / "landing.html", *sorted((site / "content").rglob("*.md"))]
+for path in sources:
+    if path.name == "CONTRACT.md":
+        continue
+    for number, noun in re.findall(r"\b(\d+) (atomic flows|flow steps|workflows)\b", path.read_text(encoding="utf-8")):
+        result(int(number) == counts[noun], f"{path.relative_to(root)} states {number} {noun}",
+               f"the catalog has {counts[noun]}")
+
+# Links from the landing page go to pages the site builds.
+config = (site / "site.config.yaml").read_text(encoding="utf-8")
+external = set(re.findall(r"^\s+slug:\s*([a-z0-9-]+)\s*$", config, re.M))
+for href in sorted(set(re.findall(r'href="(?:{{asset}})?((?:help|docs)/[^"#]*)', (site / "landing.html").read_text(encoding="utf-8")))):
+    section, _, rest = href.partition("/")
+    rest = rest.strip("/")
+    target = site / "content" / section / (f"{rest}.md" if rest else "index.md")
+    nested = site / "content" / section / rest / "index.md"
+    ok = target.is_file() or (rest and nested.is_file()) or (rest in external)
+    result(bool(ok), f"landing link {href} has a page")
+
+# Every relative Markdown link on a page resolves to a page of the site or to an external doc of the section it points into.
+external_by_section: dict[str, set[str]] = {}
+for block in re.findall(r"^  - file:.*?(?=^  - file:|^\S|\Z)", config, re.M | re.S):
+    sec = re.search(r"^\s+section:\s*(\w+)", block, re.M)
+    slug = re.search(r"^\s+slug:\s*([a-z0-9-]+)", block, re.M)
+    if sec and slug:
+        external_by_section.setdefault(sec.group(1), set()).add(slug.group(1))
+content = site / "content"
+for path in sorted(content.rglob("*.md")):
+    if path.name == "CONTRACT.md":
+        continue
+    for href in re.findall(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)", path.read_text(encoding="utf-8")):
+        if "://" in href:
+            continue
+        target = (path.parent / href).resolve()
+        try:
+            parts = target.relative_to(content.resolve()).parts
+        except ValueError:
+            parts = ()
+        ok = len(parts) > 1 and target.is_file()
+        if not ok and len(parts) == 2:
+            ok = target.stem in external_by_section.get(parts[0], set())
+        result(ok, f"{path.relative_to(root)} link {href} resolves")
+for href in sorted(set(re.findall(r'href="(?:{{asset}})?((?:help|docs)/[^"#]*)', (site / "landing.html").read_text(encoding="utf-8")))):
+    section, _, rest = href.partition("/")
+    rest = rest.strip("/")
+    if rest in external:
+        result(rest in external_by_section.get(section, set()), f"landing link {href} is an external doc of its own section")
+
+# Every /sb command the site names is a real command.
+commands = {p.name for p in (root / "agents" / "claude").iterdir() if p.name == "sb" or p.name.startswith("sb:")}
+for path in [site / "landing.html", *sorted(content.rglob("*.md"))]:
+    if path.name == "CONTRACT.md":
+        continue
+    for cmd in sorted(set(re.findall(r"/(sb(?::[a-z0-9-]+)?)(?![a-z0-9:-])", path.read_text(encoding="utf-8")))):
+        result(cmd in commands, f"{path.relative_to(root)} names a real command: /{cmd}")
+
+# The planning floor the gates page states is the one the default config enforces.
+template = json.loads((root / "templates" / "silver-bullet.config.json.default").read_text(encoding="utf-8"))
+floor = ", ".join(f"`/sb:{name.removeprefix('silver-')}`" for name in template["skills"]["required_planning"])
+floor = floor.rsplit(", ", 1)
+floor = " and ".join(floor)
+result(f"By default it needs {floor}." in (content / "help" / "gates.md").read_text(encoding="utf-8"),
+       "gates page states the default planning floor from the config template", f"expected: By default it needs {floor}.")
+
+print(f"COUNTS {passes} {failures}")
+PY
+)"
+printf '%s\n' "$py_out" | grep -v '^COUNTS '
+read -r _ py_pass py_fail < <(printf '%s\n' "$py_out" | grep '^COUNTS ' || echo "COUNTS 0 1")
+PASS=$((PASS + py_pass))
+FAIL=$((FAIL + py_fail))
+
+assert_contains "pre-release gate script runs site freshness" "test-site-content-freshness.sh" "$REPO_ROOT/scripts/pre-release-gate.sh"
 
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]

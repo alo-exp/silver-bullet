@@ -291,12 +291,12 @@ class SiteDocFreshnessTest(unittest.TestCase):
     def _tree(self, d, silver="APO catalog docs/apo-catalog.json", template=None, site="Atomic Flow APO"):
         d = Path(d)
         (d / "templates").mkdir()
-        (d / "site" / "help" / "workflows").mkdir(parents=True)
+        (d / "site" / "content" / "help" / "workflows").mkdir(parents=True)
         (d / "docs").mkdir()
         (d / "silver-bullet.md").write_text(silver)
         (d / "templates" / "silver-bullet.md.base").write_text(
             "APO catalog docs/apo-catalog.json" if template is None else template)
-        (d / "site" / "help" / "workflows" / "index.html").write_text(site)
+        (d / "site" / "content" / "help" / "workflows" / "index.md").write_text(site)
         return d
 
     def test_clean_tree_passes_and_missing_optional_paths_are_skipped(self):
@@ -311,6 +311,8 @@ class SiteDocFreshnessTest(unittest.TestCase):
             root = self._tree(d, silver="Our 18 Atomic Flows catalog", template="nothing", site="nothing")
             (root / "README.md").write_text("fine text")
             (root / "docs" / "a.md").write_text("The 18-flow catalog")
+            (root / "site" / "landing.html").write_text("<p>A full 18-flow chain</p>")
+            (root / "site" / "content" / "help" / "faq.md").write_text("The 18-flow architecture")
             with mock.patch.object(c, "REPO_ROOT", root):
                 res = c.site_doc_freshness({})
         s = by_label(res)
@@ -318,6 +320,8 @@ class SiteDocFreshnessTest(unittest.TestCase):
         det = details(res)["public docs avoid stale 18-flow atomic-flow count"]
         self.assertIn("silver-bullet.md:18 atomic flows", det)
         self.assertIn("docs/a.md:18-flow catalog", det)
+        self.assertIn("site/landing.html:full 18-flow", det)
+        self.assertIn("site/content/help/faq.md:18-flow architecture", det)
         self.assertNotIn("README.md", det)
 
 

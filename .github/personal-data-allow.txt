@@ -23,5 +23,3 @@ file .planning/reports/MILESTONE_SUMMARY-v0.26.0.md 7d6026e90281aab6
 file .planning/rfl-router-subagent-surfaces-85bf9f09-final-review-2/rung-10-claude-opus-5-high/review-retry-opus-high-gate-stop.md d6e73e3a12d857ab
 file graphify-out/graph.json 25671a0016c89fd2
 file graphify-out/graph.json 5af7aa1d2d9e53c0
-file site/brute/index.html b6c6dd3faa4c074f
-file site/brute/index.html eca962c6c7f1c5be

@@ -1,0 +1,206 @@
+  <section class="hero" data-enter aria-labelledby="h-hero">
+    <div class="wrap">
+      <div class="hero-copy">
+        <a class="pill e" href="{{repo}}/blob/main/CHANGELOG.md"><i aria-hidden="true"></i><span data-version="{{version}}">v{{version}} · BUSL 1.1 · Claude Code and Codex</span></a>
+        <h1 id="h-hero" class="e e2">Make your coding agent ship with <span class="hl">evidence</span></h1>
+        <p class="lead e e3"><strong>The process layer of AI-driven development.</strong> {{name}} runs inside Claude Code and Codex. It picks the right workflow for each task, blocks unsafe commits, pull requests and releases until the evidence is real, and stays out of the way for small&nbsp;work.</p>
+        <div class="actions e e4">
+          <a class="btn" href="#install">Install in three commands <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+          <a class="btn btn--ghost" href="{{asset}}help/">Read the help</a>
+        </div>
+      </div>
+      <!-- scene -->
+      <div class="hero-visual">
+        <div class="stack" role="img" aria-label="Layer diagram, top to bottom: your agent session, which plans, edits and ships. Silver Bullet, the process layer, which routes each task to a workflow, gates delivery and records evidence. Hooks, which check every tool call before it runs, after it runs and when the session stops. At the base, the agent host: Claude Code or Codex.">
+          <div class="layer" aria-hidden="true">
+            <div class="layer-tag">Application</div>
+            <div class="cell cell--wide"><b>Your agent session</b><span>Plans, edits, tests and ships</span></div>
+          </div>
+          <div class="conn conn--one" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="layer" aria-hidden="true">
+            <div class="layer-tag">Process</div>
+            <div class="core">
+              <div class="core-head"><b>{{name}}</b><span>process layer</span></div>
+              <div class="cell"><b>Route</b><span>One workflow per task</span></div>
+              <div class="cell"><b>Gate</b><span>Two floors</span></div>
+              <div class="cell"><b>Prove</b><span>Evidence per step</span></div>
+            </div>
+          </div>
+          <div class="conn" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="layer" aria-hidden="true">
+            <div class="layer-tag">Enforcement</div>
+            <div class="cell"><b>Before a tool</b><span>Blocks a step out of order</span></div>
+            <div class="cell"><b>After a tool</b><span>Records what ran</span></div>
+            <div class="cell"><b>At stop</b><span>Holds "done" to the plan</span></div>
+          </div>
+          <div class="conn" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="layer" aria-hidden="true">
+            <div class="layer-tag">Agent host</div>
+            <div class="cell cell--wide cell--host"><span>Claude Code</span><span class="dot">·</span><span>Codex</span></div>
+          </div>
+        </div>
+      </div>
+      <!-- /scene -->
+    </div>
+  </section>
+
+  <section id="how" class="alt" aria-labelledby="h-how">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="h-how">A good prompt is not a delivery system</h2>
+        <p class="lead">Agents skip planning, let the spec and the pull request drift apart, and declare work done without proof. {{name}} puts a process around the agent, and hooks make the agent follow&nbsp;it.</p>
+      </div>
+      <div class="rows">
+        <div class="row"><span class="n">01</span><span class="k">Route</span><h3>You describe the task</h3><p>Run <code>/sb</code> with a plain request. It reads the intent and composes a workflow: a fast path for a typo, the full chain for a feature, blast-radius review for infrastructure.</p></div>
+        <div class="row"><span class="n">02</span><span class="k">Run</span><h3>Each step proves itself</h3><p>Spec, plan, execution, review, tests and security run in order. Every flow step checks its own output and records the evidence, so work can resume after the context is compacted.</p></div>
+        <div class="row"><span class="n">03</span><span class="k">Gate</span><h3>Hooks hold the line</h3><p>Source edits and commits wait for the plan. Pull requests, deploys and releases wait for review, security, validation and fresh tests. Until the evidence is recorded, the step does not run.</p></div>
+        <div class="row"><span class="n">04</span><span class="k">Host</span><h3>On the agent you already use</h3><p>{{name}} is a plugin for Claude Code and Codex. Your model, your machine and your repository stay as they are, and it sends no telemetry.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" aria-labelledby="h-features">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="h-features">The same model, inside a process that pushes&nbsp;back</h2>
+        <p class="lead">Not a smarter model: mechanical gates and recorded evidence, so the agent works the way a careful senior engineer&nbsp;would.</p>
+      </div>
+      <div class="cards">
+        <article class="card">
+          <p class="label">Enforced</p>
+          <h3>Gates, not suggestions</h3>
+          <p>Hooks watch the commands the agent really runs, not its account of them. A skipped step is blocked at the commit, the pull request and the release, even after the agent has forgotten the&nbsp;rules.</p>
+          <div class="runby"><div>Run by <b>twelve enforcement layers</b></div></div>
+        </article>
+        <article class="card">
+          <p class="label">Tailored</p>
+          <h3>The smallest safe workflow</h3>
+          <p>Small edits stay on <code>/sb:fast</code>. Features, bug fixes, UI, infrastructure, research and releases each get their own chain, composed from one catalog of atomic&nbsp;flows.</p>
+          <div class="runby"><div>Run by <b>the <code>/sb</code> router and the catalog</b></div></div>
+        </article>
+        <article class="card">
+          <p class="label">Traceable</p>
+          <h3>From spec to release</h3>
+          <p>Accepted criteria, the plan, review findings and test results stay linked. A pull request carries a trace back to the spec, and "done" means the evidence is in the&nbsp;record.</p>
+          <div class="runby"><div>Run by <b>flow-step checks and the completion audit</b></div></div>
+        </article>
+      </div>
+      <p class="note">{{name}} guards against a confused, hurried or mistaken agent. It is not a sandbox against a malicious one that runs code as your user. Read <a class="link" href="{{asset}}docs/known-limits/">what it cannot prevent</a>.</p>
+    </div>
+  </section>
+
+  <section id="workflows" class="alt" aria-labelledby="h-workflows">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="h-workflows">One router, many workflows</h2>
+        <p class="lead">Start with <code>/sb</code> and let it choose, or call a workflow by name when you know what you&nbsp;need.</p>
+      </div>
+      <div class="split">
+        <div class="a">
+          <table class="tbl">
+            <caption>The workflows you will use most</caption>
+            <thead><tr><th scope="col">Command</th><th scope="col">Use it for</th></tr></thead>
+            <tbody>
+              <tr><td><code>/sb</code></td><td>Any request: it reads the intent and routes it</td></tr>
+              <tr><td><code>/sb:feature</code></td><td>New features, from spec to ship</td></tr>
+              <tr><td><code>/sb:ui</code></td><td>Screens and components, with a design contract</td></tr>
+              <tr><td><code>/sb:bugfix</code></td><td>Bugs and regressions, diagnosis first</td></tr>
+              <tr><td><code>/sb:fast</code></td><td>Small, bounded changes</td></tr>
+              <tr><td><code>/sb:devops</code></td><td>Infrastructure and CI/CD, with blast-radius review</td></tr>
+              <tr><td><code>/sb:release</code></td><td>Release preparation and readiness</td></tr>
+            </tbody>
+          </table>
+          <p class="note">Every workflow is described in <a class="link" href="{{asset}}help/workflows/">Workflows</a>.</p>
+        </div>
+        <div class="b facts">
+          <div><h3>Fast in the middle</h3><p>Commits and pushes on a working branch need only the planning steps, so work moves in small checkpoints.</p></div>
+          <div><h3>Strict at the edges</h3><p>Pull requests, deploys and releases need the full delivery evidence, and red CI blocks them.</p></div>
+        </div>
+      </div>
+      <div class="sub">
+        <div>
+          <h3>After the code is written</h3>
+          <p class="measure">Feature, UI, DevOps and bug-fix workflows share one order of checks before anything ships.</p>
+          <dl class="chain"><dt>Review</dt><dd>request</dd><dd>review</dd><dd>triage</dd></dl>
+          <dl class="chain"><dt>Prove</dt><dd>verify</dd><dd>tests</dd><dd>secure</dd><dd>quality gate</dd></dl>
+          <dl class="chain"><dt>Deliver</dt><dd>branch finish</dd><dd>audit</dd><dd>ship</dd></dl>
+        </div>
+        <div>
+          <h3>When a gate blocks</h3>
+          <p>The message names the missing step. Run it, or read <a class="link" href="{{asset}}help/gates/">when a gate blocks you</a>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="trust" aria-labelledby="h-trust">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="h-trust">Built so the agent cannot talk its way past</h2>
+        <p class="lead">A gate the agent could switch off would stop nothing. These rules keep the decisions with the hooks and with&nbsp;you.</p>
+      </div>
+      <div class="split">
+        <div class="a">
+          <ul class="rules">
+            <li><b>Only the hooks write the state</b><span>Recorded steps, seals and markers are written by hooks. An attempt to edit them is blocked as tampering.</span></li>
+            <li><b>Consent comes from you, not the repository</b><span>A project file can recommend an optional tool, but installing or enforcing it waits for your own consent, stored outside every repository.</span></li>
+            <li><b>Exceptions are logged</b><span>When a step truly cannot be done, <code>SB OVERRIDE</code> clears it with a written reason, and every override is kept in the project's log.</span></li>
+            <li><b>Inert until you opt in</b><span>The hooks do nothing in a repository until <code>/sb:init</code> has set it up, so your other projects are left alone.</span></li>
+          </ul>
+        </div>
+        <div class="b">
+          <ul class="checks">
+            <li><span>No telemetry</span></li>
+            <li><span>No vendor lock-in</span></li>
+            <li><span>Source available under BUSL 1.1</span></li>
+            <li><span>Dogfooded on its own repository</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install" class="alt" aria-labelledby="h-install">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="h-install">Install and set up in three commands</h2>
+        <p class="lead">Two commands install the plugin. A third sets up your project. Nothing is enforced until you run&nbsp;it.</p>
+      </div>
+      <div class="split">
+        <div class="a">
+          <div class="frame">
+            <div class="frame-bar">
+              <div class="seg" role="tablist" aria-label="Agent host">
+                <button type="button" role="tab" id="tab-claude" aria-controls="panel-claude" aria-selected="true">Claude Code</button>
+                <button type="button" role="tab" id="tab-codex" aria-controls="panel-codex" aria-selected="false" tabindex="-1">Codex</button>
+              </div>
+            </div>
+            <div role="tabpanel" id="panel-claude" aria-labelledby="tab-claude">
+              <ol class="cmd-list">
+                <li><span class="n">01</span><span class="what">Add the Ālo Labs catalog</span><code>/plugin marketplace add alo-labs/agent-plugins</code><button class="copy" type="button" data-copy="/plugin marketplace add alo-labs/agent-plugins" aria-label="Copy the catalog command">Copy</button></li>
+                <li><span class="n">02</span><span class="what">Install the plugin</span><code>/plugin install silver-bullet@alo-labs</code><button class="copy" type="button" data-copy="/plugin install silver-bullet@alo-labs" aria-label="Copy the install command">Copy</button></li>
+                <li><span class="n">03</span><span class="what">Set up your project, in a new session</span><code>/sb:init</code><button class="copy" type="button" data-copy="/sb:init" aria-label="Copy the project setup command">Copy</button></li>
+              </ol>
+            </div>
+            <div role="tabpanel" id="panel-codex" aria-labelledby="tab-codex" hidden>
+              <ol class="cmd-list">
+                <li><span class="n">01</span><span class="what">Add the Ālo Labs catalog</span><code>codex plugin marketplace add alo-labs/agent-plugins --sparse .agents/plugins</code><button class="copy" type="button" data-copy="codex plugin marketplace add alo-labs/agent-plugins --sparse .agents/plugins" aria-label="Copy the catalog command">Copy</button></li>
+                <li><span class="n">02</span><span class="what">Install the plugin</span><code>codex plugin add silver-bullet@alo-labs-codex</code><button class="copy" type="button" data-copy="codex plugin add silver-bullet@alo-labs-codex" aria-label="Copy the install command">Copy</button></li>
+                <li><span class="n">03</span><span class="what">Set up your project, in a new session</span><code>/sb:init</code><button class="copy" type="button" data-copy="/sb:init" aria-label="Copy the project setup command">Copy</button></li>
+              </ol>
+            </div>
+          </div>
+          <p class="note">You need <code>bash</code>, <code>jq</code>, <code>git</code> and <code>python3</code>, and <code>gh</code> for the CI and release gates. The <a class="link" href="{{asset}}help/quick-start/">quick start</a> walks through a first task, and <a class="link" href="{{asset}}help/install/">Install</a> covers each step.</p>
+          <p class="note">{{name}} is in alpha, so expect changes between versions. Hard blocks need a host that delivers hook events; Claude Code and Codex both do.</p>
+        </div>
+        <div class="b">
+          <h3 class="controls-title">After you install</h3>
+          <ul class="rules">
+            <li><b><code>/sb &lt;task&gt;</code></b><span>Start any piece of work.</span></li>
+            <li><b><code>/sb:doctor</code></b><span>Check the install and the project.</span></li>
+            <li><b><code>/sb:update</code></b><span>Move to the newest release.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>

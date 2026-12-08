@@ -18,6 +18,7 @@ prose README.md
 prose SECURITY.md
 prose docs/CONFIGURATION.md
 prose site/*.html
+prose site/content/*.md
 # The supervised matrix logs every row in its round ledger (a harness output, markdown only)
 prose .planning/enterprise-e2e/ROUND-*-LEDGER.md
 # ... and its row-pass registry, a tracked JSON data file that no hook or script executes.
