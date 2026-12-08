@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Behavior of scripts/lib/agent-delegate-common.sh: quota retry limits, pinned NI exec, prompt
-# resolution, log/evidence helpers, failure classification and the recommended-tools preflight.
+# resolution, log/evidence helpers and failure classification (the recommended-tools preflight went
+# with the five-tool stack in 0.55.0).
 # The library is staged with stub collaborators (quota resolver, enterprise preflight, guard).
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
@@ -486,63 +487,11 @@ rc=0; err="$(SB_AM_QUOTA_RETRY=1 agent_delegate_quota_retry_decision lbl "$QD_ER
 assert_eq "retry decision: budget exhausted stops" 1 "$rc"
 assert_contains "retry decision: exhaustion reported" "$err" "quota retries exhausted"
 
-# ---------------- preflight ----------------
-SBR="$TL_TMP/sbroot"; mkdir -p "$SBR/scripts/enterprise-e2e/lib"
-cat >"$SBR/scripts/enterprise-e2e/lib/core.sh" <<EOS
-enterprise_e2e_code_intel_preflight() {
-  echo "preflight sb=\$1 work=\$2 flag=\$3 runtime=\${SILVER_BULLET_RUNTIME:-} host=\${SB_RUNTIME_HOST:-}" >>"$TL_TMP/pre.log"
-  [[ -z "\${PRE_FAIL:-}" ]]
-}
-sb_agentmemory_record_usage() {
-  echo "record \$1" >>"$TL_TMP/pre.log"
-  [[ -z "\${REC_FAIL:-}" ]]
-}
-EOS
-PW="$TL_TMP/pw"; mkdir -p "$PW"
-pre() { # [env...] -- args
-  local envs=()
-  while [[ "$1" != "--" ]]; do envs+=("$1"); shift; done
-  shift
-  : >"$TL_TMP/pre.log"
-  tl_run env "${envs[@]}" bash -c 'source "$1"; shift; eval "${SETUP:-:}"; agent_delegate_preflight_recommended_tools "$@"' _ "$ST/scripts/lib/agent-delegate-common.sh" "$@"
-}
-pre SETUP='SB_AM_SKIP_PREFLIGHT=1' -- "$PW" "$SBR" claude
-assert_eq "preflight: SB_AM_SKIP_PREFLIGHT skips" "" "$(cat "$TL_TMP/pre.log")"
-assert_eq "preflight: skip returns 0" 0 "$TL_STATUS"
-pre SB_AGENT_SKIP_PREFLIGHT=1 -- "$PW" "$SBR" claude
-assert_eq "preflight: SB_AGENT_SKIP_PREFLIGHT skips" "" "$(cat "$TL_TMP/pre.log")"
-pre SETUP='SB_AM_CONCRETE_PIN=1; SB_AM_RESOLVED=non-interactive' -- "$PW" "$SBR" claude
-assert_eq "preflight: pinned NI skips" "" "$(cat "$TL_TMP/pre.log")"
-pre SB_AGENT_CERT_RUN=1 -- "$PW" "$SBR" claude
-assert_eq "preflight: cert run (1) skips" "" "$(cat "$TL_TMP/pre.log")"
-pre SB_AGENT_CERT_RUN=true -- "$PW" "$SBR" claude
-assert_eq "preflight: cert run (true) skips" "" "$(cat "$TL_TMP/pre.log")"
-mkdir -p "$PW/.silver-bullet"; : >"$PW/.silver-bullet/agent-cert-run"
-pre X=1 -- "$PW" "$SBR" claude
-assert_eq "preflight: cert marker file skips" "" "$(cat "$TL_TMP/pre.log")"
-rm -rf "$PW/.silver-bullet"
-pre X=1 -- "" "$SBR" claude
-assert_eq "preflight: empty work dir is a no-op" 0 "$TL_STATUS"
-assert_eq "preflight: empty work dir runs nothing" "" "$(cat "$TL_TMP/pre.log")"
-pre X=1 -- "$PW" "$TL_TMP/nosb" claude
-assert_eq "preflight: missing sb root is a no-op" "" "$(cat "$TL_TMP/pre.log")"
-pre X=1 -- "$PW" "" claude
-assert_eq "preflight: empty sb root is a no-op" 0 "$TL_STATUS"
-mkdir -p "$TL_TMP/emptysb"
-pre X=1 -- "$PW" "$TL_TMP/emptysb" claude
-assert_eq "preflight: missing core lib warns and passes" 0 "$TL_STATUS"
-assert_contains "preflight: warning text" "$TL_ERR" "WARN: missing enterprise preflight lib at $TL_TMP/emptysb/scripts/enterprise-e2e/lib/core.sh"
-pre X=1 -- "$PW" "$SBR" codex
-assert_eq "preflight: success" 0 "$TL_STATUS"
-assert_eq "preflight: runs with host runtime and no config record" "preflight sb=$SBR work=$PW flag=0 runtime=codex host=codex" "$(cat "$TL_TMP/pre.log")"
-pre PRE_FAIL=1 -- "$PW" "$SBR" cursor
-assert_eq "preflight: failure returns 1" 1 "$TL_STATUS"
-assert_contains "preflight: failure message" "$TL_ERR" "ERROR: recommended-tools preflight failed (host=cursor work_dir=$PW)"
-echo '{}' >"$PW/.silver-bullet.json"
-pre X=1 -- "$PW" "$SBR"
-assert_eq "preflight: default host claude + usage recorded" "preflight sb=$SBR work=$PW flag=0 runtime=claude host=claude
-record $PW/.silver-bullet.json" "$(cat "$TL_TMP/pre.log")"
-pre REC_FAIL=1 -- "$PW" "$SBR" claude
-assert_eq "preflight: usage recording failure is tolerated" 0 "$TL_STATUS"
+# ---------------- no recommended-tools preflight (removed in 0.55.0) ----------------
+assert_eq "the preflight helper is gone" "no" \
+  "$(bash -c 'source "$1"; declare -F agent_delegate_preflight_recommended_tools >/dev/null && echo yes || echo no' _ "$ST/scripts/lib/agent-delegate-common.sh")"
+for f in "$TL_REPO_ROOT"/scripts/lib/agent-delegate-common.sh "$TL_REPO_ROOT"/scripts/agent-*-delegate.sh; do
+  assert_not_contains "${f##*/} runs no code-intel preflight" "$(cat "$f")" "enterprise_e2e_code_intel_preflight"
+done
 
 tl_results
