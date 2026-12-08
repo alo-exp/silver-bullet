@@ -280,8 +280,14 @@ score "heal/matrix: stop-hook block fails first" fail score_heal "$HEALROOT" "$L
 oa_log "$L" "worker completed"
 score "heal/matrix: worker completion means nothing to heal" n/a score_heal "$HEALROOT" "$L" 3 -- "$MATRIX"
 oa_log "$L" "quiet"
+# the hook blocker is still in the watch file: only evidence the row produced in the app root
+# (changed since the app's baseline commit) means nothing is left to heal
+HEALAPP="$TL_TMP/heal-app"
+HEALAPP_BASE="$(oa_git_work "$HEALAPP")"
+score "heal/matrix: watch blocker and no evidence in the app root" fail score_heal "$HEALROOT" "$L" 3 -- "$MATRIX" "SB_TEST_ENTERPRISE_APP_ROOT=$HEALAPP" "SB_E2E_TEST_APP_BASELINE_SHA=$HEALAPP_BASE"
+mkdir -p "$HEALAPP/.planning/workflows"; : >"$HEALAPP/.planning/workflows/feature-currency.md"
+score "heal/matrix: evidence in the app root means nothing to heal" n/a score_heal "$HEALROOT" "$L" 3 -- "$MATRIX" "SB_TEST_ENTERPRISE_APP_ROOT=$HEALAPP" "SB_E2E_TEST_APP_BASELINE_SHA=$HEALAPP_BASE"
 rm -f "$WATCHF"
-score "heal/matrix: evidence in the app root means nothing to heal" n/a score_heal "$HEALROOT" "$L" 3 -- "$MATRIX" "SB_TEST_ENTERPRISE_APP_ROOT=$EAPP"
 score "heal/matrix: quiet run" n/a score_heal "$HEALROOT" "$L" 3 -- "$MATRIX"
 
 # --- score_release ----------------------------------------------------------

@@ -20,6 +20,15 @@ ln -s "$OA_REAL/enterprise-e2e-outcome-assessment.sh" "$OA_LINK/enterprise-e2e-o
 e2e_script "source '$OA_LINK/enterprise-e2e-outcome-assessment.sh'; declare -F enterprise_e2e_default_fixture_root" "${BASE[@]}"
 assert_eq "outcome library via a link: the fixture-root library next to the link is sourced" "enterprise_e2e_default_fixture_root" "$TL_OUT"
 assert_eq "outcome library via a link: sourcing succeeds" 0 "$TL_STATUS"
+# A relative link (as in scripts/enterprise-e2e/lib/deterministic/) is resolved against the link's
+# own directory, not the caller's: no fixture-root library sits next to this link, so only the
+# resolved real directory can supply it.
+OA_REL="$TL_TMP/oa-rel/lib"
+mkdir -p "$OA_REL"
+ln -s "$(python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' "$TL_REPO_ROOT/scripts/lib/enterprise-e2e-outcome-assessment.sh" "$OA_REL")" "$OA_REL/enterprise-e2e-outcome-assessment.sh"
+e2e_script "cd '$TL_TMP'; source '$OA_REL/enterprise-e2e-outcome-assessment.sh'; declare -F enterprise_e2e_default_fixture_root" "${BASE[@]}"
+assert_eq "outcome library via a relative link: the fixture-root library next to the real file is sourced" "enterprise_e2e_default_fixture_root" "$TL_OUT"
+assert_eq "outcome library via a relative link: sourcing succeeds" 0 "$TL_STATUS"
 
 # Layout A (current): <projects>/sb and <projects>/enterprise-grade-test-app
 A="$TL_TMP/a"
