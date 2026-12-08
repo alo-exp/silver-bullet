@@ -33,6 +33,7 @@ echo "cwd=$PWD args=$* site_url=${SITE_URL-unset}" >>"$CALLS"
 case "${STUB_MODE:-}" in
   die) echo "build failed: boom"; exit 1 ;;
   hang) : >"$NOT_READY" ;;
+  stubborn) trap '' TERM ;;
   *) rm -f "$NOT_READY" ;;
 esac
 echo "$$" >>"$SERVERS"
@@ -106,6 +107,17 @@ printf 'not-a-pid\n' >"$SITE/.preview-server.pid"
 tl_run bash "$S" stop
 assert_contains "stop: a garbage pid file is not a server" "$TL_OUT" "is not running"
 assert_file_absent "stop: garbage pid file removed" "$SITE/.preview-server.pid"
+
+# --- a server that ignores TERM is killed after the grace period ---------------------
+rm -f "$HEALTH"
+tl_run env STUB_MODE=stubborn bash "$S" start
+assert_eq "start: a server that ignores TERM starts" 0 "$TL_STATUS"
+stubborn="$(server)"
+t0=$SECONDS
+tl_run bash "$S" stop
+assert_contains "stop: a server that ignores TERM is reported stopped" "$TL_OUT" "stopped (pid $stubborn)"
+if alive "$stubborn"; then tl_fail "stop: a server that ignores TERM ends by KILL"; else tl_pass "stop: a server that ignores TERM ends by KILL"; fi
+if ((SECONDS - t0 >= 4)); then tl_pass "stop: KILL comes only after the TERM grace period"; else tl_fail "stop: KILL comes only after the TERM grace period ($((SECONDS - t0))s)"; fi
 
 # --- start failures ----------------------------------------------------------------
 rm -f "$HEALTH"

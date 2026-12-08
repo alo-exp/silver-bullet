@@ -101,7 +101,7 @@ validation_overlay_check_help_version_sync() {
       [[ -n "$typed" && "$typed" != "$pkg_ver" ]] || continue
       validation_overlay_fail "${page#"$root"/} types version ${typed}, package.json is ${pkg_ver}"
       stale=1
-    done < <(grep -oE '\bv[0-9]+\.[0-9]+\.[0-9]+\b' "$page" 2>/dev/null | sed 's/^v//' | sort -u || true)
+    done < <(grep -oE '\bv[0-9]+\.[0-9]+\.[0-9]+\b' "$page" 2>/dev/null | sed 's/^v//' | sort -u)
   done < <({ printf '%s\n' "${root}/site/landing.html"; find "${root}/site/content/help" -name '*.md' 2>/dev/null | sort; } || true)
   ((stale == 0)) && validation_overlay_pass "site version matches package.json (${pkg_ver})"
   return 0

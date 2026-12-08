@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import errno
 import json
+import contextlib
 import os
 import signal
 import stat
@@ -409,8 +410,10 @@ def _wait_dead(pid: int, seconds: float) -> bool:
 
 
 def _kill_if_alive(pid: int) -> None:
+    # The process can exit between the check and the kill; that is the outcome this cleanup wants.
     if _alive(pid):
-        os.kill(pid, signal.SIGKILL)
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGKILL)
 
 class PhaseInstructionTests(PopenCase):
     def test_triangulate_lists_the_optional_matrix_entries_key(self) -> None:

@@ -19,7 +19,7 @@ LOG_FILE="$SITE_DIR/.preview-server.log"
 URL="http://127.0.0.1:${PORT}/"
 
 healthy() {
-  [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$URL" 2>/dev/null || true)" == "200" ]]
+  [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$URL" 2>/dev/null)" == "200" ]]
 }
 
 # A process that has exited but was never reaped (a zombie) counts as ended.
@@ -35,18 +35,25 @@ running_pid() {
   printf '%s\n' "$pid"
 }
 
-# Ends the server and any children it started: TERM first, KILL after five seconds.
+# Signals the server and any children it started. A process already gone is not an error, so the
+# status is always 0 and callers test it, which keeps a failed pkill or kill clear of errexit.
+signal_server() {
+  pkill "-$1" -P "$2" 2>/dev/null
+  kill "-$1" "$2" 2>/dev/null
+  return 0
+}
+
+# Ends the server: TERM first, KILL after five seconds.
 end_server() {
   local pid="$1" tries=0
-  pkill -TERM -P "$pid" 2>/dev/null || true
-  kill -TERM "$pid" 2>/dev/null || true
-  while alive "$pid" && ((tries < 50)); do
-    sleep 0.1
-    tries=$((tries + 1))
-  done
-  if alive "$pid"; then
-    pkill -KILL -P "$pid" 2>/dev/null || true
-    kill -KILL "$pid" 2>/dev/null || true
+  if signal_server TERM "$pid"; then
+    while alive "$pid" && ((tries < 50)); do
+      sleep 0.1
+      tries=$((tries + 1))
+    done
+  fi
+  if alive "$pid" && signal_server KILL "$pid"; then
+    echo "Site preview: pid $pid ignored TERM and was killed" >&2
   fi
 }
 
@@ -68,7 +75,7 @@ start() {
   until healthy; do
     if ((waited >= WAIT)) || ! running_pid >/dev/null; then
       echo "Site preview did not start on $URL. Last lines of $LOG_FILE:" >&2
-      tail -n 20 "$LOG_FILE" >&2 || true
+      tail -n 20 "$LOG_FILE" >&2
       if pid="$(running_pid)"; then end_server "$pid"; fi
       rm -f "$PID_FILE"
       return 1
