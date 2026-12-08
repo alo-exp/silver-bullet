@@ -89,6 +89,7 @@ sb_opt_in_hook_begin() {
   fi
   hook_event="$(printf '%s' "$input" | jq -r '.hook_event_name // "PreToolUse" | strings' 2>/dev/null || true)"
   hook_event="${hook_event:-PreToolUse}"
+  # shellcheck disable=SC2034  # read by the sourcing hook
   tool_name="$(printf '%s' "$input" | jq -r '.tool_name // "" | strings' 2>/dev/null || true)"
 }
 

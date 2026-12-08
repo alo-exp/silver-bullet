@@ -316,6 +316,7 @@ enterprise_e2e_assert_row_product_commit_delta() {
 enterprise_e2e_matrix_log() {
   local host="${SB_E2E_LIVE_RUNTIME:-${SILVER_BULLET_RUNTIME:-}}"
   if [[ -z "${SB_E2E_MATRIX_LOG:-}" && -n "$host" && "$host" != "claude" ]]; then
+    # shellcheck disable=SC2153  # SB_ROOT is set by the entry script that sources this library
     printf '%s\n' "${SB_ROOT}/.e2e-matrix-${host}-live.log"
     return 0
   fi
