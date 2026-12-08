@@ -138,10 +138,9 @@ main() {
       --argjson warn "$WARN" \
       --argjson pass "$PASS" \
       '{jq:$jq_ok, hooks:$hooks, package_version:$version, capability_tier:$tier, runtime_home:$runtime_home, state_dir:$state_dir, passed:$pass, failures:$fail, warnings:$warn}'
-    exit "$([[ "$FAIL" -gt 0 ]] && echo 1 || echo 0)"
+  else
+    echo "Results: ${PASS} passed, ${FAIL} failed, ${WARN} warnings"
   fi
-
-  echo "Results: ${PASS} passed, ${FAIL} failed, ${WARN} warnings"
   if [[ "$FAIL" -gt 0 ]]; then
     exit 1
   fi
