@@ -6,9 +6,11 @@ plugin from the `alo-labs/agent-plugins` marketplace. Silver Bullet detects Opti
 it, and verifies it. It does not install, wire or repair the stack itself: that is the Optimax skill
 `context-stack`, run by the agent with your consent.
 
-This is additive. The existing five-tool consent flows and gates are unchanged and still apply when
-Optimax is not installed. RTK and Context Mode are not part of Optimax: their consent flows run
-whether or not Optimax is installed (Silver Bullet 0.55.0 retires them; see the changelog).
+Since 0.55.0 Silver Bullet carries no code for these tools: no installer, consent question, gate,
+usage record or doctor check for Graphify, agentmemory, LeanCTX, RTK or Context Mode. Optimax owns the
+first three. RTK and Context Mode are retired; see [Retiring RTK and Context Mode](#retiring-rtk-and-context-mode).
+Silver Bullet's rules still tell the agent to query the graph when `graphify-out/` exists and to use
+agentmemory when it is wired, because Optimax provides both.
 
 ## Supported hosts
 
@@ -32,9 +34,9 @@ An older install is reported as `below_floor`, with the update command.
 | Where | What |
 |-------|------|
 | `scripts/install-claude.sh`, `scripts/install-codex.sh` | After Silver Bullet's own install, offers Optimax. By default it prints the exact commands. `--with-optimax` installs it; `--no-optimax` skips the step. At a terminal the installer asks `[y/N]`; in CI or without a terminal it never installs on its own. A failed Optimax step never fails the Silver Bullet install. |
-| `/sb:init`, `/sb:update` | The "Ensure Optimax" step: detect, ask you, install through the adapter, then point at the stack skill. When Optimax is installed at the minimum version, the old per-tool Graphify, agentmemory and LeanCTX consent flows are skipped (marked superseded in the skills); the RTK and Context Mode flows still run. The recommended-tools reconciler then runs with `--exclude graphify,agentmemory,leanctx,cross_tool`, so it leaves the Optimax tools alone even when an earlier consent for them is still recorded. |
+| `/sb:init`, `/sb:update` | The "Ensure Optimax" step: detect, ask you, install through the adapter, then point at the stack skill. The recommended-tools reconciler that follows covers only Alumnium and search-cli. |
 | `bash scripts/sb-doctor.sh` | Check **D23**: PASS when Optimax is installed and `stack.py verify` passes with a readable report; WARN when it is missing, too old, or the stack verify fails or its report cannot be read; INFO when the host CLI is unavailable or the host is unsupported. `--fix` never installs it. |
-| Session start | When Optimax is missing or too old, one line is added to the startup context (startup and clear only, once per project per day). The agent mentions it and asks you; it installs nothing. While the cached check (under a day old) says Optimax is installed, session start asks no Graphify, agentmemory or LeanCTX consent question. |
+| Session start | When Optimax is missing or too old, one line is added to the startup context (startup and clear only, once per project per day). The agent mentions it and asks you; it installs nothing. |
 
 ## Install commands
 
@@ -60,6 +62,30 @@ you have not trusted does not run.
 
 Update commands: Claude Code `claude plugin marketplace update alo-labs && claude plugin update optimax@alo-labs`;
 Codex `codex plugin marketplace upgrade alo-labs-codex && codex plugin add optimax@alo-labs-codex`.
+
+## Retiring RTK and Context Mode
+
+Silver Bullet 0.55.0 removed its RTK and Context Mode support. An existing install keeps working until
+you remove it; Silver Bullet no longer wires, gates or repairs either tool.
+
+- **Claude Code and Codex**: run Optimax's `stack.py retire` (through `/optimax:context-stack`, or
+  `$context-stack` on Codex). It removes the RTK and Context Mode wiring that earlier Silver Bullet
+  releases set up.
+- **OpenCode and Pi**: Optimax does not support these hosts, so Silver Bullet ships
+  `scripts/cleanup-legacy-stack.sh`. It is a dry run by default and lists what it would remove; run it
+  again with `--apply` to remove it. Every file it changes is backed up first, and running it twice
+  changes nothing the second time.
+
+```bash
+bash "${PLUGIN_ROOT}/scripts/cleanup-legacy-stack.sh"          # dry run: show what would be removed
+bash "${PLUGIN_ROOT}/scripts/cleanup-legacy-stack.sh" --apply  # remove it, with backups
+```
+
+Silver Bullet never runs either for you. `/sb:update` tells you about them.
+
+`sb-migrate-config.sh` (run by `/sb:update`) removes the `recommended_tools.graphify`, `agentmemory`,
+`rtk`, `context_mode` and `leanctx` keys and `optimization_profiles` from `.silver-bullet.json`.
+Configs that still carry them keep working: the keys are ignored.
 
 ## What Silver Bullet never does
 
