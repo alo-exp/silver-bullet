@@ -866,6 +866,50 @@ class CycleTest(RflCase):
         status = self.status()
         self.assertEqual((status["phase"], status["streak"], status["cycle"]["failed"]), ("apply", [], True))
 
+    def finish_reapply(self, content="x = 3\n"):
+        """Apply leftovers after a failure, then verify_1 PASS and signals_1."""
+        (self.root / "src" / "a.py").write_text(content)
+        native.record_apply(self.root, self.run_dir)
+        issued = self.ticket("verify_1")
+        self.reply(issued["ticket"], {"verdict": "VERIFY_PASS", "checks": [{"finding_id": "F1", "status": "resolved", "evidence": "ok"}], "gaps": []})
+        return native.run_signals(self.root, self.run_dir)
+
+    def test_a_low_cycle_reapplied_after_a_failed_verify_2_is_not_clean(self):
+        self.start()
+        self.clean_cycle()
+        self.low_cycle("LOW")
+        issued = self.ticket("verify_2")
+        self.reply(issued["ticket"], {"verdict": "VERIFY_FAIL", "checks": [{"finding_id": "F1", "status": "open", "evidence": "x"}], "gaps": []})
+        out = self.finish_reapply()
+        self.assertEqual((out["ok"], out["next"], self.status()["streak"]), (True, "review", []))
+
+    def test_the_failed_mark_survives_a_resume(self):
+        self.start()
+        self.clean_cycle()
+        self.review([{**FINDING, "severity": "LOW"}])
+        self.write_policy(accept_policy(severity="LOW"))
+        native.complete_triage(self.root, self.run_dir)
+        (self.root / "src" / "a.py").write_text("x = 2\n")
+        native.record_apply(self.root, self.run_dir)
+        issued = self.ticket("verify_1")
+        self.reply(issued["ticket"], {"verdict": "VERIFY_FAIL", "checks": [{"finding_id": "F1", "status": "open", "evidence": "x"}], "gaps": []})
+        native.clear_live(self.root)
+        native.resume_run(self.root, "demo")
+        self.assertTrue(self.status()["cycle"]["failed"])
+        out = self.finish_reapply()
+        self.assertEqual((out["next"], self.status()["streak"]), ("review", []))
+
+    def test_a_clean_review_reapplied_after_a_failed_verify_is_not_clean(self):
+        self.start()
+        self.review()
+        self.write_policy(CLEAN_POLICY)
+        native.complete_triage(self.root, self.run_dir)
+        issued = self.ticket("verify_1")
+        self.reply(issued["ticket"], {"verdict": "VERIFY_FAIL", "checks": [], "gaps": ["g"]})
+        self.assertEqual((self.status()["phase"], self.status()["cycle"]["failed"]), ("apply", True))
+        out = self.finish_reapply()
+        self.assertEqual((out["next"], self.status()["streak"]), ("review", []))
+
     def test_resume_on_a_worktree_matching_neither_digest_resets_the_streak(self):
         self.start()
         self.low_cycle("LOW")
