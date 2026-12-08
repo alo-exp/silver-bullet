@@ -1017,9 +1017,13 @@ expect {
     dismiss_claude_splash
     exp_continue
   }
-  -re {Unknown (slash )?command: */sb} {
+  -re {Unknown (slash )?command: */sb(:[a-z0-9-]+)?([^a-z0-9:_-]|$)} {
     # The plugin is missing or not enabled in the config dir Claude reads: no row can route, so fail
-    # now instead of idling until the quiet timeout.
+    # now instead of idling until the quiet timeout. Once the model has produced tokens the words are
+    # its output (a transcript, a doc quoting them), not Claude's answer to the route.
+    if {$peak_token_count > 0 || [regexp {[0-9]+[^0-9]{0,40}tokens} $expect_out(buffer)]} {
+      exp_continue
+    }
     puts stderr "ERROR: Claude answered 'Unknown command: /sb': Silver Bullet is not installed or not enabled in this Claude config dir"
     exit 1
   }

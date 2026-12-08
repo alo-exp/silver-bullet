@@ -133,6 +133,11 @@ agent_invoke() {
       # shellcheck source=scripts/agent-claude/lib.sh
       source "${sb_root}/scripts/agent-claude/lib.sh"
       agent_claude_seed_folder_trust "$WORK_DIR" "$CLAUDE_CONFIG_DIR"
+      if [[ "${SB_AM_PERMISSION_MODE:-}" != "strict" && "${SB_AGENT_CLAUDE_SEED_FOLDER_TRUST:-1}" == "1" ]] \
+        && ! grep -qsE '"hasTrustDialogAccepted": *true' "${CLAUDE_CONFIG_DIR}/.claude.json"; then
+        printf '[agent-claude] WARNING: folder trust for %s was not recorded in %s/.claude.json; Claude may show its trust dialog (default "No, exit")\n' \
+          "$WORK_DIR" "$CLAUDE_CONFIG_DIR" >&2
+      fi
       config_env=("CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR}")
     fi
     if [[ "${SB_E2E_MATRIX_CLEAN_ENV:-0}" == "1" ]]; then

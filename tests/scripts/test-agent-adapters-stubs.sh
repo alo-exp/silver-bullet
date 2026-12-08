@@ -384,6 +384,11 @@ assert_contains "claude: no config dir, none passed" "$TL_OUT" "cfg=unset"
 assert_eq "claude: no config dir, nothing seeded" "absent" "$([[ -e "$CFG/.claude.json" || -e "$CFG_HOME/.claude.json" ]] && echo present || echo absent)"
 ad claude 'agent_invoke strict "/silver go"' CLAUDE_BIN="$KB/claude" PATH="$TL_TMP/bins/expect-cfg:$PATH" SB_ROOT="$TL_REPO_ROOT" CLAUDE_CONFIG_DIR="$CFG" HOME="$CFG_HOME" SB_AM_PERMISSION_MODE=strict
 assert_eq "claude: strict delegation keeps the trust dialog" "absent" "$([[ -e "$CFG/.claude.json" ]] && echo present || echo absent)"
+assert_not_contains "claude: strict delegation: no missing-trust warning" "$TL_ERR" "was not recorded"
+assert_not_contains "claude: seeded trust: no missing-trust warning" "$(rm -rf "$CFG"; ad claude 'agent_invoke strict "/silver go"' CLAUDE_BIN="$KB/claude" PATH="$TL_TMP/bins/expect-cfg:$PATH" SB_ROOT="$TL_REPO_ROOT" CLAUDE_CONFIG_DIR="$CFG" HOME="$CFG_HOME"; printf '%s' "$TL_ERR")" "was not recorded"
+rm -rf "$CFG"; mkdir -p "$TL_TMP/bins/nopy"
+ad claude 'agent_invoke strict "/silver go"' CLAUDE_BIN="$KB/claude" PATH="$TL_TMP/bins/expect-cfg:$(tl_path_without python3)" SB_ROOT="$TL_REPO_ROOT" CLAUDE_CONFIG_DIR="$CFG" HOME="$CFG_HOME"
+assert_contains "claude: trust that could not be seeded is reported" "$TL_ERR" "folder trust for $W was not recorded in $CFG/.claude.json"
 ad claude 'agent_invoke strict "plain"' CLAUDE_BIN="$KB/claude" CLAUDE_USE_INTERACTIVE=0 CLAUDE_PRINT_SKIP_SETTINGS_EXPORT=1
 assert_contains "claude: SB_ROOT defaults to the plugin root" "$TL_OUT" "claude-out"
 

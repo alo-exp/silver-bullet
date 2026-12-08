@@ -36,6 +36,13 @@ assert_eq "unknown /sb: fails well before the ready timeout" "yes" "$([[ $ELAPSE
 launch 'echo "Unknown slash command: /sb:init"; sleep 25' 20
 assert_contains "unknown slash /sb:init: same fail-fast" "$TL_ERR$TL_OUT" "Silver Bullet is not installed or not enabled"
 
+# the words in model output (tokens already counted) or a longer command name are not Claude's answer
+launch 'echo "Thinking 42 tokens"; echo "the doc says Unknown command: /sb is shown"; sleep 25' 3
+assert_not_contains "model output quoting the words: no fail-fast" "$TL_ERR$TL_OUT" "Silver Bullet is not installed"
+assert_contains "model output quoting the words: runs to its own timeout" "$TL_ERR$TL_OUT" "timed out"
+launch 'echo "Unknown command: /sbx"; sleep 25' 3
+assert_not_contains "a longer command name: no fail-fast" "$TL_ERR$TL_OUT" "Silver Bullet is not installed"
+
 launch 'sleep 25' 3
 assert_eq "silent session: exit 1" "1" "$TL_STATUS"
 assert_contains "silent session: harness ready-timeout message" "$TL_ERR$TL_OUT" "timed out waiting for Claude prompt to become ready"
