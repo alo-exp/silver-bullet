@@ -540,24 +540,32 @@ Execute consent flow from `references/recommended-tools-opt-in.md` §1.1g. LeanC
 
 ### 1.2 Reconcile recommended tools (canonical engine)
 
-> **When Optimax is installed** (see §1.1o): run this section for RTK and Context Mode only; skip the LeanCTX optimize step.
+> **When Optimax is installed** (see §1.1o): run this section for RTK and Context Mode only; skip the LeanCTX optimize step. The commands below pass `--exclude graphify,agentmemory,leanctx,cross_tool` then, so the reconciler never touches the tools Optimax owns, even when an earlier consent for them is still recorded.
 
 After Phase 1.1a–§1.1g consent is gathered, **delegate all install/verify/repair** to the reconciler. Do not run per-tool install pseudocode when the reconciler is available.
 
 **Persist consent atomically** — write all five `enabled_by_user` values to `.silver-bullet.json` in one jq transaction before apply (fresh: Phase 3.4; update: immediate after consent).
 
 ```bash
-SB_HOST="${SILVER_BULLET_RUNTIME:-claude}"
+source "${PLUGIN_ROOT}/hooks/lib/runtime-paths.sh"   # detects the host
+SB_HOST="$SB_RUNTIME_NAME"
 RECONCILE="${PLUGIN_ROOT}/scripts/reconcile-recommended-tools.sh"
+source "${PLUGIN_ROOT}/scripts/lib/optimax.sh"
+
+# Optimax owns Graphify, agentmemory, LeanCTX and their shared wiring: leave them to it
+RT_SCOPE=(--scope all)
+if [[ "$(sb_optimax_detect "$SB_HOST" | jq -r '.state // empty')" == installed ]]; then
+  RT_SCOPE+=(--exclude graphify,agentmemory,leanctx,cross_tool)
+fi
 
 # Read-only verify (orient before apply)
-bash "$RECONCILE" --project-root "$PWD" --host "$SB_HOST" --mode verify --scope all --format text
+bash "$RECONCILE" --project-root "$PWD" --host "$SB_HOST" --mode verify "${RT_SCOPE[@]}" --format text
 
 # Apply (init entry point) — consented tools only; isolated per-component failures
-bash "$RECONCILE" --project-root "$PWD" --host "$SB_HOST" --mode apply --scope all --entry-point init --format text
+bash "$RECONCILE" --project-root "$PWD" --host "$SB_HOST" --mode apply "${RT_SCOPE[@]}" --entry-point init --format text
 ```
 
-**When LeanCTX is enabled**, also run (idempotent):
+**When LeanCTX is enabled and Optimax is not installed**, also run (idempotent):
 ```bash
 bash "${PLUGIN_ROOT}/scripts/optimize-five-tool-stack.sh" --host "$SB_HOST" --project-root "$(pwd)"
 ```

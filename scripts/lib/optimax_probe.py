@@ -115,18 +115,26 @@ def _failing_checks(stdout):
             if isinstance(c, dict) and c.get("status") == "fail"]
 
 
-def _reported_not_ok(stdout):
+def _report(stdout):
+    """The verify report as a JSON object, or None when it cannot be read as one."""
     try:
-        return json.loads(stdout).get("ok") is False
-    except _UNREADABLE + (AttributeError,):
-        return False
+        report = json.loads(stdout)
+    except _UNREADABLE:
+        return None
+    return report if isinstance(report, dict) else None
 
 
 def verify(host, exit_code, stdout):
     """Classify a `stack.py verify --json` run by its exit code (0 ok, 1 failed, anything else unverified)."""
     command = STACK_COMMANDS.get(host, STACK_COMMANDS["claude"])
-    if exit_code == 0 and not _reported_not_ok(stdout):
-        return {"host": host, "status": "ok", "hint": "", "failing": []}
+    if exit_code == 0:
+        report = _report(stdout)
+        if report is None:
+            # a clean exit proves nothing when the report cannot be read: never a false PASS
+            return {"host": host, "status": "unverified", "failing": [],
+                    "hint": "Optimax stack verify output could not be read; run %s to check the stack." % command}
+        if report.get("ok") is not False:
+            return {"host": host, "status": "ok", "hint": "", "failing": []}
     if exit_code in (0, 1):
         failing = _failing_checks(stdout)
         detail = ": " + ", ".join(failing) if failing else ""

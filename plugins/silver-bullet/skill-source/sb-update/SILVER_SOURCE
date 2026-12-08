@@ -359,16 +359,23 @@ On success, clear suspension (same jq pattern as Graphify). On failure, keep sus
 
 ### Step 8g: Host snapshot reconciliation (after plugin update)
 
-Re-run the host installer from the updated plugin checkout (`bash "${PLUGIN_ROOT}/scripts/install-claude.sh"` or `bash "${PLUGIN_ROOT}/scripts/install-codex.sh"`), then reconcile the recommended tools:
+Re-run the host installer from the updated plugin checkout (`bash "${PLUGIN_ROOT}/scripts/install-claude.sh"` or `bash "${PLUGIN_ROOT}/scripts/install-codex.sh"`), then reconcile the recommended tools. When Optimax is installed (Step 8), pass `--exclude graphify,agentmemory,leanctx,cross_tool` so the reconciler never touches the tools Optimax owns, even when an earlier consent for them is still recorded:
 
 ```bash
-bash "${PLUGIN_ROOT}/scripts/reconcile-recommended-tools.sh" --project-root "$(pwd)" --host "${SILVER_BULLET_RUNTIME:-claude}" --mode apply --scope all --entry-point update --format text
+source "${PLUGIN_ROOT}/hooks/lib/runtime-paths.sh"   # detects the host
+SB_HOST="$SB_RUNTIME_NAME"
+source "${PLUGIN_ROOT}/scripts/lib/optimax.sh"
+RT_SCOPE=(--scope all)
+if [[ "$(sb_optimax_detect "$SB_HOST" | jq -r '.state // empty')" == installed ]]; then
+  RT_SCOPE+=(--exclude graphify,agentmemory,leanctx,cross_tool)
+fi
+bash "${PLUGIN_ROOT}/scripts/reconcile-recommended-tools.sh" --project-root "$(pwd)" --host "$SB_HOST" --mode apply "${RT_SCOPE[@]}" --entry-point update --format text
 ```
 
 Then verify (read-only):
 
 ```bash
-bash "${PLUGIN_ROOT}/scripts/reconcile-recommended-tools.sh"   --project-root "$(pwd)" --host "${SILVER_BULLET_RUNTIME:-claude}"   --mode verify --scope all --format text
+bash "${PLUGIN_ROOT}/scripts/reconcile-recommended-tools.sh" --project-root "$(pwd)" --host "$SB_HOST" --mode verify "${RT_SCOPE[@]}" --format text
 ```
 
 Report `reload_required` honestly — plugin update does not prove MCP liveness in the current session.

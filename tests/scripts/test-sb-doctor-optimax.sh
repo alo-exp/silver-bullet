@@ -122,13 +122,16 @@ run deep -- "$HD_PROJ"
 assert_eq "deeply nested host output does not fail the doctor" 0 "$TL_STATUS"
 assert_contains "deeply nested host output is INFO unknown" "$TL_OUT" "INFO: D23 — Optimax state unknown"
 assert_contains "the doctor still prints its summary" "$TL_OUT" "0 FAIL"
-cp "$HD_ST/scripts/lib/optimax_probe.py" "$TL_TMP/probe.bak"
+# the staged probe is a link to the repo's file: replace the link, never write through it
+rm -f "$HD_ST/scripts/lib/optimax_probe.py"
 printf 'raise SystemExit("probe crashed")\n' >"$HD_ST/scripts/lib/optimax_probe.py"
 run installed -- "$HD_PROJ"
 assert_eq "a crashing probe does not fail the doctor" 0 "$TL_STATUS"
 assert_contains "a crashing probe is INFO unknown" "$TL_OUT" "INFO: D23 — Optimax state unknown"
 assert_contains "the doctor still prints its summary after a probe crash" "$TL_OUT" "0 FAIL"
-cp "$TL_TMP/probe.bak" "$HD_ST/scripts/lib/optimax_probe.py"
+assert_eq "the crashing probe never reached the repo's probe" 0 \
+  "$(grep -c 'probe crashed' "$TL_REPO_ROOT/scripts/lib/optimax_probe.py" || true)"
+ln -sf "$TL_REPO_ROOT/scripts/lib/optimax_probe.py" "$HD_ST/scripts/lib/optimax_probe.py"
 
 # adapter missing from the install
 rm -f "$HD_ST/scripts/lib/optimax.sh"

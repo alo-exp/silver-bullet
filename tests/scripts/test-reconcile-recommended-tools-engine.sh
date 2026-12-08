@@ -237,6 +237,24 @@ run_r X=1 -- "${R_ARGS[@]}" --mode apply --entry-point installer --scope package
 assert_contains "packages scope without cross_tool: no batch flag" "$(logs)" "probe rtk #1 batch="
 assert_not_contains "no batch flag without cross_tool" "$(logs)" "batch=1"
 
+# ---------- --exclude: components another plugin owns (Optimax) are left alone ----------
+run_r STUB_PROBE_graphify="$(comp graphify repairable true)" STUB_PROBE_rtk="$(comp rtk repairable true)" \
+  -- "${R_ARGS[@]}" --mode apply --entry-point init --format json --exclude graphify,agentmemory,leanctx,cross_tool
+assert_not_contains "--exclude: an excluded component is never probed" "$(logs)" "probe graphify"
+assert_not_contains "--exclude: an excluded component is never repaired" "$(logs)" "repair graphify"
+assert_not_contains "--exclude: cross_tool excluded, so no convergence batch" "$(logs)" "batch=1"
+assert_not_contains "--exclude: no host convergence pass" "$(logs)" "convergence"
+assert_contains "--exclude: the other components still run" "$(logs)" "repair rtk"
+assert_eq "--exclude: excluded components are absent from the result" "" \
+  "$(jq -r '[.components[].component | select(. == "graphify" or . == "agentmemory" or . == "leanctx" or . == "cross_tool")] | join(",")' <<<"$TL_OUT")"
+run_r X=1 -- "${R_ARGS[@]}" --format json --exclude rtk
+assert_not_contains "--exclude works in verify mode too" "$(logs)" "probe rtk"
+run_r X=1 -- "${R_ARGS[@]}" --exclude nonsense
+assert_eq "--exclude rejects an unknown component" 2 "$TL_STATUS"
+assert_contains "--exclude names the unknown component" "$TL_ERR" "nonsense"
+run_r X=1 -- "${R_ARGS[@]}" --exclude
+assert_eq "--exclude without a value is a usage error" 2 "$TL_STATUS"
+
 # ---------- apply: cross-tool repair re-probes siblings ----------
 run_r STUB_PROBE_cross_tool="$(comp cross_tool repairable true)" STUB_PROBE_AFTER_cross_tool="$(comp cross_tool ready)" \
   STUB_PROBE_rtk="$(comp rtk ready false act1)" STUB_PROBE_AFTER_rtk="$(comp rtk ready false act2)" -- "${R_ARGS[@]}" --mode apply --entry-point update --format json

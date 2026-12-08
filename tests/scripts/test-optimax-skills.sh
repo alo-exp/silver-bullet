@@ -44,6 +44,47 @@ assert_contains "update still reconciles the host snapshot" "$upd" "### Step 8g:
 
 assert_contains "doctor skill lists D23" "$doc" "- D23 Optimax context stack"
 
+# Run the reconcile blocks of both skills against a stub plugin: with Optimax installed the
+# reconciler must never be pointed at the tools Optimax owns, even with all five tools consented.
+skill_block() { # <file> <marker>: the fenced bash block that contains the marker line
+  awk -v marker="$2" '
+    /^```bash$/ { inblock = 1; buf = ""; hit = 0; next }
+    inblock && /^```$/ { if (hit) { printf "%s", buf; exit } inblock = 0; next }
+    inblock { buf = buf $0 "\n"; if (index($0, marker)) hit = 1 }' "$1"
+}
+stub="$TL_TMP/stub-plugin"
+mkdir -p "$stub/hooks/lib" "$stub/scripts/lib"
+printf 'SB_RUNTIME_NAME="${SILVER_BULLET_RUNTIME:-claude}"\n' >"$stub/hooks/lib/runtime-paths.sh"
+printf 'sb_optimax_detect() { printf "{\\"state\\":\\"%%s\\"}\\n" "$STUB_OPTIMAX_STATE"; }\n' >"$stub/scripts/lib/optimax.sh"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >>"$STUB_RECONCILE_LOG"\n' >"$stub/scripts/reconcile-recommended-tools.sh"
+proj="$TL_TMP/consented-project"
+mkdir -p "$proj"
+jq -n '{recommended_tools: {graphify: {enabled_by_user: true}, agentmemory: {enabled_by_user: true},
+  rtk: {enabled_by_user: true}, context_mode: {enabled_by_user: true}, leanctx: {enabled_by_user: true}}}' \
+  >"$proj/.silver-bullet.json"
+init_block="$(skill_block "$INIT" 'RECONCILE="${PLUGIN_ROOT}/scripts/reconcile-recommended-tools.sh"')"
+upd_block="$(skill_block "$UPD" 'RT_SCOPE+=(--exclude')"$'\n'"$(skill_block "$UPD" '--mode verify "${RT_SCOPE[@]}"')"
+assert_contains "the init reconcile block was found" "$init_block" "--entry-point init"
+assert_contains "the update reconcile blocks were found" "$upd_block" "--mode verify"
+run_skill_block() { # <state> <block>: the reconciler argument lines, one per call
+  local log="$TL_TMP/reconcile-$RANDOM.log"
+  (cd "$proj" && PLUGIN_ROOT="$stub" SILVER_BULLET_RUNTIME=codex STUB_OPTIMAX_STATE="$1" \
+    STUB_RECONCILE_LOG="$log" bash -c "set -euo pipefail; $2") >/dev/null
+  cat "$log"
+}
+for which in init update; do
+  if [[ "$which" == init ]]; then block="$init_block"; else block="$upd_block"; fi
+  calls="$(run_skill_block installed "$block")"
+  assert_eq "$which: with Optimax installed every reconcile call excludes the Optimax tools" 2 \
+    "$(grep -c -- '--scope all --exclude graphify,agentmemory,leanctx,cross_tool' <<<"$calls")"
+  assert_contains "$which: the host comes from the runtime" "$calls" "--host codex"
+  for state in missing below_floor unknown unsupported; do
+    calls="$(run_skill_block "$state" "$block")"
+    assert_eq "$which: Optimax $state reconciles every tool" 2 "$(grep -c -- '--scope all' <<<"$calls")"
+    assert_not_contains "$which: Optimax $state excludes nothing" "$calls" "--exclude"
+  done
+done
+
 for skill in init update; do
   mirror="$(cat "$TL_REPO_ROOT/agents/claude/sb:$skill/SKILL.md")"
   assert_contains "the Claude copy of $skill has the Optimax text" "$mirror" "Optimax"

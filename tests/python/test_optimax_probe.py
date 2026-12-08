@@ -148,6 +148,13 @@ class DetectCodexTests(unittest.TestCase):
         local = codex_entry("optimax@optimax-local", version="0.5.0", enabled=False)
         self.assertEqual(self.detect([local])["state"], "missing")
 
+    def test_disabled_preferred_entry_does_not_count(self):
+        self.assertEqual(self.detect([codex_entry(enabled=False)])["state"], "missing")
+        with tempfile.TemporaryDirectory() as home:
+            os.makedirs(os.path.join(home, "plugins", "cache", "alo-labs-codex", "optimax", "0.7.5"))
+            self.assertEqual(self.detect([codex_entry(enabled=False)], codex_home=home)["state"], "missing")
+        self.assertEqual(self.detect([codex_entry(enabled=None)])["state"], "installed")
+
     def test_entry_without_plugin_id_falls_back_to_name_and_marketplace(self):
         entry = codex_entry()
         del entry["pluginId"]
@@ -172,8 +179,14 @@ class VerifyTests(unittest.TestCase):
         out = probe.verify("claude", 0, json.dumps({"ok": True, "future_field": {"a": 1}, "checks": []}))
         self.assertEqual((out["status"], out["failing"]), ("ok", []))
 
-    def test_exit_zero_with_unreadable_output_is_still_ok(self):
-        self.assertEqual(probe.verify("claude", 0, "not json")["status"], "ok")
+    def test_exit_zero_with_unreadable_output_is_unverified(self):
+        # a clean exit proves nothing when the report cannot be read: never a false PASS
+        for stdout in ("not json", "", "[]", "3", "[" * 2000, "{\"a\":" * 100000):
+            with self.subTest(stdout=stdout[:12]):
+                out = probe.verify("codex", 0, stdout)
+                self.assertEqual((out["status"], out["failing"]), ("unverified", []))
+                self.assertIn("could not be read", out["hint"])
+                self.assertIn("$context-stack", out["hint"])
 
     def test_exit_zero_but_ok_false_is_failed(self):
         self.assertEqual(probe.verify("claude", 0, json.dumps({"ok": False}))["status"], "failed")
@@ -239,7 +252,7 @@ class MainTests(unittest.TestCase):
         self.assertEqual((rc, json.loads(out)["state"]), (0, "unknown"))
 
     def test_verify_deeply_nested_output_is_classified(self):
-        for code, status in ((0, "ok"), (1, "failed")):
+        for code, status in ((0, "unverified"), (1, "failed")):
             with self.subTest(code=code):
                 rc, out = self.run_main(["verify", "--host", "claude", "--exit-code", str(code)], "{\"a\":" * 100000)
                 self.assertEqual((rc, json.loads(out)["status"]), (0, status))

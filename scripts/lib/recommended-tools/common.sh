@@ -359,6 +359,8 @@ rt_validate_authorization() {
 rt_scope_includes_component() {
   local component="${1:-}"
   local scope="${RT_SCOPE:-all}"
+  # --exclude (RT_EXCLUDE, comma-separated): components another plugin owns are never touched
+  [[ ",${RT_EXCLUDE:-}," != *",${component},"* ]] || return 1
   case "$scope" in
     all) return 0 ;;
     project)
