@@ -10632,9 +10632,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1796764434.6610587,
-    "seen": 1796764488.8541703,
-    "ast_hash": "aa605f796e43f0d85d3a45ad81339a76",
+    "mtime": 1796766266.1838207,
+    "seen": 1796766382.1279886,
+    "ast_hash": "1844b7a8b79a7fd2c442e3f188b893e0",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -11880,9 +11880,9 @@
     "semantic_hash": ""
   },
   "plugins/silver-bullet/CHANGELOG.md": {
-    "mtime": 1796764434.6610587,
-    "seen": 1796764488.854924,
-    "ast_hash": "aa605f796e43f0d85d3a45ad81339a76",
+    "mtime": 1796766266.1838207,
+    "seen": 1796766382.128468,
+    "ast_hash": "1844b7a8b79a7fd2c442e3f188b893e0",
     "semantic_hash": ""
   },
   "plugins/silver-bullet/CODE_OF_CONDUCT.md": {
@@ -39738,9 +39738,9 @@
     "semantic_hash": ""
   },
   "scripts/lib/agent-adapters/claude.sh": {
-    "mtime": 1796764434.6610587,
-    "seen": 1796764488.8477488,
-    "ast_hash": "1c30ae0a2e7265b2220f1771579204e6",
+    "mtime": 1796766137.509657,
+    "seen": 1796766382.1231415,
+    "ast_hash": "d9cc9c1bc8c31aaec97461f0e1c69e70",
     "semantic_hash": ""
   },
   "scripts/lib/agent-adapters/codex.sh": {
@@ -40806,9 +40806,9 @@
     "semantic_hash": ""
   },
   "tests/scripts/test-agent-adapters-stubs.sh": {
-    "mtime": 1796764434.6610587,
-    "seen": 1796764488.8496685,
-    "ast_hash": "cf2f7669409c0f579c3d690818d09d8f",
+    "mtime": 1796766137.5108743,
+    "seen": 1796766382.12475,
+    "ast_hash": "d48b147532ab6cb615ce6206d953e1cb",
     "semantic_hash": ""
   },
   "tests/scripts/test-agent-codex-adapter-trust.sh": {
@@ -41598,9 +41598,9 @@
     "semantic_hash": ""
   },
   "tests/tui-contract/test-claude-launcher-fail-fast.sh": {
-    "mtime": 1796764193.5622873,
-    "seen": 1796764488.8502738,
-    "ast_hash": "8ac9bf40b4fe9b910ac5ea5f27cca4fe",
+    "mtime": 1796766137.5101938,
+    "seen": 1796766382.1253092,
+    "ast_hash": "cf42190240ff51b34af2c25a2883e119",
     "semantic_hash": ""
   },
   "candidates/perplexity/perplexity/scripts/package-lock.json": {
