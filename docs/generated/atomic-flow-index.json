@@ -246,9 +246,6 @@
     "FS-SILVER_CLARIFY": [
       "AF-CLARIFY"
     ],
-    "FS-SILVER_CLEAR_STACK_STATE": [
-      "AF-PHASE-MANAGE"
-    ],
     "FS-SILVER_COMPARE": [
       "AF-DECIDE"
     ],

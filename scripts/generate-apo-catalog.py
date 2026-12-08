@@ -85,7 +85,6 @@ SKILL_TO_FLOW = {
     "silver-deep-research": "AF-DECIDE",
     "silver-compare": "AF-DECIDE",
     "silver-doctor": "AF-PHASE-MANAGE",
-    "silver-clear-stack-state": "AF-PHASE-MANAGE",
     "review-research": "AF-DECIDE",
     "silver-spec": "AF-SPECIFY",
     "silver-ingest": "AF-SPECIFY",

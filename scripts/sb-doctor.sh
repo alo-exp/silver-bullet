@@ -49,7 +49,7 @@ parse_args() {
         ;;
       -h|--help)
         sed -n '1,12p' "$0"
-        echo "  --deep          Bounded expensive probes (read-only)"
+        echo "  --deep          Accepted for compatibility; adds no probes (read-only)"
         echo "  --dry-run       Reconciler plan mode (no writes)"
         echo "  --fix[=SCOPE]   Apply repair: local|host|packages|all (default all)"
         exit 0

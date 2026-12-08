@@ -39,7 +39,8 @@ if [[ ! -f "$CONFIG" ]]; then
 fi
 
 # Deep-merge: the template supplies defaults, the existing file always wins, and keys the template
-# does not know (recommended_tools consent, ci, custom settings) are kept (R3-22). The required
+# does not know (recommended_tools consent, ci, custom settings) are kept (R3-22), except the keys of
+# the tools Silver Bullet no longer manages (removed in 0.55.0). The required
 # skill lists are the union of both, in order: template entries first, then the project's own.
 merged="$(jq \
   --arg ver "$PKG_VERSION" \
@@ -68,6 +69,9 @@ merged="$(jq \
   | .sb_initiated = true
   | .orchestrator_mode = "parent"
   | if .verify_commands == null then del(.verify_commands) else . end
+  # 0.55.0: Silver Bullet no longer manages Graphify, agentmemory, LeanCTX, RTK or Context Mode
+  | del(.recommended_tools.graphify, .recommended_tools.agentmemory, .recommended_tools.rtk,
+        .recommended_tools.context_mode, .recommended_tools.leanctx, .optimization_profiles)
   ' "$CONFIG")"
 
 if [[ "$merged" == "$(jq . "$CONFIG")" ]]; then

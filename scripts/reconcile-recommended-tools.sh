@@ -145,7 +145,7 @@ rt_run_component search_cli
 unknown_keys_json='[]'
 _rt_cfg="${RT_PROJECT_ROOT}/.silver-bullet.json"
 if [[ -f "$_rt_cfg" ]]; then
-  unknown_keys_json="$(jq -c --argjson allow "$(printf '%s\n' "${RT_COMPONENT_IDS[@]}" | jq -R -s 'split("\n")|map(select(length>0))')" '
+  unknown_keys_json="$(jq -c --argjson allow "$(printf '%s\n' "${RT_COMPONENT_IDS[@]}" "${RT_LEGACY_COMPONENT_IDS[@]}" | jq -R -s 'split("\n")|map(select(length>0))')" '
     (.recommended_tools // {}) | keys | map(select(. as $k | ($allow | index($k) | not)))
   ' "$_rt_cfg" 2>/dev/null || echo '[]')"
 fi

@@ -78,7 +78,7 @@ Flow numbers are stable identifiers — not always runtime order. For `sb:featur
 | `AF-BLAST-RADIUS` | blast_radius_assessment | `templates/orchestrator-workers/BLAST-RADIUS.md` | `silver-blast-radius` |
 | `AF-DEVOPS-ROUTE` | devops_toolchain_routing | `templates/orchestrator-workers/DEVOPS-SKILL-ROUTER.md` | `devops-skill-router`, `silver-devops` |
 | `AF-VALIDATE` | gap_validation | `templates/orchestrator-workers/VALIDATE.md` | `silver-validate` |
-| `AF-PHASE-MANAGE` | phase_and_state_management | `templates/orchestrator-workers/PHASE.md` | `silver-add`, `silver-clear-stack-state`, `silver-doctor`, `silver-migrate` |
+| `AF-PHASE-MANAGE` | phase_and_state_management | `templates/orchestrator-workers/PHASE.md` | `silver-add`, `silver-doctor`, `silver-migrate`, `silver-phase` |
 | `AF-FAST-PATH` | bounded_fast_path | `templates/orchestrator-workers/FAST.md` | `silver-benchmark`, `silver-fast`, `silver-feature`, `silver-incident` |
 | `AF-AGENT-DELEGATE` | external_agent_delegation | `templates/orchestrator-workers/AGENT-DELEGATE.md` | `silver-agent-codex`, `silver-agent-claude` |
 | `AF-MULTI-AI-TASK` | multi_model_orchestration | `templates/orchestrator-workers/MULTI-AI-TASK.md` | `silver-multi-ai-task` |
@@ -512,7 +512,6 @@ Runtime resolution: `hooks/lib/orchestrator-parent.sh` → project copy under `.
 | `FS-SILVER_BUGFIX` | `silver-bugfix` | `AF-DEBUG` | `EV-FS-SILVER_BUGFIX` |
 | `FS-SILVER_CANARY` | `silver-canary` | `AF-SHIP` | `EV-FS-SILVER_CANARY` |
 | `FS-SILVER_CLARIFY` | `silver-clarify` | `AF-CLARIFY` | `EV-FS-SILVER_CLARIFY` |
-| `FS-SILVER_CLEAR_STACK_STATE` | `silver-clear-stack-state` | `AF-PHASE-MANAGE` | `EV-FS-SILVER_CLEAR_STACK_STATE` |
 | `FS-SILVER_COMPARE` | `silver-compare` | `AF-DECIDE` | `EV-FS-SILVER_COMPARE` |
 | `FS-SILVER_COMPLETION_AUDIT` | `silver-completion-audit` | `AF-COMPLETION-AUDIT` | `EV-FS-SILVER_COMPLETION_AUDIT` |
 | `FS-SILVER_CONTENT` | `silver-content` | `AF-DOCUMENT` | `EV-FS-SILVER_CONTENT` |
@@ -632,7 +631,6 @@ Runtime resolution: `hooks/lib/orchestrator-parent.sh` → project copy under `.
 | `silver-bugfix` | `AF-DEBUG` |
 | `silver-canary` | `AF-SHIP` |
 | `silver-clarify` | `AF-CLARIFY` |
-| `silver-clear-stack-state` | `AF-PHASE-MANAGE` |
 | `silver-compare` | `AF-DECIDE` |
 | `silver-completion-audit` | `AF-COMPLETION-AUDIT` |
 | `silver-content` | `AF-DOCUMENT` |

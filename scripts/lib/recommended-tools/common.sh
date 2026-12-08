@@ -7,6 +7,11 @@ RT_RESULT_SCHEMA_VERSION="1.0.0"
 
 # shellcheck disable=SC2034  # read by scripts/reconcile-recommended-tools.sh
 RT_COMPONENT_IDS=(alumnium search_cli)
+# recommended_tools keys of the tools Silver Bullet managed before 0.55.0 (Optimax owns Graphify,
+# agentmemory and LeanCTX; RTK and Context Mode were dropped). Projects still carry them: they are
+# ignored, not reported as unknown keys.
+# shellcheck disable=SC2034  # read by scripts/reconcile-recommended-tools.sh
+RT_LEGACY_COMPONENT_IDS=(graphify agentmemory rtk context_mode leanctx)
 RT_VALID_HOSTS=(claude codex opencode pi goose hermes)
 
 _rt_repo_root() {
