@@ -266,6 +266,20 @@ echo new >"$FW/.planning/workflows/.archive/old/2026-silver-feature-new.md"
 evr "$FW" "$FEAT" 3
 assert_eq "fallback: a new untracked archived slug file resolves row 3" 0 "$TL_STATUS"
 rm -f "$FW/.planning/workflows/.archive/old/2026-silver-feature-new.md"
+# a file name with line breaks is one name, not several: an unchanged one at the baseline does not resolve
+NL=$'odd\n\n2026-silver-feature-nl.md'
+echo base >"$FW/.planning/workflows/.archive/old/$NL"
+git -C "$FW" add -A
+git -C "$FW" commit -q -m "a name with line breaks"
+EV_ENV=("SB_E2E_TEST_APP_BASELINE_SHA=$(git -C "$FW" rev-parse HEAD)")
+evr "$FW" "$FEAT" 3
+assert_eq "fallback: an unchanged archived file whose name has line breaks does not resolve row 3" 1 "$TL_STATUS"
+echo "row work" >>"$FW/.planning/workflows/.archive/old/$NL"
+git -C "$FW" commit -q -am "row 3 edits the odd file"
+evr "$FW" "$FEAT" 3
+assert_eq "fallback: the same file committed since the baseline resolves row 3" 0 "$TL_STATUS"
+git -C "$FW" reset -q --hard "$FW_BASE2"
+EV_ENV=("SB_E2E_TEST_APP_BASELINE_SHA=$FW_BASE2")
 
 # rows 5 and 20 need their direct evidence path changed and committed: workflow-file fallbacks never stand in
 echo new >"$FW/.planning/workflows/2026-12-04-silver-ui-run.md"

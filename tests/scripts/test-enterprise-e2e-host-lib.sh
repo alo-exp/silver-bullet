@@ -110,6 +110,10 @@ assert_eq "single clone: legacy layout falls through to the two-level clone" "AP
 fixture_default "" -u SB_TEST_ENTERPRISE_APP_ROOT "SB_E2E_LIVE_RUNTIME=claude" "SB_E2E_HOSTS_CONFIG=$CFG_SINGLE" "SB_ROOT=$TL_TMP/lay-none/sb"
 assert_eq "single clone: no clone anywhere keeps the joined path" "APP=$TL_TMP/lay-none/sb/../enterprise-grade-test-app" "$TL_OUT"
 
+fixture_default "enterprise_e2e_default_fixture_root() { return 1; };" -u SB_TEST_ENTERPRISE_APP_ROOT "SB_E2E_LIVE_RUNTIME=claude" "SB_E2E_HOSTS_CONFIG=$CFG_SINGLE" "SB_ROOT=$TL_TMP/lay-old/silver-bullet/repo"
+assert_eq "single clone: a failing shared resolution keeps the joined path" "APP=$TL_TMP/lay-old/silver-bullet/repo/../enterprise-grade-test-app" "$TL_OUT"
+assert_eq "single clone: a failing shared resolution is not an error" 0 "$TL_STATUS"
+
 # Host isolation: only the shared fixture clone may fall through to the shared resolution. A host-specific
 # root (here a codex-only clone) that is missing must stay the configured path, never become the shared fixture.
 CFG_ISO="$TL_TMP/hosts-iso.json"

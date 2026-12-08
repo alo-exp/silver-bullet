@@ -622,13 +622,13 @@ enterprise_e2e_outcome_evidence_resolved() {
 enterprise_e2e_outcome_find_changed() {
   local work_dir="$1" found rel
   shift
-  while IFS= read -r found; do
-    [[ -n "$found" ]] || continue
+  # NUL-separated, so a name with line breaks stays one name
+  while IFS= read -r -d '' found; do
     rel="${found#"${work_dir}"/}"
     if enterprise_e2e_evidence_changed_since_baseline "$work_dir" "$rel"; then
       return 0
     fi
-  done < <(find "$@" -print 2>/dev/null)
+  done < <(find "$@" -print0 2>/dev/null)
   return 1
 }
 

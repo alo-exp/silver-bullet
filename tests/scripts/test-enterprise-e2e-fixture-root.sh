@@ -10,6 +10,17 @@ LIB="$TL_REPO_ROOT/scripts/lib/enterprise-e2e-fixture-root.sh"
 BASE=(-u SB_TEST_ENTERPRISE_APP_ROOT -u SB_TEST_TODO_APP_ROOT)
 resolve() { e2e_call "$LIB" "${BASE[@]}" "$@" -- enterprise_e2e_default_fixture_root "$SB"; }
 
+# The outcome library is reached through links. readlink follows one level: when the directory it
+# names has no fixture-root library (a chain of staged links), the one next to the link is used.
+OA_REAL="$TL_TMP/oa-real/lib"; OA_LINK="$TL_TMP/oa-link/lib"  # ".../lib/<file>" lets coverage map the trace
+mkdir -p "$OA_REAL" "$OA_LINK"
+ln -s "$TL_REPO_ROOT/scripts/lib/enterprise-e2e-outcome-assessment.sh" "$OA_REAL/enterprise-e2e-outcome-assessment.sh"
+ln -s "$LIB" "$OA_LINK/enterprise-e2e-fixture-root.sh"
+ln -s "$OA_REAL/enterprise-e2e-outcome-assessment.sh" "$OA_LINK/enterprise-e2e-outcome-assessment.sh"
+e2e_script "source '$OA_LINK/enterprise-e2e-outcome-assessment.sh'; declare -F enterprise_e2e_default_fixture_root" "${BASE[@]}"
+assert_eq "outcome library via a link: the fixture-root library next to the link is sourced" "enterprise_e2e_default_fixture_root" "$TL_OUT"
+assert_eq "outcome library via a link: sourcing succeeds" 0 "$TL_STATUS"
+
 # Layout A (current): <projects>/sb and <projects>/enterprise-grade-test-app
 A="$TL_TMP/a"
 mkdir -p "$A/sb" "$A/enterprise-grade-test-app"
@@ -68,6 +79,14 @@ EV_BASE="$(git -C "$EV" rev-parse HEAD)"
 changed() { e2e_call "$LIB" "${BASE[@]}" -- enterprise_e2e_evidence_changed_since_baseline "$EV" "$@"; }
 changed ui/src/App.jsx "$EV_BASE"
 assert_eq "evidence at baseline and unchanged does not count" 1 "$TL_STATUS"
+e2e_call "$LIB" "${BASE[@]}" -- enterprise_e2e_evidence_changed_since_baseline "" ui/src/App.jsx "$EV_BASE"
+assert_eq "no work dir: cannot judge, counts" 0 "$TL_STATUS"
+changed "" "$EV_BASE"
+assert_eq "no evidence path: cannot judge, counts" 0 "$TL_STATUS"
+for p in ./ / .//; do
+  changed "$p" "$EV_BASE"
+  assert_eq "evidence path '$p' collapses to nothing: cannot judge, counts" 0 "$TL_STATUS"
+done
 changed dir "$EV_BASE"
 assert_eq "directory evidence at baseline and unchanged does not count" 1 "$TL_STATUS"
 e2e_script "source '$LIB'; unset SB_E2E_TEST_APP_BASELINE_SHA; enterprise_e2e_evidence_changed_since_baseline '$EV' ui/src/App.jsx ''" "${BASE[@]}"
