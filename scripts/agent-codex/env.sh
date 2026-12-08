@@ -31,6 +31,7 @@ if [[ "$EXPORT" -eq 1 ]]; then
     printf 'export %s=%q\n' "$name" "${!name-}"
   done < <(agent_codex_delegate_env_names)
 else
-  printf 'agent-codex env: lightweight=%s worker=%s ready_timeout=%s\n' \
-    "${SB_AGENT_CODEX_LIGHTWEIGHT}" "${SB_ORCHESTRATOR_WORKER}" "${CODEX_INTERACTIVE_READY_TIMEOUT}"
+  printf 'agent-codex env: lightweight=%s worker=%s ready_timeout=%s startup_timeout=%s\n' \
+    "${SB_AGENT_CODEX_LIGHTWEIGHT}" "${SB_ORCHESTRATOR_WORKER}" "${CODEX_INTERACTIVE_READY_TIMEOUT}" \
+    "${CODEX_INTERACTIVE_STARTUP_TIMEOUT:-180}"
 fi

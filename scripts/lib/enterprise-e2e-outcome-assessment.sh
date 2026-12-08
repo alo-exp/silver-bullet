@@ -20,19 +20,19 @@ if [[ -n "$_e2e_oa_real" && "$_e2e_oa_real" != /* ]]; then
   _e2e_oa_real="$(dirname "$_e2e_oa_self")/${_e2e_oa_real}"
 fi
 if [[ -f "$(dirname "${_e2e_oa_real:-$_e2e_oa_self}")/enterprise-e2e-fixture-root.sh" ]]; then
-  # shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
-  source "$(dirname "${_e2e_oa_real:-$_e2e_oa_self}")/enterprise-e2e-fixture-root.sh"
+  _E2E_OA_LIB_DIR="$(cd "$(dirname "${_e2e_oa_real:-$_e2e_oa_self}")" && pwd)"
 else
-  # shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
-  source "$(dirname "$_e2e_oa_self")/enterprise-e2e-fixture-root.sh"
+  _E2E_OA_LIB_DIR="$(cd "$(dirname "$_e2e_oa_self")" && pwd)"
 fi
+# shellcheck source=scripts/lib/enterprise-e2e-fixture-root.sh
+source "${_E2E_OA_LIB_DIR}/enterprise-e2e-fixture-root.sh"
 unset _e2e_oa_self _e2e_oa_real
 
 enterprise_e2e_outcome_repo_root() {
   if [[ -n "${SB_ROOT:-}" ]]; then
     printf '%s\n' "$SB_ROOT"
   else
-    cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd
+    cd "${_E2E_OA_LIB_DIR}/../.." && pwd
   fi
 }
 
@@ -723,7 +723,7 @@ enterprise_e2e_outcome_score_auto() {
 enterprise_e2e_outcome_find_clarify_doc() {
   local work_dir="$1"
   # shellcheck source=scripts/lib/planning-clarify-path.sh
-  source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/planning-clarify-path.sh"
+  source "${_E2E_OA_LIB_DIR}/planning-clarify-path.sh"
   sb_planning_find_newest_clarify_doc "$work_dir" 2>/dev/null || true
 }
 

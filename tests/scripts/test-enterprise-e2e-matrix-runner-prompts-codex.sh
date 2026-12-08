@@ -49,7 +49,10 @@ done
 p="$(prompt_of 1 "${CODEX[@]}")"
 assert_contains "codex row 1 prompt carries the evidence clause" "$p" "§5b row 1 gate"
 assert_contains "codex router prompt leads with the dollar route" "$p" 'prompt#1 $sb I need to add order validation'
+assert_contains "codex row 1 evidence clause names the dollar route" "$p" 'invoke $sb silver-router'
+assert_not_contains "codex row 1 prompt never names the slash route" "$p" '/sb '
 p="$(prompt_of 1)"
 assert_contains "claude router prompt keeps the slash route" "$p" 'prompt#1 /sb I need to add order validation'
+assert_contains "claude row 1 evidence clause keeps the slash route" "$p" 'invoke /sb silver-router'
 
 tl_results

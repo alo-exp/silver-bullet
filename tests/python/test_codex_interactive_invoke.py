@@ -128,6 +128,28 @@ class PureHelpersTest(unittest.TestCase):
             self.assertFalse(m.native_prompt_ready(stale_idle + " 7501;state=working:app=codex"))
             self.assertTrue(m.native_prompt_ready(stale_idle + " 7501;state=working:app=codex 7501;state=idle:app=codex"))
 
+    def test_submit_allowed(self):
+        f = m.submit_allowed
+        self.assertTrue(f(2.0, 1.0, None, False, None, False))
+        self.assertFalse(f(1.5, 1.0, None, False, None, False))     # under a second since typing, not visible
+        self.assertTrue(f(1.5, 1.0, None, False, "idle", True))     # visible: no need to wait
+        self.assertFalse(f(1.5, 1.0, 1.0, False, None, True))       # a dialog was answered under a second ago
+        self.assertFalse(f(9.0, 1.0, None, True, None, True))       # hook confirmation pending
+        self.assertFalse(f(9.0, 1.0, None, False, "working", True))  # busy
+        self.assertFalse(f(9.0, None, None, False, None, False))    # never typed, not visible
+
+    def test_env_int(self):
+        with mock.patch.dict(os.environ, {"X_T": "7"}):
+            self.assertEqual(m.env_int("X_T", 3), 7)
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, {"X_T": "1.5"}), contextlib.redirect_stderr(err):
+            self.assertEqual(m.env_int("X_T", 3), 3)
+        self.assertIn("X_T='1.5' is not an integer; using 3", err.getvalue())
+
+    def test_stream_text_and_screen_summary(self):
+        self.assertEqual(m.stream_text("\x1b[1ma\rb\x1b[0m"), "a\nb")
+        self.assertEqual(m.screen_summary("a\r\n  b\x1b[2K c", limit=3), "b c")
+
     def test_activity_fingerprint_ignores_noise(self):
         a = m.activity_fingerprint("\x1b[2mWorking (3s • esc to interrupt)\x1b[0m ⠋ real text 12/40")
         b = m.activity_fingerprint("Working (9s • esc to interrupt) ⠙ real text 33/40")
@@ -349,6 +371,7 @@ class Script:
         self.calls = 0
         self.cur = {}
         self.writes = []
+        self.write_steps = []  # index of the step each write happened in
         self.terminated = []
         self.closed = []
 
@@ -373,6 +396,7 @@ class Script:
 
     def write(self, fd, data):
         self.writes.append(data)
+        self.write_steps.append(self.calls - 1)
         return len(data)
 
     def rc(self, pid):
@@ -644,6 +668,23 @@ class MainLoopTest(MainBase):
         rc, s = self.run_main([step(1, b"Try new model only"), step(2, b"")])
         self.assertNotIn(b"\x1b[B\r", s.writes)
 
+    RATE_LIMIT_POPUP = (
+        b"Approaching rate limits\r\nSwitch to gpt-6-luna for lower credit usage?\r\n"
+        b"> 1. Switch to gpt-6-luna                   Fast and affordable model for easier\r\n"
+        b"  2. Keep current model\r\n"
+        b"  3. Keep current model (never show again)  Hide future rate limit reminders\r\n"
+        b"enter select \xc2\xb7 esc back"
+    )
+
+    def test_rate_limit_popup_keeps_the_current_model(self):
+        steps = [step(1, READY + PROMPT_TEXT), step(2, b"working on it"), step(3, self.RATE_LIMIT_POPUP), step(3.1, b"")]
+        rc, s = self.run_main(steps)
+        self.assertEqual(s.writes, [b"\r", b"\x1b[B\r"])  # submit, then option 2: keep current model
+
+    def test_rate_limit_text_without_the_menu_is_left_alone(self):
+        rc, s = self.run_main([step(1, READY + PROMPT_TEXT), step(2, b"Approaching rate limits"), step(2.1, b"")])
+        self.assertEqual(s.writes, [b"\r"])
+
     def test_workspace_trust_prompt(self):
         text = b"Do you trust the contents of this directory?"
         rc, s = self.run_main([step(1, text)])
@@ -843,6 +884,84 @@ class MainLoopTest(MainBase):
         self.assertIn("Codex rejected the prompt as a command", s.stderr)
         self.assertIn("Unrecognized command", s.stderr)
 
+    # Codex redraws with cursor moves and a bare \r; a later \r in the same read must not hide what came before.
+    CR_NOISE = b"\r\x1b[2K\x1b[9;1H  Update available! 0.173.0 -> 0.174.0"
+
+    def test_readiness_survives_a_carriage_return_in_the_same_read(self):
+        rc, s = self.run_main([step(1, self.TYPED + self.CR_NOISE), step(1.1, b"")], CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes()])
+
+    def test_busy_state_survives_a_carriage_return_in_the_same_read(self):
+        rc, s = self.run_main([step(1, self.TYPED), step(1.5, self.WORKING + self.CR_NOISE), step(5), step(5.1, b"")],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes()])  # still busy: never submitted
+
+    def test_a_composer_character_split_across_reads_is_decoded(self):
+        data = self.TYPED
+        cut = data.rindex("›".encode()) + 1  # inside the 3-byte character
+        rc, s = self.run_main([step(1, data[:cut]), step(1.1, data[cut:]), step(1.2, b"")],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes()])
+
+    def test_a_rejection_followed_by_a_carriage_return_in_the_same_read_fails_fast(self):
+        rejected = b"\x1b[9;1H\xe2\x96\xa0 Unrecognized command '/sb'. Type \"/\" for a list" + b" " * 280 + self.CR_NOISE
+        rc, s = self.run_main([step(1, self.TYPED), step(2.1), step(2.5, rejected)], CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual((rc, s.terminated), (1, [FAKE_PID]))
+        self.assertIn("Unrecognized command '/sb'", s.stderr)
+
+    def test_a_dollar_skill_rejection_fails_fast(self):
+        rc, s = self.run_main([step(1, self.TYPED), step(2.1), step(2.5, b"Unrecognized command '$sb'")],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(rc, 1)
+
+    def test_model_output_mentioning_the_words_is_not_a_rejection(self):
+        steps = [step(1, self.TYPED), step(2.1), step(2.5, b"the docs say Unrecognized command is shown"), step(2.6, b"")]
+        rc, s = self.run_main(steps, CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual((rc, s.terminated), (0, []))
+
+    def test_a_rejection_line_after_the_model_started_is_not_a_rejection(self):
+        steps = [step(1, self.TYPED), step(2.1), step(2.5, self.WORKING), step(3, b"Unrecognized command '/x'"), step(3.1, b"")]
+        rc, s = self.run_main(steps, CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual((rc, s.terminated), (0, []))
+
+    def test_a_rejection_line_long_after_the_submit_is_not_a_rejection(self):
+        steps = [step(1, self.TYPED), step(2.1), step(2.5, b"output"), step(30, b"Unrecognized command '/x'"), step(30.1, b"")]
+        rc, s = self.run_main(steps, CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_INTERACTIVE_QUIET_TIMEOUT="100")
+        self.assertEqual((rc, s.terminated), (0, []))
+
+    def test_a_prompt_that_contains_the_phrase_is_never_judged_rejected(self):
+        self.prompt.write_text("Explain Unrecognized command '/sb' errors", encoding="utf-8")
+        steps = [step(1, self.TYPED), step(2.1), step(2.5, b"Unrecognized command '/sb' errors"), step(2.6, b"")]
+        rc, s = self.run_main(steps, CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual((rc, s.terminated), (0, []))
+
+    def test_in_read_submit_waits_a_second_after_an_answered_dialog(self):
+        redraw = CODEX_0173_LOADED.encode() + b" " + PROMPT_TEXT
+        steps = [step(1, self.TYPED), step(1.2, b"Continue anyway? [y/n]: "), step(1.4, redraw), step(1.5, b"")]
+        rc, s = self.run_main(steps, CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes(), b"y\r"])
+        steps = [step(1, self.TYPED), step(1.2, b"Continue anyway? [y/n]: "), step(2.3, redraw), step(2.4, b"")]
+        rc, s = self.run_main(steps, CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes(), b"y\r", b"\r"])
+
+    def test_in_read_submit_never_fires_into_a_pending_hook_confirmation(self):
+        steps = [step(1, self.TYPED), step(1.2, b"Hooks need review"), step(2.5, b"Press enter to confirm or esc to go back "),
+                 step(2.6, b"")]
+        rc, s = self.run_main(steps, CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_AUTO_TRUST_HOOKS="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes(), b"2\r", b"\x1b[B\r", b"\r"])  # the confirm only
+
+    def test_a_ready_composer_clears_a_hook_confirmation_that_never_came(self):
+        steps = [step(1, self.TYPED), step(1.2, b"Hooks need review"), step(2.5, CODEX_0173_LOADED.encode()),
+                 step(2.6), step(2.7, b"")]
+        rc, s = self.run_main(steps, CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_AUTO_TRUST_HOOKS="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes(), b"2\r", b"\x1b[B\r", b"\r"])
+
+    def test_a_timeout_that_is_not_an_integer_uses_the_default(self):
+        rc, s = self.run_main([step(5, b"banner"), step(179), step(180, b"")],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_INTERACTIVE_STARTUP_TIMEOUT="abc")
+        self.assertEqual((rc, s.terminated), (0, []))
+        self.assertIn("CODEX_INTERACTIVE_STARTUP_TIMEOUT='abc' is not an integer; using 180", s.stderr)
+
     def test_unrecognised_startup_screen_fails_fast_in_interactive_mode(self):
         rc, s = self.run_main([step(5, b"Some new Codex banner\n"), step(181)],
                               CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_INTERACTIVE_STARTUP_TIMEOUT="180")
@@ -864,6 +983,93 @@ class MainLoopTest(MainBase):
     def test_ready_but_unsubmitted_then_eof(self):
         rc, s = self.run_main([step(25, READY), step(26, b"")], CODEX_INTERACTIVE_READY_TIMEOUT="20")
         self.assertEqual(rc, 0)
+
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "codex-0173"
+READ_SIZES = (16, 64, 256, 500, 700, 1000, 2000, 5000, 65536)
+STATE_BYTES_RE = __import__("re").compile(rb"7501;state=([a-z]+)")
+
+
+class RealStreamReplayTest(MainBase):
+    """Replay real Codex 0.173 PTY streams (tests/python/fixtures/codex-0173) split into reads of many sizes.
+
+    A read every 0.05 s; the stream's own bytes arrive whatever the harness writes (they were recorded), so
+    these check what the harness decides from the screen, at every way the output can be split."""
+
+    def chunks(self, data, size, first):
+        out, pos = [], 0
+        if first:
+            out.append(data[:first]); pos = first
+        while pos < len(data):
+            out.append(data[pos:pos + size]); pos += size
+        return out
+
+    def replay(self, data, size, first=0, tail_steps=60, **env):
+        parts = self.chunks(data, size, first)
+        steps = [step(1 + 0.05 * i, c) for i, c in enumerate(parts)]
+        t = steps[-1]["now"]
+        steps += [step(t + 0.05 * (i + 1)) for i in range(tail_steps)] + [step(t + 0.05 * (tail_steps + 1), b"")]
+        rc, s = self.run_main(steps, CODEX_INTERACTIVE_PROMPT_INPUT="1", **env)
+        fed = []  # bytes fed before each step index
+        total = 0
+        for c in parts:
+            fed.append(total); total += len(c)
+        return rc, s, parts, fed
+
+    QUERY_ANSWERS = {b"\x1b[1;1R", b"\x1b]10;rgb:ffff/ffff/ffff\x1b\\", b"\x1b]11;rgb:0000/0000/0000\x1b\\",
+                     b"\x1b[?1;2c", b"\x1b[?0u"}
+
+    def keys(self, s):
+        """What the harness typed, without its answers to the terminal's capability queries."""
+        return [(w, at) for w, at in zip(s.writes, s.write_steps) if w not in self.QUERY_ANSWERS]
+
+    def state_before(self, data, offset):
+        found = [mm.group(1) for mm in STATE_BYTES_RE.finditer(data[:offset])]
+        return found[-1].decode() if found else None
+
+    def fed_through(self, parts, step_index):
+        return sum(len(c) for c in parts[:step_index])
+
+    def sizes(self):
+        for size in READ_SIZES:
+            for first in (0, 7, size // 3):
+                yield size, first
+
+    def test_r2_prompt_is_typed_and_submitted_at_every_read_size(self):
+        data = (FIXTURES / "r2-typed-never-submitted.bin").read_bytes()
+        for size, first in self.sizes():
+            with self.subTest(size=size, first=first):
+                rc, s, parts, _ = self.replay(data, size, first)
+                keys = self.keys(s)
+                self.assertEqual([w for w, _ in keys], [self.prompt.read_bytes(), b"\r"])
+                enter_at = self.fed_through(parts, keys[1][1])
+                self.assertNotEqual(self.state_before(data, enter_at), "working", f"Enter while busy at byte {enter_at}")
+
+    def test_r4_prompt_is_typed_once_and_never_submitted_while_busy(self):
+        data = (FIXTURES / "r4-submitted-during-mcp-start.bin").read_bytes()
+        for size, first in self.sizes():
+            with self.subTest(size=size, first=first):
+                rc, s, parts, _ = self.replay(data, size, first)
+                keys = self.keys(s)
+                self.assertLessEqual([w for w, _ in keys].count(self.prompt.read_bytes()), 1)
+                for w, at in keys:
+                    if w == b"\r":
+                        self.assertNotEqual(self.state_before(data, self.fed_through(parts, at)), "working")
+                if size <= 5000:  # the first idle composer arrives within the first reads
+                    self.assertEqual(keys[0][0], self.prompt.read_bytes())
+
+    def test_r3_slash_route_rejection_fails_fast_at_every_read_size(self):
+        data = (FIXTURES / "r3-slash-route-rejected.bin").read_bytes()
+        before, after = data[:4476], data[4476:]  # 4476: the first output after the Enter in the live run
+        for size, first in self.sizes():
+            with self.subTest(size=size, first=first):
+                pre = [step(1, before)] + [step(1 + 0.1 * i) for i in range(1, 25)]  # typed at 1, submitted at >= 2
+                t = pre[-1]["now"]
+                post = [step(t + 0.05 * (i + 1), c) for i, c in enumerate(self.chunks(after, size, first))]
+                rc, s = self.run_main(pre + post + [step(t + 50, b"")], CODEX_INTERACTIVE_PROMPT_INPUT="1")
+                self.assertEqual([w for w, _ in self.keys(s)], [self.prompt.read_bytes(), b"\r"])
+                self.assertEqual((rc, s.terminated), (1, [FAKE_PID]))
+                self.assertIn("Unrecognized command '/", s.stderr)  # a small read may end mid-word
 
 
 class RealPtyStubCliTest(unittest.TestCase):

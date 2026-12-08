@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import codecs
 import os
 import errno
 import fcntl
@@ -16,6 +17,13 @@ from typing import Optional, Tuple
 
 STATE_MARKER = "7501;state="
 STATE_RE = re.compile(r"7501;state=([A-Za-z_-]*)")
+# Codex's answer to a leading token it does not know, e.g. "Unrecognized command '/sb'" (anchored so that
+# model output merely mentioning the words does not match).
+REJECTED_RE = re.compile(r"Unrecognized command '[/$]")
+# Codex redraws its screen with cursor moves and \r and few \n, so a \r-erasing buffer loses earlier frames
+# depending on how the output happens to be split into reads. Decisions read the raw stream instead.
+STREAM_MAX = 65536
+REJECTION_WINDOW = 15.0
 ANSI_RE = re.compile(r"\x1b(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
 SPINNER_CHARS_RE = re.compile(r"[\u2800-\u28FF⌛⏳…]+")
 ACTIVITY_NOISE_RE = re.compile(
@@ -28,6 +36,25 @@ ACTIVITY_NOISE_RE = re.compile(
 def env_or_default(name: str, default: str) -> str:
     value = os.environ.get(name)
     return value if value else default
+
+
+def env_int(name: str, default: int) -> int:
+    """An integer setting; a value that is not an integer is reported and the default is used."""
+    value = env_or_default(name, str(default))
+    try:
+        return int(value)
+    except ValueError:
+        print(f"WARNING: {name}={value!r} is not an integer; using {default}", file=sys.stderr)
+        return default
+
+
+def stream_text(raw: str) -> str:
+    """Plain text of the raw (undecoded-escape) stream: escapes stripped as a whole, \r kept as a break."""
+    return strip_ansi(raw).replace("\r", "\n")
+
+
+def screen_summary(raw: str, limit: int = 300) -> str:
+    return " ".join(stream_text(raw).split())[-limit:]
 
 
 def strip_ansi(text: str) -> str:
@@ -122,6 +149,30 @@ def codex_state(text: str) -> Optional[str]:
     "7501;state=idle:app=codex" stays in the plain text; the tests pin that."""
     found = STATE_RE.findall(text)
     return found[-1] if found else None
+
+
+def submit_allowed(
+    now: float,
+    prompt_typed_at: Optional[float],
+    last_dialog_at: Optional[float],
+    hook_confirmation_pending: bool,
+    state: Optional[str],
+    prompt_visible: bool,
+) -> bool:
+    """Whether Enter may be sent for the typed prompt; one rule for the in-read and the timed submit.
+
+    Never while a hook-trust confirmation may still be on screen, never within a second of an answered
+    dialog (the next screen may still be drawing), never while Codex reports it is busy; otherwise once the
+    prompt shows in the composer, or a second after it was typed (Codex may draw it and go quiet)."""
+    if hook_confirmation_pending:
+        return False
+    if last_dialog_at is not None and now - last_dialog_at < 1.0:
+        return False
+    if state == "working":
+        return False
+    if prompt_visible:
+        return True
+    return prompt_typed_at is not None and now - prompt_typed_at >= 1.0
 
 
 def activity_fingerprint(text: str) -> str:
@@ -257,13 +308,13 @@ def terminate_child(child_pid: int, *, grace: float = 3.0) -> None:
 
 
 def main() -> int:
-    timeout = int(env_or_default("CODEX_INTERACTIVE_TIMEOUT", "900"))
-    ready_timeout = int(env_or_default("CODEX_INTERACTIVE_READY_TIMEOUT", "20"))
+    timeout = env_int("CODEX_INTERACTIVE_TIMEOUT", 900)
+    ready_timeout = env_int("CODEX_INTERACTIVE_READY_TIMEOUT", 20)
     # 0 disables the start-up fail-fast; it never fires before the ready timeout (raised for slow MCP boots).
-    startup_timeout = int(env_or_default("CODEX_INTERACTIVE_STARTUP_TIMEOUT", "180"))
+    startup_timeout = env_int("CODEX_INTERACTIVE_STARTUP_TIMEOUT", 180)
     if startup_timeout > 0:
         startup_timeout = max(startup_timeout, ready_timeout)
-    quiet_timeout = int(env_or_default("CODEX_INTERACTIVE_QUIET_TIMEOUT", "5"))
+    quiet_timeout = env_int("CODEX_INTERACTIVE_QUIET_TIMEOUT", 5)
     cli = env_or_default("CODEX_BIN", env_or_default("CODEX_CLI", ""))
     work_dir = env_or_default("CODEX_WORK_DIR", "")
     prompt_file = env_or_default("CODEX_PROMPT_FILE", "")
@@ -330,16 +381,20 @@ def main() -> int:
     startup_clock = start  # restarted whenever an auto-answered start-up prompt (trust, model, hooks) appears
     hard_deadline = start + timeout
     last_activity = start
-    idle_timeout = int(env_or_default("CODEX_INTERACTIVE_IDLE_TIMEOUT", "1800"))
+    idle_timeout = env_int("CODEX_INTERACTIVE_IDLE_TIMEOUT", 1800)
     prompt_submitted = False
     prompt_typed = interactive_prompt_input != "1"
     hook_trust_confirmation_pending = False
     saw_post_submit_output = False
     prompt_submitted_at = None
     prompt_typed_at = None
-    text_buffer = ""
-    screen_tail = ""  # never cleared: what the screen last showed, for diagnostics
-    text_since_prompt = ""
+    text_buffer = ""  # \r-erasing view, for the completion check and the activity fingerprint
+    screen = ""  # raw decoded stream since the last answered dialog / submit: readiness, state, dialogs
+    screen_tail = ""  # raw decoded stream, never cleared: what the screen last showed, for diagnostics
+    since_submit = ""  # raw decoded stream since the submit: rejection check
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")  # a character split across reads stays whole
+    last_dialog_at: Optional[float] = None
+    rejection_possible = "unrecognizedcommand" not in compact_prompt
     activity_fp = ""
     stdout_forwarding_enabled = True
 
@@ -386,21 +441,31 @@ def main() -> int:
                 answer_terminal_queries(master_fd, chunk)
                 append_transcript(transcript_file, chunk)
                 stdout_forwarding_enabled = forward_stdout(chunk, stdout_forwarding_enabled)
-                decoded = chunk.decode("utf-8", errors="replace")
+                decoded = decoder.decode(chunk)
                 plain = strip_ansi(decoded)
                 text_buffer = append_terminal_text(text_buffer, plain)
-                screen_tail = append_terminal_text(screen_tail, plain, 4000)
-                compact_buffer = compact_text(text_buffer)
+                screen = (screen + decoded)[-STREAM_MAX:]
+                screen_tail = (screen_tail + decoded)[-8000:]
+                screen_plain = stream_text(screen)
+                compact_buffer = compact_text(screen_plain)
                 if prompt_submitted:
-                    text_since_prompt = append_terminal_text(text_since_prompt, plain)
+                    since_submit = (since_submit + decoded)[-STREAM_MAX:]
                     if plain.strip():
                         saw_post_submit_output = True
-                    if "unrecognizedcommand" in compact_text(text_since_prompt):
-                        # e.g. a leading /word Codex does not know: the prompt never reached the model.
-                        tail = " ".join(apply_terminal_overwrites(text_since_prompt).split())[-300:]
-                        print(f"ERROR: Codex rejected the prompt as a command: {tail!r}", file=sys.stderr)
-                        terminate_child(child_pid)
-                        return 1
+                    since_submit_plain = stream_text(since_submit)
+                    if (
+                        rejection_possible
+                        and prompt_submitted_at is not None
+                        and now - prompt_submitted_at <= REJECTION_WINDOW
+                        and codex_state(since_submit_plain) != "working"
+                    ):
+                        rejected = REJECTED_RE.search(since_submit_plain)
+                        if rejected:
+                            # e.g. a leading /word Codex does not know: the prompt never reached the model.
+                            line = since_submit_plain[rejected.start():].split("\n", 1)[0].strip()[:300]
+                            print(f"ERROR: Codex rejected the prompt as a command: {line}", file=sys.stderr)
+                            terminate_child(child_pid)
+                            return 1
                 new_activity_fp = activity_fingerprint(text_buffer)
                 if new_activity_fp != activity_fp:
                     activity_fp = new_activity_fp
@@ -408,7 +473,7 @@ def main() -> int:
 
                 if "continueanyway?[y/n]:" in compact_buffer:
                     os.write(master_fd, b"y\r")
-                    text_buffer, startup_clock = "", now
+                    text_buffer, screen, startup_clock, last_dialog_at = "", "", now, now
                     continue
 
                 if (
@@ -417,13 +482,19 @@ def main() -> int:
                     or "trynewmodel" in compact_buffer
                 ) and "useexistingmodel" in compact_buffer:
                     os.write(master_fd, b"\x1b[B\r")
-                    text_buffer, startup_clock = "", now
+                    text_buffer, screen, startup_clock, last_dialog_at = "", "", now, now
+                    continue
+
+                if "approachingratelimits" in compact_buffer and "keepcurrentmodel" in compact_buffer:
+                    # "Switch to <cheaper model>?" — option 1 would change the model mid-run; keep it (option 2).
+                    os.write(master_fd, b"\x1b[B\r")
+                    text_buffer, screen, startup_clock, last_dialog_at = "", "", now, now
                     continue
 
                 if "doyoutrustthecontentsofthisdirectory?" in compact_buffer:
                     if auto_trust_hooks == "1":
                         os.write(master_fd, b"\r")
-                        text_buffer, startup_clock = "", now
+                        text_buffer, screen, startup_clock, last_dialog_at = "", "", now, now
                         continue
                     print("ERROR: interactive workspace trust prompt surfaced; isolated runtime was not pre-trusted", file=sys.stderr)
                     return 1
@@ -434,7 +505,7 @@ def main() -> int:
                         # Option 2 = Trust all; fall back to arrow+enter for older menus.
                         os.write(master_fd, b"2\r")
                         os.write(master_fd, b"\x1b[B\r")
-                        text_buffer, startup_clock = "", now
+                        text_buffer, screen, startup_clock, last_dialog_at = "", "", now, now
                         last_activity = now
                         continue
                     print("ERROR: interactive hook trust review surfaced; trusted hook state is out of sync", file=sys.stderr)
@@ -443,10 +514,13 @@ def main() -> int:
                 if hook_trust_confirmation_pending and "pressentertoconfirmoresctogoback" in compact_buffer:
                     hook_trust_confirmation_pending = False
                     os.write(master_fd, b"\r")
-                    text_buffer, startup_clock = "", now
+                    text_buffer, screen, startup_clock, last_dialog_at = "", "", now, now
                     continue
 
-                if not prompt_submitted and native_prompt_ready(text_buffer):
+                if not prompt_submitted and native_prompt_ready(screen_plain):
+                    # The screen was reset when the hook-trust dialog was answered, so a ready composer now
+                    # means that dialog is gone, whether or not Codex showed a confirmation screen.
+                    hook_trust_confirmation_pending = False
                     if interactive_prompt_input == "1" and not prompt_typed:
                         os.write(master_fd, prompt.encode("utf-8"))
                         prompt_typed = True
@@ -456,12 +530,15 @@ def main() -> int:
                     prompt_visible = bool(compact_prompt_prefix) and (
                         compact_prompt_prefix in compact_buffer or (prompt_typed_at is not None and "[pastedcontent" in compact_buffer)
                     )
-                    if prompt_typed and (prompt_visible or (prompt_typed_at is not None and now - prompt_typed_at >= 1.0)):
+                    if prompt_typed and submit_allowed(
+                        now, prompt_typed_at, last_dialog_at, hook_trust_confirmation_pending,
+                        codex_state(screen_plain), prompt_visible,
+                    ):
                         os.write(master_fd, b"\r")
                         prompt_submitted = True
                         prompt_submitted_at = now
-                        text_since_prompt = ""
-                        text_buffer = ""
+                        since_submit = ""
+                        text_buffer, screen = "", ""
                         continue
 
                 if prompt_submitted and saw_post_submit_output and completion_prompt_returned(text_buffer):
@@ -471,17 +548,17 @@ def main() -> int:
             if (
                 not prompt_submitted
                 and prompt_typed_at is not None
-                and now - max(prompt_typed_at, startup_clock) >= 1.0
-                and not hook_trust_confirmation_pending
-                and codex_state(screen_tail) in (None, "idle")
+                and submit_allowed(
+                    now, prompt_typed_at, last_dialog_at, hook_trust_confirmation_pending,
+                    codex_state(stream_text(screen)), False,
+                )
             ):
                 # Codex may draw the typed prompt and then go quiet: submit on time, not only on new output.
-                # Never within a second of an auto-answered dialog, and never while Codex reports it is busy.
                 os.write(master_fd, b"\r")
                 prompt_submitted = True
                 prompt_submitted_at = now
-                text_since_prompt = ""
-                text_buffer = ""
+                since_submit = ""
+                text_buffer, screen = "", ""
 
             exited, returncode = child_returncode(child_pid)
             if exited:
@@ -510,7 +587,7 @@ def main() -> int:
                 and startup_timeout > 0
                 and now - max(prompt_typed_at, startup_clock) > startup_timeout
             ):
-                tail = " ".join(apply_terminal_overwrites(screen_tail).split())[-300:]
+                tail = screen_summary(screen_tail)
                 print(
                     f"ERROR: the prompt was typed but Codex never became idle to submit it within {startup_timeout}s; "
                     f"last screen text: {tail!r}",
@@ -522,7 +599,7 @@ def main() -> int:
             if not prompt_typed and startup_timeout > 0 and now - startup_clock > startup_timeout:
                 # The prompt is typed only once the TUI looks ready; if it never does, the start-up screen
                 # changed. Fail now with what the screen showed instead of waiting out the hard timeout.
-                tail = " ".join(apply_terminal_overwrites(screen_tail).split())[-300:]
+                tail = screen_summary(screen_tail)
                 print(
                     f"ERROR: Codex TUI never looked ready to take the prompt within {startup_timeout}s "
                     f"(unrecognised start-up screen?); last screen text: {tail!r}",
