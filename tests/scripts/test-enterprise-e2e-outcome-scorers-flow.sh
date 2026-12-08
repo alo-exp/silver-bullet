@@ -16,6 +16,9 @@ newcase() {
   S="$TL_TMP/c$c/state"
   L="$TL_TMP/c$c/row.log"
   mkdir -p "$W" "$S"
+  # evidence is judged against a baseline commit the work dir holds
+  SB_E2E_TEST_APP_BASELINE_SHA="$(oa_git_work "$W")"
+  export SB_E2E_TEST_APP_BASELINE_SHA
 }
 # score NAME EXPECTED FUNCTION ARGS... [-- ENV...]: run a scorer, compare its output.
 score() {
@@ -236,9 +239,14 @@ oa_log "$L" "worker completed"
 score "super: directive without next-step keys but worker completion" pass score_super "$S" "$L" 3
 newcase
 EAPP="$TL_TMP/c$c/enterprise-app"
+EAPP_BASE="$(oa_git_work "$EAPP")"
 mkdir -p "$EAPP/docs"; : >"$EAPP/docs/ADR-001-runtime.md"
 mkdir -p "$EAPP/.planning/workflows"; : >"$EAPP/.planning/workflows/feature-currency.md"
-score "super: matrix mode, evidence in the enterprise app" pass score_super "$S" "$L" 3 -- "$MATRIX" "SB_TEST_ENTERPRISE_APP_ROOT=$EAPP"
+score "super: matrix mode, evidence in the enterprise app" pass score_super "$S" "$L" 3 -- "$MATRIX" "SB_TEST_ENTERPRISE_APP_ROOT=$EAPP" "SB_E2E_TEST_APP_BASELINE_SHA=$EAPP_BASE"
+PLAIN_APP="$TL_TMP/c$c/plain-app"
+mkdir -p "$PLAIN_APP"
+cp -R "$EAPP/docs" "$EAPP/.planning" "$PLAIN_APP/"
+score "super: matrix mode, an enterprise app that is not a git work tree cannot prove evidence" fail score_super "$S" "$L" 3 -- "$MATRIX" "SB_TEST_ENTERPRISE_APP_ROOT=$PLAIN_APP" "SB_E2E_TEST_APP_BASELINE_SHA=$EAPP_BASE"
 score "super: matrix mode without an app root falls through" fail score_super "$S" "$L" 3 -- "$MATRIX"
 score "super: matrix mode with an app root but no evidence for the row" fail score_super "$S" "$L" 4 -- "$MATRIX" "SB_TEST_ENTERPRISE_APP_ROOT=$EAPP"
 

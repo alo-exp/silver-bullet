@@ -35,6 +35,16 @@ oa_sh() {
   e2e_script "source '$OA_LIB'; $body" "${OA_BASE_ENV[@]}" "$@"
 }
 
+# oa_git_work DIR: make DIR a git work tree with one empty baseline commit and print that commit.
+# The evidence check fails closed in a plain directory, so work dirs that hold evidence use this and
+# pass the commit as SB_E2E_TEST_APP_BASELINE_SHA; files written afterwards are new since the baseline.
+oa_git_work() {
+  mkdir -p "$1"
+  git -C "$1" init -q -b main
+  git -C "$1" -c user.email=t@example.com -c user.name=t -c commit.gpgsign=false commit -q --allow-empty -m baseline
+  git -C "$1" rev-parse HEAD
+}
+
 # oa_registry FILE JSON: write a registry fixture and echo the path.
 oa_registry() {
   printf '%s\n' "$2" >"$1"

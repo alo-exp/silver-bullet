@@ -48,31 +48,36 @@ enterprise_e2e_fixture_default_baseline_sha() {
 # The baseline is the argument, else SB_E2E_TEST_APP_BASELINE_SHA, else the default baseline.
 # Returns 0 when the evidence counts: it was added since the baseline (absent from the baseline
 # tree, or untracked), or differs between the baseline and HEAD (committed work; uncommitted edits
-# do not count). Returns 1 when it exists at the baseline and is unchanged, and also when the
-# baseline is not a commit of the repository but the path is tracked (fail closed: an unverifiable
-# baseline never lets tracked evidence through). A work dir that is not a git repository cannot be
-# judged and counts.
+# do not count). Returns 1 when it exists at the baseline and is unchanged. Whatever cannot be judged
+# fails closed (returns 1, with the reason on stderr): no work dir or evidence path, a work dir that
+# is not a git work tree, a baseline that is not a commit of the repository, and a HEAD that does
+# not descend from the baseline (the diff would be against the wrong tree).
 enterprise_e2e_evidence_changed_since_baseline() {
   local work_dir="${1:-}" evidence_path="${2:-}" baseline="${3:-${SB_E2E_TEST_APP_BASELINE_SHA:-}}"
-  [[ -n "$work_dir" && -n "$evidence_path" ]] || return 0
+  [[ -n "$work_dir" && -n "$evidence_path" ]] || return 1
   [[ -n "$baseline" ]] || baseline="$(enterprise_e2e_fixture_default_baseline_sha)"
   # Canonical spelling: collapse repeated slashes, drop ./ segments and trailing slashes, so cat-file
   # and diff judge ./a//b and a/b alike.
   evidence_path="$(printf '%s' "$evidence_path" | sed -e 's|//*|/|g' -e 's|^\(\./\)\{1,\}||' -e 's|/\./|/|g' -e 's|/$||')"
-  [[ -n "$evidence_path" ]] || return 0
-  git -C "$work_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+  [[ -n "$evidence_path" ]] || return 1
+  if ! git -C "$work_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    printf 'evidence check: %s is not a git work tree, so evidence %s cannot be judged against baseline %s and fails closed.\n' \
+      "$work_dir" "$evidence_path" "$baseline" >&2
+    return 1
+  fi
   if ! git -C "$work_dir" rev-parse --verify --quiet "${baseline}^{commit}" >/dev/null 2>&1; then
-    # Baseline unresolvable: tracked evidence fails closed, untracked (new) evidence counts.
-    if [[ -n "$(git -C "$work_dir" ls-files -- "$evidence_path" 2>/dev/null)" ]]; then
-      local hint="the fixture clone is missing it"
-      if [[ "$(git -C "$work_dir" rev-parse --is-shallow-repository 2>/dev/null)" == "true" ]]; then
-        hint="the fixture clone is shallow (git fetch --unshallow)"
-      fi
-      printf 'evidence check: baseline %s is not a commit in %s; %s. A full clone containing the baseline is needed, so tracked evidence %s fails closed.\n' \
-        "$baseline" "$work_dir" "$hint" "$evidence_path" >&2
-      return 1
+    local hint="the fixture clone is missing it"
+    if [[ "$(git -C "$work_dir" rev-parse --is-shallow-repository 2>/dev/null)" == "true" ]]; then
+      hint="the fixture clone is shallow (git fetch --unshallow)"
     fi
-    return 0
+    printf 'evidence check: baseline %s is not a commit in %s; %s. A full clone containing the baseline is needed, so evidence %s fails closed.\n' \
+      "$baseline" "$work_dir" "$hint" "$evidence_path" >&2
+    return 1
+  fi
+  if ! git -C "$work_dir" merge-base --is-ancestor "$baseline" HEAD 2>/dev/null; then
+    printf 'evidence check: HEAD of %s does not descend from baseline %s, so evidence %s would be judged against the wrong tree and fails closed. Start the round branch from the baseline.\n' \
+      "$work_dir" "$baseline" "$evidence_path" >&2
+    return 1
   fi
   # Absent at the baseline: newly added work.
   git -C "$work_dir" cat-file -e "${baseline}:${evidence_path}" 2>/dev/null || return 0

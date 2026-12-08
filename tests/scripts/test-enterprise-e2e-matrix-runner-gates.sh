@@ -27,6 +27,22 @@ assert_contains "row 1 pass message" "$TL_OUT" "  PASS: evidence at .planning/wo
 assert_file_absent "routing row marker cleared after pass" "$marker_file"
 assert_file_absent "orchestrator queue quiesced after pass" "$queue_file"
 assert_eq "row 1 prompt is the router prompt plus evidence clause" "prompt#1 $(SB_E2E_TEST_APP_BRANCH=row1-branch row1_prompt_expected)" "$(grep '^prompt#1 ' <<<"$CALLS")"
+assert_file_absent "the fixture run lock is released when the matrix ends" "$APP/.git/sb-e2e-run.lock"
+
+# another host's live run holds the shared checkout: the matrix stops before any branch work
+reset
+/bin/sleep 300 &  # the real sleep: the setup stubs `sleep`
+HOLDER=$!
+printf '%s\n' "$HOLDER" >"$APP/.git/sb-e2e-run.lock"
+run bash "$MATRIX" 1
+assert_eq "a matrix on a checkout another run holds stops" "1" "$TL_STATUS"
+assert_contains "it names the run that holds the checkout" "$TL_ERR" "is in use by another enterprise E2E run (pid ${HOLDER}"
+assert_not_contains "no row ran" "$CALLS" "prompt#1"
+run env SB_E2E_MATRIX_DRY_RUN=1 bash "$MATRIX" 1
+assert_not_contains "a dry run (no fixture changes) does not take the lock" "$TL_ERR" "in use by another enterprise E2E run"
+kill "$HOLDER" 2>/dev/null || true
+wait "$HOLDER" 2>/dev/null || true
+rm -f "$APP/.git/sb-e2e-run.lock"
 
 # marker visible to the agent while the row runs; routing marker in the output
 reset

@@ -80,12 +80,12 @@ changed() { e2e_call "$LIB" "${BASE[@]}" -- enterprise_e2e_evidence_changed_sinc
 changed ui/src/App.jsx "$EV_BASE"
 assert_eq "evidence at baseline and unchanged does not count" 1 "$TL_STATUS"
 e2e_call "$LIB" "${BASE[@]}" -- enterprise_e2e_evidence_changed_since_baseline "" ui/src/App.jsx "$EV_BASE"
-assert_eq "no work dir: cannot judge, counts" 0 "$TL_STATUS"
+assert_eq "no work dir: cannot judge, fails closed" 1 "$TL_STATUS"
 changed "" "$EV_BASE"
-assert_eq "no evidence path: cannot judge, counts" 0 "$TL_STATUS"
+assert_eq "no evidence path: cannot judge, fails closed" 1 "$TL_STATUS"
 for p in ./ / .//; do
   changed "$p" "$EV_BASE"
-  assert_eq "evidence path '$p' collapses to nothing: cannot judge, counts" 0 "$TL_STATUS"
+  assert_eq "evidence path '$p' collapses to nothing: cannot judge, fails closed" 1 "$TL_STATUS"
 done
 changed dir "$EV_BASE"
 assert_eq "directory evidence at baseline and unchanged does not count" 1 "$TL_STATUS"
@@ -99,10 +99,12 @@ changed ui/src/App.jsx deadbeefdeadbeef
 assert_eq "unresolvable baseline: tracked evidence fails closed" 1 "$TL_STATUS"
 echo untracked >"$EV/docs/untracked-evidence.md"
 changed docs/untracked-evidence.md deadbeefdeadbeef
-assert_eq "unresolvable baseline: untracked (new) evidence still counts" 0 "$TL_STATUS"
+assert_eq "unresolvable baseline: untracked evidence fails closed too" 1 "$TL_STATUS"
+assert_contains "unresolvable baseline: stderr names the untracked evidence" "$TL_ERR" "docs/untracked-evidence.md"
 rm -f "$EV/docs/untracked-evidence.md"
 e2e_script "source '$LIB'; enterprise_e2e_evidence_changed_since_baseline '$TL_TMP/plain' x '$EV_BASE'" "${BASE[@]}"
-assert_eq "non-git work dir: cannot judge, counts" 0 "$TL_STATUS"
+assert_eq "non-git work dir: cannot judge, fails closed" 1 "$TL_STATUS"
+assert_contains "non-git work dir: stderr says why" "$TL_ERR" "not a git work tree"
 echo changed >>"$EV/ui/src/App.jsx"
 changed ui/src/App.jsx "$EV_BASE"
 assert_eq "uncommitted edit is not a change since the baseline commit range" 1 "$TL_STATUS"
@@ -158,6 +160,31 @@ assert_contains "shallow clone: stderr says it is shallow" "$TL_ERR" "shallow"
 assert_contains "shallow clone: stderr says a full clone is needed" "$TL_ERR" "full clone"
 echo untracked >"$SH/untracked.md"
 e2e_script "source '$LIB'; enterprise_e2e_evidence_changed_since_baseline '$SH' untracked.md '$EV_BASE'" "${BASE[@]}"
-assert_eq "shallow clone: untracked evidence still counts" 0 "$TL_STATUS"
+assert_eq "shallow clone missing the baseline: untracked evidence fails closed too" 1 "$TL_STATUS"
+
+# HEAD must descend from the baseline: evidence on a branch cut from elsewhere is judged against
+# the wrong tree, so it fails closed even when it differs from the baseline
+SIDE="$TL_TMP/ev-side"
+e2e_git_app "$SIDE"
+mkdir -p "$SIDE/ui/src"
+echo base >"$SIDE/ui/src/App.jsx"
+git -C "$SIDE" add -A
+git -C "$SIDE" commit -q -m "baseline"
+SIDE_BASE="$(git -C "$SIDE" rev-parse HEAD)"
+git -C "$SIDE" checkout -q --orphan unrelated
+echo other >"$SIDE/ui/src/App.jsx"
+echo new >"$SIDE/ui/src/New.jsx"
+git -C "$SIDE" add -A
+git -C "$SIDE" commit -q -m "unrelated history"
+for p in ui/src/App.jsx ui/src/New.jsx; do
+  e2e_script "source '$LIB'; enterprise_e2e_evidence_changed_since_baseline '$SIDE' '$p' '$SIDE_BASE'" "${BASE[@]}"
+  assert_eq "HEAD not descended from the baseline: $p fails closed" 1 "$TL_STATUS"
+  assert_contains "HEAD not descended from the baseline: stderr says so ($p)" "$TL_ERR" "does not descend from baseline"
+done
+git -C "$SIDE" checkout -q -b descended "$SIDE_BASE"
+echo changed >"$SIDE/ui/src/App.jsx"
+git -C "$SIDE" commit -q -am "row work"
+e2e_script "source '$LIB'; enterprise_e2e_evidence_changed_since_baseline '$SIDE' ui/src/App.jsx '$SIDE_BASE'" "${BASE[@]}"
+assert_eq "HEAD descended from the baseline: a committed change counts" 0 "$TL_STATUS"
 
 tl_results

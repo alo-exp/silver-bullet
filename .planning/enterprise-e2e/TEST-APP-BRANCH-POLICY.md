@@ -40,6 +40,10 @@ Implementation:
 
 **Dirty + wrong branch:** preflight **fails** (assert refuses checkout that would stomp other agents). **Dirty + correct branch:** OK (matrix work in progress). **Wrong branch:** fail-fast — use a dedicated worktree instead of checking out on the shared clone.
 
+## One run per checkout, branches from the baseline
+
+`matrix.sh` (live runs) and `live-test.sh` hold a lock in the fixture checkout's git dir (`sb-e2e-run.lock`) for the whole run, taken before any branch check or checkout. A second host on the same shared checkout fails fast and names the run that holds it; give that host its own worktree (below) to run both at once. Every round branch must descend from the baseline (`test_app_git_baseline_sha` / `SB_E2E_TEST_APP_BASELINE_SHA`): the preflights refuse a stale or unrelated branch, and the evidence check fails closed on one, because the row diff would be taken against the wrong tree.
+
 ## Cursor worktree isolation
 
 When Codex (or another host) holds the shared clone (`~/projects/enterprise-grade-test-app`) on a different branch with a dirty tree, Cursor matrix rows MUST use a **git worktree** so preflight never touches the shared checkout.

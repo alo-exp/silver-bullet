@@ -127,7 +127,19 @@ assert_eq "assert: wrong branch fails" 1 "$TL_STATUS"
 assert_contains "assert: wrong branch states both" "$TL_ERR" "test app on 'main' — expected 'enterprise-e2e/round-1-codex'"
 assert_eq "assert never checks out" "main" "$(git -C "$APP" branch --show-current)"
 git -C "$APP" checkout -q -b enterprise-e2e/round-1-codex
+APP_BASE="$(git -C "$APP" rev-parse HEAD)"
+# the round branch must descend from a baseline the fixture holds
 CALL_ENV=("SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-1-codex"); call enterprise_e2e_assert_test_app_branch "$APP"
+assert_eq "assert: the default baseline is not in this fixture: fails" 1 "$TL_STATUS"
+assert_contains "assert: missing baseline is named" "$TL_ERR" "baseline SHA c1b59ba0a706324cc55642348cfe3e99abbf2d68 not found in test app"
+git -C "$APP" checkout -q --orphan enterprise-e2e/round-9-codex
+git -C "$APP" -c user.email=t@example.com -c user.name=t -c commit.gpgsign=false commit -q -m "unrelated history"
+CALL_ENV=("SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-9-codex" "SB_E2E_TEST_APP_BASELINE_SHA=$APP_BASE"); call enterprise_e2e_assert_test_app_branch "$APP"
+assert_eq "assert: a branch that does not descend from the baseline fails" 1 "$TL_STATUS"
+assert_contains "assert: says it does not descend" "$TL_ERR" "test-app branch 'enterprise-e2e/round-9-codex' does not descend from baseline $APP_BASE"
+assert_contains "assert: says how to recover" "$TL_ERR" "Recreate it from the baseline"
+git -C "$APP" checkout -q enterprise-e2e/round-1-codex
+CALL_ENV=("SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-1-codex" "SB_E2E_TEST_APP_BASELINE_SHA=$APP_BASE"); call enterprise_e2e_assert_test_app_branch "$APP"
 assert_eq "assert: matching clean branch passes" 0 "$TL_STATUS"
 assert_match "assert: clean message carries the sha" 'OK on enterprise-e2e/round-1-codex @ [0-9a-f]{7,}' "$TL_OUT"
 echo wip >>"$APP/seed.txt"
@@ -135,7 +147,7 @@ call enterprise_e2e_assert_test_app_branch "$APP"
 assert_eq "assert: matching dirty branch passes" 0 "$TL_STATUS"
 assert_contains "assert: dirty message" "$TL_OUT" "(dirty — matrix/agent work in progress)"
 # Default fixture dir argument comes from the harness.
-CALL_ENV=("SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-1-codex" "SB_TEST_ENTERPRISE_APP_ROOT=$APP"); call enterprise_e2e_assert_test_app_branch
+CALL_ENV=("SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-1-codex" "SB_E2E_TEST_APP_BASELINE_SHA=$APP_BASE" "SB_TEST_ENTERPRISE_APP_ROOT=$APP"); call enterprise_e2e_assert_test_app_branch
 assert_contains "assert: fixture dir defaults to SB_TEST_ENTERPRISE_APP_ROOT" "$TL_OUT" "fixture=$APP"
 git -C "$APP" checkout -q -- seed.txt
 
@@ -197,7 +209,26 @@ ensure "SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-6-codex" "SB_E2E_TEST_APP_BA
 assert_not_contains "ensure: no 'leaving main' when not on main" "$TL_OUT" "leaving main"
 assert_eq "ensure: created from baseline" "enterprise-e2e/round-6-codex" "$(git -C "$ENS" branch --show-current)"
 # Default fixture dir argument.
-CALL_ENV=("SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-6-codex" "SB_TEST_ENTERPRISE_APP_ROOT=$ENS"); call enterprise_e2e_ensure_test_app_branch
+CALL_ENV=("SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-6-codex" "SB_E2E_TEST_APP_BASELINE_SHA=$BASE" "SB_TEST_ENTERPRISE_APP_ROOT=$ENS"); call enterprise_e2e_ensure_test_app_branch
 assert_contains "ensure: fixture dir defaults from the harness" "$TL_OUT" "OK on enterprise-e2e/round-6-codex"
+# A stale or unrelated round branch never passes: on it already, or checked out because it exists.
+git -C "$ENS" checkout -q --orphan enterprise-e2e/round-7-codex
+git -C "$ENS" -c user.email=t@example.com -c user.name=t -c commit.gpgsign=false commit -q -m "unrelated history"
+ensure "SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-7-codex" "SB_E2E_TEST_APP_BASELINE_SHA=$BASE"
+assert_eq "ensure: on a branch that does not descend from the baseline: fails" 1 "$TL_STATUS"
+assert_contains "ensure: says it does not descend" "$TL_ERR" "does not descend from baseline $BASE"
+echo wip >"$ENS/wip.txt"
+ensure "SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-7-codex" "SB_E2E_TEST_APP_BASELINE_SHA=$BASE"
+assert_eq "ensure: dirty, on a branch that does not descend from the baseline: fails" 1 "$TL_STATUS"
+ensure "SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-7-codex" "SB_E2E_TEST_APP_BASELINE_SHA=$BASE" "SB_E2E_TEST_APP_ALLOW_DIRTY=1"
+assert_eq "ensure: dirty allowed, on a branch that does not descend from the baseline: fails" 1 "$TL_STATUS"
+rm -f "$ENS/wip.txt"
+git -C "$ENS" checkout -q enterprise-e2e/round-6-codex
+ensure "SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-7-codex" "SB_E2E_TEST_APP_BASELINE_SHA=$BASE"
+assert_eq "ensure: checking out an existing branch that does not descend from the baseline fails" 1 "$TL_STATUS"
+assert_contains "ensure: names the stale branch" "$TL_ERR" "test-app branch 'enterprise-e2e/round-7-codex' does not descend from baseline $BASE"
+ensure "SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-7-codex" "SB_E2E_TEST_APP_BASELINE_SHA=0000000"
+assert_eq "ensure: on a branch, baseline missing: fails" 1 "$TL_STATUS"
+assert_contains "ensure: on a branch, baseline missing: says so" "$TL_ERR" "baseline SHA 0000000 not found in test app"
 
 tl_results

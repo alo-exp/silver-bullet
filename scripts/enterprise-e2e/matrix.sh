@@ -848,6 +848,10 @@ main() {
     exit 1
   fi
 
+  if [[ "${SB_E2E_MATRIX_DRY_RUN:-}" != "1" ]]; then
+    enterprise_e2e_acquire_fixture_run_lock "$FIXTURE_DIR" || exit 1
+    trap enterprise_e2e_release_fixture_run_lock EXIT
+  fi
   enterprise_e2e_assert_test_app_branch "$FIXTURE_DIR"
 
   echo "=== Enterprise E2E Matrix Runner ==="
@@ -867,9 +871,9 @@ main() {
   setup_workspace
   if [[ -n "$_matrix_batch_pid_file" ]]; then
     # shellcheck disable=SC2064  # capture the pid-file path now, as intended
-    trap "rm -f '$_matrix_batch_pid_file' '${_matrix_batch_pid_file}.id'; enterprise_e2e_matrix_evidence_finish; cleanup_workspace" EXIT
+    trap "rm -f '$_matrix_batch_pid_file' '${_matrix_batch_pid_file}.id'; enterprise_e2e_matrix_evidence_finish; cleanup_workspace; enterprise_e2e_release_fixture_run_lock" EXIT
   else
-    trap "enterprise_e2e_matrix_evidence_finish; cleanup_workspace" EXIT
+    trap "enterprise_e2e_matrix_evidence_finish; cleanup_workspace; enterprise_e2e_release_fixture_run_lock" EXIT
   fi
   enterprise_e2e_matrix_evidence_begin
   enterprise_e2e_matrix_quiesce_orchestrator_queue "$SB_ROOT"

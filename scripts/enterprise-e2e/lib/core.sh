@@ -201,40 +201,20 @@ enterprise_e2e_product_work_cumulative_mode() {
 
 # Row 3 §5b — at least one fixture commit after anchor adding currency work under api/.
 # A commit counts when, in a code file under api/ (js mjs cjs jsx ts tsx mts cts py rb go java kt rs
-# php cs sql; markdown and data files never count), it adds a non-blank line whose code (comments
-# stripped: trailing // and #, inline and JSX block comments, lines opening with * or /*) mentions
-# currency as a word, or it adds content to a file whose path names currency. "As a word" means
-# currency/Currency/CURRENCY at the start of an identifier or after a non-letter, or after a lower-case
-# letter when capitalised (toCurrency, currencyCode, CURRENCY_CODE), so concurrency never matches.
-# Whitespace-only edits (-w), pure renames (-M), empty files and deletions add no lines and never
-# count; the commit subject never counts, and a plain api/src/orders change (rows 7/8) does not qualify.
+# php cs sql; markdown and data files never count), it adds a line whose code mentions currency as a
+# word, or adds a line with code to a file whose path names currency. Each file is lexed in its own
+# language, so comments (including block comments that span lines and Python docstrings) never count,
+# while a comment marker inside a string (a URL) does not hide the code after it. "As a word" means the
+# whole token currency/currencies at the start of an identifier or after a non-letter, or capitalised
+# after a lower-case letter (toCurrency, currencyCode, CURRENCY_CODE), so concurrency and a partial
+# token never match. Paths come from `git diff-tree -z` (names with spaces or non-ASCII characters
+# work). Whitespace-only edits, pure renames, empty files, deletions and the commit subject never
+# count, and a plain api/src/orders change (rows 7/8) does not qualify. See currency_scan.py.
 enterprise_e2e_commit_touches_api_currency() {
   local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}"
   local sha="${2:-}"
-  [[ -n "$sha" ]] || return 1
-  # Captured first: `grep -q` closing a pipe early would SIGPIPE the producer under pipefail.
-  local verdict
-  verdict="$(git -C "$fixture_dir" diff-tree --no-commit-id -p --root -r -M -w "$sha" -- api/ 2>/dev/null \
-    | LC_ALL=C awk '
-      BEGIN {
-        word = "(^|[^A-Za-z])(currenc|Currenc|CURRENC)|[a-z]Currenc"
-        ext = "\\.(js|mjs|cjs|jsx|ts|tsx|mts|cts|py|rb|go|java|kt|rs|php|cs|sql)$"
-      }
-      /^diff --git / { inhunk = 0; file = ""; next }
-      !inhunk && /^\+\+\+ / { f = substr($0, 7); file = ($0 ~ /\/dev\/null/) ? "" : f; next }
-      /^@@ / { inhunk = 1; next }
-      inhunk && /^\+/ {
-        if (file !~ /^api\// || file !~ ext) next
-        t = substr($0, 2)
-        if (t ~ /^[ \t]*(\*|\/\*)/) next
-        gsub(/\/\*[^*]*\*\//, "", t)
-        sub(/\/\*.*$/, "", t)
-        sub(/\/\/.*$/, "", t)
-        sub(/#.*$/, "", t)
-        if (t ~ /^[ \t]*$/) next
-        if (t ~ word || file ~ word) { print "yes"; exit }
-      }' || true)"
-  [[ "$verdict" == "yes" ]]
+  [[ -n "$fixture_dir" && -n "$sha" ]] || return 1
+  python3 -I -B "$(dirname "${BASH_SOURCE[0]}")/currency_scan.py" "$fixture_dir" "$sha" 2>/dev/null
 }
 
 enterprise_e2e_row3_api_currency_commit_count() {
@@ -701,6 +681,49 @@ enterprise_e2e_release_live_test_lock() {
   if [[ "$(tr -d '[:space:]' <"$lock" 2>/dev/null || true)" == "$$" ]]; then
     rm -f "$lock"
   fi
+}
+
+# One run per fixture checkout. Hosts can share one checkout (hosts.json: Claude names it and Codex
+# falls back to it) while each expects its own branch, so a run takes this lock before any branch
+# check or checkout and holds it until it exits; a second host fails fast instead of switching the
+# checkout under the first. The lock lives in the checkout's own git dir, so separate worktrees never
+# block each other. A run that starts another run (live-test.sh launching matrix.sh) hands the lock
+# down through SB_E2E_FIXTURE_RUN_LOCK: the child takes it over, so a detached child keeps it alive.
+enterprise_e2e_fixture_run_lock_file() {
+  local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}" git_dir
+  git_dir="$(git -C "$fixture_dir" rev-parse --absolute-git-dir 2>/dev/null)" || return 1
+  [[ -n "$git_dir" ]] || return 1
+  printf '%s/sb-e2e-run.lock\n' "$git_dir"
+}
+
+enterprise_e2e_acquire_fixture_run_lock() {
+  local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}" lock pid
+  # not a git checkout: there is no branch to switch, and the branch gates refuse it anyway
+  lock="$(enterprise_e2e_fixture_run_lock_file "$fixture_dir")" || return 0
+  if [[ -f "$lock" ]]; then
+    pid="$(tr -d '[:space:]' <"$lock" 2>/dev/null || true)"
+    if [[ -n "$pid" && "$pid" != "$$" ]] && kill -0 "$pid" 2>/dev/null \
+      && [[ "${SB_E2E_FIXTURE_RUN_LOCK:-}" != "$lock" ]]; then
+      echo "ERROR: fixture checkout ${fixture_dir} is in use by another enterprise E2E run (pid ${pid}; lock ${lock})." >&2
+      echo "       Wait for it, or give this host its own worktree (test_app_root; see TEST-APP-BRANCH-POLICY.md)." >&2
+      return 1
+    fi
+    rm -f "$lock"
+  fi
+  if ! (set -o noclobber; printf '%s\n' "$$" >"$lock") 2>/dev/null; then
+    echo "ERROR: fixture checkout ${fixture_dir} was locked by another enterprise E2E run just now (lock ${lock})." >&2
+    return 1
+  fi
+  export SB_E2E_FIXTURE_RUN_LOCK="$lock"
+}
+
+enterprise_e2e_release_fixture_run_lock() {
+  local lock="${SB_E2E_FIXTURE_RUN_LOCK:-}"
+  [[ -n "$lock" && -f "$lock" ]] || return 0
+  if [[ "$(tr -d '[:space:]' <"$lock" 2>/dev/null || true)" == "$$" ]]; then
+    rm -f "$lock"
+  fi
+  return 0
 }
 
 # install-claude.sh invokes the Claude CLI; without a controlling tty (nohup / &)

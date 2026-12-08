@@ -140,6 +140,10 @@ if [[ ! -d "$FIXTURE_DIR" ]]; then
   exit 1
 fi
 
+if [[ "$PREFLIGHT_ONLY" != "1" ]]; then
+  enterprise_e2e_acquire_fixture_run_lock "$FIXTURE_DIR" || exit 1
+  trap 'enterprise_e2e_release_live_test_lock; enterprise_e2e_release_fixture_run_lock' EXIT
+fi
 enterprise_e2e_assert_test_app_branch "$FIXTURE_DIR"
 
 # --- Preflight ---

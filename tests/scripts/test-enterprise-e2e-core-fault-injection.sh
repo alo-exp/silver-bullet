@@ -88,8 +88,9 @@ assert_contains "host branch: sha shown as unknown" "$TL_OUT" "OK on track-codex
 TA="$TL_TMP/ta"
 e2e_git_app "$TA"
 git -C "$TA" checkout -q -b enterprise-e2e/round-3-codex
-ta_assert() { run_core "enterprise_e2e_assert_test_app_branch '$TA'" "SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-3-codex" "$@"; }
-ta_ensure() { run_core "enterprise_e2e_ensure_test_app_branch '$TA'" "SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-3-codex" "$@"; }
+TA_BASE="SB_E2E_TEST_APP_BASELINE_SHA=$(git -C "$TA" rev-parse HEAD)"   # the branch descends from it
+ta_assert() { run_core "enterprise_e2e_assert_test_app_branch '$TA'" "SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-3-codex" "$TA_BASE" "$@"; }
+ta_ensure() { run_core "enterprise_e2e_ensure_test_app_branch '$TA'" "SB_E2E_TEST_APP_BRANCH=enterprise-e2e/round-3-codex" "$TA_BASE" "$@"; }
 ta_assert "FAIL_GIT=branch --show-current"
 assert_eq "assert: unreadable branch fails" 1 "$TL_STATUS"
 assert_contains "assert: reports detached" "$TL_OUT" "have=detached"

@@ -178,8 +178,9 @@ rm -f "$RUN/orchestrator-composition-log.jsonl" "$RUN/composition_log.jsonl"
 
 # --- evidence resolved ------------------------------------------------------
 EW="$TL_TMP/w-ev"
+EW_BASE="$(oa_git_work "$EW")"
 mkdir -p "$EW/.planning/workflows"
-EV_ENV=()
+EV_ENV=("SB_E2E_TEST_APP_BASELINE_SHA=$EW_BASE")
 evr() { oa ${EV_ENV[@]+"${EV_ENV[@]}"} -- enterprise_e2e_outcome_evidence_resolved "$@"; }
 evr "$EW" "docs/x.md" 3
 assert_eq "resolved: missing explicit evidence" 1 "$TL_STATUS"
@@ -345,7 +346,7 @@ enterprise_e2e_outcome_evidence_resolved '$TW' '' TC-03" "SB_TRI_CRITERIA_RUN_DI
 assert_eq "tri resolved: blank and ghost candidates skipped, real one used" "$RUN/real.jsonl" "$TL_OUT"
 
 # --- evidence_present wrapper ----------------------------------------------
-oa -- enterprise_e2e_outcome_matrix_evidence_present "$EW" docs/x.md 3
+oa "SB_E2E_TEST_APP_BASELINE_SHA=$EW_BASE" -- enterprise_e2e_outcome_matrix_evidence_present "$EW" docs/x.md 3
 assert_eq "evidence_present: found" 0 "$TL_STATUS"
 assert_eq "evidence_present: silent" "" "$TL_OUT"
 oa -- enterprise_e2e_outcome_matrix_evidence_present "$EW" docs/zzz.md 4
