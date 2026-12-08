@@ -172,7 +172,7 @@ Debug / operator waiver (log reason):
 
 ```bash
 export SB_E2E_SESSION0_SKIP=1
-export SB_E2E_SESSION0_SKIP_REASON="programmatic opt-in verified manually"
+export SB_E2E_SESSION0_SKIP_REASON="Session 0 preflight verified manually"
 ```
 
 `--preflight-only` does not require Session 0 (preflight runs before the gate).

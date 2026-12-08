@@ -50,7 +50,7 @@ Enterprise E2E live test — Silver Bullet validation on `enterprise-grade-test-
 - **429 / Token Plan** — wait **60s** (`SB_E2E_MATRIX_QUOTA_RETRY_INTERVAL=60`) and retry the **same row**; not an auth failure.
 - **Network blips** — retry with backoff (120–300s); not auth failures.
 - **Harness parsing:** `RTK_DISABLED=1` (hooks/lib/rtk-compat.sh) on `run-enterprise-e2e-live-test.sh`, matrix runner, `install-claude.sh`.
-- **graphify update** in SB repo before substantive SB edits; `graphify update .` in test app after Session 0 when Graphify is enabled.
+- **graphify update** in SB repo before substantive SB edits; `graphify update .` in test app after Session 0 when Graphify is installed.
 
 ### Tools on both repos
 
@@ -58,7 +58,7 @@ Enterprise E2E live test — Silver Bullet validation on `enterprise-grade-test-
 |------|------|-------------|
 | **Graphify** | `graphify query` before each session/row; `graphify update .` after code edits | Optimax: `/optimax:context-stack` (Codex: `$context-stack`) |
 | **agentmemory** | Save session evidence via MCP; **retrieve via Graphify**, not raw dumps | Optimax, as above |
-| **Alumnium** | Browser/visual MCP for UI workflows | `recommended_tools.alumnium.enabled_by_user: true` in `.silver-bullet.json` |
+| **Alumnium** | Browser/visual MCP for UI workflows | `bash scripts/sb-consent.sh grant alumnium --project <repo>` (the `recommended_tools.alumnium` key only recommends or turns it off) |
 
 Silver Bullet no longer installs or gates Graphify or agentmemory (0.55.0), and RTK and Context Mode are retired; `recommended_tools` keys for them are ignored.
 
