@@ -68,7 +68,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y shellcheck
           shellcheck --version
-          # Application Bash (hooks/, scripts/, skills/, site/) must be clean at
+          # Application Bash (hooks/, scripts/, skills/, site/, candidates/, dev/) must be clean at
           # every severity; test Bash under tests/ must be clean at -S warning.
           # File selection and flags live in scripts/lint-shell.sh.
           status=0

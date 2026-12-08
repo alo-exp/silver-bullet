@@ -1,0 +1,10 @@
+{
+  "name": "perplexity-skill-scripts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Playwright driver for the Perplexity skill: ask, login, list and verdicts.",
+  "dependencies": {
+    "playwright": "1.64.1"
+  }
+}
