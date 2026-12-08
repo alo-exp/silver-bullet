@@ -100,7 +100,9 @@ def native_prompt_ready(text: str) -> bool:
         return False
     if lightweight and "directory:" in compact and ("›" in text or "❯" in text):
         return True
-    if "directory:" not in compact and "bootingmcpserver:" not in compact:
+    # Codex CLI 0.173+ has no "directory:" / "Booting MCP server:" line: its header shows the path and then
+    # "permissions:" once the config has loaded (the first frame shows "loading" and is not ready yet).
+    if "directory:" not in compact and "bootingmcpserver:" not in compact and "permissions:" not in compact:
         return False
     return "›" in text or "❯" in text
 
@@ -240,6 +242,7 @@ def terminate_child(child_pid: int, *, grace: float = 3.0) -> None:
 def main() -> int:
     timeout = int(env_or_default("CODEX_INTERACTIVE_TIMEOUT", "900"))
     ready_timeout = int(env_or_default("CODEX_INTERACTIVE_READY_TIMEOUT", "20"))
+    startup_timeout = int(env_or_default("CODEX_INTERACTIVE_STARTUP_TIMEOUT", "180"))
     quiet_timeout = int(env_or_default("CODEX_INTERACTIVE_QUIET_TIMEOUT", "5"))
     cli = env_or_default("CODEX_BIN", env_or_default("CODEX_CLI", ""))
     work_dir = env_or_default("CODEX_WORK_DIR", "")
@@ -454,8 +457,17 @@ def main() -> int:
                 terminate_child(child_pid)
                 return 1
 
-            if not prompt_submitted and now - start > ready_timeout and not native_prompt_ready(text_buffer):
-                continue
+            if not prompt_typed and now - start > startup_timeout:
+                # The prompt is typed only once the TUI looks ready; if it never does, the start-up screen
+                # changed. Fail now with what the screen showed instead of waiting out the hard timeout.
+                tail = " ".join(text_buffer.split())[-300:]
+                print(
+                    f"ERROR: Codex TUI never looked ready to take the prompt within {startup_timeout}s "
+                    f"(unrecognised start-up screen?); last screen text: {tail!r}",
+                    file=sys.stderr,
+                )
+                terminate_child(child_pid)
+                return 1
 
         exited, returncode = child_returncode(child_pid)
         return returncode or 0 if exited else 0

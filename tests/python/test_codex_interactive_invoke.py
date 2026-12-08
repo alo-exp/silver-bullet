@@ -25,6 +25,22 @@ FAKE_FD = 4242
 FAKE_PID = 999001
 PROMPT_TEXT = b"Please implement the feature described in the brief carefully now"
 READY = "OpenAI Codex\ndirectory: /x\n› ".encode()
+# Codex CLI 0.173.0 start-up, verbatim PTY segments from a live run (cursor-positioned, no newlines).
+CODEX_0173_LOADING = (
+    "\x1b[?2004h\x1b[>4;0m\x1b[>7u\x1b[?1004h\x1b[1;1H\x1b[J\x1b[?25l"
+    "\x1b[2;1H  \x1b[38;5;75;49m>_ \x1b[1m\x1b[39;49mOpenAI Codex\x1b[22m\x1b[2m (v0.173.0)"
+    "\x1b[3;1H\x1b[22m     \x1b[2mloading"
+    "\x1b[6;1H\x1b[1m›\x1b[22m \x1b[2mAsk Codex to do anything"
+    "\x1b[8;1H\x1b[39;49m  \x1b[1m\x1b[38;5;231;49m?\x1b[22m\x1b[38;5;247;49m for shortcuts\x1b[39m\x1b[49m\x1b[0m"
+)
+CODEX_0173_LOADED = (
+    "\x1b[3;6H\x1b[2m/v\x1b[3;9Hr/folders/x/T/fixture\x1b[39m\x1b[49m\x1b[0m"
+    "\x1b[6;3H\x1b[?25h\x1b[?2026l\x1b]7501;state=idle:app=codex\x1b\\\x1b[?2026h"
+    "\x1b[2;1H  \x1b[38;5;75;49m>_ \x1b[1m\x1b[39;49mOpenAI Codex\x1b[22m\x1b[2m (v0.173.0)"
+    "\x1b[3;1H\x1b[22m     \x1b[2m/var/folders/x/T/fixture"
+    "\x1b[4;1H  permissions: \x1b[22m\x1b[1m\x1b[38;5;5;49mYOLO mode"
+    "\x1b[7;1H\x1b[1m›\x1b[22m \x1b[2mAsk Codex to do anything"
+)
 
 
 class PureHelpersTest(unittest.TestCase):
@@ -80,6 +96,13 @@ class PureHelpersTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SB_AGENT_CODEX_LIGHTWEIGHT": "1"}):
             self.assertTrue(m.native_prompt_ready("OpenAI Codex directory: /x ❯"))
             self.assertFalse(m.native_prompt_ready("OpenAI Codex directory: /x"))
+
+    def test_native_prompt_ready_codex_0173(self):
+        with mock.patch.dict(os.environ, {"SB_AGENT_CODEX_LIGHTWEIGHT": "0"}):
+            loading = m.strip_ansi(CODEX_0173_LOADING)
+            self.assertFalse(m.native_prompt_ready(loading))  # composer drawn, config still loading
+            self.assertTrue(m.native_prompt_ready(loading + m.strip_ansi(CODEX_0173_LOADED)))
+            self.assertFalse(m.native_prompt_ready("OpenAI Codex\npermissions: YOLO mode"))  # no composer glyph yet
 
     def test_activity_fingerprint_ignores_noise(self):
         a = m.activity_fingerprint("\x1b[2mWorking (3s • esc to interrupt)\x1b[0m ⠋ real text 12/40")
@@ -691,6 +714,33 @@ class MainLoopTest(MainBase):
         rc, s = self.run_main([step(5), step(25), step(26, b""), ], CODEX_INTERACTIVE_READY_TIMEOUT="20")
         self.assertEqual(rc, 0)
         self.assertEqual(s.terminated, [])
+
+    def test_codex_0173_startup_gets_the_prompt_typed_and_submitted(self):
+        rc, s = self.run_main([
+            step(1, CODEX_0173_LOADING.encode()),
+            step(2, CODEX_0173_LOADED.encode()),
+            step(3.5, b"x"),
+            step(4, b""),
+        ], CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes(), b"\r"])
+
+    def test_unrecognised_startup_screen_fails_fast_in_interactive_mode(self):
+        rc, s = self.run_main([step(5, b"Some new Codex banner\n"), step(181)],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_INTERACTIVE_STARTUP_TIMEOUT="180")
+        self.assertEqual(rc, 1)
+        self.assertEqual((s.writes, s.terminated), ([], [FAKE_PID]))
+        self.assertIn("never looked ready to take the prompt within 180s", s.stderr)
+        self.assertIn("Some new Codex banner", s.stderr)
+
+    def test_startup_wait_continues_until_the_startup_timeout(self):
+        rc, s = self.run_main([step(5, b"booting"), step(179), step(180, b"")],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_INTERACTIVE_STARTUP_TIMEOUT="180")
+        self.assertEqual((rc, s.terminated), (0, []))
+
+    def test_prompt_argument_flow_never_fails_fast(self):
+        rc, s = self.run_main([step(5, b"working"), step(500), step(501, b"")],
+                              CODEX_INTERACTIVE_STARTUP_TIMEOUT="180")
+        self.assertEqual((rc, s.terminated), (0, []))
 
     def test_ready_but_unsubmitted_then_eof(self):
         rc, s = self.run_main([step(25, READY), step(26, b"")], CODEX_INTERACTIVE_READY_TIMEOUT="20")
