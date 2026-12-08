@@ -100,11 +100,17 @@ def native_prompt_ready(text: str) -> bool:
         return False
     if lightweight and "directory:" in compact and ("›" in text or "❯" in text):
         return True
-    # Codex CLI 0.173+ has no "directory:" / "Booting MCP server:" line: its header shows the path and then
-    # "permissions:" once the config has loaded (the first frame shows "loading" and is not ready yet).
-    if "directory:" not in compact and "bootingmcpserver:" not in compact and "permissions:" not in compact:
+    if "directory:" in compact or "bootingmcpserver:" in compact:
+        return "›" in text or "❯" in text
+    # Codex CLI 0.173+ has neither line: its header shows the path and then "permissions:" once the config
+    # has loaded (the first frame shows "loading" and already draws the composer, so it is not ready yet).
+    # Ready needs the composer redrawn after that header and, when Codex reports its state (OSC 7501), the
+    # last reported state to be idle.
+    header = text.rfind("permissions:")
+    if header < 0 or max(text.rfind("›"), text.rfind("❯")) < header:
         return False
-    return "›" in text or "❯" in text
+    state = text.rfind("7501;state=")
+    return state < 0 or text.startswith("7501;state=idle", state)
 
 
 def activity_fingerprint(text: str) -> str:
@@ -242,7 +248,10 @@ def terminate_child(child_pid: int, *, grace: float = 3.0) -> None:
 def main() -> int:
     timeout = int(env_or_default("CODEX_INTERACTIVE_TIMEOUT", "900"))
     ready_timeout = int(env_or_default("CODEX_INTERACTIVE_READY_TIMEOUT", "20"))
+    # 0 disables the start-up fail-fast; it never fires before the ready timeout (raised for slow MCP boots).
     startup_timeout = int(env_or_default("CODEX_INTERACTIVE_STARTUP_TIMEOUT", "180"))
+    if startup_timeout > 0:
+        startup_timeout = max(startup_timeout, ready_timeout)
     quiet_timeout = int(env_or_default("CODEX_INTERACTIVE_QUIET_TIMEOUT", "5"))
     cli = env_or_default("CODEX_BIN", env_or_default("CODEX_CLI", ""))
     work_dir = env_or_default("CODEX_WORK_DIR", "")
@@ -307,6 +316,7 @@ def main() -> int:
         pass
 
     start = time.monotonic()
+    startup_clock = start  # restarted whenever an auto-answered start-up prompt (trust, model, hooks) appears
     hard_deadline = start + timeout
     last_activity = start
     idle_timeout = int(env_or_default("CODEX_INTERACTIVE_IDLE_TIMEOUT", "1800"))
@@ -317,6 +327,7 @@ def main() -> int:
     prompt_submitted_at = None
     prompt_typed_at = None
     text_buffer = ""
+    screen_tail = ""  # never cleared: what the screen last showed, for diagnostics
     text_since_prompt = ""
     activity_fp = ""
     stdout_forwarding_enabled = True
@@ -367,6 +378,7 @@ def main() -> int:
                 decoded = chunk.decode("utf-8", errors="replace")
                 plain = strip_ansi(decoded)
                 text_buffer = append_terminal_text(text_buffer, plain)
+                screen_tail = append_terminal_text(screen_tail, plain, 4000)
                 compact_buffer = compact_text(text_buffer)
                 if prompt_submitted:
                     text_since_prompt = append_terminal_text(text_since_prompt, plain)
@@ -379,7 +391,7 @@ def main() -> int:
 
                 if "continueanyway?[y/n]:" in compact_buffer:
                     os.write(master_fd, b"y\r")
-                    text_buffer = ""
+                    text_buffer, startup_clock = "", now
                     continue
 
                 if (
@@ -388,13 +400,13 @@ def main() -> int:
                     or "trynewmodel" in compact_buffer
                 ) and "useexistingmodel" in compact_buffer:
                     os.write(master_fd, b"\x1b[B\r")
-                    text_buffer = ""
+                    text_buffer, startup_clock = "", now
                     continue
 
                 if "doyoutrustthecontentsofthisdirectory?" in compact_buffer:
                     if auto_trust_hooks == "1":
                         os.write(master_fd, b"\r")
-                        text_buffer = ""
+                        text_buffer, startup_clock = "", now
                         continue
                     print("ERROR: interactive workspace trust prompt surfaced; isolated runtime was not pre-trusted", file=sys.stderr)
                     return 1
@@ -405,7 +417,7 @@ def main() -> int:
                         # Option 2 = Trust all; fall back to arrow+enter for older menus.
                         os.write(master_fd, b"2\r")
                         os.write(master_fd, b"\x1b[B\r")
-                        text_buffer = ""
+                        text_buffer, startup_clock = "", now
                         last_activity = now
                         continue
                     print("ERROR: interactive hook trust review surfaced; trusted hook state is out of sync", file=sys.stderr)
@@ -414,7 +426,7 @@ def main() -> int:
                 if hook_trust_confirmation_pending and "pressentertoconfirmoresctogoback" in compact_buffer:
                     hook_trust_confirmation_pending = False
                     os.write(master_fd, b"\r")
-                    text_buffer = ""
+                    text_buffer, startup_clock = "", now
                     continue
 
                 if not prompt_submitted and native_prompt_ready(text_buffer):
@@ -423,7 +435,10 @@ def main() -> int:
                         prompt_typed = True
                         prompt_typed_at = now
                         continue
-                    prompt_visible = bool(compact_prompt_prefix) and compact_prompt_prefix in compact_buffer
+                    # Codex 0.173+ shows a long typed prompt only as "[Pasted Content N chars]".
+                    prompt_visible = bool(compact_prompt_prefix) and (
+                        compact_prompt_prefix in compact_buffer or (prompt_typed_at is not None and "[pastedcontent" in compact_buffer)
+                    )
                     if prompt_typed and (prompt_visible or (prompt_typed_at is not None and now - prompt_typed_at >= 1.0)):
                         os.write(master_fd, b"\r")
                         prompt_submitted = True
@@ -435,6 +450,14 @@ def main() -> int:
                 if prompt_submitted and saw_post_submit_output and completion_prompt_returned(text_buffer):
                     terminate_child(child_pid)
                     return 0
+
+            if not prompt_submitted and prompt_typed_at is not None and now - prompt_typed_at >= 1.0:
+                # Codex may draw the typed prompt and then go quiet: submit on time, not only on new output.
+                os.write(master_fd, b"\r")
+                prompt_submitted = True
+                prompt_submitted_at = now
+                text_since_prompt = ""
+                text_buffer = ""
 
             exited, returncode = child_returncode(child_pid)
             if exited:
@@ -457,10 +480,10 @@ def main() -> int:
                 terminate_child(child_pid)
                 return 1
 
-            if not prompt_typed and now - start > startup_timeout:
+            if not prompt_typed and startup_timeout > 0 and now - startup_clock > startup_timeout:
                 # The prompt is typed only once the TUI looks ready; if it never does, the start-up screen
                 # changed. Fail now with what the screen showed instead of waiting out the hard timeout.
-                tail = " ".join(text_buffer.split())[-300:]
+                tail = " ".join(apply_terminal_overwrites(screen_tail).split())[-300:]
                 print(
                     f"ERROR: Codex TUI never looked ready to take the prompt within {startup_timeout}s "
                     f"(unrecognised start-up screen?); last screen text: {tail!r}",

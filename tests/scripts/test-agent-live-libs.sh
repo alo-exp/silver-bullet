@@ -337,7 +337,7 @@ assert_eq "codex delegate env resolves and exports CODEX_BIN" "[$TL_TMP/codexbin
 lib_run "$CX" 'agent_codex_apply_delegate_env; printf "%s|[%s]" "$CODEX_AUTO_TRUST_HOOKS" "${SB_E2E_ENTERPRISE_MATRIX-unset}"' CODEX_AUTO_TRUST_HOOKS=1 SB_E2E_ENTERPRISE_MATRIX=1
 assert_eq "codex delegate env keeps explicit opt-in and clears matrix env" "1|[unset]" "$TL_OUT"
 lib_run "$CX" 'agent_codex_delegate_env_names | wc -l | tr -d " "'
-assert_eq "codex delegate env names" "11" "$TL_OUT"
+assert_eq "codex delegate env names" "12" "$TL_OUT"
 NOCOMMON="$TL_TMP/codex-nocommon"
 mkdir -p "$NOCOMMON/scripts/agent-codex"
 cp "$CX" "$NOCOMMON/scripts/agent-codex/lib.sh"

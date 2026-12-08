@@ -25,7 +25,8 @@ FAKE_FD = 4242
 FAKE_PID = 999001
 PROMPT_TEXT = b"Please implement the feature described in the brief carefully now"
 READY = "OpenAI Codex\ndirectory: /x\n› ".encode()
-# Codex CLI 0.173.0 start-up, verbatim PTY segments from a live run (cursor-positioned, no newlines).
+# Codex CLI 0.173.0 start-up: PTY segments captured from a live run (cursor-positioned, no newlines),
+# trimmed to the header, composer and state lines; the paths are shortened.
 CODEX_0173_LOADING = (
     "\x1b[?2004h\x1b[>4;0m\x1b[>7u\x1b[?1004h\x1b[1;1H\x1b[J\x1b[?25l"
     "\x1b[2;1H  \x1b[38;5;75;49m>_ \x1b[1m\x1b[39;49mOpenAI Codex\x1b[22m\x1b[2m (v0.173.0)"
@@ -103,6 +104,13 @@ class PureHelpersTest(unittest.TestCase):
             self.assertFalse(m.native_prompt_ready(loading))  # composer drawn, config still loading
             self.assertTrue(m.native_prompt_ready(loading + m.strip_ansi(CODEX_0173_LOADED)))
             self.assertFalse(m.native_prompt_ready("OpenAI Codex\npermissions: YOLO mode"))  # no composer glyph yet
+            # the loading frame's composer does not count once the header arrives after it
+            self.assertFalse(m.native_prompt_ready(loading + "  permissions: YOLO mode"))
+            busy = loading + m.strip_ansi(CODEX_0173_LOADED) + m.strip_ansi("\x1b]7501;state=busy:app=codex\x1b\\")
+            self.assertFalse(m.native_prompt_ready(busy))  # Codex reports it is not idle
+            self.assertTrue(m.native_prompt_ready("OpenAI Codex\npermissions: x\n› Ask"))  # no state reported
+        with mock.patch.dict(os.environ, {"SB_AGENT_CODEX_LIGHTWEIGHT": "1"}):
+            self.assertTrue(m.native_prompt_ready(m.strip_ansi(CODEX_0173_LOADING + CODEX_0173_LOADED)))
 
     def test_activity_fingerprint_ignores_noise(self):
         a = m.activity_fingerprint("\x1b[2mWorking (3s • esc to interrupt)\x1b[0m ⠋ real text 12/40")
@@ -723,6 +731,61 @@ class MainLoopTest(MainBase):
             step(4, b""),
         ], CODEX_INTERACTIVE_PROMPT_INPUT="1")
         self.assertEqual(s.writes, [self.prompt.read_bytes(), b"\r"])
+
+    def test_codex_0173_split_frames_type_only_after_the_composer(self):
+        half = CODEX_0173_LOADED.index("\x1b[7;1H")
+        rc, s = self.run_main([
+            step(1, CODEX_0173_LOADING.encode()),
+            step(2, CODEX_0173_LOADED[:half].encode()),   # header without the redrawn composer: not ready
+            step(3, CODEX_0173_LOADED[half:].encode()),   # composer redrawn: type
+            step(3.5, b""),
+        ], CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes()])
+
+    def test_prompt_is_submitted_when_codex_goes_quiet_after_the_paste(self):
+        rc, s = self.run_main([
+            step(1, (CODEX_0173_LOADING + CODEX_0173_LOADED).encode()),
+            step(1.5),            # nothing new on screen
+            step(2.1),            # >= 1s since typing: submit without waiting for output
+            step(2.2, b""),
+        ], CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes(), b"\r"])
+
+    def test_pasted_content_placeholder_counts_as_the_prompt_being_visible(self):
+        rc, s = self.run_main([
+            step(1, (CODEX_0173_LOADING + CODEX_0173_LOADED).encode()),
+            step(1.2, "\x1b[7;1H› [Pasted Content 1015 chars]".encode()),
+            step(1.3, b""),
+        ], CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes(), b"\r"])
+
+    def test_pasted_content_before_typing_is_not_the_prompt(self):
+        rc, s = self.run_main([step(1, READY + b" [Pasted Content 9 chars]"), step(1.1, b"")])
+        self.assertEqual(s.writes, [])  # prompt-argument flow: nothing typed, so a paste marker proves nothing
+
+    def test_startup_timeout_zero_disables_the_fail_fast(self):
+        rc, s = self.run_main([step(5, b"banner"), step(500), step(501, b"")],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_INTERACTIVE_STARTUP_TIMEOUT="0")
+        self.assertEqual((rc, s.terminated), (0, []))
+
+    def test_startup_timeout_never_fires_before_the_ready_timeout(self):
+        rc, s = self.run_main([step(5, b"banner"), step(50), step(51, b"")], CODEX_INTERACTIVE_PROMPT_INPUT="1",
+                              CODEX_INTERACTIVE_STARTUP_TIMEOUT="10", CODEX_INTERACTIVE_READY_TIMEOUT="100")
+        self.assertEqual((rc, s.terminated), (0, []))
+        rc, s = self.run_main([step(5, b"banner"), step(101)], CODEX_INTERACTIVE_PROMPT_INPUT="1",
+                              CODEX_INTERACTIVE_STARTUP_TIMEOUT="10", CODEX_INTERACTIVE_READY_TIMEOUT="100")
+        self.assertIn("within 100s", s.stderr)
+
+    def test_an_answered_startup_prompt_restarts_the_startup_clock(self):
+        rc, s = self.run_main([step(170, b"Continue anyway? [y/n]: "), step(300), step(301, b"")],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_INTERACTIVE_STARTUP_TIMEOUT="180")
+        self.assertEqual((rc, s.terminated), (0, []))
+
+    def test_startup_failure_shows_screen_text_cleared_by_a_prompt_handler(self):
+        rc, s = self.run_main([step(5, b"Some banner "), step(6, b"Continue anyway? [y/n]: "), step(200)],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_INTERACTIVE_STARTUP_TIMEOUT="180")
+        self.assertEqual(rc, 1)
+        self.assertIn("Some banner", s.stderr)
 
     def test_unrecognised_startup_screen_fails_fast_in_interactive_mode(self):
         rc, s = self.run_main([step(5, b"Some new Codex banner\n"), step(181)],
