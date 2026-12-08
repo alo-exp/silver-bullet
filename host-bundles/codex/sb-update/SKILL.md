@@ -195,7 +195,8 @@ Installed via the active host's package manager / marketplace (silver-bullet@alo
 Run this before the legacy recommended-tools steps below. It never fails the update; see `docs/OPTIMAX.md`.
 
 ```bash
-SB_HOST="${SILVER_BULLET_RUNTIME:-claude}"
+source "${PLUGIN_ROOT}/hooks/lib/runtime-paths.sh"   # detects the host: Codex, OpenCode, Pi, ...
+SB_HOST="$SB_RUNTIME_NAME"
 source "${PLUGIN_ROOT}/scripts/lib/optimax.sh"
 sb_optimax_detect "$SB_HOST"        # JSON; .state is installed|missing|below_floor|unknown|unsupported
 ```
@@ -204,9 +205,9 @@ sb_optimax_detect "$SB_HOST"        # JSON; .state is installed|missing|below_fl
 - `missing` or `below_floor`: ask the user (the questions UI) whether to install or update Optimax. On yes run `sb_optimax_install "$SB_HOST" --yes` (or with `--update`), then tell the user to run `/optimax:context-stack` (Codex: `$context-stack`). On no, print `sb_optimax_command_text "$SB_HOST"` and continue.
 - `unknown`: say so in one line and continue. `unsupported` (Optimax runs only on Claude Code and Codex): say so in one line, install nothing, continue.
 
-Never pass `--yes` to an Optimax stack command and never run a mutating `stack.py` command from Silver Bullet.
+Never pass `--yes` to an Optimax stack command and never run a mutating `stack.py` command (`install`, `update`, `wire`, `repair`, `retire`, `migrate`) from Silver Bullet; the only one it runs is the read-only `verify --json`.
 
-**Supersession.** When Optimax is `installed` at or above the minimum (`sb_optimax_floor`), it replaces the Silver Bullet five-tool consent flows: skip Step 8a through Step 8f (Graphify, agentmemory, RTK, stack optimization, Context Mode, LeanCTX consent and install retries), ask no five-tool consent question and write no `recommended_tools.*.enabled_by_user` value. Run them only when Optimax is `missing` (declined), `below_floor` (declined), `unknown` or `unsupported`.
+**Supersession.** When Optimax is `installed` at or above the minimum (`sb_optimax_floor`), Optimax owns Graphify, agentmemory and LeanCTX: skip Step 8a (Graphify), Step 8b (agentmemory), Step 8d (Graphify + agentmemory stack optimization) and Step 8f (LeanCTX), ask no consent question for those three and record no consent for them. RTK and Context Mode are not part of Optimax: Step 8c and Step 8e still run. Run every step when Optimax is `missing` (declined), `below_floor` (declined), `unknown` or `unsupported`.
 
 ### Step 8a: Recommended-tools consent and install retry (project-level)
 

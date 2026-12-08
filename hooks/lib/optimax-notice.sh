@@ -9,12 +9,16 @@
 #   - the host CLI (`plugin list --json`) is asked at most once a day, and once an hour after an
 #     answer that could not be read; every other session reads a one-line cache;
 #   - a project is told at most once a day;
-#   - the host CLI call is cut off after SB_OPTIMAX_NOTICE_TIMEOUT seconds (default 5);
+#   - the host CLI call is cut off after SB_OPTIMAX_NOTICE_TIMEOUT seconds (default 3; with the
+#     2-second kill grace the worst case is about 5 s, once a day, or once an hour while unreadable);
 #   - all state is two small files in the runtime state dir, never written through a symlink.
 #
 # Environment: SB_OPTIMAX_NOTICE_DISABLED=1 silences the notice and skips the host CLI call.
 #
 #   sb_optimax_notice_block PROJECT_ROOT PLUGIN_ROOT   prints the notice line, or nothing
+#   sb_optimax_notice_delegates TOOL                    succeeds when Optimax owns TOOL (graphify,
+#                                                       agentmemory, leanctx) and the detect cache,
+#                                                       under a day old, says Optimax is installed
 
 _SB_OPTIMAX_NOTICE_DAY=86400
 _SB_OPTIMAX_NOTICE_UNKNOWN_RETRY=3600
@@ -65,8 +69,8 @@ _sb_optimax_notice_state() {
         ;;
     esac
   fi
-  timeout="${SB_OPTIMAX_NOTICE_TIMEOUT:-5}"
-  [[ "$timeout" =~ ^[0-9]+$ ]] || timeout=5
+  timeout="${SB_OPTIMAX_NOTICE_TIMEOUT:-3}"
+  [[ "$timeout" =~ ^[0-9]+$ ]] || timeout=3
   detected="$(SB_OPTIMAX_TIMEOUT="$timeout" _sb_optimax_notice_text "$adapter" detect "$host" 2>/dev/null)" || detected=""
   state="$(jq -r '.state // "unknown"' <<<"$detected" 2>/dev/null || true)"
   version="$(jq -r '.version // ""' <<<"$detected" 2>/dev/null || true)"
@@ -115,4 +119,16 @@ sb_optimax_notice_block() {
     printf 'SB OPTIMAX — the installed Optimax%s is older than the minimum %s, which Silver Bullet needs for the context stack. Mention it once and ask the user whether to update it (%s), then run %s; do not update without their consent.\n' \
       "${version:+ ${version}}" "$floor" "$update" "$stack"
   fi
+}
+
+sb_optimax_notice_delegates() {
+  local cache age
+  case "${1:-}" in
+    graphify | agentmemory | leanctx) ;;
+    *) return 1 ;;
+  esac
+  cache="${SB_RUNTIME_STATE_DIR:-}/optimax-detect-cache"
+  age="$(_sb_optimax_notice_age "$cache")" || return 1
+  (( age < _SB_OPTIMAX_NOTICE_DAY )) || return 1
+  [[ "$(awk 'NR == 1 { print $2 }' "$cache")" == installed ]]
 }

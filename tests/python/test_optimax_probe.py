@@ -35,13 +35,19 @@ def codex_entry(plugin_id="optimax@alo-labs-codex", version="0.7.5", installed=T
 
 class ParseVersionTests(unittest.TestCase):
     def test_numeric_tuple(self):
-        self.assertEqual(probe.parse_version("0.7.5"), (0, 7, 5))
-        self.assertEqual(probe.parse_version("v1.2"), (1, 2, 0))
-        self.assertEqual(probe.parse_version("3"), (3, 0, 0))
-        self.assertEqual(probe.parse_version("0.7.10-rc1"), (0, 7, 10))
+        # (major, minor, patch, release): release is 1 for a final release, 0 for a pre-release
+        self.assertEqual(probe.parse_version("0.7.5"), (0, 7, 5, 1))
+        self.assertEqual(probe.parse_version("v1.2"), (1, 2, 0, 1))
+        self.assertEqual(probe.parse_version("3"), (3, 0, 0, 1))
+        self.assertEqual(probe.parse_version("0.7.10-rc1"), (0, 7, 10, 0))
+        self.assertEqual(probe.parse_version("0.7.5+build.7"), (0, 7, 5, 1))
+
+    def test_pre_release_sorts_below_its_release(self):
+        self.assertLess(probe.parse_version("0.7.5-rc.1"), probe.parse_version("0.7.5"))
+        self.assertGreater(probe.parse_version("0.7.6-rc.1"), probe.parse_version("0.7.5"))
 
     def test_not_a_real_version(self):
-        for text in ("unknown", "", None, 7, "latest", "x.1.2"):
+        for text in ("unknown", "", None, 7, "latest", "x.1.2", "0.7.5garbage", "0.7.5.1", "00.07.05", "0.7.5-"):
             with self.subTest(text=text):
                 self.assertIsNone(probe.parse_version(text))
 
@@ -65,6 +71,10 @@ class DetectClaudeTests(unittest.TestCase):
     def test_below_floor(self):
         out = self.detect([claude_entry(version="0.7.4")])
         self.assertEqual((out["state"], out["version"]), ("below_floor", "0.7.4"))
+
+    def test_pre_release_of_the_floor_is_below_it(self):
+        self.assertEqual(self.detect([claude_entry(version="0.7.5-rc.1")])["state"], "below_floor")
+        self.assertEqual(self.detect([claude_entry(version="0.7.6-rc.1")])["state"], "installed")
 
     def test_empty_list_is_missing(self):
         self.assertEqual(self.detect([]), {"host": "claude", "state": "missing", "version": "",
@@ -223,6 +233,16 @@ class MainTests(unittest.TestCase):
             with self.subTest(text=text):
                 rc, out = self.run_main(["detect", "--host", "claude", "--floor", FLOOR], text)
                 self.assertEqual((rc, json.loads(out)["state"]), (0, "unknown"))
+
+    def test_detect_deeply_nested_input_is_unknown(self):
+        rc, out = self.run_main(["detect", "--host", "claude", "--floor", FLOOR], "[" * 100000)
+        self.assertEqual((rc, json.loads(out)["state"]), (0, "unknown"))
+
+    def test_verify_deeply_nested_output_is_classified(self):
+        for code, status in ((0, "ok"), (1, "failed")):
+            with self.subTest(code=code):
+                rc, out = self.run_main(["verify", "--host", "claude", "--exit-code", str(code)], "{\"a\":" * 100000)
+                self.assertEqual((rc, json.loads(out)["status"]), (0, status))
 
     def test_detect_bad_floor_falls_back_to_the_default(self):
         rc, out = self.run_main(["detect", "--host", "claude", "--floor", "junk"],

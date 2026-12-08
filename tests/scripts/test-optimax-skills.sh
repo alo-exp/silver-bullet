@@ -19,13 +19,25 @@ assert_contains "init names the Codex stack skill" "$init" '$context-stack'
 assert_contains "init asks the user before installing" "$init" "Install it now?"
 assert_contains "init never passes --yes to a stack command" "$init" "never pass \`--yes\` to an Optimax stack command"
 assert_contains "init covers every state" "$init" "| \`unsupported\` |"
-assert_contains "init marks 1.1a superseded" "$init" "> **Superseded by Optimax** when Optimax is installed (see §1.1o): skip this section and §1.1b–§1.1g."
-assert_contains "init marks 1.2 superseded" "$init" "> **Superseded by Optimax** when Optimax is installed (see §1.1o): skip this section."
+assert_contains "init marks 1.1a superseded" "$init" "> **Superseded by Optimax** when Optimax is installed (see §1.1o): skip this section, §1.1b and §1.1g (RTK §1.1e and Context Mode §1.1f still run)."
+assert_contains "init keeps 1.2 for RTK and Context Mode" "$init" "> **When Optimax is installed** (see §1.1o): run this section for RTK and Context Mode only"
+assert_contains "init supersedes only the three Optimax tools" "$init" "Optimax owns Graphify,
+agentmemory and LeanCTX"
+assert_not_contains "init no longer drops the RTK or Context Mode question" "$init" "ask
+no Graphify, agentmemory, RTK, Context Mode or LeanCTX consent question"
+assert_contains "init detects the host from the runtime, not a claude default" "$init" 'SB_HOST="$SB_RUNTIME_NAME"'
+assert_not_contains "init has no claude-default host" "$init" 'SB_HOST="${SILVER_BULLET_RUNTIME:-claude}"
+source "${PLUGIN_ROOT}/scripts/lib/optimax.sh"'
+assert_contains "init names the real mutating stack commands" "$init" '(`install`, `update`, `wire`, `repair`, `retire`, `migrate`)'
+assert_not_contains "init names no apply command" "$init" '(`apply`, `install`, `repair`)'
 assert_eq "the step comes before the legacy flows" 1 "$([[ "$(grep -n '^### 1.1o' "$INIT" | cut -d: -f1)" -lt "$(grep -n '^### 1.1a' "$INIT" | cut -d: -f1)" ]] && echo 1 || echo 0)"
 
 assert_contains "update has the Ensure Optimax step" "$upd" "### Step 8: Ensure Optimax"
 assert_contains "update detects through the adapter" "$upd" 'sb_optimax_detect "$SB_HOST"'
-assert_contains "update supersedes the legacy steps" "$upd" "skip Step 8a through Step 8f"
+assert_contains "update supersedes the three Optimax tools" "$upd" "skip Step 8a (Graphify), Step 8b (agentmemory), Step 8d (Graphify + agentmemory stack optimization) and Step 8f (LeanCTX)"
+assert_contains "update keeps RTK and Context Mode" "$upd" "Step 8c and Step 8e still run"
+assert_contains "update detects the host from the runtime" "$upd" 'SB_HOST="$SB_RUNTIME_NAME"'
+assert_contains "update names the real mutating stack commands" "$upd" '(`install`, `update`, `wire`, `repair`, `retire`, `migrate`)'
 assert_contains "update keeps the legacy steps under their new names" "$upd" "### Step 8a: Recommended-tools consent and install retry (project-level)"
 assert_contains "update never passes --yes to a stack command" "$upd" "Never pass \`--yes\` to an Optimax stack command"
 assert_contains "update still reconciles the host snapshot" "$upd" "### Step 8g: Host snapshot reconciliation"

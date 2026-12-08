@@ -322,6 +322,51 @@ assert_not_contains "CI suppresses the prompt even on a tty" "$TL_ERR" "[y/N]"
 call_pty 'y\n' "$CB" SB_OPTIMAX_SKIP_INSTALL=1 FAKE_LIST_FILE="$LISTS/claude-none.json" -- sb_optimax_ensure claude ask
 assert_not_contains "SB_OPTIMAX_SKIP_INSTALL=1 suppresses the prompt" "$TL_ERR" "[y/N]"
 
+# ---------- a crashing probe never escapes the adapter ----------
+BROKEN="$TL_TMP/broken-lib"
+mkdir -p "$BROKEN"
+cp "$TL_REPO_ROOT/scripts/lib/optimax.sh" "$TL_REPO_ROOT/scripts/lib/command-timeout.sh" "$BROKEN/"
+printf 'raise SystemExit("probe crashed")\n' >"$BROKEN/optimax_probe.py"
+# call_broken [VAR=val ...] -- function args...: like call, with the crashing-probe copy of the adapter
+call_broken() {
+  local envs=()
+  while [[ "$1" != -- ]]; do envs+=("$1"); shift; done
+  shift
+  : >"$FAKE_LOG"
+  tl_run env FAKE_LOG="$FAKE_LOG" STACK_LOG="$STACK_LOG" "${envs[@]}" \
+    bash -c 'set -euo pipefail; source "$1"; shift; "$@"' _ "$BROKEN/optimax.sh" "$@"
+}
+call_broken "$CB" FAKE_LIST_FILE="$LISTS/claude-installed.json" -- sb_optimax_detect claude
+assert_eq "a crashing probe still exits 0" 0 "$TL_STATUS"
+assert_eq "a crashing probe reads as unknown" unknown "$(field "$TL_OUT" state)"
+assert_eq "the fallback names the host" claude "$(field "$TL_OUT" host)"
+call_broken "$CB" FAKE_LIST_FILE="$LISTS/claude-installed.json" -- sb_optimax_ensure claude ask
+assert_eq "ensure survives a crashing probe under strict mode" 0 "$TL_STATUS"
+assert_contains "ensure reports the unknown state" "$TL_ERR" "could not determine"
+stack_mode '{"rc":0,"stdout":"{\"ok\":true}"}'
+call_broken "$CB" -- sb_optimax_stack_verify claude "$installed_json"
+assert_eq "verify survives a crashing probe" 0 "$TL_STATUS"
+assert_eq "a crashing verify probe reads as unverified" unverified "$(field "$TL_OUT" status)"
+printf '%s' "$(printf '[%.0s' $(seq 1 20000))" >"$LISTS/deep.json"
+call "$CB" FAKE_LIST_FILE="$LISTS/deep.json" -- sb_optimax_ensure claude ask
+assert_eq "deeply nested host output never fails ensure" 0 "$TL_STATUS"
+assert_contains "deeply nested host output is unknown" "$TL_ERR" "could not determine"
+
+# ---------- below the floor is not verified ----------
+below_json="$(jq -cn --arg p "$PLUG" '{host:"claude",state:"below_floor",version:"0.7.4",install_path:$p,plugin_id:"optimax@alo-labs"}')"
+: >"$STACK_LOG"
+call "$CB" -- sb_optimax_stack_verify claude "$below_json"
+assert_eq "verify of an Optimax below the floor is unverified" unverified "$(field "$TL_OUT" status)"
+assert_contains "below-floor hint names the state" "$(field "$TL_OUT" hint)" "below_floor"
+assert_eq "below the floor, stack.py is not run" "" "$(cat "$STACK_LOG")"
+
+# ---------- Kay (the Codex runtime with KAY_HOME) ----------
+mkdir -p "$TL_TMP/kay/.codex/plugins/cache/alo-labs-codex/optimax/0.7.5"
+call "$XB" KAY_HOME="$TL_TMP/kay" FAKE_LIST_FILE="$LISTS/codex-installed.json" -- sb_optimax_detect codex
+assert_eq "KAY_HOME moves the codex plugin cache" "$TL_TMP/kay/.codex/plugins/cache/alo-labs-codex/optimax/0.7.5" "$(field "$TL_OUT" install_path)"
+call "$XB" KAY_HOME="$TL_TMP/kay" CODEX_HOME="$TL_TMP/elsewhere" FAKE_LIST_FILE="$LISTS/codex-installed.json" -- sb_optimax_detect codex
+assert_eq "CODEX_HOME still wins over KAY_HOME" "" "$(field "$TL_OUT" install_path)"
+
 # ---------- the library is safe to source twice and under strict mode ----------
 call -- bash -c 'source "$0"; source "$0"; sb_optimax_floor' "$LIB"
 assert_eq "sourcing twice is harmless" "0.7.5" "$TL_OUT"

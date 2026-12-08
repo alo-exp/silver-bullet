@@ -110,7 +110,8 @@ is `/optimax:context-stack` on Claude Code and `$context-stack` on Codex. Silver
 Optimax, offers it, and verifies it. This step never fails or blocks `/sb:init`; see `docs/OPTIMAX.md`.
 
 ```bash
-SB_HOST="${SILVER_BULLET_RUNTIME:-claude}"
+source "${PLUGIN_ROOT}/hooks/lib/runtime-paths.sh"   # detects the host: Codex, OpenCode, Pi, ...
+SB_HOST="$SB_RUNTIME_NAME"
 source "${PLUGIN_ROOT}/scripts/lib/optimax.sh"
 sb_optimax_detect "$SB_HOST"        # JSON; .state is installed|missing|below_floor|unknown|unsupported
 ```
@@ -124,19 +125,21 @@ sb_optimax_detect "$SB_HOST"        # JSON; .state is installed|missing|below_fl
 | `unsupported` | Optimax supports only Claude Code and Codex. Say so in one line, make no install attempt, and continue with the legacy flows below. |
 
 Rules: never pass `--yes` to an Optimax stack command, and never run a mutating `stack.py` command
-(`apply`, `install`, `repair`) from Silver Bullet. Only the read-only `status`, `plan`, `verify` and
-`doctor` commands run, through `sb_optimax_stack_verify`. The user's consent is asked in this step,
-never assumed.
+(`install`, `update`, `wire`, `repair`, `retire`, `migrate`) from Silver Bullet. The only `stack.py`
+command Silver Bullet runs is the read-only `verify --json`, through `sb_optimax_stack_verify`. The
+user's consent is asked in this step, never assumed.
 
-**Supersession.** When Optimax is `installed` at or above the minimum version, the Optimax context
-stack replaces the Silver Bullet five-tool consent flows: skip §1.1a through §1.1g and §1.2 below, ask
-no Graphify, agentmemory, RTK, Context Mode or LeanCTX consent question, and write no
-`recommended_tools.*.enabled_by_user` value. Run those sections only when Optimax is `missing`,
+**Supersession.** When Optimax is `installed` at or above the minimum version, Optimax owns Graphify,
+agentmemory and LeanCTX: skip §1.1a (Graphify), §1.1b (agentmemory) and §1.1g (LeanCTX), ask no
+consent question for those three, and record no consent for them (session start stops asking for
+them too while Optimax is installed). RTK and Context Mode are not part of Optimax: still run §1.1e
+and §1.1f, and run §1.2 for them (the reconciler acts only on consented tools, so it leaves the three
+Optimax tools alone; skip its LeanCTX optimize step). Run every section when Optimax is `missing`,
 `below_floor` and declined, `unknown`, or `unsupported`.
 
 ### 1.1a Graphify (recommended tool — opt-in)
 
-> **Superseded by Optimax** when Optimax is installed (see §1.1o): skip this section and §1.1b–§1.1g.
+> **Superseded by Optimax** when Optimax is installed (see §1.1o): skip this section, §1.1b and §1.1g (RTK §1.1e and Context Mode §1.1f still run).
 
 Graphify powers SB's retrieval-oriented project memory. SB **asks for explicit permission**
 before enabling mandatory enforcement. Consent is stored in `.silver-bullet.json` under
@@ -537,7 +540,7 @@ Execute consent flow from `references/recommended-tools-opt-in.md` §1.1g. LeanC
 
 ### 1.2 Reconcile recommended tools (canonical engine)
 
-> **Superseded by Optimax** when Optimax is installed (see §1.1o): skip this section.
+> **When Optimax is installed** (see §1.1o): run this section for RTK and Context Mode only; skip the LeanCTX optimize step.
 
 After Phase 1.1a–§1.1g consent is gathered, **delegate all install/verify/repair** to the reconciler. Do not run per-tool install pseudocode when the reconciler is available.
 

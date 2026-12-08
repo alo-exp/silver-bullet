@@ -135,6 +135,8 @@ ENVS=()
 codex_install --no-optimax
 assert_eq "codex --no-optimax exits 0" 0 "$TL_STATUS"
 assert_not_contains "codex --no-optimax installs nothing" "$(<"$LOG")" "optimax@alo-labs-codex"
+assert_not_contains "codex --no-optimax does not even list plugins" "$(<"$LOG")" "plugin list"
+assert_contains "codex --no-optimax says it skipped" "$TL_ERR" "skipped (--no-optimax)"
 codex_install --with-optimax --no-optimax
 assert_eq "codex conflicting flags are a usage error" 2 "$TL_STATUS"
 printf '%s\n' '{"installed":[{"pluginId":"optimax@alo-labs-codex","name":"optimax","marketplaceName":"alo-labs-codex","version":"0.7.5","installed":true,"enabled":true}]}' >"$TL_TMP/codex-list.json"

@@ -25,7 +25,10 @@
 # Environment (all optional): SB_CLAUDE_BIN, SB_CODEX_BIN (host CLIs, for tests and unusual
 # installs), SB_OPTIMAX_TIMEOUT (seconds for `plugin list`, default 20), SB_OPTIMAX_VERIFY_TIMEOUT
 # (seconds for stack verify, default 90), SB_OPTIMAX_SKIP_INSTALL=1 (never install), CI,
-# CODEX_HOME.
+# CODEX_HOME, KAY_HOME (Kay runs as the Codex runtime; its Codex home is $KAY_HOME/.codex).
+#
+# Every function is safe under `set -euo pipefail`: a probe that crashes reads as `unknown`
+# (detect) or `unverified` (stack verify), never as an error.
 
 SB_OPTIMAX_MIN_VERSION="0.7.5"
 SB_OPTIMAX_MARKETPLACE_REPO="alo-labs/agent-plugins"
@@ -109,7 +112,7 @@ sb_optimax_print_next_steps() {
 }
 
 sb_optimax_codex_home() {
-  printf '%s' "${CODEX_HOME:-${HOME}/.codex}"
+  printf '%s' "${CODEX_HOME:-${KAY_HOME:-${HOME}}/.codex}"
 }
 
 sb_optimax_detect() {
@@ -121,7 +124,8 @@ sb_optimax_detect() {
     fi
   fi
   printf '%s' "$payload" | python3 -I -B "${_SB_OPTIMAX_LIB_DIR}/optimax_probe.py" detect \
-    --host "$host" --floor "$SB_OPTIMAX_MIN_VERSION" --codex-home "$(sb_optimax_codex_home)"
+    --host "$host" --floor "$SB_OPTIMAX_MIN_VERSION" --codex-home "$(sb_optimax_codex_home)" 2>/dev/null ||
+    jq -cn --arg host "$host" '{host:$host,state:"unknown",version:"",install_path:"",plugin_id:""}'
 }
 
 # sb_optimax_install_refusal: prints why an install without --yes must not run; fails when none applies.
@@ -191,16 +195,16 @@ sb_optimax_install() {
 sb_optimax_stack_verify() {
   local host="${1:-}" detected="${2:-}" state path stack out rc=0
   [[ -n "$detected" ]] || detected="$(sb_optimax_detect "$host")"
-  state="$(jq -r '.state // "unknown"' <<<"$detected" 2>/dev/null)"
-  path="$(jq -r '.install_path // ""' <<<"$detected" 2>/dev/null)"
+  state="$(jq -r '.state // "unknown"' <<<"$detected" 2>/dev/null)" || state=unknown
+  path="$(jq -r '.install_path // ""' <<<"$detected" 2>/dev/null)" || path=""
   if ! sb_optimax_supported_host "$host"; then
     sb_optimax_verify_unverified "$host" "Optimax supports only Claude Code and Codex"
     return 0
   fi
   case "$state" in
-    installed | below_floor) ;;
+    installed) ;;
     *)
-      sb_optimax_verify_unverified "$host" "Optimax is not installed (state: ${state})"
+      sb_optimax_verify_unverified "$host" "Optimax is not installed at or above $(sb_optimax_floor) (state: ${state})"
       return 0
       ;;
   esac
@@ -215,7 +219,8 @@ sb_optimax_stack_verify() {
   fi
   out="$(sb_run_with_timeout "${SB_OPTIMAX_VERIFY_TIMEOUT:-90}" "optimax stack verify" -- \
     python3 -I -B "$stack" --platform "$host" verify --json 2>/dev/null)" || rc=$?
-  printf '%s' "$out" | python3 -I -B "${_SB_OPTIMAX_LIB_DIR}/optimax_probe.py" verify --host "$host" --exit-code "$rc"
+  printf '%s' "$out" | python3 -I -B "${_SB_OPTIMAX_LIB_DIR}/optimax_probe.py" verify --host "$host" --exit-code "$rc" 2>/dev/null ||
+    sb_optimax_verify_unverified "$host" "the verify result could not be read"
 }
 
 sb_optimax_verify_unverified() {
@@ -233,9 +238,9 @@ sb_optimax_ensure() {
     printf 'optimax: skipped (--no-optimax).\n' >&2
     return 0
   fi
-  detected="$(sb_optimax_detect "$host")"
-  state="$(jq -r '.state // "unknown"' <<<"$detected" 2>/dev/null)"
-  version="$(jq -r '.version // ""' <<<"$detected" 2>/dev/null)"
+  detected="$(sb_optimax_detect "$host")" || detected=""
+  state="$(jq -r '.state // "unknown"' <<<"$detected" 2>/dev/null)" || state=unknown
+  version="$(jq -r '.version // ""' <<<"$detected" 2>/dev/null)" || version=""
   case "$state" in
     installed)
       printf 'optimax: Optimax %s is installed (minimum %s).\n' "$version" "$SB_OPTIMAX_MIN_VERSION" >&2

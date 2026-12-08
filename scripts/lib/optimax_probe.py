@@ -20,15 +20,23 @@ import sys
 DEFAULT_FLOOR = "0.7.5"
 PREFERRED_IDS = {"claude": "optimax@alo-labs", "codex": "optimax@alo-labs-codex"}
 STACK_COMMANDS = {"claude": "/optimax:context-stack", "codex": "$context-stack"}
-_VERSION = re.compile(r"^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?")
+_NUM = r"(0|[1-9]\d*)"
+_VERSION = re.compile(r"^v?%s(?:\.%s)?(?:\.%s)?(-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$" % (_NUM, _NUM, _NUM))
+# A document nested deeper than the JSON parser allows is unreadable, not a crash.
+_UNREADABLE = (ValueError, RecursionError)
 
 
 def parse_version(text):
-    """The numeric (major, minor, patch) of a version string, or None when it is not a real version."""
+    """(major, minor, patch, release) of a version string, or None when it is not a real version.
+
+    release is 1 for a final release and 0 for a pre-release (a "-..." suffix), so 0.7.5-rc.1
+    sorts below 0.7.5 and above 0.7.4. A "+build" suffix is ignored.
+    """
     match = _VERSION.match(text) if isinstance(text, str) else None
     if match is None:
         return None
-    return tuple(int(part or 0) for part in match.groups())
+    major, minor, patch, pre = match.groups()
+    return (int(major), int(minor or 0), int(patch or 0), 0 if pre else 1)
 
 
 def _result(host, state, entry=None):
@@ -99,7 +107,7 @@ def detect(host, data, floor, codex_home=""):
 def _failing_checks(stdout):
     try:
         checks = json.loads(stdout).get("checks")
-    except (ValueError, AttributeError):
+    except _UNREADABLE + (AttributeError,):
         return []
     if not isinstance(checks, list):
         return []
@@ -110,7 +118,7 @@ def _failing_checks(stdout):
 def _reported_not_ok(stdout):
     try:
         return json.loads(stdout).get("ok") is False
-    except (ValueError, AttributeError):
+    except _UNREADABLE + (AttributeError,):
         return False
 
 
@@ -137,7 +145,7 @@ def verify(host, exit_code, stdout):
 def _detect_command(args):
     try:
         data = json.loads(sys.stdin.read())
-    except ValueError:
+    except _UNREADABLE:
         data = None
     floor = args.floor if parse_version(args.floor) else DEFAULT_FLOOR
     print(json.dumps(detect(args.host, data, floor, args.codex_home)))

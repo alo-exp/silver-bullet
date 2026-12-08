@@ -116,6 +116,20 @@ assert_not_contains "--fix never passes --yes" "$(cat "$STACKLOG")" "--yes"
 run installed SB_DOCTOR_FORMAT=json -- "$HD_PROJ"
 assert_contains "json lines include D23" "$(jq -r '.lines | join("\n")' <<<"$TL_OUT")" "D23 — Optimax"
 
+# an Optimax problem never aborts the doctor: unreadable host output and a crashing probe are unknown
+mklist deep "$(printf '[%.0s' $(seq 1 20000))"
+run deep -- "$HD_PROJ"
+assert_eq "deeply nested host output does not fail the doctor" 0 "$TL_STATUS"
+assert_contains "deeply nested host output is INFO unknown" "$TL_OUT" "INFO: D23 — Optimax state unknown"
+assert_contains "the doctor still prints its summary" "$TL_OUT" "0 FAIL"
+cp "$HD_ST/scripts/lib/optimax_probe.py" "$TL_TMP/probe.bak"
+printf 'raise SystemExit("probe crashed")\n' >"$HD_ST/scripts/lib/optimax_probe.py"
+run installed -- "$HD_PROJ"
+assert_eq "a crashing probe does not fail the doctor" 0 "$TL_STATUS"
+assert_contains "a crashing probe is INFO unknown" "$TL_OUT" "INFO: D23 — Optimax state unknown"
+assert_contains "the doctor still prints its summary after a probe crash" "$TL_OUT" "0 FAIL"
+cp "$TL_TMP/probe.bak" "$HD_ST/scripts/lib/optimax_probe.py"
+
 # adapter missing from the install
 rm -f "$HD_ST/scripts/lib/optimax.sh"
 run installed -- "$HD_PROJ"

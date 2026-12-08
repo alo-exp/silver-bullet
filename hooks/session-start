@@ -670,10 +670,13 @@ if [[ "$sb_should_mutate" == true && "${SILVER_BULLET_UPDATE_CHECK_DISABLED:-}" 
 fi
 
 # Optimax notice (docs/OPTIMAX.md): one line per project per day when Optimax is missing or too old;
-# startup/clear only, claude and codex only, cached, bounded, silent on any failure
-if [[ "$sb_should_mutate" == true && -n "${sb_project_root:-}" && -f "$_lib_dir/optimax-notice.sh" ]]; then
+# startup/clear only, claude and codex only, cached, bounded, silent on any failure. The library is
+# also read below: tools Optimax owns get no consent question while it is installed.
+if [[ -n "${sb_project_root:-}" && -f "$_lib_dir/optimax-notice.sh" ]]; then
   # shellcheck source=lib/optimax-notice.sh
   source "$_lib_dir/optimax-notice.sh"
+fi
+if [[ "$sb_should_mutate" == true ]] && declare -F sb_optimax_notice_block >/dev/null; then
   _opx_ctx="$(sb_optimax_notice_block "$sb_project_root" "$_sb_plugin_root" 2>/dev/null || true)"
   if [[ -n "$_opx_ctx" ]]; then
     combined="${combined:+$combined
@@ -720,6 +723,10 @@ if [[ -f "$_lib_dir/recommended-tools.sh" && -n "${sb_project_root:-}" ]]; then
   _rt_cfg="${sb_project_root}/.silver-bullet.json"
   if [[ -f "$_rt_cfg" ]]; then
     for _rt_tool in graphify agentmemory alumnium rtk context_mode leanctx; do
+      # Optimax installs and wires Graphify, agentmemory and LeanCTX itself (docs/OPTIMAX.md)
+      if declare -F sb_optimax_notice_delegates >/dev/null && sb_optimax_notice_delegates "$_rt_tool"; then
+        continue
+      fi
       _rt_ctx="$(sb_recommended_tool_consent_prompt_block "$_rt_cfg" "$_rt_tool" 2>/dev/null || true)"
       if [[ -n "$_rt_ctx" ]]; then
         combined="${combined:+$combined
