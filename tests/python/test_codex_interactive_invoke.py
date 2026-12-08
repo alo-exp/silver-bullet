@@ -136,6 +136,7 @@ class PureHelpersTest(unittest.TestCase):
         self.assertFalse(f(1.5, 1.0, 1.0, False, None, True))       # a dialog was answered under a second ago
         self.assertFalse(f(9.0, 1.0, None, True, None, True))       # hook confirmation pending
         self.assertFalse(f(9.0, 1.0, None, False, "working", True))  # busy
+        self.assertTrue(f(11.0, 1.0, None, False, "working", True))  # busy past BUSY_HOLD: Codex queues it
         self.assertFalse(f(9.0, None, None, False, None, False))    # never typed, not visible
 
     def test_env_int(self):
@@ -684,6 +685,10 @@ class MainLoopTest(MainBase):
     def test_rate_limit_text_without_the_menu_is_left_alone(self):
         rc, s = self.run_main([step(1, READY + PROMPT_TEXT), step(2, b"Approaching rate limits"), step(2.1, b"")])
         self.assertEqual(s.writes, [b"\r"])
+        # prose naming both phrases (this repository's CHANGELOG does) is not the menu
+        prose = b"answered: Approaching rate limits - switch model? popup gets Keep current model"
+        rc, s = self.run_main([step(1, READY + PROMPT_TEXT), step(2, prose), step(2.1, b"")])
+        self.assertEqual(s.writes, [b"\r"])
 
     def test_workspace_trust_prompt(self):
         text = b"Do you trust the contents of this directory?"
@@ -853,6 +858,12 @@ class MainLoopTest(MainBase):
                               CODEX_INTERACTIVE_PROMPT_INPUT="1")
         self.assertEqual(s.writes, [self.prompt.read_bytes()])  # typed, never submitted while busy
 
+    def test_a_busy_state_holds_enter_only_for_the_busy_hold(self):
+        rc, s = self.run_main([step(1, self.TYPED), step(1.5, self.WORKING), step(10.9), step(11.0), step(11.1, b"")],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1")
+        self.assertEqual(s.writes, [self.prompt.read_bytes(), b"\r"])
+        self.assertEqual(s.write_steps[1], 4)  # at 11.0 = typed (1.0) + BUSY_HOLD, not at 10.9
+
     def test_prompt_is_submitted_once_codex_is_idle_again(self):
         rc, s = self.run_main([step(1, self.TYPED), step(1.5, self.WORKING), step(5), step(6, self.IDLE), step(6.1, b"")],
                               CODEX_INTERACTIVE_PROMPT_INPUT="1")
@@ -872,8 +883,10 @@ class MainLoopTest(MainBase):
         self.assertEqual(s.writes, [self.prompt.read_bytes(), b"2\r", b"\x1b[B\r"])
 
     def test_typed_prompt_that_never_gets_submitted_fails_fast(self):
-        rc, s = self.run_main([step(1, self.TYPED), step(1.5, self.WORKING), step(182)],
-                              CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_INTERACTIVE_STARTUP_TIMEOUT="180")
+        # a hook-trust confirmation that never resolves keeps Enter back
+        rc, s = self.run_main([step(1, self.TYPED), step(1.5, b"Hooks need review"), step(182)],
+                              CODEX_INTERACTIVE_PROMPT_INPUT="1", CODEX_INTERACTIVE_STARTUP_TIMEOUT="180",
+                              CODEX_AUTO_TRUST_HOOKS="1")
         self.assertEqual((rc, s.terminated), (1, [FAKE_PID]))
         self.assertIn("never became idle to submit it within 180s", s.stderr)
 
@@ -1070,6 +1083,17 @@ class RealStreamReplayTest(MainBase):
                 self.assertEqual([w for w, _ in self.keys(s)], [self.prompt.read_bytes(), b"\r"])
                 self.assertEqual((rc, s.terminated), (1, [FAKE_PID]))
                 self.assertIn("Unrecognized command '/", s.stderr)  # a small read may end mid-word
+
+    def test_r3_rejection_counts_when_a_read_also_carries_the_later_busy_state(self):
+        data = (FIXTURES / "r3-slash-route-rejected.bin").read_bytes()
+        before, after = data[:4476], data[4476:6200]  # 6200: past the "working" at 6074, before the idle
+        for size in (300, 1000, 2000, 65536):
+            with self.subTest(size=size):
+                pre = [step(1, before)] + [step(1 + 0.1 * i) for i in range(1, 25)]
+                t = pre[-1]["now"]
+                post = [step(t + 0.05 * (i + 1), c) for i, c in enumerate(self.chunks(after, size, 0))]
+                rc, s = self.run_main(pre + post + [step(t + 50, b"")], CODEX_INTERACTIVE_PROMPT_INPUT="1")
+                self.assertEqual((rc, s.terminated), (1, [FAKE_PID]))
 
 
 class RealPtyStubCliTest(unittest.TestCase):

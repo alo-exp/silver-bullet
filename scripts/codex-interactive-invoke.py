@@ -24,6 +24,9 @@ REJECTED_RE = re.compile(r"Unrecognized command '[/$]")
 # depending on how the output happens to be split into reads. Decisions read the raw stream instead.
 STREAM_MAX = 65536
 REJECTION_WINDOW = 15.0
+# Codex queues input typed while it is busy (r4: the Enter landed while MCP servers were still starting and
+# the prompt ran once they were up), so a busy state holds Enter only this long after typing.
+BUSY_HOLD = 10.0
 ANSI_RE = re.compile(r"\x1b(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
 SPINNER_CHARS_RE = re.compile(r"[\u2800-\u28FF⌛⏳…]+")
 ACTIVITY_NOISE_RE = re.compile(
@@ -162,13 +165,14 @@ def submit_allowed(
     """Whether Enter may be sent for the typed prompt; one rule for the in-read and the timed submit.
 
     Never while a hook-trust confirmation may still be on screen, never within a second of an answered
-    dialog (the next screen may still be drawing), never while Codex reports it is busy; otherwise once the
-    prompt shows in the composer, or a second after it was typed (Codex may draw it and go quiet)."""
+    dialog (the next screen may still be drawing), not while Codex reports it is busy (for up to BUSY_HOLD
+    seconds after typing; Codex queues the prompt after that); otherwise once the prompt shows in the
+    composer, or a second after it was typed (Codex may draw it and go quiet)."""
     if hook_confirmation_pending:
         return False
     if last_dialog_at is not None and now - last_dialog_at < 1.0:
         return False
-    if state == "working":
+    if state == "working" and (prompt_typed_at is None or now - prompt_typed_at < BUSY_HOLD):
         return False
     if prompt_visible:
         return True
@@ -457,10 +461,10 @@ def main() -> int:
                         rejection_possible
                         and prompt_submitted_at is not None
                         and now - prompt_submitted_at <= REJECTION_WINDOW
-                        and codex_state(since_submit_plain) != "working"
                     ):
                         rejected = REJECTED_RE.search(since_submit_plain)
-                        if rejected:
+                        # The state at the rejection, not the latest one: a read may also carry later output.
+                        if rejected and codex_state(since_submit_plain[: rejected.start()]) != "working":
                             # e.g. a leading /word Codex does not know: the prompt never reached the model.
                             line = since_submit_plain[rejected.start():].split("\n", 1)[0].strip()[:300]
                             print(f"ERROR: Codex rejected the prompt as a command: {line}", file=sys.stderr)
@@ -485,7 +489,11 @@ def main() -> int:
                     text_buffer, screen, startup_clock, last_dialog_at = "", "", now, now
                     continue
 
-                if "approachingratelimits" in compact_buffer and "keepcurrentmodel" in compact_buffer:
+                if (
+                    "approachingratelimits" in compact_buffer
+                    and "2.keepcurrentmodel" in compact_buffer
+                    and "enterselect" in compact_buffer
+                ):
                     # "Switch to <cheaper model>?" — option 1 would change the model mid-run; keep it (option 2).
                     os.write(master_fd, b"\x1b[B\r")
                     text_buffer, screen, startup_clock, last_dialog_at = "", "", now, now
