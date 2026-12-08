@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# sb-doctor.sh D10: the generic five-tool manifest, the reconciler verdict table, deep
-# probes, dry-run, --fix confirmation (including a real pseudo-terminal) and the
-# reconciler apply step. The reconciler is a logging stub in the staged repo.
+# sb-doctor.sh D10: the reconciler verdict table for the opt-in tools (Alumnium, search-cli),
+# dry-run, --fix confirmation (including a real pseudo-terminal) and the reconciler apply step.
+# The reconciler is a logging stub in the staged repo.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
 tl_init claude
@@ -9,7 +9,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/h-recommended-helpers.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/h-doctor-stage.sh"
 cd "$TL_TMP"
 unset SB_DOCTOR_FIX SB_DOCTOR_FIX_SCOPE SB_DOCTOR_DEEP SB_DOCTOR_DRY_RUN SB_DOCTOR_FORMAT SB_DOCTOR_RECONCILER SB_DOCTOR_ASSUME_YES SB_DOCTOR_STUB_HOST_INSTALL
-unset SB_GLOBAL_TOOLSTACK_MANIFEST SB_GLOBAL_TOOLSTACK_HOME FIVE_TOOL_STACK_HOME XDG_STATE_HOME XDG_DATA_HOME
 hd_stage
 hd_happy claude
 C='SILVER_BULLET_RUNTIME=claude'
@@ -23,110 +22,49 @@ comp() {  # id state consent [activation] [evidence-json]
     '{component:$id,consent:$consent,canonical_state:$st,activation_status:$act,evidence:$ev,repairable:($st=="repairable")}'
 }
 recon() { jq -nc --argjson c "$1" --argjson u "${2:-[]}" '{components:$c,unknown_keys:$u}'; }
-CROSS_OK="$(comp cross_tool ready enabled full)"
-
-# ---------- D10-generic: the global manifest ----------
-mkdir -p "$TL_TMP/fts"
-export SB_GLOBAL_TOOLSTACK_MANIFEST="$TL_TMP/fts/manifest.json"
-run -- "$HD_PROJ"
-assert_contains "manifest path from SB_GLOBAL_TOOLSTACK_MANIFEST" "$TL_OUT" "WARN: D10-generic — generic stack absent ($TL_TMP/fts/manifest.json)"
-unset SB_GLOBAL_TOOLSTACK_MANIFEST
-export SB_GLOBAL_TOOLSTACK_HOME="$TL_TMP/fts"
-run -- "$HD_PROJ"
-assert_contains "manifest path from SB_GLOBAL_TOOLSTACK_HOME" "$TL_OUT" "generic stack absent ($TL_TMP/fts/instances.json)"
-unset SB_GLOBAL_TOOLSTACK_HOME
-export FIVE_TOOL_STACK_HOME="$TL_TMP/five"
-run -- "$HD_PROJ"
-assert_contains "manifest path from FIVE_TOOL_STACK_HOME" "$TL_OUT" "generic stack absent ($TL_TMP/five/manifest.json)"
-unset FIVE_TOOL_STACK_HOME
-export XDG_STATE_HOME="$TL_TMP/xdg"
-run -- "$HD_PROJ"
-assert_contains "manifest path from XDG_STATE_HOME" "$TL_OUT" "generic stack absent ($TL_TMP/xdg/five-tool-stack/manifest.json)"
-unset XDG_STATE_HOME
-
-# the runtime package: the real one validates a manifest it generated itself
-rm -rf -- "${HD_ST:?}/scripts/lib/five_tool_runtime"
-ln -s "$TL_REPO_ROOT/scripts/lib/five_tool_runtime" "$HD_ST/scripts/lib/five_tool_runtime"
-export SB_GLOBAL_TOOLSTACK_MANIFEST="$TL_TMP/fts/manifest.json"
-printf '{"schema":"wrong"}\n' >"$SB_GLOBAL_TOOLSTACK_MANIFEST"
-run -- "$HD_PROJ"
-assert_eq "an invalid manifest fails the audit" "1" "$TL_STATUS"
-assert_contains "invalid manifest reported with details" "$TL_OUT" "FAIL: D10-generic — generic manifest malformed or partial ($SB_GLOBAL_TOOLSTACK_MANIFEST) — schema must be"
-printf 'not json\n' >"$SB_GLOBAL_TOOLSTACK_MANIFEST"
-run -- "$HD_PROJ"
-assert_contains "unreadable manifest" "$TL_OUT" "FAIL: D10-generic — generic manifest malformed or partial"
-
-# --fix repairs the manifest through the runtime CLI, then the re-run sees a valid one
-yes_run -- --fix=host "$HD_PROJ"
-assert_contains "repair output reaches stderr" "$TL_ERR" "}"
-assert_contains "manifest valid after repair" "$TL_OUT" "PASS: D10-generic — generic manifest valid ($SB_GLOBAL_TOOLSTACK_MANIFEST)"
-assert_eq "repaired manifest has the schema" "true" "$(jq -r '.schema | type == "string"' "$SB_GLOBAL_TOOLSTACK_MANIFEST")"
-# local scope never touches the generic stack
-printf 'not json\n' >"$SB_GLOBAL_TOOLSTACK_MANIFEST"
-run -- --fix=local "$HD_PROJ"
-assert_contains "local scope leaves a broken manifest alone" "$TL_OUT" "FAIL: D10-generic"
-assert_eq "the broken manifest is untouched" "not json" "$(cat "$SB_GLOBAL_TOOLSTACK_MANIFEST")"
-
-# stand-in runtime package: validation warnings, failing repair, unavailable runtime
-hd_stage
-printf 'x\n' >"$SB_GLOBAL_TOOLSTACK_MANIFEST"
-run STUB_GENERIC=invalid -- "$HD_PROJ"
-assert_contains "validation errors are listed" "$TL_OUT" "FAIL: D10-generic — generic manifest malformed or partial ($SB_GLOBAL_TOOLSTACK_MANIFEST) — broken"
-yes_run STUB_RC_GENERIC=1 -- --fix=host "$HD_PROJ"
-assert_contains "failed generic repair is reported" "$TL_OUT" "FAIL: D10-generic — generic repair failed: repair ran"
-yes_run -- --fix=packages "$HD_PROJ"
-assert_contains "repair is invoked with the manifest paths" "$(hd_logs)" "generic-repair repair --manifest $SB_GLOBAL_TOOLSTACK_MANIFEST --legacy-manifest $HOME/.silver-bullet/five-tool-stack/instances.json"
-rm -f -- "${HD_ST:?}/scripts/lib/five_tool_runtime/runtime.py"
-run -- "$HD_PROJ"
-assert_contains "runtime package unavailable" "$TL_OUT" "FAIL: D10-generic — generic manifest malformed or partial ($SB_GLOBAL_TOOLSTACK_MANIFEST) — runtime validation unavailable"
-unset SB_GLOBAL_TOOLSTACK_MANIFEST
-hd_stage
 
 # ---------- D10: verdict table ----------
-R="$(recon "[$(comp graphify ready enabled full), $(comp agentmemory ready enabled none '["version_drift","other"]'), $(comp rtk disabled disabled), $(comp context_mode pending pending), $(comp leanctx unsupported n/a), $(comp alumnium suspended enabled), $(comp search_cli reload_required enabled pending), $(comp weird unknownstate enabled), $CROSS_OK]")"
+R="$(recon "[$(comp alumnium ready enabled full), $(comp search_cli ready enabled none '["version_drift","other"]'), $(comp tool_d disabled disabled), $(comp tool_p pending pending), $(comp tool_u unsupported n/a), $(comp tool_s suspended enabled), $(comp tool_r reload_required enabled pending), $(comp weird unknownstate enabled)]")"
 run STUB_RECON_JSON="$R" -- "$HD_PROJ"
 assert_eq "no failures keeps the audit green" "0" "$TL_STATUS"
-assert_contains "ready component" "$TL_OUT" "PASS: D10-graphify — graphify ready (activation=full)"
-assert_contains "ready with advisory evidence" "$TL_OUT" "WARN: D10-agentmemory — agentmemory ready with advisory (version_drift,other) (activation=none)"
-assert_contains "disabled component" "$TL_OUT" "PASS: D10-rtk — rtk disabled (consent=disabled)"
-assert_contains "pending component" "$TL_OUT" "PASS: D10-context_mode — context_mode pending (consent=pending)"
-assert_contains "unsupported component" "$TL_OUT" "PASS: D10-leanctx — leanctx unsupported (consent=n/a)"
-assert_contains "suspended component" "$TL_OUT" "WARN: D10-alumnium — alumnium suspended — retry /sb:init or /sb:update"
-assert_contains "reload_required component" "$TL_OUT" "WARN: D10-search_cli — search_cli reload_required (activation=pending)"
+assert_contains "ready component" "$TL_OUT" "PASS: D10-alumnium — alumnium ready (activation=full)"
+assert_contains "ready with advisory evidence" "$TL_OUT" "WARN: D10-search_cli — search_cli ready with advisory (version_drift,other) (activation=none)"
+assert_contains "disabled component" "$TL_OUT" "PASS: D10-tool_d — tool_d disabled (consent=disabled)"
+assert_contains "pending component" "$TL_OUT" "PASS: D10-tool_p — tool_p pending (consent=pending)"
+assert_contains "unsupported component" "$TL_OUT" "PASS: D10-tool_u — tool_u unsupported (consent=n/a)"
+assert_contains "suspended component" "$TL_OUT" "WARN: D10-tool_s — tool_s suspended — retry /sb:init or /sb:update"
+assert_contains "reload_required is no longer a state of its own" "$TL_OUT" "WARN: D10-tool_r — tool_r state=reload_required"
 assert_contains "unknown state" "$TL_OUT" "WARN: D10-weird — weird state=unknownstate"
-assert_contains "routes with full activation" "$TL_OUT" "PASS: D10-routes — ten route owners + heartbeat OK"
-R="$(recon "[$(comp rtk repairable enabled), $(comp graphify failed enabled), $(comp cross_tool ready enabled none)]")"
+assert_not_contains "no route-owner check (removed with the five-tool stack)" "$TL_OUT" "D10-routes"
+for ev in provider_missing unsupported_package_manager vendor_skip; do
+  run STUB_RECON_JSON="$(recon "[$(comp alumnium ready enabled full "[\"$ev\"]")]")" -- "$HD_PROJ"
+  assert_contains "advisory evidence $ev warns" "$TL_OUT" "WARN: D10-alumnium — alumnium ready with advisory ($ev)"
+done
+run STUB_RECON_JSON="$(recon "[$(comp alumnium ready enabled full '["skill_package_skew"]')]")" -- "$HD_PROJ"
+assert_contains "stack-only evidence is no longer advisory" "$TL_OUT" "PASS: D10-alumnium — alumnium ready (activation=full)"
+R="$(recon "[$(comp search_cli repairable enabled), $(comp alumnium failed enabled)]")"
 run STUB_RECON_JSON="$R" -- "$HD_PROJ"
 assert_eq "repairable and failed components fail the audit" "1" "$TL_STATUS"
-assert_contains "repairable component" "$TL_OUT" "FAIL: D10-rtk — rtk repairable — run /sb:doctor --fix"
-assert_contains "failed component" "$TL_OUT" "FAIL: D10-graphify — graphify failed"
-assert_contains "routes ready without full activation" "$TL_OUT" "PASS: D10-routes — cross_tool ready (activation=none)"
-run STUB_RECON_JSON="$(recon "[$(comp cross_tool failed enabled partial)]")" -- "$HD_PROJ"
-assert_contains "routes failing" "$TL_OUT" "FAIL: D10-routes — cross_tool failed (activation=partial) — run --fix=host"
-run STUB_RECON_JSON="$(recon "[$(comp rtk ready enabled)]")" -- "$HD_PROJ"
-assert_contains "cross_tool missing from the output" "$TL_OUT" "WARN: D10-routes — cross_tool component missing from reconciler output"
-run STUB_RECON_JSON="$(recon "[$(comp cross_tool ready enabled none '["no_five_tool_consent"]')]")" -- "$HD_PROJ"
-assert_contains "routes N/A without consent" "$TL_OUT" "PASS: D10-routes — cross_tool N/A until five-tool opt-in (no consent)"
+assert_contains "repairable component" "$TL_OUT" "FAIL: D10-search_cli — search_cli repairable — run /sb:doctor --fix"
+assert_contains "failed component" "$TL_OUT" "FAIL: D10-alumnium — alumnium failed"
 
 # unknown keys warn and fail the run without poisoning the rest
-run STUB_RECON_JSON="$(recon "[$CROSS_OK]" '["mystery","other"]')" -- "$HD_PROJ"
+run STUB_RECON_JSON="$(recon "[]" '["mystery","other"]')" -- "$HD_PROJ"
 assert_eq "unknown keys exit 1" "1" "$TL_STATUS"
 assert_contains "unknown keys warning" "$TL_OUT" "WARN: D10 — unknown_key (mystery,other); other components not FAIL-poisoned"
 assert_contains "no FAIL for unknown keys" "$TL_OUT" "Silver Bullet doctor: "
 assert_contains "overall still passes with zero FAIL checks" "$TL_OUT" "OVERALL: PASS"
 
 # a component list jq cannot fully walk keeps what was read
-run STUB_RECON_JSON='{"components":[{"component":"graphify","consent":"enabled","canonical_state":"ready","activation_status":"full","evidence":[]},5,{"component":"cross_tool","canonical_state":"ready","activation_status":"full"}]}' -- "$HD_PROJ"
-assert_contains "partially walkable components: first component read" "$TL_OUT" "PASS: D10-graphify — graphify ready (activation=full)"
-assert_contains "partially walkable components: routes" "$TL_OUT" "D10-routes"
+run STUB_RECON_JSON='{"components":[{"component":"alumnium","consent":"enabled","canonical_state":"ready","activation_status":"full","evidence":[]},5,{"component":"search_cli","canonical_state":"ready","activation_status":"full"}]}' -- "$HD_PROJ"
+assert_contains "partially walkable components: first component read" "$TL_OUT" "PASS: D10-alumnium — alumnium ready (activation=full)"
 
 # component names that smuggle line breaks into the one-line-per-component protocol
-run STUB_RECON_JSON="$(jq -nc '{components:[{component:"\ngraphify",consent:"enabled",canonical_state:"ready",activation_status:"full",evidence:[]},{component:"\ncross_tool",consent:"enabled",canonical_state:"failed",activation_status:"none",evidence:[]},{component:"cross_tool",consent:"enabled",canonical_state:"ready",activation_status:"full",evidence:[]}],unknown_keys:[]}')" -- "$HD_PROJ"
-assert_contains "blank protocol lines are skipped" "$TL_OUT" "PASS: D10-routes — ten route owners + heartbeat OK"
-assert_not_contains "a smuggled cross_tool entry is not reported as a tool" "$TL_OUT" "D10-cross_tool"
+run STUB_RECON_JSON="$(jq -nc '{components:[{component:"\nalumnium",consent:"enabled",canonical_state:"ready",activation_status:"full",evidence:[]},{component:"search_cli",consent:"enabled",canonical_state:"ready",activation_status:"full",evidence:[]}],unknown_keys:[]}')" -- "$HD_PROJ"
+assert_contains "blank protocol lines are skipped" "$TL_OUT" "PASS: D10-search_cli — search_cli ready (activation=full)"
+assert_not_contains "no empty tool name is reported" "$TL_OUT" "D10- —"
 # a payload whose unknown_keys cannot be read
 run STUB_RECON_JSON='[]' -- "$HD_PROJ"
-assert_contains "top-level array payload" "$TL_OUT" "WARN: D10-routes — cross_tool component missing from reconciler output"
 assert_not_contains "no unknown_key warning for an unreadable list" "$TL_OUT" "unknown_key"
 assert_contains "the audit still completes" "$TL_OUT" "OVERALL: PASS"
 
@@ -136,7 +74,7 @@ assert_contains "empty reconciler output" "$TL_OUT" "WARN: D10 — reconciler re
 run STUB_RECON_JSON='not json' -- "$HD_PROJ"
 assert_contains "malformed reconciler output" "$TL_OUT" "WARN: D10 — reconciler returned no JSON"
 run STUB_RECON_RC=3 -- "$HD_PROJ"
-assert_contains "non-zero reconciler status keeps its JSON" "$TL_OUT" "PASS: D10-graphify"
+assert_contains "non-zero reconciler status keeps its JSON" "$TL_OUT" "PASS: D10-alumnium"
 run STUB_RECON_ERR="reconciler says hello" -- "$HD_PROJ"
 assert_contains "reconciler stderr is forwarded" "$TL_ERR" "reconciler says hello"
 run SB_DOCTOR_RECONCILER="$TL_TMP/none.sh" -- "$HD_PROJ"
@@ -148,7 +86,7 @@ echo '{"components":[],"unknown_keys":[]}'
 EOF
 run SB_DOCTOR_RECONCILER="$TL_TMP/alt-reconciler.sh" -- "$HD_PROJ"
 assert_contains "override reconciler is used" "$(hd_logs)" "alt --project-root $HD_PROJ --host claude --mode verify --scope all --format json"
-assert_contains "no components: routes warning" "$TL_OUT" "WARN: D10-routes"
+assert_not_contains "no components: nothing reported per tool" "$TL_OUT" "D10-alumnium"
 mv "$HD_ST/scripts/reconcile-recommended-tools.sh" "$HD_ST/scripts/reconcile-recommended-tools.off"
 run -- "$HD_PROJ"
 assert_contains "reconciler absent from the repo" "$TL_OUT" "PASS: D10 — reconciler unavailable; skipped"
@@ -161,23 +99,13 @@ assert_contains "dry-run completion" "$TL_OUT" "PASS: D10 — dry-run plan compl
 assert_contains "hook smoke skipped in dry-run" "$TL_OUT" "PASS: D11 — hook smoke skipped (dry-run)"
 assert_not_contains "no hook ran in dry-run" "$(hd_logs)" "hook session-start"
 
-# deep probes
-tl_stub graphify-mcp 'echo "graphify-mcp $*" >>"$HD_LOG"; exit "${STUB_RC_MCP:-0}"'
+# --deep is accepted for compatibility and adds no probe
 run -- --deep "$HD_PROJ"
-assert_contains "deep graphify handshake" "$TL_OUT" "PASS: D10-deep-graphify — graphify-mcp stdio handshake OK"
-assert_contains "handshake arguments" "$(hd_logs)" "graphify-mcp --transport stdio"
-run STUB_RC_MCP=1 -- --deep "$HD_PROJ"
-assert_contains "deep graphify failure is only a warning" "$TL_OUT" "WARN: D10-deep-graphify — graphify-mcp stdio handshake failed"
-assert_eq "deep failure keeps exit 0" "0" "$TL_STATUS"
-run -- "$HD_PROJ"
-assert_not_contains "no deep probe by default" "$TL_OUT" "D10-deep-graphify"
-rm -f -- "${TL_BIN:?}/graphify-mcp"
-NOMCP="$(hr_path_without graphify-mcp)"
-hd_run "$C" PATH="$NOMCP" -- --deep "$HD_PROJ"
-assert_not_contains "no deep probe without graphify-mcp" "$TL_OUT" "D10-deep-graphify"
+assert_eq "--deep still exits 0" "0" "$TL_STATUS"
+assert_not_contains "no deep probe" "$TL_OUT" "D10-deep"
 
 # ---------- --fix: confirmation ----------
-NEEDS="$(recon "[$(comp rtk repairable enabled), $CROSS_OK]")"
+NEEDS="$(recon "[$(comp alumnium repairable enabled)]")"
 run STUB_RECON_JSON="$NEEDS" -- --fix "$HD_PROJ"
 assert_eq "unconfirmed fix exits 1" "1" "$TL_STATUS"
 assert_contains "confirmation needs the user" "$TL_ERR" "sb-doctor: --fix=all changes global tools or host configuration and needs the user's own confirmation; nothing was changed."
@@ -198,10 +126,12 @@ assert_contains "the terminal prompt is shown despite the variable" "$TL_ERR" "s
 assert_not_contains "n applies nothing despite the variable" "$(hd_logs)" "--mode apply"
 run STUB_RECON_JSON= -- --fix=packages "$HD_PROJ"
 assert_contains "an unreadable verdict needs confirmation" "$TL_ERR" "--fix=packages changes global tools"
-run STUB_RECON_JSON="$(recon "[$(comp rtk repairable disabled), $(comp rtk2 repairable enabled), $CROSS_OK]")" -- --fix=packages "$HD_PROJ"
+run STUB_RECON_JSON="$(recon "[$(comp alumnium repairable disabled), $(comp graphify repairable enabled)]")" -- --fix=packages "$HD_PROJ"
 assert_not_contains "repairable but disabled or unmanaged: no confirmation" "$TL_ERR" "needs the user's own confirmation"
 run STUB_RECON_JSON="$NEEDS" -- --fix=packages "$HD_PROJ"
 assert_contains "packages scope asks when a managed tool is repairable" "$TL_ERR" "--fix=packages changes global tools"
+run STUB_RECON_JSON="$(recon "[$(comp search_cli repairable enabled)]")" -- --fix=packages "$HD_PROJ"
+assert_contains "a repairable search_cli asks too" "$TL_ERR" "--fix=packages changes global tools"
 run STUB_RECON_JSON="$NEEDS" -- --fix=local "$HD_PROJ"
 assert_not_contains "local scope never asks" "$TL_ERR" "needs the user's own confirmation"
 run STUB_RECON_JSON="$NEEDS" -- --fix=host "$HD_PROJ"
@@ -225,7 +155,6 @@ yes_run -- --fix "$HD_PROJ"
 assert_contains "successful apply re-runs the audit" "$TL_OUT" "sb-doctor: re-running checks after --fix"
 assert_eq "successful apply exits 0" "0" "$TL_STATUS"
 assert_eq "the fix is applied once, the re-run only verifies" "1" "$(grep -c -- '--mode apply' "$HD_LOG")"
-assert_eq "the generic repair also runs once" "1" "$(grep -c '^generic-repair' "$HD_LOG")"
 assert_eq "the re-run verifies after the apply" "verify" "$(grep -- '--mode' "$HD_LOG" | tail -1 | sed 's/.*--mode \([a-z]*\).*/\1/')"
 hd_run_yes "$C" "$J" -- --fix "$HD_PROJ"
 assert_eq "the json summary reports the applied fix" "true" "$(jq -r '.fix_applied' <<<"$TL_OUT")"

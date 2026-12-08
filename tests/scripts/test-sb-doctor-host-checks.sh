@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sb-doctor.sh D11 (hook smoke), D13-D20 (host surfaces, stack mutex) against a staged repo
+# sb-doctor.sh D11 (hook smoke), D13-D17 (host surfaces) against a staged repo
 # (tests/lib/h-doctor-stage.sh). Validators and installers are logging stubs.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
@@ -137,32 +137,11 @@ run -- "$HD_PROJ"
 assert_contains "agnostic validator missing" "$TL_OUT" "WARN: D17 — validate-host-agnostic-core.sh not found; skipped"
 hd_stage
 
-# ---------- D20: stack compression mutex ----------
+# ---------- no stack mutex check (D20 went with the five-tool stack in 0.55.0) ----------
 hd_happy claude
 hd_cfg "{\"sb_initiated\":true,\"config_version\":\"$HD_VER\",\"recommended_tools\":{\"rtk\":{\"enabled_by_user\":true},\"context_mode\":{\"enabled_by_user\":true}}}"
 run -- "$HD_PROJ"
-assert_contains "clean mutex" "$TL_OUT" "PASS: D20 — stack compression mutex clean"
-# The coordinator keeps its mutex state per project and session (stack-compression-mutex.d/...).
-MUTEX="$(bash -c 'source "$1/hooks/lib/stack-compression-coordinator.sh"; sb_stack_mutex_state_path "$2"' _ "$TL_REPO_ROOT" "$HD_PROJ/.silver-bullet.json")"
-mkdir -p "$(dirname "$MUTEX")"
-mkdir -p "$(dirname "$MUTEX")"; echo '{"violations":["double"]}' >"$MUTEX"
-run -- "$HD_PROJ"
-assert_contains "dirty mutex" "$TL_OUT" "FAIL: D20 — stack compression mutex dirty — run: bash scripts/sb-doctor.sh --fix"
-rm -f -- "${MUTEX:?}"
-hd_cfg "{\"sb_initiated\":true,\"config_version\":\"$HD_VER\"}"
-run -- "$HD_PROJ"
-assert_contains "coordinator not needed" "$TL_OUT" "PASS: D20 — stack coordinator N/A (five-tool not active)"
-rm -f -- "${HD_PROJ:?}/.silver-bullet.json"
-run -- "$HD_PROJ"
-assert_contains "no project config: coordinator N/A" "$TL_OUT" "PASS: D20 — stack coordinator N/A"
-rm -f -- "${HD_ST:?}/hooks/lib"
-mkdir -p "$HD_ST/hooks/lib"
-for f in "$TL_REPO_ROOT"/hooks/lib/*; do
-  [[ "${f##*/}" == stack-compression-coordinator.sh ]] || ln -s "$f" "$HD_ST/hooks/lib/${f##*/}"
-done
-hd_happy claude
-run -- "$HD_PROJ"
-assert_contains "coordinator library missing" "$TL_OUT" "WARN: D20 — stack-compression-coordinator lib missing; skipped"
+assert_not_contains "no D20 stack mutex check" "$TL_OUT" "D20"
 hd_stage
 
 # ---------- an unreadable project config does not stop the audit ----------
@@ -172,7 +151,7 @@ sb_test_consent_reset_mirror "$HD_PROJ/.silver-bullet.json" install,wire,enforce
 run -- "$HD_PROJ"
 assert_contains "unreadable config is reported by D6" "$TL_OUT" "FAIL: D6 — project config is not valid JSON ($HD_PROJ/.silver-bullet.json)"
 assert_contains "unreadable config is reported by D5" "$TL_OUT" "FAIL: D5 — sb_initiated is not true"
-assert_contains "the audit continues to D20" "$TL_OUT" "D20"
+assert_contains "the audit continues to D17" "$TL_OUT" "D17"
 hd_stage
 
 tl_results

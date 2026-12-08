@@ -127,4 +127,4 @@ Runbook: [docs/ENTERPRISE-E2E-LIVE-TEST.md](../docs/ENTERPRISE-E2E-LIVE-TEST.md)
 | `agent-claude/`, `agent-codex/`, `agent-opencode/`, `agent-pi/` | Per-host delegation pieces: `preflight.sh`, `invoke.sh`, `monitor.sh`, `env.sh`, `lib.sh` |
 | `agent-mode/` | Agent-mode control script and a mock interactive host for tests |
 | `enterprise-e2e/` | The enterprise E2E harness (matrix, live test, preflight, smoke, checkpoints, config) |
-| `lib/` | Sourced helpers: per-host installer libraries (`install-claude/`, `install-codex/`), recommended-tools and global-toolstack libraries, the five-tool runtime (`five_tool_runtime/`), host install guides, enterprise E2E and delegation helpers, review-fix-ladder Python modules |
+| `lib/` | Sourced helpers: per-host installer libraries (`install-claude/`, `install-codex/`), recommended-tools libraries (Alumnium and search-cli), host install guides, enterprise E2E and delegation helpers, review-fix-ladder Python modules |
