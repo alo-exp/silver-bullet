@@ -1,15 +1,11 @@
 # shellcheck shell=bash
 # Canonical SB recommended-tool IDs — single source for session-start, prompt-reminder, E2E.
 
-# All user-facing recommended tools (order: retrieval → capture → browser → compression → stack-routed).
+# All user-facing recommended tools. Graphify, agentmemory and LeanCTX belong to Optimax
+# (docs/OPTIMAX.md); RTK and Context Mode are no longer part of Silver Bullet.
 SB_RECOMMENDED_TOOL_IDS=(
-  graphify
-  agentmemory
   alumnium
   search_cli
-  rtk
-  context_mode
-  leanctx
 )
 
 sb_recommended_tool_ids() {
@@ -19,29 +15,9 @@ sb_recommended_tool_ids() {
   done
 }
 
-sb_recommended_tool_is_token_compression() {
-  case "${1:-}" in
-    rtk|context_mode) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
-# Stack-routed compression tools (includes LeanCTX — not shell-only token_compression).
-sb_recommended_tool_is_compression_stack() {
-  case "${1:-}" in
-    rtk|context_mode|leanctx) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
 sb_recommended_tool_display_name() {
   case "${1:-}" in
-    graphify) printf 'Graphify' ;;
-    agentmemory) printf 'agentmemory' ;;
     alumnium) printf 'Alumnium' ;;
-    rtk) printf 'RTK' ;;
-    context_mode) printf 'Context Mode' ;;
-    leanctx) printf 'LeanCTX' ;;
     search_cli) printf 'search-cli' ;;
     *) printf '%s' "${1:-tool}" ;;
   esac

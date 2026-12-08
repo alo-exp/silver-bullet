@@ -263,62 +263,6 @@ doctor_reconciler_scope() {
   esac
 }
 
-doctor_generic_manifest_path() {
-  if [[ -n "${SB_GLOBAL_TOOLSTACK_MANIFEST:-}" ]]; then
-    printf '%s' "${SB_GLOBAL_TOOLSTACK_MANIFEST}"
-  elif [[ -n "${SB_GLOBAL_TOOLSTACK_HOME:-}" ]]; then
-    # Read/write compatibility for pre-generic SB installations and fixtures.
-    printf '%s/instances.json' "${SB_GLOBAL_TOOLSTACK_HOME}"
-  else
-    printf '%s/manifest.json' "${FIVE_TOOL_STACK_HOME:-${XDG_STATE_HOME:-${XDG_DATA_HOME:-${HOME}/.local/state}}/five-tool-stack}"
-  fi
-}
-
-doctor_record_generic_stack() {
-  local manifest_path
-  manifest_path="$(doctor_generic_manifest_path)"
-  if [[ ! -f "$manifest_path" ]]; then
-    record warn D10-generic "generic stack absent (${manifest_path}); SB integration remains separate"
-    return 0
-  fi
-  local diagnostic valid detail
-  diagnostic="$(PYTHONPATH="${REPO_ROOT}/scripts/lib" python3 - "$manifest_path" <<'PY'
-import sys
-from pathlib import Path
-from five_tool_runtime.runtime import load_manifest, validate_manifest
-
-path = Path(sys.argv[1])
-result = validate_manifest(load_manifest(path), require_commands=False)
-print("{}|{}".format("valid" if result["valid"] else "invalid", "; ".join(result["errors"] + result["warnings"])))
-PY
-  )" || diagnostic="invalid|runtime validation unavailable"
-  valid="${diagnostic%%|*}"
-  detail="${diagnostic#*|}"
-  if [[ "$valid" == "valid" ]]; then
-    record pass D10-generic "generic manifest valid (${manifest_path})${detail:+ — ${detail}}"
-  else
-    record fail D10-generic "generic manifest malformed or partial (${manifest_path})${detail:+ — ${detail}}"
-  fi
-}
-
-doctor_repair_generic_stack() {
-  case "${DOCTOR_FIX_SCOPE:-all}" in
-    local) return 0 ;;
-  esac
-  local manifest_path
-  manifest_path="$(doctor_generic_manifest_path)"
-  local legacy_path="${HOME}/.silver-bullet/five-tool-stack/instances.json"
-  local output rc=0
-  output="$(PYTHONPATH="${REPO_ROOT}/scripts/lib" python3 "${REPO_ROOT}/scripts/lib/five_tool_runtime/cli.py" repair \
-    --manifest "$manifest_path" --legacy-manifest "$legacy_path" 2>&1)" || rc=$?
-  if [[ "$rc" -ne 0 ]]; then
-    record fail D10-generic "generic repair failed: ${output##*$'\n'}"
-    return 1
-  fi
-  printf '%s\n' "$output" | tail -1 >&2
-  return 0
-}
-
 doctor_run_reconciler() {
   local mode="$1"
   local reconciler="${SB_DOCTOR_RECONCILER:-${REPO_ROOT}/scripts/reconcile-recommended-tools.sh}"
@@ -359,8 +303,7 @@ doctor_fix_needs_confirm() {
   [[ -n "${RECONCILER_JSON:-}" ]] || return 0
   if printf '%s' "$RECONCILER_JSON" | jq -e '
       .components[]? | select(.repairable == true and (.consent == "enabled") and
-        (.component == "search_cli" or .component == "graphify" or .component == "agentmemory"
-         or .component == "rtk" or .component == "context_mode" or .component == "leanctx" or .component == "alumnium"))
+        (.component == "search_cli" or .component == "alumnium"))
     ' >/dev/null 2>&1; then
     return 0
   fi
@@ -402,13 +345,12 @@ doctor_record_reconciler_d10() {
     rest="${line#*:}"
     state="${rest%%:*}"
     activation="${rest##*:}"
-    [[ "$tool" == "cross_tool" ]] && continue
     consent="$(printf '%s' "$RECONCILER_JSON" | jq -r --arg t "$tool" '.components[]? | select(.component==$t) | .consent' 2>/dev/null || true)"
     case "$state" in
       ready)
         local ev
         ev="$(printf '%s' "$RECONCILER_JSON" | jq -r --arg t "$tool" '.components[]? | select(.component==$t) | .evidence[]?' 2>/dev/null || true)"
-        if grep -qxE 'provider_missing|version_drift|unsupported_package_manager|vendor_skip|skill_package_skew|health_identity_unproven' <<<"$ev"; then
+        if grep -qxE 'provider_missing|version_drift|unsupported_package_manager|vendor_skip' <<<"$ev"; then
           record warn "D10-${tool}" "${tool} ready with advisory ($(printf '%s' "$ev" | paste -sd ',' -)) (activation=${activation})"
         else
           record pass "D10-${tool}" "${tool} ready (activation=${activation})"
@@ -416,45 +358,16 @@ doctor_record_reconciler_d10() {
         ;;
       disabled|pending|unsupported) record pass "D10-${tool}" "${tool} ${state} (consent=${consent:-n/a})" ;;
       suspended) record warn "D10-${tool}" "${tool} suspended — retry /sb:init or /sb:update" ;;
-      reload_required) record warn "D10-${tool}" "${tool} reload_required (activation=${activation})" ;;
       repairable) record fail "D10-${tool}" "${tool} repairable — run /sb:doctor --fix"; any_fail=1 ;;
       failed) record fail "D10-${tool}" "${tool} failed"; any_fail=1 ;;
       *) record warn "D10-${tool}" "${tool} state=${state}" ;;
     esac
-  done < <(printf '%s' "$RECONCILER_JSON" | jq -r '.components[]? | select(.component != "cross_tool") | "\(.component):\(.canonical_state):\(.activation_status)"' 2>/dev/null)
-  local cross cross_activation
-  cross="$(printf '%s' "$RECONCILER_JSON" | jq -r '.components[]? | select(.component=="cross_tool") | .canonical_state' 2>/dev/null || true)"
-  cross_activation="$(printf '%s' "$RECONCILER_JSON" | jq -r '.components[]? | select(.component=="cross_tool") | .activation_status' 2>/dev/null || true)"
-  if [[ -n "$cross" ]]; then
-    if [[ "$cross" == "ready" && "$cross_activation" == "full" ]]; then
-      record pass D10-routes "ten route owners + heartbeat OK"
-    elif [[ "$cross" == "ready" ]] && printf '%s' "$RECONCILER_JSON" | jq -e '.components[]? | select(.component=="cross_tool") | .evidence[]? | select(. == "no_five_tool_consent")' >/dev/null 2>&1; then
-      record pass D10-routes "cross_tool N/A until five-tool opt-in (no consent)"
-    elif [[ "$cross" == "ready" ]]; then
-      record pass D10-routes "cross_tool ready (activation=${cross_activation:-none})"
-    else
-      record fail D10-routes "cross_tool ${cross} (activation=${cross_activation:-none}) — run --fix=host"
-      any_fail=1
-    fi
-  else
-    record warn D10-routes "cross_tool component missing from reconciler output — run reconcile or /sb:doctor --fix=host"
-  fi
+  done < <(printf '%s' "$RECONCILER_JSON" | jq -r '.components[]? | "\(.component):\(.canonical_state):\(.activation_status)"' 2>/dev/null)
   local unknown_keys
   unknown_keys="$(printf '%s' "$RECONCILER_JSON" | jq -r '.unknown_keys[]? // empty' 2>/dev/null || true)"
   if [[ -n "$unknown_keys" ]]; then
     DOCTOR_UNKNOWN_KEY=1
     record warn D10 "unknown_key ($(printf '%s' "$unknown_keys" | paste -sd ',' -)); other components not FAIL-poisoned"
-  fi
-  if [[ "$DOCTOR_DEEP" -eq 1 ]]; then
-    # Context Mode vendor doctor runs on the default D10 probe path (FAIL when
-    # opted in). --deep keeps the Graphify MCP stdio handshake as WARN only.
-    if command -v graphify-mcp >/dev/null 2>&1; then
-      if sb_run_with_timeout 5 graphify-mcp -- graphify-mcp --transport stdio </dev/null >/dev/null 2>&1; then
-        record pass D10-deep-graphify "graphify-mcp stdio handshake OK"
-      else
-        record warn D10-deep-graphify "graphify-mcp stdio handshake failed"
-      fi
-    fi
   fi
   [[ "$any_fail" -eq 0 ]]
 }
@@ -469,7 +382,6 @@ doctor_apply_fixes() {
     record fail D10 "confirmation unobtainable; --fix not applied"
     return 0
   fi
-  doctor_repair_generic_stack || true
   if [[ -f "${SB_DOCTOR_RECONCILER:-${REPO_ROOT}/scripts/reconcile-recommended-tools.sh}" ]]; then
     printf 'sb-doctor: --fix=%s running reconciler doctor-fix apply\n' "${DOCTOR_FIX_SCOPE:-all}" >&2
     doctor_run_reconciler apply || recon_rc=$?
@@ -512,22 +424,6 @@ doctor_apply_fixes() {
           bash "$install_script" >&2 || true
           fixed=1
         fi
-        ;;
-      D20)
-        if [[ -f "${REPO_ROOT}/hooks/lib/stack-compression-coordinator.sh" ]]; then
-          # shellcheck source=../hooks/lib/stack-compression-coordinator.sh
-          source "${REPO_ROOT}/hooks/lib/stack-compression-coordinator.sh"
-          sb_stack_clear_mutex_violations
-        fi
-        if [[ -f "${REPO_ROOT}/hooks/lib/agentmemory-gate.sh" ]]; then
-          # shellcheck source=../hooks/lib/agentmemory-gate.sh
-          source "${REPO_ROOT}/hooks/lib/agentmemory-gate.sh"
-          local cfg="${PROJ_ROOT}/.silver-bullet.json"
-          if [[ -f "$cfg" ]] && sb_agentmemory_required "$cfg" 2>/dev/null; then
-            sb_agentmemory_scaffold_export_root "$PROJ_ROOT" "$cfg" || true
-          fi
-        fi
-        fixed=1
         ;;
       D15)
         printf 'sb-doctor: --fix D15 requires shortening Claude agent descriptions\n' >&2
@@ -686,9 +582,7 @@ run_doctor_checks() {
     record fail D9 "workflow tracker incomplete (scripts/workflows.sh or docs/workflows/)"
   fi
 
-  # D10 — five-tool reconciler (all components + routes)
-  # D10-generic is deliberately separate from SB hooks/enforcement readiness.
-  doctor_record_generic_stack
+  # D10 — opt-in tools (Alumnium, search-cli) through the reconciler
   doctor_record_reconciler_d10 || true
 
 
@@ -822,24 +716,6 @@ run_doctor_checks() {
     record fail D17 "host-specific bleed in SB core — run: bash scripts/validate-host-agnostic-core.sh"
   else
     record warn D17 "validate-host-agnostic-core.sh not found; skipped"
-  fi
-
-  # D20 — stack compression mutex (five-tool coordinator)
-  local stack_cfg="${PROJ_ROOT}/.silver-bullet.json"
-  if [[ -f "${REPO_ROOT}/hooks/lib/stack-compression-coordinator.sh" ]]; then
-    # shellcheck source=../hooks/lib/stack-compression-coordinator.sh
-    source "${REPO_ROOT}/hooks/lib/stack-compression-coordinator.sh"
-    if [[ -f "$stack_cfg" ]] && sb_stack_coordinator_needed "$stack_cfg" 2>/dev/null; then
-      if sb_stack_mutual_exclusion_is_clean "$stack_cfg"; then
-        record pass D20 "stack compression mutex clean"
-      else
-        record fail D20 "stack compression mutex dirty — run: bash scripts/sb-doctor.sh --fix"
-      fi
-    else
-      record pass D20 "stack coordinator N/A (five-tool not active)"
-    fi
-  else
-    record warn D20 "stack-compression-coordinator lib missing; skipped"
   fi
 
   doctor_check_optimax "$runtime"

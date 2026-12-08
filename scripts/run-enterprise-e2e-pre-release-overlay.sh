@@ -15,7 +15,6 @@ set -euo pipefail
 
 SB_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export SB_ROOT
-export SB_RTK_COMPAT_MODE=verbatim
 export SB_E2E_PRE_RELEASE_OVERLAY=1
 
 DRY_RUN="${SB_E2E_PRE_RELEASE_OVERLAY_DRY_RUN:-1}"

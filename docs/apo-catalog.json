@@ -12396,7 +12396,7 @@
       "id": "TP-GRAPHIFY",
       "tool_id": "graphify",
       "policy_name": "once-opted-in-then-mandatory-when-relevant",
-      "opt_in_state_source": ".silver-bullet.json recommended_tools.graphify or project config",
+      "opt_in_state_source": "Optimax context stack (installed and wired by Optimax, docs/OPTIMAX.md)",
       "relevance_rules": [
         "codebase orientation",
         "architecture tracing",
@@ -12409,7 +12409,7 @@
       "id": "TP-AGENTMEMORY",
       "tool_id": "agentmemory",
       "policy_name": "once-opted-in-then-mandatory-when-relevant",
-      "opt_in_state_source": ".silver-bullet.json tools.agentmemory",
+      "opt_in_state_source": "Optimax context stack (installed and wired by Optimax, docs/OPTIMAX.md)",
       "relevance_rules": [
         "long-lived project memory lookup",
         "knowledge capture"

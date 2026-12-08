@@ -17,8 +17,8 @@
   ]
  },
  "counts": {
-  "X": 113,
-  "A": 22
+  "X": 99,
+  "A": 21
  },
  "rows": [
   {
@@ -62,38 +62,6 @@
    "reason": "advisory hint, no gate decision"
   },
   {
-   "file": "hooks/lib/agentmemory-gate.sh",
-   "line": 30,
-   "kind": "config",
-   "snippet": "url=\"$(jq -r '.recommended_tools.agentmemory.health_url // \"\" | strings' \"$config_file\" 2>/dev/null || true)\"",
-   "record": "X",
-   "reason": "tool consent (.recommended_tools), kept by the hooks themselves and excluded from the record"
-  },
-  {
-   "file": "hooks/lib/agentmemory-gate.sh",
-   "line": 39,
-   "kind": "config",
-   "snippet": "rel=\"$(jq -r '.recommended_tools.agentmemory.export_root // \"\" | strings' \"$config_file\" 2>/dev/null || true)\"",
-   "record": "X",
-   "reason": "tool consent (.recommended_tools), kept by the hooks themselves and excluded from the record"
-  },
-  {
-   "file": "hooks/lib/agentmemory-gate.sh",
-   "line": 165,
-   "kind": "config",
-   "snippet": "ttl=\"$(jq -r '.recommended_tools.agentmemory.usage_ttl_seconds // \"\" | tostring' \"$config_file\" 2>/dev/null || true)\"",
-   "record": "X",
-   "reason": "tool consent (.recommended_tools), kept by the hooks themselves and excluded from the record"
-  },
-  {
-   "file": "hooks/lib/agentmemory-gate.sh",
-   "line": 174,
-   "kind": "config",
-   "snippet": "configured=\"$(jq -r '.recommended_tools.agentmemory.usage_state_file // \"\" | strings' \"$config_file\" 2>/dev/null || true)\"",
-   "record": "X",
-   "reason": "tool consent (.recommended_tools), kept by the hooks themselves and excluded from the record"
-  },
-  {
    "file": "hooks/lib/alumnium-gate.sh",
    "line": 24,
    "kind": "config",
@@ -124,38 +92,6 @@
    "snippet": "strict=$(jq -r '.hooks.evidence_schema.strict | if . == null then \"true\" else tostring end' \"$config_file\" 2>/dev/null || echo \"true\")",
    "record": "X",
    "reason": "reads $config_file, which completion-audit.sh sets to the verified snapshot"
-  },
-  {
-   "file": "hooks/lib/context-mode-gate.sh",
-   "line": 25,
-   "kind": "config",
-   "snippet": "min=\"$(jq -r '.recommended_tools.context_mode.min_node_version // \"\" | tostring' \"$config_file\" 2>/dev/null || true)\"",
-   "record": "X",
-   "reason": "tool consent (.recommended_tools), kept by the hooks themselves and excluded from the record"
-  },
-  {
-   "file": "hooks/lib/context-mode-read-deny.sh",
-   "line": 34,
-   "kind": "config",
-   "snippet": "bytes=\"$(jq -r '.recommended_tools.context_mode.read_deny_bytes // \"\" | tostring' \"$config_file\" 2>/dev/null || true)\"",
-   "record": "X",
-   "reason": "tool consent key (.recommended_tools): kept by the hooks themselves and excluded from the record"
-  },
-  {
-   "file": "hooks/lib/context-mode-read-deny.sh",
-   "line": 83,
-   "kind": "config",
-   "snippet": "state_file=\"$(jq -r '.state.state_file // \"\" | strings' \"$config_file\" 2>/dev/null || true)\"",
-   "record": "X",
-   "reason": "token-saving read gate: exempts the named runtime files from the read-size deny; it decides no planning or delivery gate"
-  },
-  {
-   "file": "hooks/lib/context-mode-read-deny.sh",
-   "line": 84,
-   "kind": "config",
-   "snippet": "trivial_file=\"$(jq -r '.state.trivial_file // \"\" | strings' \"$config_file\" 2>/dev/null || true)\"",
-   "record": "X",
-   "reason": "token-saving read gate: exempts the named runtime files from the read-size deny; it decides no planning or delivery gate"
   },
   {
    "file": "hooks/lib/enforcement-tier-gate.sh",
@@ -230,24 +166,8 @@
    "reason": "the integrity machinery: reads the live files to verify and to record them"
   },
   {
-   "file": "hooks/lib/leanctx-gate.sh",
-   "line": 72,
-   "kind": "config",
-   "snippet": "ttl=\"$(jq -r '.recommended_tools.leanctx.usage_ttl_seconds // \"\" | tostring' \"$config_file\" 2>/dev/null || true)\"",
-   "record": "X",
-   "reason": "tool consent (.recommended_tools), kept by the hooks themselves and excluded from the record"
-  },
-  {
-   "file": "hooks/lib/leanctx-gate.sh",
-   "line": 81,
-   "kind": "config",
-   "snippet": "configured=\"$(jq -r '.recommended_tools.leanctx.usage_state_file // \"\" | strings' \"$config_file\" 2>/dev/null || true)\"",
-   "record": "X",
-   "reason": "tool consent (.recommended_tools), kept by the hooks themselves and excluded from the record"
-  },
-  {
    "file": "hooks/lib/opt-in-gate.sh",
-   "line": 91,
+   "line": 86,
    "kind": "config",
    "snippet": "trivial_cfg=\"$(jq -r '.state.trivial_file // \"\" | strings' \"$config_file\" 2>/dev/null || true)\"",
    "record": "X",
@@ -303,7 +223,7 @@
   },
   {
    "file": "hooks/lib/recommended-tools.sh",
-   "line": 70,
+   "line": 66,
    "kind": "config",
    "snippet": "jq -e --arg id \"$tool_id\" '.recommended_tools[$id].enforcement_suspended == true' \"$config_file\" >/dev/null 2>&1",
    "record": "X",
@@ -324,14 +244,6 @@
    "snippet": "if project_version=$(jq -r '.config_version // .version // \"\"' \"$config_file\" 2>/dev/null); then :; fi",
    "record": "X",
    "reason": "only when no project was verified (a standalone caller); a verified gate reads the record"
-  },
-  {
-   "file": "hooks/lib/rtk-gate.sh",
-   "line": 24,
-   "kind": "config",
-   "snippet": "min=\"$(jq -r '.recommended_tools.rtk.min_version // \"\" | strings' \"$config_file\" 2>/dev/null || true)\"",
-   "record": "X",
-   "reason": "tool consent (.recommended_tools), kept by the hooks themselves and excluded from the record"
   },
   {
    "file": "hooks/lib/sb-project-gate.sh",
@@ -439,23 +351,7 @@
   },
   {
    "file": "hooks/session-start",
-   "line": 176,
-   "kind": "config",
-   "snippet": "if [[ -n \"$_rt_hb_script\" && -f \"${sb_project_root}/.silver-bullet.json\" ]]; then",
-   "record": "A",
-   "reason": "the trust anchor: baselines the record at the end of session start"
-  },
-  {
-   "file": "hooks/session-start",
-   "line": 177,
-   "kind": "config",
-   "snippet": "_sb_initiated=\"$(jq -r '.sb_initiated // false' \"${sb_project_root}/.silver-bullet.json\" 2>/dev/null || echo false)\"",
-   "record": "A",
-   "reason": "the trust anchor: baselines the record at the end of session start"
-  },
-  {
-   "file": "hooks/session-start",
-   "line": 406,
+   "line": 361,
    "kind": "config",
    "snippet": "if [[ -f \"$search_dir/.silver-bullet.json\" ]]; then",
    "record": "A",
@@ -463,9 +359,17 @@
   },
   {
    "file": "hooks/session-start",
-   "line": 407,
+   "line": 362,
    "kind": "config",
    "snippet": "cfg_trivial=$(jq -r '.state.trivial_file // \"\"' \"$search_dir/.silver-bullet.json\" 2>/dev/null || true)",
+   "record": "A",
+   "reason": "the trust anchor: baselines the record at the end of session start"
+  },
+  {
+   "file": "hooks/session-start",
+   "line": 643,
+   "kind": "config",
+   "snippet": "if [[ -f \"$_lib_dir/recommended-tools.sh\" && -n \"${sb_project_root:-}\" && -f \"${sb_project_root}/.silver-bullet.json\" ]]; then",
    "record": "A",
    "reason": "the trust anchor: baselines the record at the end of session start"
   },
@@ -559,33 +463,9 @@
   },
   {
    "file": "scripts/monitor-enterprise-e2e-matrix.sh",
-   "line": 142,
+   "line": 141,
    "kind": "state",
    "snippet": "if grep -q \"^${key}=\" \"$STATE_FILE\" 2>/dev/null; then",
-   "record": "X",
-   "reason": "user-run or skill-run script, not a hook gate"
-  },
-  {
-   "file": "scripts/optimize-five-tool-stack.sh",
-   "line": 103,
-   "kind": "config",
-   "snippet": "if [[ -n \"$PROJECT_ROOT\" && -f \"${PROJECT_ROOT}/.silver-bullet.json\" ]]; then",
-   "record": "X",
-   "reason": "user-run or skill-run script, not a hook gate"
-  },
-  {
-   "file": "scripts/optimize-five-tool-stack.sh",
-   "line": 113,
-   "kind": "config",
-   "snippet": "[[ -z \"$cfg\" ]] || [[ \"$(jq -r '.recommended_tools.leanctx.enabled_by_user' \"$cfg\" 2>/dev/null)\" != \"false\" ]]",
-   "record": "X",
-   "reason": "user-run or skill-run script, not a hook gate"
-  },
-  {
-   "file": "scripts/optimize-five-tool-stack.sh",
-   "line": 121,
-   "kind": "config",
-   "snippet": "profile=\"$(jq -r '.recommended_tools.leanctx.optimization_profile // \"five_tool_routed\"' \"$cfg\" 2>/dev/null || echo five_tool_routed)\"",
    "record": "X",
    "reason": "user-run or skill-run script, not a hook gate"
   },
@@ -673,7 +553,7 @@
    "file": "scripts/sb-doctor.sh",
    "line": 673,
    "kind": "md",
-   "snippet": "grep -q \"^## ${d7_sec}\\\\. \" \"${PROJ_ROOT}/silver-bullet.md\" 2>/dev/null || d7_missing=\"${d7_missing:+${d7_missing}, }§${d7_sec}\"",
+   "snippet": "grep -q \"^## ${d7_sec}\\\\. \" \"${PROJ_ROOT}/silver-bullet.md\" 2>/dev/null || d7_missing=\"${d7_missing:+${d7_missing}, }\u00a7${d7_sec}\"",
    "record": "X",
    "reason": "user-run or skill-run script, not a hook gate"
   },
@@ -889,7 +769,7 @@
    "file": "skills/silver-create-release/SKILL.md",
    "line": 34,
    "kind": "config",
-   "snippet": "- `jq` (read `.silver-bullet.json` config — verify_commands only)",
+   "snippet": "- `jq` (read `.silver-bullet.json` config \u2014 verify_commands only)",
    "record": "X",
    "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
   },
@@ -911,7 +791,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 161,
+   "line": 164,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.graphify.enabled_by_user // \"null\"' .silver-bullet.json 2>/dev/null || echo null",
    "record": "X",
@@ -919,7 +799,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 162,
+   "line": 165,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.graphify.enforcement_suspended // false' .silver-bullet.json 2>/dev/null || echo false",
    "record": "X",
@@ -927,7 +807,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 296,
+   "line": 299,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.agentmemory.enabled_by_user // \"null\"' .silver-bullet.json 2>/dev/null || echo null",
    "record": "X",
@@ -935,7 +815,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 297,
+   "line": 300,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.agentmemory.enforcement_suspended // false' .silver-bullet.json 2>/dev/null || echo false",
    "record": "X",
@@ -943,7 +823,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 397,
+   "line": 400,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.rtk.enabled_by_user // \"null\"' .silver-bullet.json 2>/dev/null || echo null",
    "record": "X",
@@ -951,7 +831,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 398,
+   "line": 401,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.rtk.enforcement_suspended // false' .silver-bullet.json 2>/dev/null || echo false",
    "record": "X",
@@ -959,7 +839,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 416,
+   "line": 419,
    "kind": "instruction",
    "snippet": "5. Verify host hook artifact (grep `rtk` in settings/hooks/AGENTS.md)",
    "record": "X",
@@ -967,7 +847,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 436,
+   "line": 439,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.context_mode.enabled_by_user // \"null\"' .silver-bullet.json 2>/dev/null || echo null",
    "record": "X",
@@ -975,7 +855,7 @@
   },
   {
    "file": "skills/silver-init/SKILL.md",
-   "line": 437,
+   "line": 440,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.context_mode.enforcement_suspended // false' .silver-bullet.json 2>/dev/null || echo false",
    "record": "X",
@@ -1015,7 +895,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 216,
+   "line": 217,
    "kind": "config",
    "snippet": "test -f .silver-bullet.json && jq -r '.recommended_tools.graphify.enabled_by_user // \"null\"' .silver-bullet.json",
    "record": "X",
@@ -1023,7 +903,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 217,
+   "line": 218,
    "kind": "config",
    "snippet": "test -f .silver-bullet.json && jq -r '.recommended_tools.graphify.enforcement_suspended // false' .silver-bullet.json",
    "record": "X",
@@ -1031,7 +911,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 256,
+   "line": 257,
    "kind": "config",
    "snippet": "test -f .silver-bullet.json && jq -r '.recommended_tools.agentmemory.enabled_by_user // \"null\"' .silver-bullet.json",
    "record": "X",
@@ -1039,7 +919,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 257,
+   "line": 258,
    "kind": "config",
    "snippet": "test -f .silver-bullet.json && jq -r '.recommended_tools.agentmemory.enforcement_suspended // false' .silver-bullet.json",
    "record": "X",
@@ -1047,7 +927,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 283,
+   "line": 284,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.rtk.enabled_by_user // \"null\"' .silver-bullet.json",
    "record": "X",
@@ -1055,7 +935,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 284,
+   "line": 285,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.rtk.enforcement_suspended // false' .silver-bullet.json",
    "record": "X",
@@ -1063,7 +943,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 316,
+   "line": 317,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.context_mode.enabled_by_user // \"null\"' .silver-bullet.json",
    "record": "X",
@@ -1071,7 +951,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 317,
+   "line": 318,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.context_mode.enforcement_suspended // false' .silver-bullet.json",
    "record": "X",
@@ -1079,7 +959,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 341,
+   "line": 342,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.leanctx.enabled_by_user // \"null\"' .silver-bullet.json",
    "record": "X",
@@ -1087,7 +967,7 @@
   },
   {
    "file": "skills/silver-update/SKILL.md",
-   "line": 342,
+   "line": 343,
    "kind": "config",
    "snippet": "jq -r '.recommended_tools.leanctx.enforcement_suspended // false' .silver-bullet.json",
    "record": "X",

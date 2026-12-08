@@ -148,8 +148,6 @@ fi
 # Doc-scheme enforcement requires a session marker. Codex live/e2e runs can
 # reach doc gates without first writing the session mode file that triggers
 # session-log-init.sh, so ensure the marker exists from SessionStart itself.
-# Must run before rt_heartbeat_write so rt_current_session_id resolves sb-<epoch>
-# for the heartbeat session lookup.
 session_start_file="${SB_STATE_DIR}/session-start-time"
 session_start_file="${SILVER_BULLET_SESSION_START_FILE:-$session_start_file}"
 if ! sb_runtime_path_is_state_scoped "$session_start_file"; then
@@ -161,30 +159,9 @@ if ! [[ "$session_start_value" =~ ^[0-9]+$ ]] && [[ ! -L "$session_start_file" ]
   date +%s 2>/dev/null >"$session_start_file" || true
 fi
 
-# SB bridge heartbeat (schema-v1) — verification-only SessionStart may write heartbeat only.
 # Silver Bullet's own libraries come from the plugin root (this hook's own tree), never from the
 # opened project: a repository must not supply code that runs at SessionStart (R3-03, R8-08).
 _sb_plugin_root="$(cd "${_lib_dir:-.}/../.." 2>/dev/null && pwd)"
-_rt_hb_script=""
-if [[ -n "$_sb_plugin_root" && -f "${_sb_plugin_root}/scripts/lib/recommended-tools/paths.sh" ]]; then
-  # shellcheck source=/dev/null
-  source "${_sb_plugin_root}/scripts/lib/recommended-tools/paths.sh"
-fi
-if [[ -n "$_sb_plugin_root" && -f "${_sb_plugin_root}/scripts/lib/recommended-tools/heartbeat.sh" ]]; then
-  _rt_hb_script="${_sb_plugin_root}/scripts/lib/recommended-tools/heartbeat.sh"
-fi
-if [[ -n "$_rt_hb_script" && -f "${sb_project_root}/.silver-bullet.json" ]]; then
-  _sb_initiated="$(jq -r '.sb_initiated // false' "${sb_project_root}/.silver-bullet.json" 2>/dev/null || echo false)"
-  if [[ "$_sb_initiated" == "true" ]]; then
-    # Section 3: eligible SessionStart (all sources); rt_heartbeat_write enforces 60s cadence.
-    # shellcheck source=/dev/null
-    if RT_PROJECT_ROOT="$sb_project_root" RT_HOST="${SILVER_BULLET_RUNTIME:-claude}" \
-      source "$_rt_hb_script" 2>/dev/null; then
-      rt_heartbeat_write "$sb_project_root" "${SILVER_BULLET_RUNTIME:-claude}" 2>/dev/null || true
-    fi
-  fi
-fi
-unset _rt_hb_script _sb_initiated
 
 # Prerequisite probe (Wave 0.2): jq + plugin cache; attempt repair or block.
 if [[ -f "$_lib_dir/prerequisite-probe.sh" ]]; then
@@ -317,28 +294,6 @@ sb_session_reset_scoped_state() {
   # tampering). The agent write trace (files-written.*) is deliberately kept: it is the evidence that source was
   # written; session-epoch.sh rotates it with the epoch. find -delete unlinks a symlink itself and never follows it.
   sb_session_clear_session_files
-  if [[ -f "$_lib_dir/graphify-gate.sh" ]]; then
-    # shellcheck source=lib/graphify-gate.sh
-    source "$_lib_dir/graphify-gate.sh"
-    # sb_project_root was located through this very file, so it exists here.
-    sb_graphify_clear_query_state "${sb_project_root}/.silver-bullet.json" 2>/dev/null || true
-  else
-    rm -f -- "${SB_STATE_DIR}/graphify-query" 2>/dev/null || true
-  fi
-  if [[ -f "$_lib_dir/agentmemory-gate.sh" ]]; then
-    # shellcheck source=lib/agentmemory-gate.sh
-    source "$_lib_dir/agentmemory-gate.sh"
-    sb_agentmemory_clear_usage_state "${sb_project_root}/.silver-bullet.json" 2>/dev/null || true
-  else
-    rm -f -- "${SB_STATE_DIR}/agentmemory-usage" 2>/dev/null || true
-  fi
-  if [[ -f "$_lib_dir/leanctx-gate.sh" ]]; then
-    # shellcheck source=lib/leanctx-gate.sh
-    source "$_lib_dir/leanctx-gate.sh"
-    sb_leanctx_clear_usage_state "${sb_project_root}/.silver-bullet.json" 2>/dev/null || true
-  else
-    rm -f -- "${SB_STATE_DIR}/leanctx-usage" 2>/dev/null || true
-  fi
 }
 
 # Store the current scope; a symlinked branch file is refused (SEC-02) and only this write is skipped.
@@ -624,8 +579,7 @@ if [[ -f "$_lib_dir/orchestrator-directive.sh" ]]; then
   1. graphify query before exploration (never skip when graphify-out/ exists).
   2. agentmemory MCP — save decisions/defects/evidence after meaningful work.
   3. Invoke assigned skill before substantive edits.
-  4. Write evidence artifact path (.planning/ or agentmemory export) before exit summary.
-  5. RTK + Context Mode — follow project token-compression rules when opted in."
+  4. Write evidence artifact path (.planning/ or agentmemory export) before exit summary."
       combined="${combined:+$combined
 
 ---
@@ -670,8 +624,7 @@ if [[ "$sb_should_mutate" == true && "${SILVER_BULLET_UPDATE_CHECK_DISABLED:-}" 
 fi
 
 # Optimax notice (docs/OPTIMAX.md): one line per project per day when Optimax is missing or too old;
-# startup/clear only, claude and codex only, cached, bounded, silent on any failure. The library is
-# also read below: tools Optimax owns get no consent question while it is installed.
+# startup/clear only, claude and codex only, cached, bounded, silent on any failure.
 if [[ -n "${sb_project_root:-}" && -f "$_lib_dir/optimax-notice.sh" ]]; then
   # shellcheck source=lib/optimax-notice.sh
   source "$_lib_dir/optimax-notice.sh"
@@ -688,55 +641,19 @@ if [[ "$sb_should_mutate" == true ]] && declare -F sb_optimax_notice_block >/dev
   unset _opx_ctx
 fi
 
-# Recommended-tools consent injection (Graphify and future opt-in tooling)
-_rt_verify_ctx=""
-_rt_verify_script=""
-if [[ -n "$_sb_plugin_root" && -f "${_sb_plugin_root}/scripts/lib/recommended-tools/session-verify.sh" ]]; then
-  _rt_verify_script="${_sb_plugin_root}/scripts/lib/recommended-tools/session-verify.sh"
-fi
-if [[ -n "$_rt_verify_script" ]]; then
-  # shellcheck source=/dev/null
-  RT_PROJECT_ROOT="$sb_project_root" RT_HOST="${SILVER_BULLET_RUNTIME:-claude}" \
-    source "$_rt_verify_script" 2>/dev/null || true
-  _rt_verify_ctx="$(rt_session_verify_block "$sb_project_root" "${SILVER_BULLET_RUNTIME:-claude}" 2>/dev/null || true)"
-fi
-if [[ -n "$_rt_verify_ctx" ]]; then
-  combined="${combined:+$combined
-
----
-
-}${_rt_verify_ctx}"
-fi
-unset _rt_verify_ctx _rt_verify_script
-
-if [[ -f "$_lib_dir/recommended-tools.sh" && -n "${sb_project_root:-}" ]]; then
+# Recommended-tools consent injection (opt-in Alumnium)
+if [[ -f "$_lib_dir/recommended-tools.sh" && -n "${sb_project_root:-}" && -f "${sb_project_root}/.silver-bullet.json" ]]; then
   # shellcheck source=lib/recommended-tools.sh
   source "$_lib_dir/recommended-tools.sh"
-  if [[ -f "$_lib_dir/graphify-gate.sh" ]]; then
-    # shellcheck source=lib/graphify-gate.sh
-    source "$_lib_dir/graphify-gate.sh"
-  fi
-  if [[ -f "$_lib_dir/agentmemory-gate.sh" ]]; then
-    # shellcheck source=lib/agentmemory-gate.sh
-    source "$_lib_dir/agentmemory-gate.sh"
-  fi
-  _rt_cfg="${sb_project_root}/.silver-bullet.json"
-  if [[ -f "$_rt_cfg" ]]; then
-    for _rt_tool in graphify agentmemory alumnium rtk context_mode leanctx; do
-      # Optimax installs and wires Graphify, agentmemory and LeanCTX itself (docs/OPTIMAX.md)
-      if declare -F sb_optimax_notice_delegates >/dev/null && sb_optimax_notice_delegates "$_rt_tool"; then
-        continue
-      fi
-      _rt_ctx="$(sb_recommended_tool_consent_prompt_block "$_rt_cfg" "$_rt_tool" 2>/dev/null || true)"
-      if [[ -n "$_rt_ctx" ]]; then
-        combined="${combined:+$combined
+  _rt_ctx="$(sb_recommended_tool_consent_prompt_block "${sb_project_root}/.silver-bullet.json" alumnium 2>/dev/null || true)"
+  if [[ -n "$_rt_ctx" ]]; then
+    combined="${combined:+$combined
 
 ---
 
 }${_rt_ctx}"
-      fi
-    done
   fi
+  unset _rt_ctx
 fi
 
 # Integrity: a fresh session is the trust anchor. Record the contract files, the instruction and

@@ -49,7 +49,7 @@ Enterprise E2E live test — Silver Bullet validation on `enterprise-grade-test-
 - **Do not commit** SB init artifacts from the test app to GitHub.
 - **429 / Token Plan** — wait **60s** (`SB_E2E_MATRIX_QUOTA_RETRY_INTERVAL=60`) and retry the **same row**; not an auth failure.
 - **Network blips** — retry with backoff (120–300s); not auth failures.
-- **Harness parsing:** `RTK_DISABLED=1` / `SB_RTK_COMPAT_MODE=verbatim` on `run-enterprise-e2e-live-test.sh`, matrix runner, `install-claude.sh`.
+- **Harness parsing:** `RTK_DISABLED=1` (hooks/lib/rtk-compat.sh) on `run-enterprise-e2e-live-test.sh`, matrix runner, `install-claude.sh`.
 - **graphify update** in SB repo before substantive SB edits; `graphify update .` in test app after Session 0 when Graphify is enabled.
 
 ### Mandatory recommended tools (opt in on both repos)

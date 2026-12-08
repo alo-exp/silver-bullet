@@ -18,8 +18,7 @@
 #   RECORD = { "decision": "granted" | "declined", "at": "<UTC ISO-8601>", "source": "<label>" }
 #   The log keeps the newest 200 changes. Unknown keys are preserved on every write.
 #
-# Tools: the ids in recommended-tools-registry.sh (graphify agentmemory alumnium search_cli
-# rtk context_mode leanctx). Capabilities:
+# Tools: the ids in recommended-tools-registry.sh (alumnium search_cli). Capabilities:
 #   install  install or upgrade the tool on this machine (npm -g, brew, uv, curl | sh)
 #   wire     change machine-wide host configuration for it (host MCP and hook config, LaunchAgents)
 #   enforce  let Silver Bullet's hooks apply the tool's blocking gates
@@ -144,21 +143,6 @@ sb_consent_decision() {
 
 sb_consent_granted() {
   [[ "$(sb_consent_decision "$@")" == "granted" ]]
-}
-
-# sb_consent_pi_enable_words: " --enable-tool TOOL" for every tool the user consented to wire,
-# for scripts/lib/global-toolstack/install-pi.py (no --enable-tool there means "enable nothing"). LeanCTX also
-# needs "install" consent: in Pi it makes the host install an npm package.
-sb_consent_pi_enable_words() {
-  local tool
-  for tool in graphify agentmemory context_mode leanctx rtk; do
-    sb_consent_granted "$tool" wire || continue
-    # LeanCTX in Pi makes the host install an npm package: that also needs "install" consent.
-    if [[ "$tool" == "leanctx" ]] && ! sb_consent_granted leanctx install; then continue; fi
-    printf ' --enable-tool %s' "$tool"
-    if [[ "$tool" == "leanctx" ]]; then printf ' --allow-install'; fi
-  done
-  return 0
 }
 
 # Keep a short, printable provenance label (it is shown back to users).

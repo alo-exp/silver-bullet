@@ -32,7 +32,6 @@ agent_mode_reset() {
   SB_AM_IDLE_SEC=""
   SB_AM_TASK_ID=""
   SB_AM_QUOTA_RETRY=0
-  SB_AM_SKIP_PREFLIGHT=0
   SB_AM_PERMISSION_MODE=""
   SB_AM_CLASSIFIED=""
   SB_AM_RESOLVED=""
@@ -254,8 +253,7 @@ agent_mode_handle_flag() {
       return 0
       ;;
     --skip-preflight)
-      # shellcheck disable=SC2034  # read by the sibling agent-delegate-common.sh
-      SB_AM_SKIP_PREFLIGHT=1
+      # Accepted for compatibility: the recommended-tools preflight was removed in 0.55.0.
       return 0
       ;;
     --delegation-mode)

@@ -15,7 +15,7 @@ You MUST NOT:
 
 ## Enforcement Model (Section 1)
 
-Twelve enforcement layers are active (items 1-12), plus four opt-in tool gates (items 13-16). Hooks are invocation-based — the hooks track supported skill invocation events/receipts, not your judgment:
+Twelve enforcement layers are active (items 1-12). Hooks are invocation-based — the hooks track supported skill invocation events/receipts, not your judgment:
 
 1. **Skill tracker** (PostToolUse/Skill or Codex `silver-bullet invoke-skill`) — records every supported skill invocation to state file
 2. **Stage enforcer** (Pre+PostToolUse/Edit|Write|Bash) — HARD STOP if planning incomplete before code edits
@@ -29,10 +29,6 @@ Twelve enforcement layers are active (items 1-12), plus four opt-in tool gates (
 10. **Forbidden skill gate** (PreToolUse/Skill) — blocks deprecated/forbidden skill invocations
 11. **ROADMAP freshness gate** (PreToolUse/Bash) — blocks git commit if SUMMARY.md staged but ROADMAP.md checkbox not ticked
 12. **Redundant instructions** (project instruction file + workflow file) — same rules enforced across multiple surfaces
-13. **Graphify retrieval gate** (PreToolUse/Edit|Write|Bash + PostToolUse/Bash recorder) — when the user has granted enforcement consent (`scripts/sb-consent.sh`, docs/CONSENT.md; `recommended_tools.graphify.enabled_by_user` in the repo only recommends) and enforcement is not suspended, blocks substantive edits and delivery commands until `graphify-out/graph.json` exists and a fresh `graphify query` is recorded; native search is not an acceptable substitute. When opted out, consent pending, or enforcement suspended (install failed), Graphify is advisory only.
-14. **agentmemory capture gate** (PreToolUse/Edit|Write|Bash + PostToolUse/Bash recorder) — when the user has granted enforcement consent (`scripts/sb-consent.sh`, docs/CONSENT.md; `recommended_tools.agentmemory.enabled_by_user` in the repo only recommends) and enforcement is not suspended, blocks substantive edits until CLI, server health, MCP wiring, and `.agentmemory/` export root are ready; when Graphify is also enforced with a fresh query, agentmemory defers usage gate to Graphify retrieval (save via agentmemory, retrieve via Graphify). When opted out, consent pending, or suspended, agentmemory is advisory only.
-15. **RTK install gate** (PreToolUse/Edit|Write|Bash) — when the user has granted enforcement consent (`scripts/sb-consent.sh`, docs/CONSENT.md; `recommended_tools.rtk.enabled_by_user` in the repo only recommends) and enforcement is not suspended, blocks substantive edits and delivery commands until rtk-ai/rtk CLI (v0.4x, `rtk gain --help` succeeds) and host PreToolUse hook wiring are present. Shell compression is automatic via upstream RTK hooks once wired — SB does not rewrite Bash. When opted out, consent pending, or suspended, RTK is advisory only.
-16. **Context Mode install gate** (PreToolUse/Edit|Write|Bash) — when the user has granted enforcement consent (`scripts/sb-consent.sh`, docs/CONSENT.md; `recommended_tools.context_mode.enabled_by_user` in the repo only recommends) and enforcement is not suspended, blocks substantive edits until Node >= 22.5, context-mode CLI/plugin, MCP/hooks wiring, and the instruction fragment in project docs are present. Usage (`ctx_*` vs `Read`) is mandatory via silver-bullet.md §2g-ii; **`context-mode-read-deny.sh`** denies PreToolUse `Read|Grep` above `read_deny_bytes` (default 5120) when enforced. When opted out, consent pending, or suspended (including Windows native — use WSL), Context Mode is advisory only.
 
 ## Active Workflow (Section 2)
 
@@ -40,7 +36,7 @@ Read the active workflow file named on the `**Active**:` line of `silver-bullet.
 
 Silver Bullet owns the agentic loop in SB-activated projects. On every non-trivial user goal, wait for SB route/workflow guidance first, then invoke only the SB-owned or optional extension skills that guidance selects. When an SB-launched workflow step completes, return control to the active SB workflow and let it choose the next step until the user goal is achieved or user feedback is required.
 
-Before planning, editing, debugging, reviewing, or shipping, read the relevant project knowledge and learnings that could affect the action. When Graphify is **opted in** (the user granted enforcement consent via `scripts/sb-consent.sh`) and **not suspended**, run `graphify query "<task context with concrete files/features>" --graph graphify-out/graph.json --budget 2000` from the project root; inspect returned nodes before acting. If the graph is missing, run `graphify update . --no-cluster` first — hooks block substantive work until the index exists and a fresh query is recorded. After CLI install, follow upstream platform order: pre-index skill (`graphify install --project` on Claude, `graphify install --project --platform codex` on Codex), build index, then post-index always-on (`graphify claude install --project` or `graphify codex install --project`). When **agentmemory** is opted in and not suspended, ensure the server is running, MCP is wired, and `.agentmemory/` exists — see `docs/AGENTMEMORY.md`. When both are enabled, capture via agentmemory and retrieve via Graphify. When Graphify is **opted out**, consent is **pending**, or **enforcement is suspended** (install failed), prefer Graphify when already installed but fall back to `docs/knowledge/INDEX.md`, current `docs/knowledge/YYYY-MM.md`, current `docs/learnings/YYYY-MM.md`, and referenced docs without hook enforcement.
+Before planning, editing, debugging, reviewing, or shipping, read the relevant project knowledge and learnings that could affect the action. When `graphify-out/` exists (the Optimax context stack, docs/OPTIMAX.md), run `graphify query "<task context with concrete files/features>" --graph graphify-out/graph.json --budget 2000` from the project root and inspect the returned nodes before acting; when agentmemory is wired, capture decisions and defects in it. Without the graph, read `docs/knowledge/INDEX.md`, the current `docs/knowledge/YYYY-MM.md`, the current `docs/learnings/YYYY-MM.md` and the referenced docs.
 
 ## Review Loop (Section 3a)
 
@@ -69,4 +65,4 @@ These are invalid excuses:
 - "This step is not applicable" — requires explicit user approval
 - "It's a simple change" — the hooks decide what's trivial, not you
 - "I've already covered this" — a supported skill invocation is required, not just the work
-- "I'll use grep instead of Graphify" — when Graphify is opted in and installed, hooks require a fresh `graphify query` before substantive edits
+- "I'll use grep instead of Graphify" — when `graphify-out/` exists, query the graph before exploring

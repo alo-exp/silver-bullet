@@ -27,26 +27,6 @@ command -v jq >/dev/null 2>&1 || exit 0
 
 SCRIPTS_DIR="${SCRIPTS_DIR_OVERRIDE:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
 
-# Conflict #11: skip SB semantic compression when five-tool coordinator owns surfaces.
-# Libraries come from Silver Bullet's own tree (this script's plugin), never from the opened
-# project, so a repository cannot supply code that this hook sources (R3-03).
-_lib_hooks="$(dirname "$SCRIPTS_DIR")/hooks/lib"
-if [[ -f "${_lib_hooks}/runtime-paths.sh" ]]; then
-  # shellcheck source=/dev/null
-  source "${_lib_hooks}/runtime-paths.sh"
-fi
-if [[ -f "${_lib_hooks}/recommended-tools.sh" ]]; then
-  # shellcheck source=/dev/null
-  source "${_lib_hooks}/recommended-tools.sh"
-fi
-if [[ -f "${_lib_hooks}/stack-compression-coordinator.sh" ]]; then
-  # shellcheck source=/dev/null
-  source "${_lib_hooks}/stack-compression-coordinator.sh"
-  if sb_stack_coordinator_needed "$CONFIG" 2>/dev/null; then
-    exit 0
-  fi
-fi
-
 # Read config
 enabled=$(jq -r 'if .semantic_compression.enabled == false then "false" else "true" end' "$CONFIG")
 if [[ "$enabled" == "false" ]]; then exit 0; fi

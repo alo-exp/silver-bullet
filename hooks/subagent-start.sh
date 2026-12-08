@@ -61,8 +61,7 @@ banner="SB WORKER SUBAGENT (mandatory)
   1. graphify query before exploration (never skip when graphify-out/ exists).
   2. agentmemory MCP — save decisions/defects/evidence after meaningful work.
   3. Invoke assigned skill before substantive edits${assigned_skill:+: }${assigned_skill}.
-  4. Write evidence artifact path (.planning/ or agentmemory export) before exit summary.
-  5. RTK + Context Mode — follow project token-compression rules when opted in."
+  4. Write evidence artifact path (.planning/ or agentmemory export) before exit summary."
 
 ctx="$(printf '%s' "$banner" | jq -Rs '.')"
 printf '{"hookSpecificOutput":{"hookEventName":"%s","additionalContext":%s}}' "$hook_event" "$ctx"
