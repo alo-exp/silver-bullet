@@ -83,7 +83,7 @@ bash "${PLUGIN_ROOT}/scripts/cleanup-legacy-stack.sh" --apply  # remove it, with
 
 Silver Bullet never runs either for you. `/sb:update` tells you about them.
 
-`sb-migrate-config.sh` (run by `/sb:update`) removes the `recommended_tools.graphify`, `agentmemory`,
+`sb-migrate-config.sh` (run by `/sb:migrate`, and by the project migration that `/sb:update` offers) removes the `recommended_tools.graphify`, `agentmemory`,
 `rtk`, `context_mode` and `leanctx` keys and `optimization_profiles` from `.silver-bullet.json`.
 Configs that still carry them keep working: the keys are ignored.
 

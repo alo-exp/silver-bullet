@@ -251,22 +251,18 @@ run "enterprise_e2e_ledger_session0_pass '$S0/pass-preflight.md'"; assert_eq "se
 run "enterprise_e2e_ledger_session0_pass '$S0/fail.md'"; assert_eq "session0: Pass outside the section ignored" 1 "$TL_STATUS"
 run "enterprise_e2e_ledger_session0_pass ''"; assert_eq "session0: empty ledger" 1 "$TL_STATUS"
 run "enterprise_e2e_ledger_session0_pass '$S0/none.md'"; assert_eq "session0: missing ledger" 1 "$TL_STATUS"
+# 0.55.0: a fixture that opts in to Graphify and agentmemory no longer satisfies Session 0; only the ledger does.
 echo '{"recommended_tools":{"graphify":{"enabled_by_user":true},"agentmemory":{"enabled_by_user":true}}}' >"$S0/app/.silver-bullet.json"
 mkdir -p "$S0/app2"
-echo '{"recommended_tools":{"graphify":{"enabled_by_user":true},"agentmemory":{"enabled_by_user":false}}}' >"$S0/app2/.silver-bullet.json"
-run "enterprise_e2e_fixture_code_intel_opted_in '$S0/app'"; assert_eq "opted in: both enabled" 0 "$TL_STATUS"
-run "enterprise_e2e_fixture_code_intel_opted_in '$S0/app2'"; assert_eq "opted in: one disabled" 1 "$TL_STATUS"
-run "enterprise_e2e_fixture_code_intel_opted_in '$S0/none'"; assert_eq "opted in: no config" 1 "$TL_STATUS"
-run "enterprise_e2e_fixture_code_intel_opted_in"; assert_eq "opted in: no dir" 1 "$TL_STATUS"
 run "enterprise_e2e_session0_satisfied '$S0/app2' '$S0/pass-graph.md'"; assert_eq "satisfied: by ledger" 0 "$TL_STATUS"
-run "enterprise_e2e_session0_satisfied '$S0/app' '$S0/fail.md'"; assert_eq "satisfied: by fixture opt-in" 0 "$TL_STATUS"
+run "enterprise_e2e_session0_satisfied '$S0/app' '$S0/fail.md'"; assert_eq "satisfied: a fixture opt-in alone is not enough" 1 "$TL_STATUS"
 run "enterprise_e2e_session0_satisfied '$S0/app2' '$S0/fail.md'"; assert_eq "satisfied: neither" 1 "$TL_STATUS"
 run "enterprise_e2e_assert_session0_or_skip '$S0/app2' '$S0/fail.md'" "SB_E2E_SESSION0_SKIP=1" "SB_E2E_SESSION0_SKIP_REASON=dry rehearsal"
 assert_eq "assert: explicit skip passes" 0 "$TL_STATUS"
 assert_contains "assert: skip reason printed" "$TL_OUT" "WARN: Session 0 gate skipped (SB_E2E_SESSION0_SKIP=1): dry rehearsal"
 run "enterprise_e2e_assert_session0_or_skip '$S0/app2' '$S0/fail.md'" "SB_E2E_SESSION0_SKIP=1"
 assert_contains "assert: skip reason defaults to unspecified" "$TL_OUT" ": unspecified"
-run "enterprise_e2e_assert_session0_or_skip '$S0/app' ''" -u SB_E2E_SESSION0_SKIP
+run "enterprise_e2e_assert_session0_or_skip '$S0/app' '$S0/pass-preflight.md'" -u SB_E2E_SESSION0_SKIP
 assert_contains "assert: satisfied message" "$TL_OUT" "Session 0 gate: OK"
 run "enterprise_e2e_assert_session0_or_skip '$S0/app2' '$S0/fail.md'" -u SB_E2E_SESSION0_SKIP
 assert_eq "assert: unsatisfied fails" 1 "$TL_STATUS"

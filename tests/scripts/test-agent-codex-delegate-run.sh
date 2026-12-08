@@ -132,12 +132,12 @@ assert_contains "missing adapter explained" "$TL_ERR" "missing Codex live adapte
 tl_run env -u CODEX_BIN PATH="$(tl_path_without codex)" SB_CODEX_APP_CANDIDATES=/nonexistent/codex SB_AGENT_SKIP_PREFLIGHT=1 bash "$DELEGATE" --work-dir "$WORK" --prompt p --sb-root "$SB"
 assert_eq "missing codex CLI exits 1" 1 "$TL_STATUS"
 assert_contains "missing codex CLI explained" "$TL_ERR" "native Codex CLI not found"
-# recommended-tools preflight: failing preflight library blocks the delegation
+# no recommended-tools preflight since 0.55.0: the old preflight entry point failing blocks nothing
 mkdir -p "$SB/scripts/enterprise-e2e/lib"
 printf 'enterprise_e2e_code_intel_preflight() { return 1; }\n' >"$SB/scripts/enterprise-e2e/lib/core.sh"
 tl_run env CODEX_BIN="$TL_TMP/codexbin/codex" SB_AGENT_CODEX_LOG_FLOOR=0 bash "$DELEGATE" --work-dir "$WORK" --prompt p --sb-root "$SB"
-assert_eq "failing recommended-tools preflight exits 2" 2 "$TL_STATUS"
-assert_contains "preflight failure explained" "$TL_ERR" "recommended-tools preflight failed"
+assert_eq "without --skip-preflight the delegation runs" 0 "$TL_STATUS"
+assert_not_contains "no recommended-tools preflight runs" "$TL_ERR" "recommended-tools preflight"
 rm -rf "$SB/scripts/enterprise-e2e"
 
 # ---- pinned non-interactive: execs the native codex

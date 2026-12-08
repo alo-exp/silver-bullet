@@ -118,8 +118,7 @@ assert_eq "without the adapter nothing is asked of the host" 0 "$(calls)"
 # shellcheck source=../lib/e-core-helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/e-core-helpers.sh"
 ec_stage_hooks "$TL_TMP/failing-notice" optimax-notice.sh
-printf '%s\n' 'sb_optimax_notice_block() { return 1; }' 'sb_optimax_notice_delegates() { return 1; }' \
-  >"$TL_TMP/failing-notice/hooks/lib/optimax-notice.sh"
+printf '%s\n' 'sb_optimax_notice_block() { return 1; }' >"$TL_TMP/failing-notice/hooks/lib/optimax-notice.sh"
 reset
 tl_run_stdin '{"source":"startup"}' bash -c 'cd "$1"; shift; exec env "$@"' _ "$P1" \
   SILVER_BULLET_UPDATE_CHECK_DISABLED=1 SILVER_BULLET_SESSION_SOURCE=startup bash "$TL_TMP/failing-notice/hooks/session-start"
@@ -127,28 +126,6 @@ CTX="$(jq -r '.hookSpecificOutput.additionalContext // ""' <<<"$TL_OUT" 2>/dev/n
 assert_eq "a failing notice library still exits 0" 0 "$TL_STATUS"
 assert_eq "a failing notice library adds no notice" 0 "$(notice_lines)"
 assert_contains "a failing notice library keeps the core context" "$CTX" "Silver Bullet"
-
-# with Optimax installed (fresh cache), session start stops asking for the tools Optimax owns
-consent_for() { grep -c "^RECOMMENDED TOOL CONSENT PENDING — $1\$" <<<"$CTX" || true; }
-reset
-session "$P1" resume
-assert_eq "without Optimax the graphify consent is still asked" 1 "$(consent_for graphify)"
-printf '%s installed 0.7.5\n' "$(date +%s)" >"$CACHE"
-for src in startup resume; do
-  rm -f "$SB_RUNTIME_STATE_DIR"/optimax-notice-*
-  session "$P1" "$src"
-  for t in graphify agentmemory leanctx; do
-    assert_eq "$src: Optimax installed: no $t consent question" 0 "$(consent_for "$t")"
-  done
-  assert_eq "$src: RTK is not Optimax's: its consent is still asked" 1 "$(consent_for rtk)"
-  assert_eq "$src: Context Mode is not Optimax's: its consent is still asked" 1 "$(consent_for context_mode)"
-done
-age "$CACHE" 90000
-session "$P1" resume
-assert_eq "a stale Optimax cache does not suppress the graphify consent" 1 "$(consent_for graphify)"
-printf '%s missing\n' "$(date +%s)" >"$CACHE"
-session "$P1" resume
-assert_eq "a missing Optimax does not suppress the graphify consent" 1 "$(consent_for graphify)"
 
 # ---- Part 2: the library ----------------------------------------------------------------------
 # shellcheck source=../../hooks/lib/optimax-notice.sh

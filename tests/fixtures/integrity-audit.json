@@ -17,7 +17,7 @@
   ]
  },
  "counts": {
-  "X": 99,
+  "X": 82,
   "A": 21
  },
  "rows": [
@@ -367,11 +367,27 @@
   },
   {
    "file": "hooks/session-start",
-   "line": 643,
+   "line": 645,
    "kind": "config",
    "snippet": "if [[ -f \"$_lib_dir/recommended-tools.sh\" && -n \"${sb_project_root:-}\" && -f \"${sb_project_root}/.silver-bullet.json\" ]]; then",
    "record": "A",
    "reason": "the trust anchor: baselines the record at the end of session start"
+  },
+  {
+   "file": "scripts/cleanup-legacy-stack.sh",
+   "line": 157,
+   "kind": "instruction",
+   "snippet": "[[ -f \"${OPENCODE_DIR}/AGENTS.md.context-mode-template\" ]] \\",
+   "record": "X",
+   "reason": "user-run or skill-run script, not a hook gate"
+  },
+  {
+   "file": "scripts/cleanup-legacy-stack.sh",
+   "line": 159,
+   "kind": "instruction",
+   "snippet": "if [[ -f \"${OPENCODE_DIR}/AGENTS.md\" ]] && grep -qi 'context.mode\\|ctx_' \"${OPENCODE_DIR}/AGENTS.md\"; then",
+   "record": "X",
+   "reason": "user-run or skill-run script, not a hook gate"
   },
   {
    "file": "scripts/deploy-gate-snippet.sh",
@@ -519,7 +535,7 @@
   },
   {
    "file": "scripts/sb-doctor.sh",
-   "line": 640,
+   "line": 536,
    "kind": "md",
    "snippet": "if [[ -f \"$sb_config\" && -f \"${PROJ_ROOT}/silver-bullet.md\" ]]; then",
    "record": "X",
@@ -527,7 +543,7 @@
   },
   {
    "file": "scripts/sb-doctor.sh",
-   "line": 641,
+   "line": 537,
    "kind": "config",
    "snippet": "if jq -e '.sb_initiated == true' \"$sb_config\" >/dev/null 2>&1; then",
    "record": "X",
@@ -535,7 +551,7 @@
   },
   {
    "file": "scripts/sb-doctor.sh",
-   "line": 652,
+   "line": 548,
    "kind": "config",
    "snippet": "if ! proj_ver=\"$(jq -r '.config_version // .version // \"0.0.0\"' \"$sb_config\" 2>/dev/null)\"; then",
    "record": "X",
@@ -543,7 +559,7 @@
   },
   {
    "file": "scripts/sb-doctor.sh",
-   "line": 669,
+   "line": 565,
    "kind": "md",
    "snippet": "elif [[ ! -f \"${PROJ_ROOT}/silver-bullet.md\" ]]; then",
    "record": "X",
@@ -551,7 +567,7 @@
   },
   {
    "file": "scripts/sb-doctor.sh",
-   "line": 673,
+   "line": 569,
    "kind": "md",
    "snippet": "grep -q \"^## ${d7_sec}\\\\. \" \"${PROJ_ROOT}/silver-bullet.md\" 2>/dev/null || d7_missing=\"${d7_missing:+${d7_missing}, }\u00a7${d7_sec}\"",
    "record": "X",
@@ -790,78 +806,6 @@
    "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
   },
   {
-   "file": "skills/silver-init/SKILL.md",
-   "line": 164,
-   "kind": "config",
-   "snippet": "jq -r '.recommended_tools.graphify.enabled_by_user // \"null\"' .silver-bullet.json 2>/dev/null || echo null",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-init/SKILL.md",
-   "line": 165,
-   "kind": "config",
-   "snippet": "jq -r '.recommended_tools.graphify.enforcement_suspended // false' .silver-bullet.json 2>/dev/null || echo false",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-init/SKILL.md",
-   "line": 299,
-   "kind": "config",
-   "snippet": "jq -r '.recommended_tools.agentmemory.enabled_by_user // \"null\"' .silver-bullet.json 2>/dev/null || echo null",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-init/SKILL.md",
-   "line": 300,
-   "kind": "config",
-   "snippet": "jq -r '.recommended_tools.agentmemory.enforcement_suspended // false' .silver-bullet.json 2>/dev/null || echo false",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-init/SKILL.md",
-   "line": 400,
-   "kind": "config",
-   "snippet": "jq -r '.recommended_tools.rtk.enabled_by_user // \"null\"' .silver-bullet.json 2>/dev/null || echo null",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-init/SKILL.md",
-   "line": 401,
-   "kind": "config",
-   "snippet": "jq -r '.recommended_tools.rtk.enforcement_suspended // false' .silver-bullet.json 2>/dev/null || echo false",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-init/SKILL.md",
-   "line": 419,
-   "kind": "instruction",
-   "snippet": "5. Verify host hook artifact (grep `rtk` in settings/hooks/AGENTS.md)",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-init/SKILL.md",
-   "line": 439,
-   "kind": "config",
-   "snippet": "jq -r '.recommended_tools.context_mode.enabled_by_user // \"null\"' .silver-bullet.json 2>/dev/null || echo null",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-init/SKILL.md",
-   "line": 440,
-   "kind": "config",
-   "snippet": "jq -r '.recommended_tools.context_mode.enforcement_suspended // false' .silver-bullet.json 2>/dev/null || echo false",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
    "file": "skills/silver-migrate/SKILL.md",
    "line": 96,
    "kind": "md",
@@ -890,86 +834,6 @@
    "line": 24,
    "kind": "md",
    "snippet": "grep -A 50 \"^## [0-9]\\+\\. User Workflow Preferences\" silver-bullet.md | head -60",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-update/SKILL.md",
-   "line": 217,
-   "kind": "config",
-   "snippet": "test -f .silver-bullet.json && jq -r '.recommended_tools.graphify.enabled_by_user // \"null\"' .silver-bullet.json",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-update/SKILL.md",
-   "line": 218,
-   "kind": "config",
-   "snippet": "test -f .silver-bullet.json && jq -r '.recommended_tools.graphify.enforcement_suspended // false' .silver-bullet.json",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-update/SKILL.md",
-   "line": 257,
-   "kind": "config",
-   "snippet": "test -f .silver-bullet.json && jq -r '.recommended_tools.agentmemory.enabled_by_user // \"null\"' .silver-bullet.json",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-update/SKILL.md",
-   "line": 258,
-   "kind": "config",
-   "snippet": "test -f .silver-bullet.json && jq -r '.recommended_tools.agentmemory.enforcement_suspended // false' .silver-bullet.json",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-update/SKILL.md",
-   "line": 284,
-   "kind": "config",
-   "snippet": "jq -r '.recommended_tools.rtk.enabled_by_user // \"null\"' .silver-bullet.json",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-update/SKILL.md",
-   "line": 285,
-   "kind": "config",
-   "snippet": "jq -r '.recommended_tools.rtk.enforcement_suspended // false' .silver-bullet.json",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-update/SKILL.md",
-   "line": 317,
-   "kind": "config",
-   "snippet": "jq -r '.recommended_tools.context_mode.enabled_by_user // \"null\"' .silver-bullet.json",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-update/SKILL.md",
-   "line": 318,
-   "kind": "config",
-   "snippet": "jq -r '.recommended_tools.context_mode.enforcement_suspended // false' .silver-bullet.json",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-update/SKILL.md",
-   "line": 342,
-   "kind": "config",
-   "snippet": "jq -r '.recommended_tools.leanctx.enabled_by_user // \"null\"' .silver-bullet.json",
-   "record": "X",
-   "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
-  },
-  {
-   "file": "skills/silver-update/SKILL.md",
-   "line": 343,
-   "kind": "config",
-   "snippet": "jq -r '.recommended_tools.leanctx.enforcement_suspended // false' .silver-bullet.json",
    "record": "X",
    "reason": "agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard"
   },

@@ -46,21 +46,6 @@ run_ss
 assert_untouched "session-start: trivial_file through a symlinked directory is not deleted" "$HOME/elsewhere/marker"
 rm -f "$SD/linkdir"
 
-# Branch/worktree change clears tool usage state; the configured paths must not escape.
-g="$(victim graphify-victim)"
-a="$(victim agentmemory-victim)"
-ec_cfg "$(jq -cn --arg g "$ROOT_REL/../../graphify-victim" --arg a '${SB_RUNTIME_HOME_ROOT}/.silver-bullet/../../agentmemory-victim' \
-  '{config_version:"0.40.0",sb_initiated:true,recommended_tools:{graphify:{query_state_file:$g},agentmemory:{usage_state_file:$a}}}')"
-printf 'old-branch\n' >"$SD/branch"
-printf '1\n' >"$SD/graphify-query"
-printf '1\n' >"$SD/agentmemory-usage"
-run_ss
-assert_contains "branch change detected" "$TL_OUT" "git scope changed"
-assert_untouched "session-start: graphify query_state_file with '..' is not deleted" "$g"
-assert_untouched "session-start: agentmemory usage_state_file with '..' is not deleted" "$a"
-assert_file_absent "session-start: default graphify state cleared instead" "$SD/graphify-query"
-assert_file_absent "session-start: default agentmemory state cleared instead" "$SD/agentmemory-usage"
-
 # Honest configuration still works: a configured trivial marker inside the root is cleared.
 printf 'x' >"$SD/custom-trivial"
 mkdir -p "$SD/sub"
@@ -90,16 +75,5 @@ tg2_cfg "$(jq -cn --arg s "$ROOT_REL/custom-state" '{sb_initiated:true,state:{st
 tg2_run hooks/record-skill.sh "$(skill_input silver-plan)"
 assert_contains "record-skill: in-root custom state file honoured" "$(cat "$SD/custom-state" 2>/dev/null)" "silver-plan"
 assert_file_absent "record-skill: default state file untouched" "$SD/state"
-
-# ---- tool usage state paths (graphify, agentmemory, leanctx) -----------------
-CFG="$TL_TMP/tools.json"
-jq -cn --arg g "$ROOT_REL/../../g" --arg a '${SB_RUNTIME_STATE_DIR}/../../a' --arg l "$SD/../x/../../l" \
-  '{recommended_tools:{graphify:{query_state_file:$g},agentmemory:{usage_state_file:$a},leanctx:{usage_state_file:$l}}}' >"$CFG"
-lib_path() { # lib function
-  bash -c 'source "$1"; source "$2"; "$3" "$4"' _ "$TL_REPO_ROOT/hooks/lib/runtime-paths.sh" "$TL_REPO_ROOT/hooks/lib/$1" "$2" "$CFG"
-}
-assert_eq "graphify: escaping query_state_file falls back" "$SD/graphify-query" "$(lib_path graphify-gate.sh sb_graphify_query_state_path)"
-assert_eq "agentmemory: escaping usage_state_file falls back" "$SD/agentmemory-usage" "$(lib_path agentmemory-gate.sh sb_agentmemory_usage_state_path)"
-assert_eq "leanctx: escaping usage_state_file falls back" "$SD/leanctx-usage" "$(lib_path leanctx-gate.sh sb_leanctx_usage_state_path)"
 
 tl_results

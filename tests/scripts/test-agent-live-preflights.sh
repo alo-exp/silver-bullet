@@ -345,8 +345,10 @@ assert_contains "pi preflight dry-run skips CLI" "$TL_OUT" "SKIP (dry-run): Pi C
 assert_contains "pi preflight dry-run skips model pin" "$TL_OUT" "SKIP (dry-run): model pin"
 assert_file_absent "pi preflight dry-run did not call the CLI" "$BINS/pi-ok/pi.argv"
 
-# R8-27: the Claude guide names the file the runtime check looks at
-assert_contains "claude guide names .claude/settings.json as the graphify artifact" "$(<"$TL_REPO_ROOT/scripts/lib/host-install-guides/claude.md")" '`graphify claude install --project` | `.claude/settings.json` hooks'
+# 0.55.0: the host guides send the context stack to Optimax instead of installing it
+for g in claude codex; do
+  assert_contains "$g guide hands the context stack to Optimax" "$(<"$TL_REPO_ROOT/scripts/lib/host-install-guides/$g.md")" "installed by Optimax, not by Silver Bullet"
+done
 
 assert_file_absent "no package manager or sudo was invoked" "$TL_TMP/guarded-commands.log"
 

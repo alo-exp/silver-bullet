@@ -961,6 +961,12 @@ enterprise_e2e_assert_session0_or_skip() {
   return 1
 }
 
+# A failed preflight step: one ERROR line on stderr, status 1 (host, branch and gateway preflights).
+enterprise_e2e_preflight_fail() {
+  echo "ERROR: enterprise E2E preflight: $*" >&2
+  return 1
+}
+
 enterprise_e2e_run_install_host() {
   local sb_root="${1:-${SB_ROOT:-}}"
   [[ -n "$sb_root" && -d "$sb_root" ]] || return 1

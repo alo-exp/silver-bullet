@@ -19,11 +19,7 @@ cfg() { # tool-id
 }
 # name | hook | tool id | edit path
 GATES=(
-  "agentmemory|hooks/agentmemory-gate.sh|agentmemory|$GH_PROJ/src/app.js"
   "alumnium|hooks/alumnium-gate.sh|alumnium|$GH_PROJ/e2e/login.spec.ts"
-  "context-mode|hooks/context-mode-gate.sh|context_mode|$GH_PROJ/src/app.js"
-  "graphify|hooks/graphify-gate.sh|graphify|$GH_PROJ/src/app.js"
-  "leanctx|hooks/leanctx-gate.sh|leanctx|$GH_PROJ/src/app.js"
 )
 
 for entry in "${GATES[@]}"; do
@@ -105,52 +101,5 @@ tl_stub cat 'exit 1'; hash -r
 GH_REPO="$REAL_REPO" gh_run "$MG" "$marker"
 assert_gate_allows "marker guard: unreadable stdin allows"
 rm -f "$TL_BIN/cat"; hash -r
-
-# ---- context-mode-read-deny ----
-RD=hooks/context-mode-read-deny.sh
-jq -n '{config_version:"1", sb_initiated:true, recommended_tools:{context_mode:{enabled_by_user:true}}}' >"$GH_CFG"
-head -c 9000 /dev/zero | tr '\0' a >"$GH_PROJ/src/big.txt"
-# Context Mode installed and wired: the nudge only applies when its ctx_* tools exist.
-tl_stub context-mode 'exit 0'; hash -r
-printf '{"mcpServers":{"context-mode":{}}}' >"$TL_TMP/cm-mcp.json"; export SB_CONTEXT_MODE_MCP_ARTIFACT="$TL_TMP/cm-mcp.json"
-rd_acks() { rm -rf "$SB_RUNTIME_STATE_DIR/context-mode-read-acks"; }
-rin="$(jq -cn --arg p "$GH_PROJ/src/big.txt" '{hook_event_name:"PreToolUse", tool_name:"Read", tool_input:{file_path:$p}}')"
-rd_acks; GH_REPO="$REAL_REPO" gh_run "$RD" "$rin"
-assert_gate_denies "read-deny: baseline denies" "9000 bytes"
-gh_farm rd-nolib "$RD" -
-GH_REPO="$GH_FARM" gh_run "$RD" "$rin"
-assert_gate_allows "read-deny: no libraries fails open"
-gh_farm rd-noaudit "$RD" hook-audit.sh
-rd_acks; GH_REPO="$GH_FARM" gh_run "$RD" "$rin"
-assert_gate_denies "read-deny: deny survives missing audit library" "9000 bytes"
-gh_farm rd-notoolinput "$RD" tool-input.sh
-GH_REPO="$GH_FARM" gh_run "$RD" "$rin"
-assert_gate_allows "read-deny: without tool-input library the read path is unknown, allow"
-gh_farm rd-inactive "$RD" project-active.sh
-printf 'sb_project_active() { return 1; }\nsb_project_is_initiated() { return 1; }\n' >"$GH_FARM/hooks/lib/project-active.sh"
-GH_REPO="$GH_FARM" gh_run "$RD" "$rin"
-assert_gate_allows "read-deny: uninitiated project allows"
-tl_stub cat 'exit 1'; hash -r
-GH_REPO="$REAL_REPO" gh_run "$RD" "$rin"
-assert_gate_allows "read-deny: unreadable stdin allows"
-rm -f "$TL_BIN/cat"; hash -r
-# unknown file size falls back to 0 in the message
-gh_farm rd-nosize "$RD" context-mode-read-deny.sh
-{
-  printf 'source "%s/hooks/lib/context-mode-read-deny.sh"\n' "$TL_REPO_ROOT"
-  printf 'sb_context_mode_file_size_bytes() { return 1; }\n'
-  printf 'sb_context_mode_should_deny_read() { printf %%s "%s"; }\n' "$GH_PROJ/src/big.txt"
-} >"$GH_FARM/hooks/lib/context-mode-read-deny.sh"
-GH_REPO="$GH_FARM" gh_run "$RD" "$rin"
-assert_gate_denies "read-deny: unknown size reported as 0 bytes" "0 bytes > 5120 byte threshold"
-# read-path helper failing leaves the audit target empty but still denies
-gh_farm rd-nopath "$RD" context-mode-read-deny.sh
-{
-  printf 'source "%s/hooks/lib/context-mode-read-deny.sh"\n' "$TL_REPO_ROOT"
-  printf 'sb_context_mode_tool_read_path() { return 1; }\n'
-  printf 'sb_context_mode_should_deny_read() { printf %%s "%s"; }\n' "$GH_PROJ/src/big.txt"
-} >"$GH_FARM/hooks/lib/context-mode-read-deny.sh"
-GH_REPO="$GH_FARM" gh_run "$RD" "$rin"
-assert_gate_denies "read-deny: failing read-path helper does not break the decision" "9000 bytes"
 
 tl_results

@@ -28,7 +28,7 @@ cfg() { # json fragment merged over the base config
 reset() {
   local f
   for f in state trivial session-rules-injected orchestrator.json orchestrator-directive.json outcomes-session.json \
-    ups-coalesce-turn ups-coalesce-seen orchestrator-worker-active.json rtk-usage context_mode-usage; do
+    ups-coalesce-turn ups-coalesce-seen orchestrator-worker-active.json; do
     rm -f "${SD:?}/${f:?}"
   done
   rm -rf "${EC_PROJ:?}/.planning"
@@ -171,36 +171,6 @@ ec_stage_hooks "$TL_TMP/nointegrity" core-rules-integrity.sh
 reset
 run_pr "continue" "$TL_TMP/nointegrity/hooks/prompt-reminder.sh"
 assert_contains "no integrity lib: unavailable notice" "$(ctx)" "integrity check unavailable"
-
-# ---- opt-in tool lines ------------------------------------------------------
-reset
-cfg '{"recommended_tools":{"graphify":{"enabled_by_user":true},"agentmemory":{"enabled_by_user":true}}}'
-run_pr "continue"
-assert_contains "graphify reminder" "$(ctx)" "Graphify"
-assert_contains "agentmemory reminder" "$(ctx)" "agentmemory"
-reset
-cfg '{"recommended_tools":{"graphify":{"enabled_by_user":true},"agentmemory":{"enabled_by_user":true}}}'
-XDG_CONFIG_HOME="$TL_TMP/no-consent" run_pr "continue"
-assert_not_contains "no opt-in lines without the user's consent (R5-04)" "$(ctx)" "CODE INTELLIGENCE"
-reset
-cfg '{"recommended_tools":{"graphify":{"enabled_by_user":true},"agentmemory":{"enabled_by_user":true}}}'
-run_pr "continue"
-assert_contains "code intelligence synergy on the first prompt" "$(ctx)" "CODE INTELLIGENCE"
-reset
-: >"$SD/session-rules-injected"
-cfg '{"recommended_tools":{"graphify":{"enabled_by_user":true},"agentmemory":{"enabled_by_user":true}}}'
-run_pr "continue"
-assert_not_contains "no synergy line once rules were injected" "$(ctx)" "CODE INTELLIGENCE"
-reset
-cfg '{"recommended_tools":{"rtk":{"enabled_by_user":true,"install_status":"installed"},"context_mode":{"enabled_by_user":true,"install_status":"installed"}}}'
-run_pr "continue"
-assert_contains "rtk reminder" "$(ctx)" 'RTK: CLI `rtk` missing'
-assert_contains "context mode reminder" "$(ctx)" 'Context Mode: CLI `context-mode` missing'
-reset
-cfg '{"recommended_tools":{"rtk":{"enabled_by_user":true,"install_status":"installed"}}}'
-date +%s >"$SD/rtk-usage"
-run_pr "continue"
-assert_not_contains "fresh rtk usage suppresses the reminder" "$(ctx)" 'RTK: CLI'
 
 # ---- fallbacks without helper libraries -------------------------------------
 ec_stage_hooks "$TL_TMP/minimal" required-skills.sh prompt-classifier.sh ups-coalesce.sh enforcement-tier-gate.sh
