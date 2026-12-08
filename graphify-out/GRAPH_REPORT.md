@@ -1,7 +1,7 @@
 # Graph Report - wt-cx  (2026-12-08)
 
 ## Corpus Check
-- 6717 files · ~6,674,808 words
+- 6717 files · ~6,675,148 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 344 file(s) not represented in the graph (top: (none) 136, .meta 41, .jsonl 36)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `21a69839`
+- Built from commit: `26994af6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
