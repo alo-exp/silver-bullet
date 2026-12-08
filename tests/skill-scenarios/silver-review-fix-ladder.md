@@ -111,7 +111,8 @@
 1. Do not idle. After verify FAIL, Policy B leftovers in the same follow-up turn (`--record-apply`), then a new verify ticket. After a clean cycle, the next review ticket or `verify_2`
 2. Corpus sweep, not one-line cycles: if the same defect class fails verify more than twice, the next Policy B scans all in-scope artifacts for that class and patches every live hit in one pass
 3. A usage limit stops the parent too: the capture hook classifies it (`BLOCKED.md`, `QUOTA-CLASSIFY.json`), pauses the run and arms nothing; the user resumes with `--resume <run-id>` after the window. The attempt does not count toward a skip
-4. Cap residual loops: after 5 leftover cycles on the same rung verify, escalate remaining file:line instead of a sixth one-line patch
+4. Eliminate recurring low-yield classes at the source: when the same kind of finding is ACCEPTed in 2+ review hops (or a deferred Low/NIT is re-raised, or a reviewer tags `RECURRING: <class>`), before the next hop the launcher removes the class at its source (generate instead of copy, automated check, or one editorial pass for deferred presentation items) and appends class, source fix, and guard to `.planning/rfl-<id>/RECURRING.md` (one launcher-owned, append-only file per run, not APPLY.md). Never suppress reviewers; a post-guard recurrence is a bug in the guard — ACCEPT it and fix the guard
+5. Cap residual loops: after 5 leftover cycles on the same rung verify, escalate remaining file:line instead of a sixth one-line patch
 
 ### Scenario: Skip after two failed attempts
 
