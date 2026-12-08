@@ -1,34 +1,34 @@
-# Graph Report - silver-bullet  (2026-12-08)
+# Graph Report - wt-cx  (2026-12-08)
 
 ## Corpus Check
-- 6716 files · ~6,694,559 words
+- 6716 files · ~6,674,612 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 343 file(s) not represented in the graph (top: (none) 135, .meta 41, .jsonl 36)
+- Unclassified: 344 file(s) not represented in the graph (top: (none) 136, .meta 41, .jsonl 36)
 
 ## Summary
-- 64392 nodes · 98445 edges · 6118 communities (3282 shown, 2836 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 2405 edges (avg confidence: 0.78)
+- 64504 nodes · 98702 edges · 6102 communities (3238 shown, 2864 thin omitted)
+- Extraction: 97% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 2430 edges (avg confidence: 0.78)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `dc3cf14e`
+- Built from commit: `75b9450d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- pathlib
+- sb:deep-research-multi-ai/tests/test_landscape_report_builder.py
 - Changelog
 - merge-token-compression-config.py
 - json
 - .write
-- Silver Bullet
+- Agentic SDLC Process Orchestrators Market Landscape Report
 - ai-llm-safety
 - silver-deep-research-multi-ai/scripts/synthesize_landscape.py
 - skill-source/sb-deep-research-multi-ai/scripts/synthesize_landscape.py
 - resolve_pool
 - 01-world-class-spec/PLAN.md
 - silver:review
-- Inline Todo-App Full-Surface E2E Design Spec
+- Gap Narrowing Implementation Plan
 - PA-09 Testing
 - Silver Feature
 - runtime.py
@@ -51,13 +51,13 @@
 - workflow-chain-guard.sh
 - Enterprise E2E Host Certification Methodology
 - silver-scan.py
-- Agentic SDLC Process Orchestrators Market Landscape Report
+- silver-deep-research-multi-ai/scripts/vendor_link_labels.py
 - Consolidated SDLC Process Architecture Report
 - Runtime Extensibility Comparison
 - codex/sb-deep-research-multi-ai/scripts/materialize_solution_artifacts.py
-- verify_2 — Rung 04 re-run pass 1 (Cursor Grok 4.6 High)
+- silver-deep-research/scripts/search_orchestrator.py
 - LeanCTX
-- sb:deep-research/scripts/verify_claim_support.py
+- codex/sb-deep-research/scripts/verify_claim_support.py
 - sb:deep-research/tests/covhelp.py
 - McpCase
 - run_vcs
@@ -67,7 +67,7 @@
 - sb:deep-research-multi-ai/scripts/materialize_solution_artifacts.py
 - silver-deep-research-multi-ai/scripts/materialize_solution_artifacts.py
 - skill-source/sb-deep-research-multi-ai/scripts/materialize_solution_artifacts.py
-- SENTINEL Audit Report
+- lib/agentmemory-gate.sh
 - Website Content Audit
 - AnalystGradeMembershipFixes
 - runtime-paths.sh
@@ -76,7 +76,7 @@
 - codex/sb-deep-research/scripts/matrix_ops.py
 - codex/sb-deep-research/tests/covhelp.py
 - Kimi Research Scope
-- skill-source/sb-deep-research-multi-ai/scripts/vendor_link_labels.py
+- skill-source/sb-deep-research-multi-ai/tests/test_vendor_link_and_buckets.py
 - Canonical SDLC Process Architecture Research Report
 - sb:deep-research-multi-ai/scripts/category_pack.py
 - Router Hierarchical Execution and Nested Quality Loops Plan
@@ -121,7 +121,7 @@
 - Findings
 - Main Analysis
 - 3. Mandated topics
-- Policy C — Cursor GLM 5.2 High
+- rfl-spec-requirements-structure/ISSUE-LEDGER.md
 - Brief — Rung 05 review pass 5 (Pi Codex GPT-5.6 Sol High)
 - verify_2 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 8
 - silver-deep-research-multi-ai/scripts/dr_live_runner.py
@@ -133,12 +133,12 @@
 - sb:deep-research-multi-ai/scripts/landscape_preview_render.py
 - skill-source/sb-deep-research-multi-ai/scripts/landscape_preview_render.py
 - 3. Evidence Blocks
-- test-enterprise-e2e-matrix-routing.sh
+- sb:deep-research/scripts/verify_claim_support.py
 - lib.mjs
 - Findings
 - Findings
 - Canonical SDLC Process Architecture Research Report
-- rfl_native.py
+- state_dir
 - Phase 54 silver-scan Plan 01
 - build_vendor_buckets
 - Rung 07 — Review pass 10 (Pi Claude Opus 5 High)
@@ -153,7 +153,7 @@
 - skill-source/sb-multi-ai-task/scripts/live_dispatch.py
 - cited_source_ids
 - Brief — Rung 05 review pass 4 (Pi Codex GPT-5.6 Sol High)
-- APPLY-rerun-13.md
+- Already APPLYed — do not re-open unless residual in THIS freeze
 - cited_source_ids
 - codex/sb-multi-ai-task/scripts/live_dispatch.py
 - 3. Evidence Blocks
@@ -177,13 +177,13 @@
 - ReportValidator
 - render-agent-bundle.py
 - sb:deep-research/scripts/evidence_store.py
-- test-leanctx-gate.sh
+- Followup GLM 5.2 Context Tools Feature Matrix
 - ReportValidator
 - .candidate
 - Quality-order performance and assignment analytics
 - Findings
 - ReportValidator
-- silver-deep-research/scripts/need_profile_personas.py
+- sb:deep-research/scripts/need_profile_personas.py
 - SENTINEL Adversarial Audit Pass 2 Silver Bullet v0.8.0
 - Composable Flows Verification (atomic FLOW-ID model)
 - Process Area 18: AI-Assisted / Agentic Software Engineering
@@ -195,7 +195,7 @@
 - p1-fixes/vloop/vloop-verify.mjs
 - sb:deep-research-multi-ai/scripts/vendor_link_labels.py
 - /sb:review-fix-ladder — Progressive Review / Fix Ladder
-- skill-source/sb-deep-research-multi-ai/tests/test_cov_independent_pdf.py
+- sb:deep-research-multi-ai/scripts/generated_files.py
 - .install
 - sr
 - .errors
@@ -211,7 +211,7 @@
 - /sb:add — Classify and File Work Items
 - properties
 - silver-plan
-- skill-source/sb-deep-research-multi-ai/scripts/generated_files.py
+- skill-source/sb-deep-research/scripts/extract_claims.py
 - Phase 38 Gitignore and Documentation Refresh Plan
 - build_chart_data
 - test-recommended-tools-coverage.sh
@@ -238,7 +238,7 @@
 - test-stack-optimizer-coverage.sh
 - Already APPLYed — do not re-open unless residual in THIS freeze
 - Evidence
-- TemplateContractTests
+- ChartBuilderTests
 - SolutionClassifierTests
 - coverage-agent-prompt.md
 - WeasyPrint PDF Generation Guidelines
@@ -261,7 +261,7 @@
 - good
 - Research Report: [Topic]
 - test-agentmemory-gate-lib-coverage.sh
-- Any
+- rfl_native.py
 - §1. Critical Assessment
 - .rung
 - resolve_pool
@@ -269,7 +269,7 @@
 - Silver Bullet
 - Full Check Mode
 - sbcov.py
-- audit
+- skill-source/sb-deep-research-multi-ai/tests/test_cov_landscape_critique_artifacts.py
 - test-stop-check.sh
 - lib/stack-compression-coordinator.sh
 - Can Subagents Launch Their Own Subagents? — Multi-Model Deep Research
@@ -309,7 +309,7 @@
 - PA-11.1 Continuous Integration Pipeline
 - §1. Critical Assessment
 - run_vcs
-- test-completion-audit.sh
+- test-review-fix-ladder-guard.sh script
 - 研究报告：测试主题
 - §1. Critical Assessment
 - §1. Critical Assessment
@@ -342,7 +342,7 @@
 - test-context-mode-libs-coverage.sh
 - Already APPLYed — do not re-open unless residual in THIS freeze
 - Already APPLYed — do not re-open unless residual in THIS freeze
-- scripts/lib/recommended-tools/common.sh
+- receipts.sh
 - Enterprise E2E Host Configuration
 - sb:deep-research-multi-ai/scripts/landscape_critique_artifacts.py
 - ResearchEngine
@@ -352,10 +352,10 @@
 - §1. Critical Assessment
 - session-start
 - instruction-ledger.sh
-- test-recommended-tools-policy.sh
+- codex/sb-deep-research/scripts/extract_claims.py
 - legacy_pack
 - codex/sb-deep-research-multi-ai/scripts/landscape_critique_artifacts.py
-- codex/sb-deep-research/scripts/research_engine.py
+- ResearchEngine
 - logical_to_family
 - APPLY — RFL round 2 rung 5 Policy C
 - Already APPLYed — do not re-open unless residual in THIS freeze
@@ -375,7 +375,7 @@
 - Fresh setup
 - PRD-silver-doctor-opt-in-coverage.md
 - scripts/sb-doctor.sh
-- lib/agentmemory-gate.sh
+- stack-optimizer.sh
 - Fresh setup
 - PA-16 (Referenced Process Area)
 - .cursor3-monitor-loop.sh
@@ -401,7 +401,7 @@
 - recommended-tools.sh
 - _write_fixture
 - §1. Critical Assessment
-- codex/sb-deep-research/tests/test_citation_manager.py
+- run_cm
 - codex-r3-force36-driver.sh
 - d10-doctor-src/scripts/lib/recommended-tools/common.sh
 - Already APPLYed — do not re-open unless residual in THIS freeze
@@ -431,14 +431,14 @@
 - Graphify and agentmemory OpenCode Verification
 - Silver Bullet Backlog
 - run-all-tests.sh
-- Minimax M3 DR-RETRIEVE Evidence
+- scripts/lib/recommended-tools/common.sh
 - enterprise-policy.sh
 - codex/sb-deep-research/scripts/phase_gate.py
 - codex-r3-real-driver.sh
 - codex-r4-real-driver.sh
 - Already APPLYed — do not re-open unless residual in THIS freeze
 - Already APPLYed — do not re-open unless residual in THIS freeze
-- TemplateContractTests
+- ChartBuilderTests
 - skill-source/sb-deep-research/tests/covhelp.py
 - SB Atomic Flow Redesign Plan
 - PA-18.4 Agentic Engineering Task
@@ -447,10 +447,10 @@
 - status
 - silver-deep-research/tests/covhelp.py
 - /sb:clarify — Clarify, Compare, and Hand Off
-- HTMLVerifier
+- tests/scripts/test-reconcile-recommended-tools.sh
 - uat-gate.sh
 - Steps
-- silver-retro skill
+- Silver Deploy
 - §1. Critical Assessment
 - Graphify and agentmemory Goose Verification
 - detach-background.sh
@@ -464,7 +464,7 @@
 - .run_
 - /silver:clarify — Clarify, Compare, and Hand Off
 - cursor3-real-pipeline-driver.sh
-- Task Details (explicit)
+- /silver:handoff — DR engine (fresh session on main)
 - PLAN — Phase 106: Doctor opt-in coverage (Session A)
 - 3. Coverage of brief-mandated topics
 - 3. Independent Audit Checks
@@ -537,7 +537,6 @@
 - /sb:remove — Remove a Tracked Work Item
 - VendorMentionCorpusTests
 - .expand
-- skill-source/sb-deep-research-multi-ai/tests/test_data_safety.py
 - codex-r8-force16-only-driver.sh
 - cursor-c2-force-fail-rows-driver.sh
 - d10-doctor-src/scripts/sb-doctor.sh
@@ -563,7 +562,7 @@
 - PLAN — 01-standardize-plan-review-prompt
 - WF-SILVER-TEST
 - CitationVerifier
-- RflCase
+- .status
 - UpsertServerTest
 - TemplateContractTests
 - CursorHostAdapterStubTests
@@ -599,7 +598,7 @@
 - Already APPLYed — do not re-open unless residual in THIS freeze
 - Already APPLYed — do not re-open unless residual in THIS freeze
 - CandidateWritePathsTest
-- .spawn_payload
+- .fire
 - SB Deep Research — Provenance Ledger
 - integrity-anchor.sh
 - CitationVerifier
@@ -620,7 +619,7 @@
 - /sb:spec -- Spec Compiler
 - SDLC Gap Analysis
 - Learnings — 2026-05
-- codex/sb-deep-research-multi-ai/tests/test_cov_independent_pdf.py
+- test-completion-audit.sh
 - Feature Matrix — Deep Research Skills v2 Replay
 - /sb:agent-codex — Codex TUI Subagent Delegation
 - silver-deep-research/tests/test_claim_checker_regression_corpus.py
@@ -637,7 +636,7 @@
 - .codex-prerelease-validation-run.sh
 - codex-r2-force1516-driver.sh
 - .put
-- codex-r2-tierb-smoke-driver.sh
+- enterprise-e2e-live-common.sh
 - codex-r8-force1516-driver.sh
 - codex-r8-tierbc-driver.sh
 - cursor-c2-pipeline-driver.sh
@@ -655,8 +654,8 @@
 - New Workflow Meta Workflow Plan
 - quotes.py
 - ScanFlowTest
-- verify_1-pass14.md
-- Social + GitLab.com (first-class must-search)
+- verify_1-pass16.md
+- 3. LinkedIn — partner APIs + `site:` (no public post search)
 - enterprise-e2e-f2-matrix-setup.sh
 - legacy_pack
 - 8. Other Configuration Mechanisms
@@ -676,7 +675,7 @@
 - §1. Critical Assessment
 - Required Output Schema
 - §1. Critical Assessment
-- Already APPLYed — do not re-open unless residual in THIS freeze
+- validate-evidence-findings.py
 - outcomes-gate.sh
 - tool-input.sh
 - planning-floor.sh
@@ -684,7 +683,7 @@
 - CdTrackingTest
 - Required Output Schema
 - Process
-- with
+- test
 - ISSUES
 - ISSUES (new)
 - RFL Ladder 4 — Grok Extra High re-verify Round-37
@@ -731,7 +730,7 @@
 - /silver:ingest — External Artifact Ingestion Workflow
 - d10-doctor-src/tests/scripts/test-reconcile-recommended-tools.sh
 - Phase 056 Runtime Parity Context
-- Wave 1 — `search_cli` canary + close `--fix` swallow (PRD Phase 1)
+- repo-snapshot.sh
 - ISSUES (new)
 - APPLY — rung 1 GLM 5.2 High
 - Inventory by rung / report
@@ -748,7 +747,7 @@
 - live-verify-track-host.sh
 - Quality Gates and Standards
 - classify
-- skill-source/sb-deep-research/tests/test_citation_manager.py
+- run_cm
 - DeepSeek Research Critique
 - Research Plan: Canonical SDLC Process Architecture
 - Minimax M3 critique
@@ -765,7 +764,7 @@
 - codex/sb-deep-research-multi-ai/tests/test_dr_live_pool_completeness.py
 - .fire
 - test-phase-lock-heartbeat.sh
-- tests/scripts/test-reconcile-recommended-tools.sh
+- test-silver-doctor.sh script
 - Deep Research Skills Landscape Report
 - pack
 - MainTest
@@ -787,7 +786,7 @@
 - Self-Review: multi-ai-task Skill (v2.0.0 → v2.1.0)
 - properties
 - /sb:forensics — Post-mortem Investigation
-- skill-source/sb-deep-research-multi-ai/tests/test_cov_solution_classifier.py
+- pack
 - .tier
 - test-orchestrator-scheduler-lib.sh
 - sb:multi-ai-task/scripts/multi_ai_core.py
@@ -797,7 +796,7 @@
 - silver-spec Skill
 - Process
 - .r8-resume-row14-launch-inner.sh
-- /silver:handoff — spec_template_world_class RFL rung 07 (fresh session on main)
+- 2026-09-01-spec-template-world-class-rfl-rung07-handoff.md
 - Plan 061-01
 - Phase 23 Summary 01
 - Phase 28 Plan 01
@@ -827,14 +826,14 @@
 - test-completion-audit-libs.sh
 - properties
 - skill-source/sb-multi-ai-task/scripts/multi_ai_core.py
-- PatchPathsTest
+- silver-multi-ai-task/tests/test_worker_hardening.py
 - steps
 - c-toolgates-2-helpers.sh
 - apply-address-all.mjs
 - test-enterprise-e2e-live-suite.sh
 - planning-clarify-path.sh
 - resolve.py
-- SymlinksAndAncestors
+- .setUp
 - [0.32.1] — 2026-05-07
 - Phase 1: SCOPE — Source-Available License for Maximum Freedom, No Monetization
 - RealPtyStubCliTest
@@ -854,7 +853,7 @@
 - .make
 - errs
 - Learnings — 2026-06
-- enterprise-e2e-live-common.sh
+- round8-matrix-driver.sh
 - silver-agent-claude skill
 - Broken EN forecast fixture
 - CI Workflow Templates
@@ -920,7 +919,7 @@
 - Silver Migrate Skill
 - test-alumnium-gate-lib-coverage.sh
 - .load
-- audit
+- codex/sb-deep-research-multi-ai/tests/test_cov_landscape_critique_artifacts.py
 - .put
 - test-integrity-attacks.sh
 - ClaudeFiveHourTest
@@ -928,7 +927,7 @@
 - write
 - .put
 - Brief — Rung 07 review pass 8 (Pi Claude Opus 5 High)
-- audit
+- silver-deep-research-multi-ai/tests/test_cov_landscape_critique_artifacts.py
 - .r9-followup-row11-row3-operator.sh
 - cov-a-ca.sh
 - /silver:handoff — router_subagent_surfaces (fresh session on main)
@@ -1013,7 +1012,7 @@
 - Silver Bullet Site QA Report
 - Multi-Agent Coordination
 - silver-multi-ai-task
-- Superpowers
+- _write_fixture
 - test-site-session-mktemp-portability.sh
 - test-rt-common-paths.sh
 - codex/sb-deep-research-multi-ai/scripts/skill_paths.py
@@ -1036,7 +1035,7 @@
 - Clarify Brief — Silver doctor opt-in coverage (Session A)
 - Cross-Source Verification
 - ISSUES (new)
-- RFL rung 2 — review pass 3 (residual-only, Policy G)
+- rung-02-cursor-kimi-k3-high/verify_1-pass3.md
 - RFL rung 2 — verify_2 pass 2 (independent)
 - RFL Ladder 2 — Gemini 3.7 Flash High — Architecture Review
 - Architecture Review Analysis
@@ -1060,7 +1059,7 @@
 - PASS
 - PASS
 - PASS
-- APPLY-rerun-12.md
+- RTK + Context Mode README
 - Already APPLYed — do not re-open unless residual in THIS freeze
 - Already APPLYed — do not re-open unless residual in THIS freeze
 - PASS
@@ -1077,16 +1076,16 @@
 - Auto-Continuation Protocol
 - properties
 - GitChangelogRealRepoTest
-- rung-01-cursor-glm-5.2-high/verify_1-pass2.md
+- round-4-post-clarify/rung-01-cursor-glm-5.2-high/APPLY.md
 - Merged themes (cross-model consensus)
-- Best search method per must-search source (10 concurrent agents)
+- codex-hook-transplant.sh
 - agent-codex/lib.sh
 - sb:deep-research-multi-ai/scripts/skill_paths.py
 - scripts/lib/recommended-tools/probe-leanctx.sh
 - probe-search_cli.sh
 - watch-enterprise-e2e-tui.sh
 - PinnedConnectionTests
-- silver-add skill
+- CommitTests
 - Deep Research Capability Rubric
 - Deep Research Dependencies
 - TestSourceEvaluatorAdmiralty
@@ -1103,7 +1102,7 @@
 - test-record-requested-skill.sh
 - kay/agent.sh
 - WorkflowHardeningTest
-- resolve_pack_from_need
+- MaterializeSolutionArtifactsTests
 - sb:deep-research-multi-ai/tests/test_multi_market_landscape.py
 - Generation Steps
 - [0.47.0] — 2026-06-22
@@ -1117,7 +1116,7 @@
 - skill-source/sb-deep-research-multi-ai/tests/test_multi_market_landscape.py
 - silver-deep-research-multi-ai/tests/test_multi_market_landscape.py
 - Pre-Release Quality Gate
-- time
+- sb:multi-ai-task/tests/test_worker_hardening.py
 - Phase 27 Plan 01
 - Task 1 Session Log Hook Update
 - Key Findings
@@ -1148,8 +1147,8 @@
 - Policy C — Cursor GLM 5.2 High (review pass 22 Policy G pack)
 - verify_2-pass16.md
 - verify_2-pass17.md
-- New findings
 - rung-02-cursor-kimi-k3-high/verify_1-pass2.md
+- silver-deep-research-multi-ai/scripts/validate_landscape_content.py
 - RFL Ladder 2 — Composer 2.5 Extra High — Architecture Review
 - RFL Ladder 3 — Composer 2.5 Extra High — Architecture Review
 - RFL Architecture Review — DeepSeek V4 Pro High — Ladder 4
@@ -1189,7 +1188,7 @@
 - codex/sb-deep-research/scripts/evidence_store.py
 - CONTEXT — world-class SPEC template + software-kind packs
 - PackageSolutionOutputsTests
-- resolve_pack_from_need
+- skill-source/sb-deep-research-multi-ai/tests/apo_pack_run_fixture.py
 - Generation Steps
 - test-leanctx-gate-hook-coverage.sh
 - properties
@@ -1207,8 +1206,8 @@
 - optimize-five-tool-stack.sh
 - silver-add.sh
 - silver-deep-research-multi-ai/scripts/pack_vocabulary.py
-- _shell_scope
-- resolve_pack_from_need
+- Strict
+- silver-deep-research-multi-ai/tests/apo_pack_run_fixture.py
 - startup
 - dgates-helpers.sh
 - properties
@@ -1225,11 +1224,11 @@
 - test-symlink-guard.sh
 - agent_redact.py
 - test-silver-scan.sh
-- silver-plan
-- silver-test
 - silver-triage
+- skill-source/sb-deep-research-multi-ai/scripts/validate_landscape_content.py
+- codex/sb-deep-research-multi-ai/scripts/validate_landscape_content.py
 - R9 smoke RED triage
-- AnalystGradeMembershipFixes
+- with
 - ._write_fixture
 - Process
 - /sb:ensure-docs — Documentation Authority
@@ -1246,7 +1245,7 @@
 - Forensics Skill Design Specification
 - env
 - prompt-classifier.sh
-- recommended-tools-registry.sh
+- verify_1 — rung 7 Pi Claude Opus 5 High
 - stop-coalesce.sh
 - Case
 - Process
@@ -1316,7 +1315,7 @@
 - DeepSeek Critique
 - Kimi Critique
 - PersonalDataTest
-- live-test.sh
+- verify_1-pass13.md
 - phases
 - test-orchestrator-parent-lib.sh
 - run-sb-live-tests-codex.sh
@@ -1374,9 +1373,9 @@
 - OpenCode RTK and Context Mode Verification
 - check-sb-update.sh
 - gates.sh
-- lib/context-mode-read-deny.sh
+- lib/leanctx-gate.sh
 - core-rules-integrity.sh
-- cert-bypass.sh
+- github-run-list.sh
 - path-canonical.sh
 - rtk-cm-global.sh
 - /sb:bugfix — Bugfix Composition Spec
@@ -1410,7 +1409,7 @@
 - ISSUES (new only, I-56+)
 - RFL rung 8 — GPT-5.6 Sol High (REVIEW ONLY)
 - RFL rung 9 — GPT-5.6 Sol Extra High (REVIEW ONLY)
-- Five answers
+- Consolidated Prior-Art & Adjacent-Landscape Research -- Silver Bullet (SB) APO
 - Review pass 19 — Policy G pack (residual-only)
 - verify_2-pass14.md
 - verify_2-pass9.md
@@ -1512,7 +1511,7 @@
 - RunDrLiveTests
 - launch-review-attempt10.sh
 - launch-review-attempt11.sh
-- launch-review-attempt11b.sh
+- currency_scan.py
 - launch-review-attempt9.sh
 - Brief — Rung 07 review pass 4 (Pi Claude Opus 5 High)
 - enterprise-e2e-helpers.sh
@@ -1531,12 +1530,12 @@
 - [0.37.22] — 2026-06-09
 - _recover_mimo.js
 - Multi-AI critique RUN log
-- [0.37.2] — 2026-05-21
+- silver-deep-research/scripts/matrix_builder.py
 - install-recommended-tools-global.sh
 - agent-bundle-paths.sh
 - silver-deep-research-multi-ai/tests/test_vendor_identity_generative.py
 - codex/sb-deep-research-multi-ai/tests/test_vendor_identity_generative.py
-- MergeCatalogTest
+- test_apo_multi_ai_catalog.py
 - [0.37.3] — 2026-05-22
 - skill-source/sb-deep-research-multi-ai/tests/test_vendor_identity_generative.py
 - ._write_fixture
@@ -1555,7 +1554,7 @@
 - test-pr-traceability.sh
 - test-session-start-update-check.sh
 - test-spec-session-record.sh
-- .feature
+- RootCauseTests
 - test-timeout-check.sh
 - env
 - test-graphify-enforcement.sh
@@ -1626,7 +1625,6 @@
 - Phase 29 Plan 01
 - Silver Bullet Flows Launch Audit Round 2
 - ValidateTableTest
-- Brief — Rung 06 review pass 16 (Pi Codex GPT-5.6 Sol Extra High)
 - Checklist Resolution — Session 2026-08-25 (Current Context: rfl-agent-interaction-modes)
 - test-ci-status-check-paths.sh
 - Review pass 18 — Policy G pack review (not one-ID)
@@ -1739,14 +1737,14 @@
 - test-record-agentmemory-usage.sh
 - test-record-leanctx-usage.sh
 - e-core-helpers.sh
-- smoke-target.py
+- GSD-2 Gap Narrowing Design Specification
 - _known_phrases
 - phase_artifacts
 - test-runtime-multi-workflow-chain.sh
 - test-workflows.sh
 - silver-agent-worker — External Implementer Contract
 - /sb:context - Phase Context
-- verify_2 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 15
+- test-sync-codex-package.sh
 - TempRoot
 - BuildChartTests
 - Comparator capability framework (MultAI parity)
@@ -1760,11 +1758,11 @@
 - [0.36.1] — 2026-05-17
 - InvokedScriptPathTest
 - [0.37.14] — 2026-06-08
-- [0.37.15] — 2026-06-08
+- CMF Worksheet v3.0 — Silver Bullet Homepage
 - /sb:undo — Safe Phase and Plan Revert
 - Autonomous Five-Tool Toolstack Reconciliation Plan
 - Deferred Items Sweep Forensics Report
-- Verification Evidence
+- silver-deep-research/tests/test_cov_small_modules.py
 - SB-Owned Dependency Absorption
 - Pi → OmniRoute → Claude (non-interactive)
 - rc-validation.yml
@@ -1780,13 +1778,13 @@
 - silver-agent-worker — External Implementer Contract
 - /sb:context - Phase Context
 - InterruptTests
-- Review — Rung 03 (Cursor Gemini 3.7 Flash High) — review-plan
+- verify_1 — Rung 03 (Cursor Gemini 3.7 Flash High)
 - parse_structured_matrix_entries
 - Comparator capability framework (MultAI parity)
 - TestValidateReportLang
 - Supervision Loop — Detailed Reference
 - HealthTests
-- types
+- OpenWorldEndToEndTests
 - MergeAgentmemoryTest
 - GraphifyHandshakeTest
 - HealthTests
@@ -1818,7 +1816,7 @@
 - TestSearchOrchestrator
 - test-rt-receipts.sh
 - VendoredSkillsLockTest
-- Mimo v2.5 DR-RETRIEVE Evidence
+- Minimax M3 DR-RETRIEVE Evidence
 - [0.43.9] — 2026-06-16
 - VERIFY_PASS
 - RFL rung 4 REVIEW ONLY — GLM 5.3 Max (OpenCode NI)
@@ -1854,7 +1852,7 @@
 - PASS
 - test-sb-doctor-reconciler.sh
 - HealthTests
-- Phase 53 Silver Update Overhaul Summary
+- silver-deep-research/scripts/need_profile_personas.py
 - TestSearchOrchestrator
 - codex/sb-deep-research-multi-ai/tests/test_synthesize_landscape_profiles.py
 - rung-01-minimax-m3-high — additional raw findings (this submission, 2026-08-23)
@@ -1873,14 +1871,14 @@
 - playwright
 - PackageSolutionOutputsTests
 - Comparator capability framework (MultAI parity)
-- sb:deep-research/scripts/citation_manager.py
+- verify_1 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 11
 - TestValidateReportLang
 - Supervision Loop — Detailed Reference
-- codex/sb-deep-research/scripts/citation_manager.py
+- CONTEXT — SPEC.md + REQUIREMENTS.md structure
 - VERIFY-ONLY pass 2/2 — Pi codex/gpt-5.6-sol-high via /silver:agent-pi
 - [0.48.2] — 2026-06-25
 - silver-deep-research/scripts/citation_manager.py
-- test-e2e-live-mcp-auth-cache.sh
+- prepare_workspace
 - run_ec
 - TestSearchOrchestrator
 - Perplexity Multi-AI Research and Review
@@ -1911,12 +1909,12 @@
 - silver
 - evidence_record
 - ledger.py
-- 2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final-comparison-matrix_86c8f0c4.md
-- silver-deep-research-multi-ai/tests/test_cov_materialize.py
+- MaterializeSolutionArtifactsTests
+- with_apo_pack_run
 - ensure_runtime_dependency_access_preflight
 - test-hook-audit.sh
 - silver-deep-research-multi-ai/tests/test_synthesize_landscape_profiles.py
-- test-record-graphify-query.sh
+- MaterializeSolutionArtifactsTests
 - test-rtk-compat.sh
 - test-rtk-gate-lib.sh
 - test-sb-project-gate.sh
@@ -1925,22 +1923,22 @@
 - test-skill-refs.sh
 - agent-adapters/claude.sh
 - test-composition-triple-alignment.sh
-- test-enterprise-e2e-certification-status.sh
+- _command_statement
 - quota_window.py
 - test-review-fix-ladder.sh
 - test-sb-diagnostics.sh
 - test-silver-deep-research-integration.sh
-- comparison-matrix_af4b3f9e.md
+- sb:deep-research-multi-ai/tests/test_dr_live_pool_completeness.py
 - Leftover checkout resolution (2026-08-13)
 - Decision — Round-25 ACCEPT: GPT Max H-1 + Opus Extra High re-verify B-1/H-1/M-1 (2026-08-16)
 - /sb:compare — Named Solution Comparison
-- Independent V-loop (social + GitLab must-search)
+- silver-deep-research-multi-ai/tests/test_dr_live_pool_completeness.py
 - DrMultiAiContractTests
-- comparison-matrix_e4437257.md
+- skill-source/sb-deep-research-multi-ai/tests/test_dr_live_pool_completeness.py
 - Comparator reference
-- sb-vs-gsd-vs-superpowers_337e00dc.md
+- Brief — Rung 06 review pass 12 (Pi Codex GPT-5.6 Sol Extra High)
 - category_priority_floor
-- sb-vs-gsd-vs-superpowers_f4a1dd39.md
+- LiveRunnerTests
 - sb:deep-research/schemas/run_manifest.schema.json
 - sb:deep-research/schemas/source.schema.json
 - 1.1b agentmemory (recommended tool — opt-in)
@@ -1960,14 +1958,14 @@
 - silver-blast-radius Skill
 - bash-env.sh
 - change-class.sh
-- Path
+- sb:deep-research-multi-ai/tests/test_cov_dr_live_runner.py
 - jq-gate.sh
-- test-codex-hook-adapter-timeout.sh
+- TestMatrixOpsBehaviours
 - prerequisite-probe.sh
 - /sb:compare — Named Solution Comparison
 - test-delivery-evidence-libs.sh
 - test-doc-scheme-gate-lib.sh
-- run-live-tests.sh
+- TestCapabilityScore
 - Comparator reference
 - fallback.sh
 - category_priority_floor
@@ -2060,7 +2058,7 @@
 - entry
 - sb:deep-research-multi-ai/tests/test_synthesize_landscape_divergences.py
 - SvgScatterTests
-- test_push_scope.py
+- Base
 - HermesTest
 - ShellUnwrapRtkTest
 - test-python-unit.sh
@@ -2132,7 +2130,7 @@
 - enterprise
 - priority_hints
 - Solution Capability Report (SCR) — extraction guide
-- silver-deep-research/tests/test_claim_gate_hardening.py
+- CitationInferenceTests
 - properties
 - Research Report: Bad Report
 - 1.1a Graphify (recommended tool — opt-in)
@@ -2247,7 +2245,7 @@
 - recover-named-review.sh
 - SKIPPED — rung 01 `opencode-go/minimax-m3`
 - Sandbox
-- Case
+- test_agent_redact_r9.py
 - BuildChartTests
 - ShimEndToEndTests
 - Rung 06 — Pi Codex GPT-5.6 Sol Extra High — Review pass 2
@@ -2271,7 +2269,7 @@
 - Registry
 - test-session-log-init-paths.sh
 - test-skill-discovery.sh
-- VendorBucketMqAuthorityTests
+- codex/sb-deep-research-multi-ai/tests/test_cov_dr_live_runner.py
 - Solution Compare Reference
 - test-stop-check-faults.sh
 - Need-profile interview — solution decisions
@@ -2306,7 +2304,7 @@
 - ConsolidateTests
 - sb-optimize-stack.sh
 - Multi-Agent Safety
-- test-agentmemory-platform-install.sh
+- skill-source/sb-deep-research-multi-ai/tests/test_cov_dr_live_runner.py
 - verdict-parse.mjs
 - ReplyTest
 - Review — Rung 01 re-run pass 3 (Cursor GLM 5.2 High) — world-class SPEC template + software-kind packs
@@ -2343,7 +2341,7 @@
 - test-enterprise-e2e-preflight-round.sh
 - test-merge-leanctx-mcp-config.sh
 - test-model-selection-boundary.sh
-- sys
+- pathlib
 - test-rfl-launcher-policy.sh
 - test-round9-gate3-driver.sh
 - test-runtime-composition-tailoring.sh
@@ -2354,7 +2352,7 @@
 - test-validate-host-agnostic-core.sh
 - test-validate-host-install-surface.sh
 - test-validate-host-skill-surface.sh
-- silver-ship
+- Rung 06 — Pi Codex GPT-5.6 Sol Extra High — review pass 11
 - silver-ui-contract
 - Analyst-grade multimarket landscape membership review
 - P0 multi-AI critique fixes (landscape)
@@ -2377,7 +2375,7 @@
 - /sb:canary - Post-Deploy Runtime Watch
 - /sb:debug - Systematic Debugging
 - Rung 05 — Pi Codex GPT-5.6 Sol High — Review pass 7
-- verify_2 — Rung 04 re-run pass 2 (Cursor Grok 4.6 High)
+- verify_2 — Rung 04 re-run pass 1 (Cursor Grok 4.6 High)
 - Adversarial Review Protocol
 - sb:deep-research/reference/need-profile-personas.json
 - feature_priority_overrides
@@ -2463,7 +2461,7 @@
 - sb:deep-research/scripts/shortlist_candidates.py
 - sb:multi-ai-task/scripts/cursor_host_adapter.py
 - secret-scan.mjs
-- ExtractorSelfCheck
+- DocsMatchCli
 - Gate
 - with_apo_pack_run_plain_names
 - TST-01 Sentinel Lock UUID Assertion
@@ -2579,7 +2577,7 @@
 - avoid_chart_coord_collisions
 - WritePdfTests
 - test-documentation-scheme.sh
-- ensure_e2e_recommended_tools_opt_in
+- lib/alumnium-gate.sh
 - test-codex-hook-contract.sh
 - test-context-mode-read-deny-lib.sh
 - doc-scheme-gate.sh
@@ -2749,7 +2747,7 @@
 - task-20260825T143823Z/brief.md
 - rung-11-claude-claude-opus-5-xhigh/brief.md
 - task-20260825T145135Z/brief.md
-- tmpdir
+- silver-deep-research/tests/test_verify_claim_support_unit.py
 - rung-08-codex-gpt-5.6-sol-high/run-verify-1-pi.sh
 - rung-08-codex-gpt-5.6-sol-high/run-verify-2-pi.sh
 - rung-09-codex-gpt-5.6-sol-xhigh/run-review-pi.sh
@@ -2776,7 +2774,7 @@
 - bootstrap-orchestrator.sh
 - bootstrap-orchestrator-track.sh
 - 0.11.0 (2026-04-06)
-- [0.13.1] — 2026-04-09
+- configured_rungs
 - [0.20.1] — 2026-04-15
 - [0.20.2] — 2026-04-15
 - [0.20.8] — 2026-04-16
@@ -2803,7 +2801,7 @@
 - test-record-skill-ledger.sh
 - test-required-skills-lib.sh
 - budgets
-- .cli
+- ClaimLedgerIntegrityTests
 - PA-04.1 Architecture Decision Record (ADR)
 - PA-10.1 Hermetic Reproducible Build
 - PA-15.1 OpenTelemetry Instrumentation
@@ -2820,13 +2818,13 @@
 - Solution Capability Report: claude-harness
 - Solution Capability Report: conductor
 - Solution Capability Report: Deepwork
-- jsonl
+- .cli
 - SsrfGuardTests
 - budgets
 - adapters/claude.sh
-- .cli
+- ClaimLedgerIntegrityTests
 - user-consent.sh
-- jsonl
+- .cli
 - analyze
 - SsrfGuardTests
 - budgets
@@ -2945,7 +2943,7 @@
 - test-shell-analysis-gates.sh
 - CorpusTest
 - Plugin Update Command Instructions
-- AnalyzerCorpusTest
+- run_tool_input_script
 - ProseInferenceTests
 - Autonomous Task C02 Brief
 - Silver Agent Worker
@@ -2981,7 +2979,7 @@
 - phase-lock-release.sh
 - planning-file-guard.sh
 - review-fix-ladder-guard.sh
-- sb:deep-research/scripts/need_profile_personas.py
+- CompressionMarkerTests
 - roadmap-freshness.sh
 - hooks/rtk-gate.sh
 - site-chrome-guard.sh
@@ -3085,7 +3083,7 @@
 - silver-deep-research-multi-ai/tests/test_production_paths.py
 - skill-source/sb-deep-research/scripts/need_profile_personas.py
 - run-apo-authoring-compliance.sh
-- codex/sb-deep-research/scripts/need_profile_personas.py
+- TestMatrixOpsBehaviours
 - validate-github-release-notes.sh
 - silver-triage-v1 JSON summary
 - maturity.py
@@ -3104,7 +3102,7 @@
 - test-agent-claude-autonomous-test.sh
 - test-agent-claude-skill.sh
 - test-agent-codex-skill.sh
-- check_program_config
+- _shell_scope
 - test-agent-delegate-common.sh
 - test-agent-delegation-catalog-contract.sh
 - test-agent-opencode-skill.sh
@@ -3623,7 +3621,7 @@
 - test-sb-small-scripts.sh
 - test-stamp-interface-state-paths.sh
 - test-tfidf-rank-chunking.sh
-- SsrfTests
+- CodeLinesTests
 - Timeout Sentinel Process
 - Pre-Release Quality Gate Sidekick Plan
 - Review-Fix-Ladder Triage GitHub E2E
@@ -3814,7 +3812,8 @@
 - run-enterprise-e2e-live-test.sh
 - run-enterprise-e2e-matrix.sh
 - HostDetectionTests
-- codex/sb-deep-research/tests/test_report_output_hardening.py
+- HtmlEscapingTests
+- silver-deep-research-multi-ai/tests/test_data_safety.py
 - codex/sb-deep-research-multi-ai/tests/test_synthesis_membership.py
 - sb-verify-synergy.sh
 - silver-scan.sh script
@@ -3863,17 +3862,17 @@
 - test-composer-purity.sh
 - test-opted-in-tool-enforcement.sh
 - test-router-coverage.sh
-- Brief — Rung 06 review pass 13 (Pi Codex GPT-5.6 Sol Extra High)
+- TestInfer
 - test-sb-migrate-initiated.sh
 - test-site-doc-freshness.sh
-- Brief — Rung 06 review pass 14 (Pi Codex GPT-5.6 Sol Extra High)
+- PackagingPreservesUserDataTests
 - test-skill-hierarchy-classification.sh
 - test-solution-research-python.sh
 - test-triple-alignment.sh
 - test-user-intent-coverage.sh
 - test-worker-template-parity.sh
 - Removed issue state
-- APPLY acceptance criteria
+- _Tmp
 - Run
 - test-custom-api-key-disclaimer.sh
 - test-folder-trust.sh
@@ -3920,7 +3919,7 @@
 - Silver Bullet Mode File Contract
 - SENTINEL Audit: silver-doctor
 - Silver Bullet State File Contract
-- [0.43.3] — 2026-06-15
+- FreshSynthesizeRenderContractTests
 - .claude Directory
 - Hook Self-Protection
 - Plugin Boundary Protection
@@ -3972,12 +3971,12 @@
 - Brief — Rung 07 review pass 5 (Pi Claude Opus 5 High)
 - OfflineCase
 - MigrateRunManifestTests
-- Brief — Rung 03 re-review pass 2 (Cursor Gemini 3.7 Flash High)
+- TestPersonas
 - Stage 15: Final gate
 - OfflineCase
 - MigrateRunManifestTests
 - enterprise-e2e-f4-helpers.sh
-- figures.py
+- provenance.py
 - test-agent-live-pi-delegate.sh
 - _FakeResp
 - EnrichTests
@@ -3998,7 +3997,7 @@
 - TestShortlist
 - test-planning-guard-skill-sequences.sh
 - test-push-scope-gates.sh
-- codex/sb-deep-research-multi-ai/tests/test_cov_landscape_critique_artifacts.py
+- TestSourceAndState
 - TestOrchestrate
 - route-smoke-transcript.py
 - GenerateSpaReportTests
@@ -4017,7 +4016,7 @@
 - test-agent-live-opencode-modes.sh
 - test-enterprise-e2e-outcome-evidence.sh
 - test-enterprise-e2e-outcome-tri-and-rounds.sh
-- ToolCommandStringTest
+- TestChainTrackerMain
 - BuildChartTests
 - PrintHtmlTests
 - SlugTests
@@ -4041,7 +4040,7 @@
 - SlugTests
 - write_json
 - TemplatePatchTests
-- Silver Deep Research Multi AI Skill
+- codex/sb-deep-research-multi-ai/tests/test_solution_classifier.py
 - PrintHtmlTests
 - SlugTests
 - write_json
@@ -4055,11 +4054,11 @@
 - MarkdownTests
 - SectionHelperTests
 - silver-deep-research/tests/test_chain_tracker.py
-- CompressionMarkerTests
+- rung-06-pi-codex-gpt-5.6-sol-xhigh/APPLY-rerun-11.md
 - ReportWrapperTests
 - TestCanonicalization
 - MarkdownTests
-- SectionHelperTests
+- verify_1 — APPLY — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 11
 - codex/sb-deep-research/tests/test_chain_tracker.py
 - GoldenRunConfiguration
 - ReportWrapperTests
@@ -4078,7 +4077,7 @@
 - CategoryPackSchemaTests
 - MarkdownTests
 - SectionHelperTests
-- DocsMatchCli
+- validate-plugin-mirror.sh script
 - ReportWrapperTests
 - run_py
 - TestMatrixOpenpyxl
@@ -4090,7 +4089,7 @@
 - orchestrator-state.sh
 - LabelPlacementTests
 - test-agent-delegate-common-behavior.sh
-- Brief — Rung 03 re-review pass 1 (Cursor Gemini 3.7 Flash High)
+- test-pr-traceability-jq.sh
 - TestGenerateXlsx
 - updates
 - TestCompareSolutions
@@ -4261,19 +4260,19 @@
 - v0.21.0 Hook Quality and Docs Requirements
 - run_main
 - check_config
-- SmallHelperTests
+- silver-deep-research-multi-ai/tests/test_cov_dr_live_runner.py
 - TestSourceEvaluatorAdmiralty
 - RFL Summary — router_subagent_surfaces_85bf9f09
 - TestGenerateXlsx
 - TestCompareSolutions
 - SmallHelperTests
 - TestSourceEvaluatorAdmiralty
-- env_check
+- check_push_programs
 - run_main
 - LiveRunnerTests
 - TestSourceEvaluatorAdmiralty
 - phases
-- test-enterprise-policy.sh
+- sb:deep-research-multi-ai/tests/test_cov_solution_classifier.py
 - enterprise-e2e-f3-helpers.sh
 - properties
 - GlobalHomeTests
@@ -4298,17 +4297,17 @@
 - DeriveVendorTests
 - MigrateRunManifestTests
 - RFL ladder 4 — start instruction (do not execute yet)
-- Policy C — Cursor Kimi K3 High
+- codex/sb-deep-research-multi-ai/tests/test_cov_solution_classifier.py
 - test-agent-mode-resolver.sh
 - DeriveVendorTests
-- Policy C — Cursor Grok 4.6 High
+- skill-source/sb-deep-research-multi-ai/tests/test_cov_solution_classifier.py
 - Review — Rung 01 re-run pass 1 (Cursor GLM 5.2 High) — world-class SPEC template + software-kind packs
-- TestNeedProfilePersonas
+- hook-audit.sh
 - DeriveVendorTests
 - Brief — Rung 06 review pass 10 (Pi Codex GPT-5.6 Sol Extra High)
 - MigrateRunManifestTests
 - Pipeline
-- Brief — Rung 06 review pass 15 (Pi Codex GPT-5.6 Sol Extra High)
+- ReportPathTests
 - codex/sb-deep-research/scripts/matrix_builder.py
 - §1. Critical Assessment
 - Brief — Rung 06 review pass 5 (Pi Codex GPT-5.6 Sol Extra High)
@@ -4319,7 +4318,7 @@
 - Brief — Rung 06 review pass 9 (Pi Codex GPT-5.6 Sol Extra High)
 - MainSubprocessTest
 - verify_1 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 10
-- verify_1 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 12
+- APPLY — rung 2 Kimi K3 High
 - verify_1 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 5
 - test-codex-cli-resolve.sh
 - verify_1 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 7
@@ -4336,7 +4335,7 @@
 - sb:deep-research/scripts/deps_probe.py
 - verify_2 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 6
 - TestCommercialLicenseNormalize
-- [0.37.19] — 2026-06-08
+- ConsolidationRobustnessTests
 - Brief — Rung 07 review pass 2 (Pi Claude Opus 5 High)
 - Brief — Rung 07 review pass 2 (Pi Claude Opus 5 High)
 - [0.39.2] — 2026-06-14
@@ -4349,12 +4348,12 @@
 - skill-source/sb-deep-research/scripts/deps_probe.py
 - properties
 - TestCommercialLicenseNormalize
-- [0.44.7] — 2026-06-18
+- ReportPathTests
 - TestEvaluator
-- silver-deep-research-multi-ai/tests/test_cov_landscape_critique_artifacts.py
+- LineMap
 - CompareScoringTests
 - silver-deep-research/scripts/deps_probe.py
-- [0.49.1] — 2026-07-01
+- LabelPlacementTests
 - TestCommercialLicenseNormalize
 - CapabilitySpikeTests
 - Combinations
@@ -4450,7 +4449,7 @@
 - Stage 14: Report
 - ContextModePluginRecognitionTest
 - gates.md
-- LiveRunnerTests
+- TestSupportScore
 - test-agent-codex-delegate-run.sh
 - properties
 - test-agent-live-libs.sh
@@ -4493,7 +4492,7 @@
 - TestValidateSpaReport
 - ._run
 - TestPhasesConfig
-- ProgramMechanismTests
+- .feature
 - ParserTest
 - CompressionMarkerTests
 - _json_out
@@ -4506,7 +4505,7 @@
 - TestPhasesConfig
 - CursorHostAdapterTests
 - CursorHostAdapterTests
-- sb:deep-research-multi-ai/tests/test_pack_vocabulary.py
+- test-codex-runtime-bootstrap.sh
 - _json_out
 - Brief — Rung 07 review pass 9 (Pi Claude Opus 5 High)
 - FeatureFoldingAcrossProseAndStructuredCellsTests
@@ -4519,7 +4518,7 @@
 - clean.py
 - MergeCapped
 - .test_live_quotes_fetch_the_page_and_save_it
-- cfg_with
+- test_combo_config.py
 - Figures
 - steps
 - Stage 1 Enhanced Adversarial Review
@@ -4543,11 +4542,11 @@
 - ProcessPlumbingTests
 - FakePopen
 - RFL Ladder-4 Review — GLM 5.2 Max
-- Policy C — Cursor Gemini 3.7 Flash High
+- AnalysisIntegrationTests
 - Brief — Rung 05 review pass 11 (Pi Codex GPT-5.6 Sol High)
 - Brief — Rung 05 review pass 8 (Pi Codex GPT-5.6 Sol High)
-- Rung 06 — Pi Codex GPT-5.6 Sol Extra High — review pass 15
-- SPEC.md + REQUIREMENTS.md structure — Spec
+- SigningAndBooleanTests
+- SmallHelperTests
 - OpenDiscoveryTests
 - DEBUG Worker Template
 - DECIDE Worker Template
@@ -4840,7 +4839,7 @@
 - test-gates-inert-outside-project.sh
 - test-integrity-honest.sh
 - test-jq-gate.sh
-- hooks/test-semantic-compress.sh
+- TestWriteBehaviours
 - RungsTest
 - is_unusable_overview_claim
 - ContainedAtomicWriteTests
@@ -4977,9 +4976,9 @@
 - CursorHostAdapterHardeningTests
 - verify_2 — rung 4 Cursor Grok 4.6 High
 - Verify_1 — Rung 8 / Pi Claude Opus 5 Extra High
-- rfl-spec-requirements-structure/ISSUE-LEDGER.md
+- HtmlEscapingTests
 - CursorHostAdapterTests
-- POST-RUNG — parent checklist
+- Generic Five-Tool Runtime
 - CursorHostAdapterTests
 - test-agent-host-exec-lib.sh
 - TestCitationManager
@@ -4997,7 +4996,7 @@
 - proc
 - RunCursorWorkerTests
 - FakeResp
-- codex/sb-deep-research/tests/test_verify_claim_support_unit.py
+- tmpdir
 - codex/sb-multi-ai-task/tests/test_cov_live_dispatch.py
 - proc
 - RunCursorWorkerTests
@@ -5022,7 +5021,7 @@
 - TestEngine
 - make_verifier
 - Rung 06 — Pi Codex GPT-5.6 Sol Extra High — review pass 10
-- verify_2 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 16
+- RendererUnitTests
 - TestBuildMatrix
 - TestEngine
 - make_verifier
@@ -5042,7 +5041,7 @@
 - TestEvidenceStore
 - TestCLI
 - entry
-- Checks
+- TestHugeNumbers
 - TestEvidenceStore
 - TestCLI
 - entry
@@ -5052,22 +5051,22 @@
 - TestShortlist
 - TestValidateStructure
 - BackendResolutionTests
-- sb_scheduler_resolve_atom_id
-- TestValidateStructure
+- test-skill-atom-mapping.sh
+- TestParagraphBoundaries
 - CursorHostAdapterHardeningTests
-- UntrustedDataFramingTests
+- skill-source/sb-multi-ai-task/tests/test_worker_hardening.py
 - TestValidateStructure
 - Brief: rate one product on the checklist
 - TestParsing
 - TestValidateStructure
 - silver-multi-ai-task/scripts/cursor_host_adapter.py
-- sb:deep-research/tests/test_cov_boundaries.py
+- TestSourceEvaluatorBoundaries
 - TestGenerateReportSpa
 - Composition with other research tools
 - RunMultiAiLiveTests
-- skill-source/sb-deep-research-multi-ai/tests/test_cov_landscape_critique_artifacts.py
+- LiveBriefAndProfileTests
 - Make cloud sessions of this project match my local Claude Code setup
-- Provenance Ledger
+- RendererUnitTests
 - codex/sb-deep-research/tests/test_cov_boundaries.py
 - TestGenerateReportSpa
 - Modes
@@ -5077,9 +5076,9 @@
 - TestGenerateReportSpa
 - Using Perplexity's GitHub Connector for Multi-AI Reviews
 - RunMultiAiLiveTests
-- 3. LinkedIn — partner APIs + `site:` (no public post search)
+- TestClassify
 - run-pre-release-host-smoke.sh
-- silver-deep-research/tests/test_cov_boundaries.py
+- TestSourceEvaluatorBoundaries
 - TestGenerateReportSpa
 - Build and fix
 - RunMultiAiLiveTests
@@ -5093,12 +5092,12 @@
 - TestCatalogLoader
 - TestCitationBoundaries
 - TestVerifyAll
-- PackagingPreservesUserDataTests
+- TestSupportScore
 - HermeticCase
 - CursorHelperTests
 - DispatchAgentTests
 - ContainedAtomicWriteTests
-- _Tmp
+- RubricTests
 - ApoPackPipelineWithoutFixtureTests
 - TestCatalogLoader
 - TestCitationBoundaries
@@ -5116,7 +5115,7 @@
 - HermeticCase
 - CursorHelperTests
 - DispatchAgentTests
-- 2. YouTube — tech talks + product demos
+- RendererUnitTests
 - pre-release-host-isolation.sh
 - collect
 - TestCapabilityScore
@@ -5131,32 +5130,32 @@
 - test-project-activation-lib.sh
 - test-phase-lock-edges.sh
 - test-state-seal.sh
-- McpTests
+- TestWriteBehaviours
 - ReleaseRowTests
 - TestLists
-- SessionStartTest
+- TmpCase
 - Documentation Migration — Detailed Reference
-- silver-deep-research/tests/test_cov_md_to_html.py
+- TestValidateReportBoundaries
 - skill-source/sb-deep-research/tests/test_cov_md_to_html.py
 - DocumentEditTest
 - LexerTest
 - TestLists
 - LoadRecordsAndCliTest
 - tui-monitor-agent-loop.sh
-- /silver:handoff — DR engine (fresh session on main)
+- ValidateReportTests
 - LogicalPathTest
 - test-site-preview.sh
 - TestLists
 - TestInfer
-- 1. GitLab.com — upgrade from weak secondary to first-class
-- 4. Twitter / X — paid official API is the real answer
+- Alumnium
+- Stack Compression Mutex
 - post-release-uninstall.sh
 - Artifact Contract
 - _vendor_patterns
 - TestCanonicalization
 - TestLists
-- TestInfer
-- test-agentmemory-gate-lib.sh
+- top_level
+- TmpCase
 - PhaseContextTests
 - outline
 - package
@@ -5167,7 +5166,7 @@
 - refine
 - retrieve
 - TestMatrixCore
-- TestPersonas
+- ApoPackRunTests
 - TestDivBalance
 - TestCLI
 - scope
@@ -5176,7 +5175,7 @@
 - sb:deep-research/schemas/claim.schema.json
 - DocumentedCommandsTests
 - RFL Final Review — Rung 7/11 VERIFY-ONLY pass 1/2
-- LinkifyTests
+- TestCanonicalParity
 - TestContentSection
 - TestDivBalance
 - TestCLI
@@ -5198,14 +5197,14 @@
 - TestHallucination
 - Effective
 - Delegation Brief
-- Marginal
+- TestDisplayMapping
 - TestParsing
 - TestHallucination
 - Estimate
 - Silver Bullet Documentation
 - on
 - TestParsing
-- check_state_steps
+- apply-copy.py
 - TestHallucination
 - PhaseContextTests
 - run-rc-validation-matrix.sh
@@ -5214,9 +5213,9 @@
 - TestHallucination
 - package
 - HostDetectionTests
-- test-orchestrator-worker-templates.sh
+- [0.37.10] — 2026-06-01
 - test-session-log-init-sentinel-cleanup.sh
-- test-parallel-scheduling-safety.sh
+- [0.37.4] — 2026-05-24
 - test-run-release-live-matrix-fallbacks.sh
 - test-sb-tri-criteria-e2e-harness.sh
 - plan
@@ -5241,7 +5240,7 @@
 - Five-Tool Stack Generic Boundary
 - PairTests
 - Review pass 12 — Policy F re-review (residual-only)
-- TestCLI
+- TmpCase
 - TestParagraphs
 - Rung 05 — VERIFY-ONLY pass 2/2 (`rung_05_verify_2`)
 - RFL Final Review — Rung 6/11 REVIEW-ONLY
@@ -5250,7 +5249,7 @@
 - Rung 05 — Pi Codex GPT-5.6 Sol High — Review pass 11
 - RunManifestTests
 - verify_1 — Rung 05 Pi Codex GPT-5.6 Sol High — pass 10
-- Rung 06 — Pi Codex GPT-5.6 Sol Extra High — review pass 12
+- FallbackPolicyTests
 - Rung 06 — Pi Codex GPT-5.6 Sol Extra High — Review pass 5
 - Rung 07 — Pi Claude Opus 5 High pass 6 — TRIAGE
 - verify_1-apply — Rung 07 Pi Claude Opus 5 High — pass 2 (rerun-2)
@@ -5276,10 +5275,10 @@
 - LeastPrivilegeTests
 - RunManifestTests
 - render
-- worm_indicators
+- .test_stdin_prompt_is_sent_to_the_worker
 - PhaseContextTests
-- TestSplit
-- TestTables
+- Multi-Market Landscape Critique
+- TmpCase
 - package
 - plan
 - refine
@@ -5291,7 +5290,7 @@
 - test-opencode-pi-cli-resolution.sh
 - test-run-pre-release-host-smoke-exec.sh
 - test-run-sb-live-tests-wrappers-exec.sh
-- test-scheduler-dag-deps.sh
+- ClassificationTests
 - synthesize
 - silver-deep-research/schemas/claim.schema.json
 - test-workflows-rand-suffix-faults.sh
@@ -5314,7 +5313,7 @@
 - ultradeep
 - [0.37.18] — 2026-06-08
 - ReviewVariantTests
-- [0.41.1] — 2026-06-15
+- TestValidateReportBoundaries
 - HtmlToPdfTests
 - WorkerFailureIsolationTests
 - BestCapped
@@ -5328,16 +5327,16 @@
 - Site, Help and Docs Publishing (maintainers)
 - build
 - permissions
-- trust_entry
+- FingerprintTest
 - _parse_prose_unscoped
 - SkillDocContractTests
 - ConsolidationRobustnessTests
 - ProseParsersUseTheRunsVendorsTests
-- TestCloseSections
+- test-enterprise-e2e-fixture-root.sh
 - ClaimRecordTests
 - ultradeep
 - ReviewVariantTests
-- FakeResp
+- Merge
 - test-validate-claude-agent-token-budget.sh
 - HtmlToPdfTests
 - WorkerFailureIsolationTests
@@ -5351,7 +5350,7 @@
 - Rung 06 — Pi Codex GPT-5.6 Sol Extra High — Review pass 9
 - Independent residual-hunt evidence
 - Rung 07 — Pi Claude Opus 5 High — review pass 6 (residual re-hunt)
-- verify_1-apply — Rung 07 Pi Claude Opus 5 High — pass 10 (rerun-10)
+- BeatClaim
 - _parse_prose_unscoped
 - SkillDocContractTests
 - LabelPlacementTests
@@ -5372,8 +5371,8 @@
 - Output Safety
 - _parse_prose_unscoped
 - SkillDocContractTests
-- MaterializeTests
-- ConsolidationRobustnessTests
+- TestBibliography
+- TestLocators
 - ProseParsersUseTheRunsVendorsTests
 - ClaimRecordTests
 - ReviewVariantTests
@@ -5399,7 +5398,7 @@
 - TheSharedFixtureIsTheProductionRunContextTests
 - RendererUnitTests
 - SpaProfileRoutingTests
-- LinkifyTests
+- [0.15.0] — 2026-04-09
 - sources
 - sources
 - _citation_numbers
@@ -5434,51 +5433,51 @@
 - Review charter
 - RFL Ladder 4 — Opus 5 Extra High — REVIEW ONLY
 - RFL r5 leftover restore — freeze copy identity
-- RFL — world-class SPEC template + software-kind packs
-- POST-RUNG — parent checklist
+- [0.32.3] — 2026-05-07
+- [0.32.4] — 2026-05-08
 - rung-05-pi-codex-gpt-5.6-sol-high/review-rerun-10.md
 - rung-05-pi-codex-gpt-5.6-sol-high/review-rerun-8.md
 - 4. R5j-F01 — sustain or falsify against freeze text
 - 4. R5h-F01 — sustain or falsify against freeze text
 - [0.24.0] — 2026-04-24
-- SmallHelperTests
+- [0.37.16] — 2026-06-08
 - RubricTests
 - MigrateRunManifestTests
 - ActivationTests
 - TheSharedFixtureIsTheProductionRunContextTests
 - SpaProfileRoutingTests
-- SpaTemplateContracts
+- [0.37.20] — 2026-06-08
 - sources
 - sources
 - _citation_numbers
 - _support_score
-- CitationInferenceTests
+- skill-source/sb-deep-research/tests/test_claim_gate_hardening.py
 - JsonInputTests
 - HtmlEscapingTests
 - TestMain
 - TestHugeNumbers
 - TestParagraphBoundaries
-- LiveBudgetTests
+- [0.43.7] — 2026-06-16
 - interface
 - Brief: adjudicate disputed ratings
 - Brief: capability inventory of one product, to build the checklist
 - Brief: consistency pass across products
 - Brief: discovery sweep for one search angle
 - Brief: docs, repository and licence inventory for one product
-- Allowlist
-- run_lock
+- [0.44.4] — 2026-06-18
+- [0.44.6] — 2026-06-18
 - Operate and learn
 - Data Exfiltration Prevention
 - Prompt Construction
-- BulkClaimTests
-- MainTests
-- LiveBriefAndProfileTests
+- with_apo_pack_run_plain_names
+- [0.48.5] — 2026-06-27
+- TestDepsProbe
 - ActivationTests
 - PackageSolutionOutputsTests
 - TheSharedFixtureIsTheProductionRunContextTests
 - SpaProfileRoutingTests
 - SpaTemplateContracts
-- LinkifyTests
+- BuildDelegateFlowStepsTest
 - sources
 - sources
 - _citation_numbers
@@ -5486,9 +5485,8 @@
 - JsonInputTests
 - HtmlEscapingTests
 - TestMain
-- TestHugeNumbers
-- TestParagraphBoundaries
-- interface
+- ServerPresenceTest
+- test-enterprise-e2e-fixture-run-lock.sh
 - test-branch-scope.sh
 - test-dev-cycle-check-review.sh
 - test-g3-coverage.sh
@@ -5500,7 +5498,6 @@
 - RenderContractsTest
 - GhOptionOrderTests
 - ExpansionAndEnvConfigTests
-- McpAnalysisTests
 - WriteMechanismTests
 - TomlHelpersTest
 - test-agent-adapters-stubs.sh
@@ -5524,7 +5521,6 @@
 - build_prompt.sh
 - solution-research/build.sh
 - Best
-- SearchGuard
 - StageMap
 - Keys
 - CheckText
@@ -5565,7 +5561,6 @@
 - claim_type
 - evidence_ids
 - support_status
-- ClassificationTests
 - TestValidateReportBoundaries
 - TestEvalHarness
 - ValidateReportTests
@@ -5586,8 +5581,6 @@
 - support_status
 - TestEvalHarness
 - ValidateReportTests
-- TestCanonicalParity
-- TestDisplayMapping
 - BackendCapabilitiesTests
 - FallbackPolicyTests
 - .test_stdin_prompt_is_sent_to_the_worker
@@ -5605,7 +5598,6 @@
 - PolicyCPayloadTest
 - CharterTest
 - PathsTest
-- StdinTransportTest
 - LoadPayloadTest
 - test-install-codex-checkout-rewrite.sh
 - test-secret-scan-workflow.sh
@@ -5632,21 +5624,17 @@
 - TestCloseSections
 - task-20260831T051514Z/brief.md
 - task-20260901T070803Z/brief.md
-- 0.12.1 (2026-04-07)
 - [0.13.2] — 2026-04-09
-- [0.20.6] — 2026-04-16
 - [0.20.7] — 2026-04-16
 - [0.23.2] — 2026-04-19
-- [0.25.1] — 2026-04-25
 - [0.37.1] — 2026-05-19
 - [0.39.1] — 2026-06-14
-- [0.40.0] — 2026-06-14
 - [0.43.6] — 2026-06-16
 - [0.44.5] — 2026-06-18
 - [0.48.6] — 2026-06-27
 - [0.51.1] — 2026-07-06
 - [Unreleased]
-- MethodologyAndGuidanceTests
+- skill-source/sb-deep-research-multi-ai/tests/test_synthesize_landscape_report.py
 - extracted_at
 - started_at
 - TestNeedProfilePersonas
@@ -5654,13 +5642,10 @@
 - TestLocators
 - _Pairs
 - _NotRegular
-- ResultIndexAndCompletenessTests
-- MethodologyAndGuidanceTests
+- silver-deep-research-multi-ai/tests/test_synthesize_landscape_report.py
 - extracted_at
 - started_at
 - TestPhasesConfig
-- TestBibliography
-- TestLocators
 - test-runtime-adapter-docs.sh
 - test-site-policy-docs.sh
 - test-workflow-required-deploy.sh
@@ -5680,7 +5665,6 @@
 - EmitTest
 - OpenRdTest
 - ClockTest
-- RemoveMcpTest
 - test-agent-codex-adapter-trust.sh
 - test-e2e-live-runner-markers.sh
 - test-live-harness-honesty.sh
@@ -6024,39 +6008,39 @@
 - **Health endpoint contract and validation flow** — planning_agent_claude_autonomous_runs_20260705t173019z_auto_c01_brief_get_api_health_endpoint, planning_agent_claude_autonomous_runs_20260705t173019z_auto_c01_brief_health_json_status_ok, planning_agent_claude_autonomous_runs_20260705t173019z_auto_c01_brief_test_app [INFERRED 0.95]
 - **Repeated autonomous health endpoint delivery briefs** — planning_agent_claude_autonomous_runs_20260705t173019z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260705t173755z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260705t173915z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260705t174100z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260705t174135z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260705t174312z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260705t175337z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260705t214129z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t081234z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t083441z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t083704z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t090126z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t092140z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t095446z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t101829z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t103438z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t110346z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t113725z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t114758z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t114830z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t114917z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t114923z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t115006z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t115012z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t115139z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t120703z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t132146z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t133447z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t135129z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260706t141737z_auto_c01_brief_task, planning_agent_claude_autonomous_runs_20260705t173019z_auto_c01_brief_get_api_health_endpoint [INFERRED 0.99]
 
-## Communities (6118 total, 2836 thin omitted)
+## Communities (6102 total, 2864 thin omitted)
 
-### Community 0 - "pathlib"
-Cohesion: 0.01
-Nodes (19): AuditIoTests, PoolCompletenessTests, PoolResolutionTests, ApoPackRunTests, envelope(), AuditIoTests, main(), replace_once() (+11 more)
+### Community 0 - "sb:deep-research-multi-ai/tests/test_landscape_report_builder.py"
+Cohesion: 0.05
+Nodes (6): append_bridge_hooks(), build_bridge_env_inline_table(), expand_project_paths(), main(), strip_existing_bridge_blocks(), toml_basic_string()
 
 ### Community 1 - "Changelog"
 Cohesion: 0.02
-Nodes (95): [0.13.0] — 2026-04-08, [0.14.0] — 2026-04-09, [0.15.0] — 2026-04-09, [0.15.1] — 2026-04-09, [0.15.3] — 2026-04-10, 0.1.0 (2026-03-31), [0.20.3] — 2026-04-15, [0.23.4] — 2026-04-19 (+87 more)
+Nodes (98): 0.12.1 (2026-04-07), [0.13.0] — 2026-04-08, [0.13.1] — 2026-04-09, [0.14.0] — 2026-04-09, [0.15.1] — 2026-04-09, [0.15.3] — 2026-04-10, 0.1.0 (2026-03-31), [0.20.3] — 2026-04-15 (+90 more)
 
 ### Community 2 - "merge-token-compression-config.py"
-Cohesion: 0.12
-Nodes (20): append_unique_plugin(), context_mode_pkg_root(), copy_file(), _hermes_child_block(), _hermes_child_indent(), json_member(), load_json(), main() (+12 more)
+Cohesion: 0.10
+Nodes (24): append_unique_plugin(), context_mode_pkg_root(), copy_file(), _hermes_child_block(), _hermes_child_indent(), json_member(), load_json(), main() (+16 more)
 
 ### Community 3 - "json"
 Cohesion: 0.01
-Nodes (239): main(), validate_structure(), _candidate_text(), consolidate(), finalize(), index_pool_size(), main(), normalize_claim() (+231 more)
+Nodes (242): main(), validate_structure(), _candidate_text(), consolidate(), finalize(), index_pool_size(), main(), normalize_claim() (+234 more)
 
 ### Community 4 - ".write"
 Cohesion: 0.08
 Nodes (10): Base, ClaudeMergeTest, CodexTomlTest, EnvTest, JsonIoTest, LegacyEnvTest, OpenCodeMergeTest, perturbed() (+2 more)
 
-### Community 5 - "Silver Bullet"
-Cohesion: 0.05
-Nodes (55): Dependency Orchestration, Final-Delivery Enforcement, Precondition Checks, Automated Quality Gates, Human Review and Approval, Agentic Workflow Orchestration, Claude Code Host Runtime, Codex CLI Host Runtime (+47 more)
+### Community 5 - "Agentic SDLC Process Orchestrators Market Landscape Report"
+Cohesion: 0.03
+Nodes (104): Dependency Orchestration, Final-Delivery Enforcement, Precondition Checks, Automated Quality Gates, Human Review and Approval, Agentic Workflow Orchestration, Agentic Process Orchestrators, ATeam (+96 more)
 
 ### Community 7 - "silver-deep-research-multi-ai/scripts/synthesize_landscape.py"
 Cohesion: 0.03
-Nodes (85): _agent_list(), apply_preserving_notable_divergences(), avoid_wave_coord_collisions(), build_chart_data(), _append_vc_series(), _build_chart_support(), build_consensus_patterns(), build_link_pairs() (+77 more)
+Nodes (88): _agent_list(), apply_preserving_notable_divergences(), build_chart_data(), _append_vc_series(), _build_chart_support(), build_consensus_patterns(), build_link_pairs(), build_multi_market_chart_data() (+80 more)
 
 ### Community 8 - "skill-source/sb-deep-research-multi-ai/scripts/synthesize_landscape.py"
 Cohesion: 0.03
-Nodes (89): _agent_list(), apply_preserving_notable_divergences(), avoid_chart_coord_collisions(), avoid_wave_coord_collisions(), build_chart_data(), _append_vc_series(), _build_chart_support(), build_consensus_patterns() (+81 more)
+Nodes (87): _agent_list(), apply_preserving_notable_divergences(), avoid_chart_coord_collisions(), avoid_wave_coord_collisions(), build_chart_data(), _append_vc_series(), _build_chart_support(), build_consensus_patterns() (+79 more)
 
 ### Community 9 - "resolve_pool"
 Cohesion: 0.11
@@ -6064,23 +6048,23 @@ Nodes (16): _any_set(), build_result_index(), detect_host(), dry_run_report(), e
 
 ### Community 10 - "01-world-class-spec/PLAN.md"
 Cohesion: 0.03
-Nodes (63): LADDER — world-class SPEC template + software-kind packs, Retro start, Retro — two consecutive CLEAN reviews per rung, Rule (canonical, now encoded), What we actually ran, APPLY — rung 1 Cursor GLM 5.2 High, APPLY — rung 1 Cursor GLM 5.2 High — re-run pass 1, APPLY — rung 2 Cursor Kimi K3 High (+55 more)
+Nodes (61): APPLY — rung 1 Cursor GLM 5.2 High, APPLY — rung 1 Cursor GLM 5.2 High — re-run pass 1, APPLY — rung 2 Cursor Kimi K3 High, APPLY — rung 3 Cursor Gemini 3.7 Flash High, Brief — Rung 03 re-review pass 1 (Cursor Gemini 3.7 Flash High), Finding format, Freeze (pin this SHA), Output (+53 more)
 
 ### Community 11 - "silver:review"
-Cohesion: 0.08
-Nodes (54): Extensibility, Modularity, Reliability, Reusability, Impure Shell, Pure Core, Pure Business Logic, /testability — Testable Design Enforcement, Testability Checklist (+46 more)
+Cohesion: 0.07
+Nodes (63): DevOps Quality Gates, record-skill Marker Writer, Usability Dimension, Extensibility, Modularity, Reliability, Reusability, Impure Shell, Pure Core (+55 more)
 
-### Community 12 - "Inline Todo-App Full-Surface E2E Design Spec"
-Cohesion: 0.06
-Nodes (34): DevOps Quality Gates, record-skill Marker Writer, Usability Dimension, Release Notes, CHANGELOG, GitHub Release, Requesting Code Review, Autonomy (+26 more)
+### Community 12 - "Gap Narrowing Implementation Plan"
+Cohesion: 0.22
+Nodes (9): Autonomy, CI/CD Verification, Cross-session Knowledge, Gap Narrowing Implementation Plan, Model Routing and Agent Teams, Apply Each Dimension, Change Safety, Observability (+1 more)
 
 ### Community 13 - "PA-09 Testing"
 Cohesion: 0.03
 Nodes (118): Agent Runtimes, AI-Assisted Code, AI-Generated Tests, Contract Testing, Deprecation Policy, Foundation Models, Google Reviewer Guidelines, Hermetic Content-Addressed Builds (+110 more)
 
 ### Community 14 - "Silver Feature"
-Cohesion: 0.06
-Nodes (58): GSD Code Review, Intel, MultAI Integration, Product Brainstorm, Silver Explore, Cost and Model Risk Cluster, SB Orchestrated Dev Workflows Plan, gsd-secure-phase (+50 more)
+Cohesion: 0.05
+Nodes (65): GSD Code Review, Intel, MultAI Integration, Product Brainstorm, Silver Explore, Cost and Model Risk Cluster, SB Orchestrated Dev Workflows Plan, gsd-secure-phase (+57 more)
 
 ### Community 15 - "runtime.py"
 Cohesion: 0.08
@@ -6088,7 +6072,7 @@ Nodes (34): _common(), main(), _parser(), _mcp_name(), mcp_server_entries(), ope
 
 ### Community 16 - "hashlib"
 Cohesion: 0.02
-Nodes (77): canonical_json_bytes(), sha256_bytes(), sha256_file(), sha256_json(), canonical_json_bytes(), sha256_bytes(), sha256_file(), sha256_json() (+69 more)
+Nodes (76): canonical_json_bytes(), sha256_bytes(), sha256_file(), sha256_json(), canonicalize_locator(), cmd_assign_display_numbers(), cmd_export_bibliography(), cmd_init_run() (+68 more)
 
 ### Community 17 - "codex/sb-deep-research-multi-ai/scripts/synthesize_landscape.py"
 Cohesion: 0.05
@@ -6096,7 +6080,7 @@ Nodes (64): _agent_list(), apply_preserving_notable_divergences(), _build_chart_
 
 ### Community 18 - "sb:deep-research-multi-ai/scripts/synthesize_landscape.py"
 Cohesion: 0.03
-Nodes (88): _agent_list(), apply_preserving_notable_divergences(), avoid_chart_coord_collisions(), avoid_wave_coord_collisions(), build_chart_data(), _append_vc_series(), _build_chart_support(), build_consensus_patterns() (+80 more)
+Nodes (89): _agent_list(), apply_preserving_notable_divergences(), avoid_chart_coord_collisions(), avoid_wave_coord_collisions(), build_chart_data(), _append_vc_series(), _build_chart_support(), build_consensus_patterns() (+81 more)
 
 ### Community 19 - "DiscoverTest"
 Cohesion: 0.07
@@ -6115,8 +6099,8 @@ Cohesion: 0.02
 Nodes (64): append_audit_record(), atomic_write(), build_audit_record(), classify_v3(), deterministic_run_id(), deterministic_work_item_id(), main(), migrate_v3_to_v4() (+56 more)
 
 ### Community 23 - "SENTINEL Security Audit Report"
-Cohesion: 0.06
-Nodes (46): alo-exp Silver Bullet Repository, SENTINEL Security Audit Report, SENTINEL Audit Pass 2 Report, Silver Bullet Orchestrated Dev Workflows Design Spec, Orchestrated Development Workflows, tdd, Invocation-Based Enforcement Model, Engineering Plugin (+38 more)
+Cohesion: 0.05
+Nodes (55): alo-exp Silver Bullet Repository, bypassPermissions Mode, SENTINEL Security Audit Report, Forensics Security Boundary, GitHub Account Takeover, Invocation-Based Enforcement, LLM Instruction-Following Boundary, Overall Risk: High (+47 more)
 
 ### Community 24 - "Artifact Reviewer Skill"
 Cohesion: 0.06
@@ -6132,19 +6116,19 @@ Nodes (50): _apply_plot_coord_collisions(), assert_print_html_independent(), _bo
 
 ### Community 27 - "enterprise-e2e-outcome-assessment.sh"
 Cohesion: 0.06
-Nodes (88): codex-r3-force36-launch.sh script, enterprise_e2e_outcome_assess_round(), enterprise_e2e_outcome_assess_session(), enterprise_e2e_outcome_assess_structural_wiring(), enterprise_e2e_outcome_assess_workflow_row(), enterprise_e2e_outcome_composition_log_candidates(), enterprise_e2e_outcome_composition_log_path(), enterprise_e2e_outcome_count_distinct_workflow_ids() (+80 more)
+Nodes (92): codex-r3-force36-launch.sh script, enterprise_e2e_matrix_ensure_internal_gate_markers(), enterprise_e2e_matrix_seed_internal_gate_markers(), verify_row_internal(), enterprise_e2e_outcome_assess_round(), enterprise_e2e_outcome_assess_session(), enterprise_e2e_outcome_assess_structural_wiring(), enterprise_e2e_outcome_assess_workflow_row() (+84 more)
 
 ### Community 28 - "test-e2e-live-hook-failures.sh script"
-Cohesion: 0.15
-Nodes (20): assert_file_modified(), assert_file_not_modified(), assert_git_head_unchanged(), bootstrap_claude_dependencies(), capture_digest(), capture_git_head(), clear_hook_audit_log(), disable_hook_audit() (+12 more)
+Cohesion: 0.20
+Nodes (15): assert_file_modified(), assert_file_not_modified(), assert_git_head_unchanged(), capture_digest(), capture_git_head(), clear_hook_audit_log(), disable_hook_audit(), emit_hook_delivery_diagnostic() (+7 more)
 
 ### Community 29 - "sb:deep-research-multi-ai/scripts/landscape_independent_pdf.py"
 Cohesion: 0.05
 Nodes (50): _apply_plot_coord_collisions(), assert_print_html_independent(), _box_in_plot(), _boxes_overlap(), build_independent_print_html(), _build_independent_print_html(), _clamp_label_box(), _clean_list_body() (+42 more)
 
 ### Community 30 - "outcome-assessment.sh"
-Cohesion: 0.07
-Nodes (82): enterprise_e2e_outcome_assess_round(), enterprise_e2e_outcome_assess_session(), enterprise_e2e_outcome_assess_structural_wiring(), enterprise_e2e_outcome_assess_workflow_row(), enterprise_e2e_outcome_composition_log_candidates(), enterprise_e2e_outcome_composition_log_path(), enterprise_e2e_outcome_count_distinct_workflow_ids(), enterprise_e2e_outcome_criteria_ids() (+74 more)
+Cohesion: 0.06
+Nodes (83): enterprise_e2e_outcome_assess_round(), enterprise_e2e_outcome_assess_session(), enterprise_e2e_outcome_assess_structural_wiring(), enterprise_e2e_outcome_assess_workflow_row(), enterprise_e2e_outcome_composition_log_candidates(), enterprise_e2e_outcome_composition_log_path(), enterprise_e2e_outcome_count_distinct_workflow_ids(), enterprise_e2e_outcome_criteria_ids() (+75 more)
 
 ### Community 31 - "codex/sb-deep-research-multi-ai/scripts/landscape_independent_pdf.py"
 Cohesion: 0.05
@@ -6156,43 +6140,43 @@ Nodes (4): composer_slug_from_value(), emit_block(), resolve_repo_root(), workfl
 
 ### Community 33 - "Enterprise E2E Host Certification Methodology"
 Cohesion: 0.02
-Nodes (80): Acceptance Criteria Evidence, Committed Product Delta, Graphify Update Requirement, Live Session Evidence, Log Floor, Parent Summary, Pilot Pass Checklist, Honest Baseline 09f8d1a (+72 more)
+Nodes (87): Acceptance Criteria Evidence, Committed Product Delta, Graphify Update Requirement, Live Session Evidence, Log Floor, Parent Summary, Pilot Pass Checklist, Honest Baseline 09f8d1a (+79 more)
 
 ### Community 34 - "silver-scan.py"
-Cohesion: 0.06
-Nodes (93): audit_fingerprint(), normalize_text(), scan_fingerprint(), sha256_text(), any_match(), append_local_entry(), atomic_write(), build_candidate() (+85 more)
-
-### Community 35 - "Agentic SDLC Process Orchestrators Market Landscape Report"
 Cohesion: 0.09
-Nodes (40): Agentic Process Orchestrators, ATeam, cc10x, Agentic SDLC Process Orchestrators Market Landscape Report, ATeam, Autonomous Software Engineers, BYO Agent Runtimes and Graph Orchestration, cc10x (+32 more)
+Nodes (76): any_match(), append_local_entry(), atomic_write(), build_candidate(), candidate_seen(), catalog_candidates(), classify_deferred(), classify_insight() (+68 more)
+
+### Community 35 - "silver-deep-research-multi-ai/scripts/vendor_link_labels.py"
+Cohesion: 0.04
+Nodes (24): check_url_health(), _CheckedRedirects, drop_ambiguous_shared_homepage_urls(), _embedded_ipv4(), filter_healthy_link_pairs(), filter_healthy_vendor_urls(), filter_vendor_link_pairs(), is_generic_link_label() (+16 more)
 
 ### Community 36 - "Consolidated SDLC Process Architecture Report"
 Cohesion: 0.05
 Nodes (78): AI Governance, Backstage-Style Developer Portals, Canary and Blue-Green Deployment, Consolidated SDLC Process Architecture Report, 18 Process Area Capability Model, GitHub Accenture Copilot Study, Golden Paths, Google Engineering Practices (+70 more)
 
 ### Community 37 - "Runtime Extensibility Comparison"
-Cohesion: 0.04
-Nodes (77): Automatic Host Detection, Codex, Context Mode Sandbox, Cursor, RTK + Context Mode README, Goose, Graphify + agentmemory Stack, Hermes (+69 more)
+Cohesion: 0.05
+Nodes (58): OpenCode, Runtime Extensibility Comparison, Bash hooks.json Protocol, Claude Code Hooks Reference, Codex, Codex Hooks Reference, Stop and SubagentStop Completion Gates, Cursor (+50 more)
 
 ### Community 38 - "codex/sb-deep-research-multi-ai/scripts/materialize_solution_artifacts.py"
 Cohesion: 0.12
 Nodes (27): _all_template_features(), _apply_slug_scoped_prose(), _assign_rubric(), _assign_support(), claim_scope(), _default_inclusion_features(), _extract_bulk_solution_list(), _features_for_inclusion_mentions() (+19 more)
 
-### Community 39 - "verify_2 — Rung 04 re-run pass 1 (Cursor Grok 4.6 High)"
-Cohesion: 0.14
-Nodes (14): Appendix — SHA, Extra issues (verify), Freeze integrity, Independent residual hunt (R4b*), KEEP REJECT, Method, Overall verdict, Parent triage cross-check (+6 more)
+### Community 39 - "silver-deep-research/scripts/search_orchestrator.py"
+Cohesion: 0.05
+Nodes (32): classify_intent(), _enrich_github_results(), fetch_portal(), _github_branch_resolver(), _github_token(), main(), orchestrate(), probe_search_cli() (+24 more)
 
 ### Community 40 - "LeanCTX"
 Cohesion: 0.02
-Nodes (186): Agentmemory, Context Mode, AST Read Path Compression, FTS5 Search Stores, Lean Context, MCP Namespace Collision, PathJail, RTK (+178 more)
+Nodes (138): Agentmemory, Context Mode, AST Read Path Compression, FTS5 Search Stores, Lean Context, MCP Namespace Collision, RTK, Silver Bullet Hook System (+130 more)
 
-### Community 41 - "sb:deep-research/scripts/verify_claim_support.py"
-Cohesion: 0.03
-Nodes (46): _assess_quote(), build_display_number_to_source_id(), canonicalize_locator(), cmd_report(), cmd_verify(), compute_source_id(), compute_support_score(), _conflict() (+38 more)
+### Community 41 - "codex/sb-deep-research/scripts/verify_claim_support.py"
+Cohesion: 0.06
+Nodes (23): _assess_quote(), build_display_number_to_source_id(), canonicalize_locator(), cmd_report(), cmd_verify(), compute_source_id(), compute_support_score(), _conflict() (+15 more)
 
 ### Community 42 - "sb:deep-research/tests/covhelp.py"
-Cohesion: 0.02
-Nodes (47): block_network(), build_sample_matrix(), _no_network(), unblock_network(), tearDownModule(), setUpModule(), tearDownModule(), setUpModule() (+39 more)
+Cohesion: 0.01
+Nodes (49): block_network(), build_sample_matrix(), _no_network(), unblock_network(), FakeDT, setUpModule(), tearDownModule(), setUpModule() (+41 more)
 
 ### Community 43 - "McpCase"
 Cohesion: 0.12
@@ -6203,12 +6187,12 @@ Cohesion: 0.10
 Nodes (6): run_vcs(), TestVerifyMixed, TestVerifyPartial, TestVerifySupported, TestVerifyUnsupported, write_jsonl()
 
 ### Community 45 - "spec-requirements-structure/CONTEXT.md"
-Cohesion: 0.04
-Nodes (57): pr-traceability.sh script, emit_block(), note_skill(), spec-floor-check.sh script, Assumptions, Constraints, CONTEXT — Five-Tool Stack Activation (Claude Desktop Code Host), Decisions (+49 more)
+Cohesion: 0.03
+Nodes (65): pr-traceability.sh script, emit_block(), note_skill(), spec-floor-check.sh script, Assumptions, Constraints, CONTEXT — Five-Tool Stack Activation (Claude Desktop Code Host), Decisions (+57 more)
 
 ### Community 46 - "silver-deep-research-multi-ai/scripts/category_pack.py"
-Cohesion: 0.07
-Nodes (48): apply_parent_child_dedupe(), build_alias_map(), build_github_by_slug(), build_homepage_by_slug(), build_known_solutions(), build_license_by_slug(), build_overview_seeds(), catalog_entries_from_pack() (+40 more)
+Cohesion: 0.06
+Nodes (50): apply_parent_child_dedupe(), build_alias_map(), build_github_by_slug(), build_homepage_by_slug(), build_known_solutions(), build_license_by_slug(), build_overview_seeds(), catalog_entries_from_pack() (+42 more)
 
 ### Community 47 - "sb:deep-research/scripts/matrix_ops.py"
 Cohesion: 0.09
@@ -6226,21 +6210,21 @@ Nodes (27): _all_template_features(), _apply_slug_scoped_prose(), _assign_rubric
 Cohesion: 0.12
 Nodes (27): _all_template_features(), _apply_slug_scoped_prose(), _assign_rubric(), _assign_support(), claim_scope(), _default_inclusion_features(), _extract_bulk_solution_list(), _features_for_inclusion_mentions() (+19 more)
 
-### Community 51 - "SENTINEL Audit Report"
-Cohesion: 0.22
-Nodes (9): bypassPermissions Mode, Forensics Security Boundary, GitHub Account Takeover, Invocation-Based Enforcement, LLM Instruction-Following Boundary, Overall Risk: High, Documentation Prompt Injection Risk, SENTINEL Audit Report (+1 more)
+### Community 51 - "lib/agentmemory-gate.sh"
+Cohesion: 0.06
+Nodes (48): sb_agentmemory_block_message_no_server(), sb_agentmemory_clear_usage_state(), sb_agentmemory_cli_available(), sb_agentmemory_cli_path(), sb_agentmemory_edit_path_is_exempt(), sb_agentmemory_export_exists(), sb_agentmemory_export_path_is_project_scoped(), sb_agentmemory_export_rel_is_safe() (+40 more)
 
 ### Community 52 - "Website Content Audit"
-Cohesion: 0.05
-Nodes (45): Boundary Verification Check, SEED-007 Intermediate Verification, Bare Instruction Interception, Configuration, Website Content Audit, File Safety Rules, GSD Knowledge, Model Routing (+37 more)
+Cohesion: 0.06
+Nodes (31): Boundary Verification Check, SEED-007 Intermediate Verification, Bare Instruction Interception, Configuration, Website Content Audit, File Safety Rules, GSD Knowledge, Phase 1 Critical Rollout (+23 more)
 
 ### Community 53 - "AnalystGradeMembershipFixes"
 Cohesion: 0.09
 Nodes (3): filter_comparison_for_pack(), _keep(), AnalystGradeMembershipFixes
 
 ### Community 54 - "runtime-paths.sh"
-Cohesion: 0.07
-Nodes (30): _sb_append_receipt_dir(), sb_runtime_skill_receipt_dirs(), runtime-paths.sh script, assert_eq(), assert_not_contains(), test-codex-runtime-bootstrap.sh script, SILVER_BULLET_TEST_HOOK_ENFORCED, assert_false() (+22 more)
+Cohesion: 0.06
+Nodes (38): _sb_append_receipt_dir(), sb_runtime_skill_receipt_dirs(), runtime-paths.sh script, fail(), pass(), SB_RUNTIME_HOME_ROOT, SB_RUNTIME_STATE_DIR, test-agentmemory-gate-lib.sh script (+30 more)
 
 ### Community 55 - "install-claude.sh"
 Cohesion: 0.17
@@ -6256,31 +6240,31 @@ Nodes (30): add_platform(), _all_categories(), _all_features(), _apply_col_style
 
 ### Community 58 - "codex/sb-deep-research/tests/covhelp.py"
 Cohesion: 0.02
-Nodes (57): build_matrix(), _countif(), _init_styles(), main(), _require_openpyxl(), _score_formula(), _set_user_cell(), _style_cell() (+49 more)
+Nodes (42): block_network(), build_sample_matrix(), _no_network(), unblock_network(), tearDownModule(), setUpModule(), tearDownModule(), setUpModule() (+34 more)
 
 ### Community 59 - "Kimi Research Scope"
 Cohesion: 0.04
 Nodes (57): SECURITY Worker Template, Opportunity Assessment, User Research and Problem Discovery, CI Release and Deployment, Security Privacy Risk and Compliance, Reliability Operations and SRE, Observability and Production Feedback, Measurement DevEx and Continuous Improvement (+49 more)
 
-### Community 60 - "skill-source/sb-deep-research-multi-ai/scripts/vendor_link_labels.py"
-Cohesion: 0.04
-Nodes (25): check_url_health(), _CheckedRedirects, drop_ambiguous_shared_homepage_urls(), _embedded_ipv4(), filter_healthy_link_pairs(), filter_healthy_vendor_urls(), filter_vendor_link_pairs(), is_generic_link_label() (+17 more)
+### Community 60 - "skill-source/sb-deep-research-multi-ai/tests/test_vendor_link_and_buckets.py"
+Cohesion: 0.06
+Nodes (12): build_vendor_buckets(), _catalog_label(), _linkify_markdown_vendors(), linkify_bare_http_urls(), _linkify_code_span_url(), _linkify_prose_urls(), _repl(), split_url_trailing_punct() (+4 more)
 
 ### Community 61 - "Canonical SDLC Process Architecture Research Report"
 Cohesion: 0.07
 Nodes (60): AI Verification Tax, Research Report Outline, Research Plan, Canonical SDLC Process Architecture Research Report, AI Amplifier Effect, Architecture Decision Records, Atlassian Agile Handbook, C4 Model (+52 more)
 
 ### Community 62 - "sb:deep-research-multi-ai/scripts/category_pack.py"
-Cohesion: 0.07
-Nodes (49): apply_parent_child_dedupe(), build_alias_map(), build_github_by_slug(), build_homepage_by_slug(), build_known_solutions(), build_license_by_slug(), build_overview_seeds(), catalog_entries_from_pack() (+41 more)
+Cohesion: 0.06
+Nodes (51): apply_parent_child_dedupe(), build_alias_map(), build_github_by_slug(), build_homepage_by_slug(), build_known_solutions(), build_license_by_slug(), build_overview_seeds(), catalog_entries_from_pack() (+43 more)
 
 ### Community 63 - "Router Hierarchical Execution and Nested Quality Loops Plan"
 Cohesion: 0.07
 Nodes (20): Authorizer-Fenced Execution, Knowledge and Learnings Pre-Read/Post-Write, KEEP REJECT, MUST, Plan delta — ship sequence WS0 → WS0b → WS1–7 → WS8 → docs (2026-08-25), Highs (new), Mediums (new), RFL Ladder 3 — Opus 5 Extra High — RE-VERIFY REVIEW ONLY (real xhigh; SHA `65fde3d6`; saved by ACCEPT worker) (+12 more)
 
 ### Community 64 - "Consolidated Landscape Report"
-Cohesion: 0.10
-Nodes (39): Atomic Flow Catalog, Automated Review Loops, BMAD (rank 4, score 32), CC10x, Codex, Comparison Matrix, Cursor, Devin (+31 more)
+Cohesion: 0.07
+Nodes (47): Atomic Flow Catalog, Automated Review Loops, BMAD (rank 4, score 32), CC10x, Codex, Comparison Matrix, Cursor, Devin (+39 more)
 
 ### Community 65 - "Enterprise E2E Silver Bullet Issues"
 Cohesion: 0.04
@@ -6299,16 +6283,16 @@ Cohesion: 0.11
 Nodes (26): scalability skill, security skill, Plugin Interface, Explicit Extension Points, Silver: Extensibility, Security Skill, security backlog capture, output encoding and injection prevention (+18 more)
 
 ### Community 69 - "patch-mcp.py"
-Cohesion: 0.09
-Nodes (30): disable_claude_native_context_mode(), mcp_server_spec(), tool_command(), tool_spec(), opencode_context_mode_plugin_present(), opencode_context_mode_plugin_spec(), opencode_ensure_context_mode_plugin(), opencode_existing_server_present() (+22 more)
+Cohesion: 0.11
+Nodes (27): mcp_server_spec(), opencode_context_mode_plugin_present(), opencode_context_mode_plugin_spec(), opencode_ensure_context_mode_plugin(), opencode_existing_server_present(), opencode_is_context_mode_plugin(), opencode_remove_context_mode_mcp(), opencode_server_config() (+19 more)
 
 ### Community 70 - "codex/sb-deep-research-multi-ai/scripts/category_pack.py"
 Cohesion: 0.07
 Nodes (49): apply_parent_child_dedupe(), build_alias_map(), build_github_by_slug(), build_homepage_by_slug(), build_known_solutions(), build_license_by_slug(), build_overview_seeds(), catalog_entries_from_pack() (+41 more)
 
 ### Community 71 - "skill-source/sb-deep-research-multi-ai/scripts/category_pack.py"
-Cohesion: 0.07
-Nodes (48): apply_parent_child_dedupe(), build_alias_map(), build_github_by_slug(), build_homepage_by_slug(), build_known_solutions(), build_license_by_slug(), build_overview_seeds(), catalog_entries_from_pack() (+40 more)
+Cohesion: 0.06
+Nodes (51): apply_parent_child_dedupe(), build_alias_map(), build_github_by_slug(), build_homepage_by_slug(), build_known_solutions(), build_license_by_slug(), build_overview_seeds(), catalog_entries_from_pack() (+43 more)
 
 ### Community 72 - "Full Capability-Only Ranking — Deep Research Skills"
 Cohesion: 0.04
@@ -6356,11 +6340,11 @@ Nodes (43): 10. Provider Support, 11. Key Differentiators Summary, 12. Credibili
 
 ### Community 83 - "SB Tri-Criteria Live Validation Plan"
 Cohesion: 0.06
-Nodes (66): WF-SILVER-FAST, WF-SILVER-NEW-WORKFLOW, WF-SILVER-RELEASE, WF-SILVER-ROUTER, Minimal-Intent Autonomous Development Lifecycle, Order Validation API Intent, Minimal-Intent E2E Criteria, MI-01 Vision (+58 more)
+Nodes (58): WF-SILVER-NEW-WORKFLOW, WF-SILVER-RELEASE, Canary Deploy Checklist, Cursor Multi-Workflow Criteria, APO Dynamic Rules, SB Tri-Criteria E2E Design, Orchestrator Events JSONL, OUT-KM-01 (+50 more)
 
 ### Community 84 - "core.sh"
 Cohesion: 0.06
-Nodes (63): enterprise_e2e_acquire_live_test_lock(), enterprise_e2e_all_row_nums(), enterprise_e2e_any_tool_enforced(), enterprise_e2e_apply_isolated_claude_runtime_paths(), enterprise_e2e_assert_matrix_log_mutable(), enterprise_e2e_assert_row3_api_currency_commit(), enterprise_e2e_assert_row_matrix_baseline_rev_increase(), enterprise_e2e_assert_row_product_commit_delta() (+55 more)
+Nodes (68): enterprise_e2e_acquire_fixture_run_lock(), enterprise_e2e_acquire_live_test_lock(), enterprise_e2e_all_row_nums(), enterprise_e2e_any_tool_enforced(), enterprise_e2e_apply_isolated_claude_runtime_paths(), enterprise_e2e_assert_matrix_log_mutable(), enterprise_e2e_assert_row3_api_currency_commit(), enterprise_e2e_assert_row_matrix_baseline_rev_increase() (+60 more)
 
 ### Community 85 - "OpenCode AI Coding Agent Extensibility Mechanisms — Research Report"
 Cohesion: 0.05
@@ -6375,8 +6359,8 @@ Cohesion: 0.04
 Nodes (46): Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 05 review pass 3 (Pi Codex GPT-5.6 Sol High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Finding format, FORBIDDEN, Freeze (pin this SHA), KEEP REJECT (do not reopen as goals) (+38 more)
 
 ### Community 88 - "silver-deep-research/scripts/dr_category_pack.py"
-Cohesion: 0.05
-Nodes (63): build_comparison_json(), compare_solutions(), _feature_name(), _feature_supported(), load_features(), main(), matrix_markdown(), priority_for_feature() (+55 more)
+Cohesion: 0.06
+Nodes (54): build_comparison_json(), compare_solutions(), _feature_name(), _feature_supported(), load_features(), main(), matrix_markdown(), priority_for_feature() (+46 more)
 
 ### Community 89 - "f"
 Cohesion: 0.12
@@ -6407,8 +6391,8 @@ Cohesion: 0.06
 Nodes (44): backend_availability(), build_envelope(), build_worker_prompt(), _claude_bin(), _cli_missing(), _crashed_results(), cursor_allow_model_fallback(), cursor_attempt_succeeded() (+36 more)
 
 ### Community 96 - "Top 50 Problems: AI Agents in Software Engineering & DevOps"
-Cohesion: 0.03
-Nodes (62): Code-Intelligence Stack, CMF Worksheet v3.0 — Silver Bullet Homepage, Evidence and Proof, Aspirational Future State, Host Runtime Contract, Identity Hook, Install Call to Action, Problem Articulation (+54 more)
+Cohesion: 0.04
+Nodes (49): agentmemory Mechanism, DevOps Blast Radius, Context Degradation Cluster, Delivery Risk Cluster, DevOps Hazards Cluster, Knowledge Blindness Cluster, Process Bypass Cluster, Quality Theater Cluster (+41 more)
 
 ### Community 97 - "PRD: Silver Bullet doctor coverage for every opt-in recommended tool"
 Cohesion: 0.04
@@ -6442,9 +6426,9 @@ Nodes (40): Appendix: Methodology, Areas of Uncertainty, Assumptions, Best Sourc
 Cohesion: 0.04
 Nodes (42): APPLY — RFL round 2 rung 7 Policy C, F-2 HOLD — untouched, F-7-1 — §5.1 sequential row-4 heading, Integrity, Out of scope (not done), Confirmations, Freeze identity (live SHA-256), Rung 07 — Cursor Grok 4.6 High (no Pi) — Brief Review (+34 more)
 
-### Community 105 - "Policy C — Cursor GLM 5.2 High"
-Cohesion: 0.20
-Nodes (9): Blockers / Highs / Mediums, HIGH, LOW, MED, NIT, Policy C — Cursor GLM 5.2 High, Reported issues (by severity), Resolved (after launcher ACCEPT fixes) (+1 more)
+### Community 105 - "rfl-spec-requirements-structure/ISSUE-LEDGER.md"
+Cohesion: 0.04
+Nodes (41): ISSUE LEDGER — SPEC.md + REQUIREMENTS.md structure, Rung 01 — GLM 5.2 High (Cursor) — CLEAN, Rung 02 — Kimi K3 High (Cursor) — CLEAN, Rung 03 — Gemini 3.7 Flash High (Cursor) — CLEAN, Rung 04 — Grok 4.6 High (Cursor) — NOT CLEAN, Blockers / Highs / Mediums, HIGH, LOW (+33 more)
 
 ### Community 106 - "Brief — Rung 05 review pass 5 (Pi Codex GPT-5.6 Sol High)"
 Cohesion: 0.04
@@ -6476,23 +6460,23 @@ Nodes (27): _chart_slugs_from_data(), collect_landscape_payload(), content_secur
 
 ### Community 113 - "socket"
 Cohesion: 0.01
-Nodes (105): TmpCase, classify_intent(), _enrich_github_results(), fetch_portal(), _github_branch_resolver(), _github_token(), main(), orchestrate() (+97 more)
+Nodes (80): _connect_pinned(), _effective_address(), _is_proxied(), main(), _PinnedHTTPConnection, _PinnedHTTPHandler, _PinnedHTTPSConnection, _PinnedHTTPSHandler (+72 more)
 
 ### Community 114 - "sb:deep-research-multi-ai/scripts/landscape_preview_render.py"
 Cohesion: 0.05
-Nodes (31): _chart_slugs_from_data(), collect_landscape_payload(), content_security_policy(), _derive_vendors_from_comparison(), _enrich_chart_data(), _find_landscape_markdown(), _inject_content_security_policy(), _inject_matrix_ui() (+23 more)
+Nodes (28): _chart_slugs_from_data(), collect_landscape_payload(), content_security_policy(), _derive_vendors_from_comparison(), _enrich_chart_data(), _find_landscape_markdown(), _inject_content_security_policy(), _inject_matrix_ui() (+20 more)
 
 ### Community 115 - "skill-source/sb-deep-research-multi-ai/scripts/landscape_preview_render.py"
-Cohesion: 0.07
+Cohesion: 0.06
 Nodes (27): _chart_slugs_from_data(), collect_landscape_payload(), content_security_policy(), _derive_vendors_from_comparison(), _enrich_chart_data(), _find_landscape_markdown(), _inject_content_security_policy(), _inject_matrix_ui() (+19 more)
 
 ### Community 116 - "3. Evidence Blocks"
 Cohesion: 0.05
 Nodes (40): 1. Executive Summary, 2. Summary Table, 3. Evidence Blocks, 4.1 Top 5 Closest Architectural Matches (Scored), 4.2 Top 5 Adjacent Inspirations (What SB Could Borrow), 4.3 Negative Results, 4.4 Open Research Questions, 4. Narrative Sections (+32 more)
 
-### Community 117 - "test-enterprise-e2e-matrix-routing.sh"
-Cohesion: 0.08
-Nodes (30): sb_e2e_matrix_clear_routing_row_marker(), sb_e2e_matrix_routing_row_active(), sb_e2e_matrix_routing_row_marker_file(), sb_e2e_matrix_set_routing_row_marker(), e2e-matrix-routing.sh script, enterprise_e2e_matrix_quiesce_orchestrator_queue(), matrix-quiesce.sh script, enterprise_e2e_matrix_quiesce_orchestrator_queue() (+22 more)
+### Community 117 - "sb:deep-research/scripts/verify_claim_support.py"
+Cohesion: 0.06
+Nodes (22): _assess_quote(), build_display_number_to_source_id(), canonicalize_locator(), cmd_report(), cmd_verify(), compute_source_id(), compute_support_score(), _conflict() (+14 more)
 
 ### Community 118 - "lib.mjs"
 Cohesion: 0.04
@@ -6510,13 +6494,13 @@ Nodes (41): Findings, R7f APPLY confirmation (spot-checked; not re-filed), R7g-F
 Cohesion: 0.05
 Nodes (44): claims.jsonl, critique.md, decision-record.md, Research Plan — Canonical SDLC Process Architecture, evidence.jsonl, handoff.md, outline.md, DR-SDLC-CANON-2026-07-12 (+36 more)
 
-### Community 122 - "rfl_native.py"
-Cohesion: 0.08
-Nodes (59): read_bounded(), abort_run(), abort_token_path(), agent_dirs(), _agent_scan_dirs(), apply_rung_spec(), _approved(), charter_hash() (+51 more)
+### Community 122 - "state_dir"
+Cohesion: 0.14
+Nodes (14): clear_live(), current_session(), force_abort(), _h(), wrapper(), pointer_path(), prune_pointers(), record_path() (+6 more)
 
 ### Community 123 - "Phase 54 silver-scan Plan 01"
-Cohesion: 0.08
-Nodes (24): Phase 52 Forensics Audit Plan 02, Phase 52 Forensics Gap Fixes Summary, AskUserQuestion tool, Project lessons directory, Project session logs directory, Allowed Commands Security Section, Forensics Artifact Completeness Matrix, GSD Awareness Routing Table (+16 more)
+Cohesion: 0.06
+Nodes (41): Phase 52 Forensics Audit Plan 02, Phase 52 Forensics Gap Fixes Summary, Phase 53 Silver Update Overhaul Plan 01, Phase 53 Silver Update Overhaul Summary, AskUserQuestion tool, Claude CLI Marketplace Install Command, Project lessons directory, Project session logs directory (+33 more)
 
 ### Community 124 - "build_vendor_buckets"
 Cohesion: 0.32
@@ -6532,15 +6516,15 @@ Nodes (26): aliases, ocg-glm-5.2, sb-dr-glm-5.2, cursor_default_pool, logical_to
 
 ### Community 127 - "integration/helpers/common.sh"
 Cohesion: 0.07
-Nodes (29): append_pre_ship_quality_gates_marker(), assert_allowed(), assert_blocked(), emit_required_deploy_skills(), _hook_run_problem(), _integ_session(), is_blocked(), run_ci_status_check() (+21 more)
+Nodes (30): sb_integrity_forget(), append_pre_ship_quality_gates_marker(), assert_allowed(), assert_blocked(), emit_required_deploy_skills(), _hook_run_problem(), _integ_session(), is_blocked() (+22 more)
 
 ### Community 128 - "silver-deep-research-multi-ai/scripts/solution_classifier.py"
 Cohesion: 0.15
 Nodes (13): _all_adjacent_seed_slugs(), _classify_slug(), _classify_slug_for_market(), classify_solutions(), _classify_solutions(), discover_candidate_slugs(), _envelope_evidence_slugs(), _exclusion_class_by_slug() (+5 more)
 
 ### Community 130 - "AnalystGradeMembershipFixes"
-Cohesion: 0.09
-Nodes (3): filter_comparison_for_pack(), _keep(), AnalystGradeMembershipFixes
+Cohesion: 0.07
+Nodes (6): filter_comparison_for_pack(), _keep(), normalize_vendor_url_key(), rewrite_vendor_url(), AnalystGradeMembershipFixes, CategoryPackHomepageTests
 
 ### Community 132 - "cited_source_ids"
 Cohesion: 0.29
@@ -6562,9 +6546,9 @@ Nodes (8): default, description, items, type, items, pattern, type, cited_source
 Cohesion: 0.05
 Nodes (37): Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 05 review pass 4 (Pi Codex GPT-5.6 Sol High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Finding format, FORBIDDEN, Freeze (pin this SHA) (+29 more)
 
-### Community 137 - "APPLY-rerun-13.md"
-Cohesion: 0.05
-Nodes (36): APPLY — rung 6 Pi Codex GPT-5.6 Sol Extra High — re-run pass 13, Freeze line cites (post-APPLY), Finding, Independent residual-hunt notes, Outcome, R6l APPLY landing confirmation, R6m-F01 — MED — Wave 2 drops the inherited exact-ID QC-7 mode and NFR-metric branch while retargeting QC-4, Review identity and freeze verification (+28 more)
+### Community 137 - "Already APPLYed — do not re-open unless residual in THIS freeze"
+Cohesion: 0.03
+Nodes (66): APPLY — rung 6 Pi Codex GPT-5.6 Sol Extra High — re-run pass 13, Freeze line cites (post-APPLY), Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 06 review pass 14 (Pi Codex GPT-5.6 Sol Extra High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual) (+58 more)
 
 ### Community 138 - "cited_source_ids"
 Cohesion: 0.29
@@ -6572,15 +6556,15 @@ Nodes (8): default, description, items, type, items, pattern, type, cited_source
 
 ### Community 139 - "codex/sb-multi-ai-task/scripts/live_dispatch.py"
 Cohesion: 0.06
-Nodes (43): backend_availability(), build_envelope(), build_worker_prompt(), _claude_bin(), _cli_missing(), _crashed_results(), cursor_allow_model_fallback(), cursor_attempt_succeeded() (+35 more)
+Nodes (44): backend_availability(), build_envelope(), build_worker_prompt(), _claude_bin(), _cli_missing(), _crashed_results(), cursor_allow_model_fallback(), cursor_attempt_succeeded() (+36 more)
 
 ### Community 140 - "3. Evidence Blocks"
 Cohesion: 0.05
 Nodes (36): 10. Methodology Limitations, 1. Executive Summary (≤300 words), 1. MetaGPT (Score: 8/16), 1. Temporal — Durable Execution, 2. CrewAI (Score: 6/16), 2. OPA — Policy-as-Code, 2. Summary Table, 3.10 Claude Code (+28 more)
 
 ### Community 141 - "orchestrator-scheduler.sh"
-Cohesion: 0.14
-Nodes (42): sb_orchestrator_sync_directive_from_state(), sb_orchestrator_with_lock(), sb_scheduler_active_batch_has_pending_joins(), sb_scheduler_append_composition_log(), sb_scheduler_apply_doc_only_tailoring(), sb_scheduler_apply_multi_workflow_chain(), sb_scheduler_apply_net_new_workflow_route(), sb_scheduler_apply_observability_tailoring() (+34 more)
+Cohesion: 0.12
+Nodes (47): sb_orchestrator_event_record_advance(), sb_orchestrator_with_lock(), sb_orchestrator_normalize_repo_root(), sb_scheduler_active_batch_has_pending_joins(), sb_scheduler_append_composition_log(), sb_scheduler_apply_doc_only_tailoring(), sb_scheduler_apply_multi_workflow_chain(), sb_scheduler_apply_net_new_workflow_route() (+39 more)
 
 ### Community 142 - "site-session.sh"
 Cohesion: 0.07
@@ -6615,8 +6599,8 @@ Cohesion: 0.05
 Nodes (39): ISSUE LEDGER — world-class SPEC template + software-kind packs, KEEP REJECT — product locks (resolved-as-rejected; do not re-open), Rung 01 — GLM 5.2 High (Cursor) — ACCEPT-apply, Rung 01 — GLM 5.2 High (Cursor) — re-run pass 1 ACCEPT-apply, Rung 02 — Kimi K3 High (Cursor) — ACCEPT-apply, Rung 03 — Gemini 3.7 Flash High (Cursor) — ACCEPT-apply, Rung 05 — GPT-5.6 Sol High (Pi Codex) — re-run pass 10 ACCEPT-apply, Rung 05 — GPT-5.6 Sol High (Pi Codex) — re-run pass 11 ACCEPT-apply (+31 more)
 
 ### Community 150 - "verify_2 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 16"
-Cohesion: 0.10
-Nodes (18): Findings, Freeze integrity, Independent residual re-hunt, Outcome, Rung 06 — Extra High review rerun 16, Independent falsification hunt (Policy G, all severities incl. nits), Review authenticity (not stub), SHA and twin verification (+10 more)
+Cohesion: 0.06
+Nodes (31): Findings, Freeze integrity, Independent residual re-hunt, Outcome, Rung 06 — Extra High review rerun 16, Independent falsification hunt (Policy G, all severities incl. nits), Independent falsification hunt (Policy G, all severities incl. nits), Review authenticity (not stub) (+23 more)
 
 ### Community 151 - "PLAN — 01-world-class-spec"
 Cohesion: 0.05
@@ -6643,8 +6627,8 @@ Cohesion: 0.05
 Nodes (39): McKinsey Report HTML Template, Bibliography Placeholder, Report Content Placeholder, Date Placeholder, Metrics Dashboard Placeholder, Source Count Placeholder, Title Placeholder, Research Report Markdown Template (+31 more)
 
 ### Community 157 - "Silver Bullet Autonomous Enterprise Delivery Product Vision"
-Cohesion: 0.08
-Nodes (34): Agent-Claude Autonomous Assessment Methodology, Agent-Claude Autonomous Criteria, Agent-Claude Evidence Template, Agent-Claude Autonomous Vision Test, Agent-Claude Autonomous Runbook, Atomic Flow Work Package, Autonomous Delivery Lifecycle, Claims-Grade Measurement (+26 more)
+Cohesion: 0.13
+Nodes (25): Agent-Claude Autonomous Assessment Methodology, Agent-Claude Autonomous Criteria, Agent-Claude Evidence Template, Agent-Claude Autonomous Vision Test, Agent-Claude Autonomous Runbook, Atomic Flow Work Package, Autonomous Delivery Lifecycle, Claims-Grade Measurement (+17 more)
 
 ### Community 159 - "render-agent-bundle.py"
 Cohesion: 0.10
@@ -6654,9 +6638,9 @@ Nodes (26): _backoff(), codex_title_for_name(), convert_to_hidden_sources(), ens
 Cohesion: 0.13
 Nodes (8): cmd_add(), cmd_export(), cmd_init(), cmd_list(), compute_evidence_id(), main(), normalize_quote(), TestEvidenceID
 
-### Community 161 - "test-leanctx-gate.sh"
-Cohesion: 0.23
-Nodes (11): assert_allow(), assert_deny(), install_mock_leanctx(), isolate_home(), run_edit(), setup(), test-leanctx-gate.sh script, SILVER_BULLET_RUNTIME (+3 more)
+### Community 161 - "Followup GLM 5.2 Context Tools Feature Matrix"
+Cohesion: 0.05
+Nodes (48): PathJail, Pre-Model Injection Detection, Layer 1 Wire Foundation, Layered Governance, PathJail Allowlist, Phase 1 Wire Foundation, LeanCTX Addon Mode, recommended-tools.mdc (+40 more)
 
 ### Community 164 - "Quality-order performance and assignment analytics"
 Cohesion: 0.11
@@ -6666,9 +6650,9 @@ Nodes (19): 10. Assignment scope and cross-scope transfer (L22), 11. Assignment 
 Cohesion: 0.05
 Nodes (35): Findings, Freeze identity (hashed this pass), Handoff, Not re-filed (ledger), R7b APPLY spot-check (landed; not re-filed), R7c-F01 — HIGH — Invariants precedence branch (3) "ASK" has no non-interactive outcome, and it makes two *pinned* brief-less Wave 6 fixtures unpassable, R7c-F02 — MED — `decision-count` has no live-`DEC-nn` equality check, so the installed value can be factually false and nothing FAILs, R7c-F03 — MED — `invariant-count` equality is an exact fail-closed integer gate over an undefined "MUST/MUST NOT bullet" grammar (+27 more)
 
-### Community 167 - "silver-deep-research/scripts/need_profile_personas.py"
-Cohesion: 0.11
-Nodes (12): plain_vendor_spellings(), plain(), with_apo_pack_run(), in_pack_run(), run(), with_apo_pack_run_plain_names(), apply_persona_priority(), _catalog() (+4 more)
+### Community 167 - "sb:deep-research/scripts/need_profile_personas.py"
+Cohesion: 0.08
+Nodes (18): plain_vendor_spellings(), plain(), with_apo_pack_run(), in_pack_run(), run(), with_apo_pack_run_plain_names(), apply_persona_priority(), _catalog() (+10 more)
 
 ### Community 168 - "SENTINEL Adversarial Audit Pass 2 Silver Bullet v0.8.0"
 Cohesion: 0.06
@@ -6688,11 +6672,11 @@ Nodes (41): sb_pid_group(), sb_pid_identity_verify(), sb_pid_identity_write(), s
 
 ### Community 172 - "skill-source/sb-deep-research/scripts/dr_category_pack.py"
 Cohesion: 0.06
-Nodes (53): build_comparison_json(), compare_solutions(), _feature_name(), _feature_supported(), load_features(), matrix_markdown(), priority_for_feature(), _slug() (+45 more)
+Nodes (54): build_comparison_json(), compare_solutions(), _feature_name(), _feature_supported(), load_features(), main(), matrix_markdown(), priority_for_feature() (+46 more)
 
 ### Community 173 - "live/helpers.sh"
-Cohesion: 0.11
-Nodes (35): assert_file_changed(), assert_file_contains(), assert_file_exists(), assert_file_modified(), assert_file_not_contains(), assert_file_not_modified(), assert_hook_audit_entry(), assert_hook_json_decision() (+27 more)
+Cohesion: 0.08
+Nodes (43): assert_file_changed(), assert_file_contains(), assert_file_exists(), assert_file_modified(), assert_file_not_contains(), assert_file_not_modified(), assert_hook_audit_entry(), assert_hook_json_decision() (+35 more)
 
 ### Community 174 - "silver-orchestrator"
 Cohesion: 0.67
@@ -6714,9 +6698,9 @@ Nodes (25): _linkify_markdown_vendors(), check_url_health(), _CheckedRedirects, 
 Cohesion: 0.06
 Nodes (33): Anti-Skip Rules (MUST / FORBIDDEN), Between phases, Canonical verify overlay (HARD), Commands, per rung and cycle, Compliance Gate (MUST hold before every rung advance), Ending a run early: `RFL ABORT <run-id>`, Explicit States Per Rung, Full-Ladder Requirement (+25 more)
 
-### Community 179 - "skill-source/sb-deep-research-multi-ai/tests/test_cov_independent_pdf.py"
-Cohesion: 0.09
-Nodes (6): ChartStructureTests, ComparisonHtmlTests, LoaderTests, PlaywrightArgvTests, PrintLinkAndModeTests, RenderCommandTests
+### Community 179 - "sb:deep-research-multi-ai/scripts/generated_files.py"
+Cohesion: 0.08
+Nodes (18): adopt_generated(), atomic_write_text(), _default_mode(), is_replaceable(), json_safe(), load_registry(), relative_path(), _save_registry() (+10 more)
 
 ### Community 180 - ".install"
 Cohesion: 0.06
@@ -6755,12 +6739,12 @@ Cohesion: 0.06
 Nodes (30): 0. Official-model honesty, 1. Freeze identity — recorded SHA-256, 2. Charter audit — closed locks (independent re-read), 3. Prior-wave closure (informational; not re-filed), 4. Raw findings (this rung), 5. Finding counts, 6. Verdict, 7. Scope compliance (+22 more)
 
 ### Community 189 - "Already APPLYed — do not re-open unless residual in THIS freeze"
-Cohesion: 0.03
-Nodes (58): APPLY — rung 6 Pi Codex GPT-5.6 Sol Extra High — re-run pass 11, Freeze line cites (post-APPLY), Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 06 review pass 12 (Pi Codex GPT-5.6 Sol Extra High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual) (+50 more)
+Cohesion: 0.11
+Nodes (18): Already APPLYed — do not re-open unless residual in THIS freeze, Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual), Confirm R5i APPLY landed (do not re-file unless residual) (+10 more)
 
 ### Community 190 - "Already APPLYed — do not re-open unless residual in THIS freeze"
 Cohesion: 0.04
-Nodes (51): Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 06 review pass 4 (Pi Codex GPT-5.6 Sol Extra High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual) (+43 more)
+Nodes (52): APPLY — rung 6 Pi Codex GPT-5.6 Sol Extra High — re-run pass 3, Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 06 review pass 4 (Pi Codex GPT-5.6 Sol Extra High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual) (+44 more)
 
 ### Community 191 - "Unified Skill Result Schema"
 Cohesion: 0.07
@@ -6778,13 +6762,13 @@ Nodes (33): additionalProperties, format, type, description, description, patter
 Cohesion: 0.13
 Nodes (19): Codex Silver Bullet marker path, Freshness Marker, verify_commands configuration, Verify Tests skill, silver-new-workflow, silver-orchestrator, silver-phase, silver-plan (+11 more)
 
-### Community 195 - "skill-source/sb-deep-research-multi-ai/scripts/generated_files.py"
-Cohesion: 0.06
-Nodes (26): collect_general(), generate_spa_report_file(), load_consolidation(), _load_json(), load_manifest(), main(), render_general(), _require_landscape_type() (+18 more)
+### Community 195 - "skill-source/sb-deep-research/scripts/extract_claims.py"
+Cohesion: 0.08
+Nodes (15): classify_claim(), cmd_add(), cmd_extract(), cmd_list(), cmd_stats(), compute_claim_id(), _extract_into(), extract_sentences() (+7 more)
 
 ### Community 196 - "Phase 38 Gitignore and Documentation Refresh Plan"
 Cohesion: 0.06
-Nodes (31): CONS-01 Broken Skill References, CONS-02 Required Skill Schema Drift, DOC-02 Public Surface Refresh, gh run watch, GitHub Issue 17, GitHub Issue 18, GitHub Issue 19, GitHub Issue 20 (+23 more)
+Nodes (30): CONS-01 Broken Skill References, CONS-02 Required Skill Schema Drift, DOC-02 Public Surface Refresh, gh run watch, GitHub Issue 17, GitHub Issue 18, GitHub Issue 19, GitHub Issue 20 (+22 more)
 
 ### Community 197 - "build_chart_data"
 Cohesion: 0.05
@@ -6836,7 +6820,7 @@ Nodes (33): additionalProperties, format, type, description, description, patter
 
 ### Community 209 - "enterprise-e2e-ledger-reconcile.sh"
 Cohesion: 0.12
-Nodes (26): classify_proof_level(), gates_verdict(), ledger_narrative_matrix_complete(), ledger_narrative_reconcile_complete(), ledger_narrative_strict_clean(), ledger_strict_clean_eligible(), product_audit_status(), registry_best_install() (+18 more)
+Nodes (26): discover_driver_pid(), enterprise-e2e-checkpoint.sh script, utc_now(), enterprise-e2e-rcs.sh script, enterprise_e2e_consecutive_rounds_resolve_host_defaults(), enterprise_e2e_gates_strict_clean_status(), resolve_gate_path(), enterprise-e2e-consecutive-rounds-check.sh script (+18 more)
 
 ### Community 210 - "enterprise-e2e-validation-overlay.sh"
 Cohesion: 0.07
@@ -6863,8 +6847,8 @@ Cohesion: 0.08
 Nodes (31): Active Runtime, Tracked Skills List, Autonomous Decisions Log, Background Timeout Sentinel, Autonomous Mode Hardening Design, Enhanced Anti-stall Detection, Hybrid Hook and Workflow Architecture, Sentinel PID Tracking (+23 more)
 
 ### Community 217 - "scripts/semantic-compress.sh"
-Cohesion: 0.09
-Nodes (27): docs/gsd2-vs-sb-gap-analysis.md, Semantic Context Compression Plan, hookSpecificOutput.additionalContext, hooks/hooks.json, Semantic context cache, PostToolUse Skill hook, extract-phase-goal.sh script, add_block() (+19 more)
+Cohesion: 0.07
+Nodes (34): docs/gsd2-vs-sb-gap-analysis.md, Semantic Context Compression Plan, hookSpecificOutput.additionalContext, hooks/hooks.json, Semantic context cache, PostToolUse Skill hook, extract-phase-goal.sh script, add_block() (+26 more)
 
 ### Community 218 - "SB_PRIOR_ART_USER_PROMPT.md"
 Cohesion: 0.09
@@ -6882,10 +6866,6 @@ Nodes (48): Already APPLYed — do not re-open unless residual in THIS freeze, B
 Cohesion: 0.09
 Nodes (21): 1. Official documentation (opencode.ai/docs/agents/), 2. The actual source code (`packages/opencode/src/tool/task.ts` on `dev` branch), 3. The "task" tool has no `model` field — confirmed by an explicit PR body, 4. PR history — six attempts to add the model parameter, none merged, 5. The feature-request issue trail — eight open issues, all asking for the same thing, 6. Real-world user pain — bug reports corroborate the static-only design, 7. The recommended (and supported) workaround: per-agent config, Caveats and limitations (+13 more)
 
-### Community 222 - "TemplateContractTests"
-Cohesion: 0.06
-Nodes (4): _patch_pdf_export(), ChartBuilderTests, OverviewQualityTests, TemplateContractTests
-
 ### Community 223 - "SolutionClassifierTests"
 Cohesion: 0.13
 Nodes (3): _envelopes(), PackSchemaTests, SolutionClassifierTests
@@ -6899,8 +6879,8 @@ Cohesion: 0.06
 Nodes (31): Avoid Large Tables, Basic Setup, Bibliography, Common Problems and Solutions, Compact Report Strategy, Content Boxes, Critical CSS Properties for Page Breaks, Diagrams (+23 more)
 
 ### Community 226 - "sb_host_config.py"
-Cohesion: 0.07
-Nodes (28): alias_path_of(), json_member(), main(), merge(), plugin_delivered(), stable_install_path(), sub_path(), main() (+20 more)
+Cohesion: 0.08
+Nodes (24): alias_path_of(), json_member(), main(), merge(), plugin_delivered(), stable_install_path(), sub_path(), main() (+16 more)
 
 ### Community 227 - "Research Report: [Topic]"
 Cohesion: 0.06
@@ -6912,7 +6892,7 @@ Nodes (16): _any_set(), build_result_index(), detect_host(), dry_run_report(), e
 
 ### Community 230 - "re"
 Cohesion: 0.01
-Nodes (91): distinctive_tokens(), parse_whole_url(), build(), _mautic_items(), old_combos(), old_matrix(), old_scores(), _overlays() (+83 more)
+Nodes (93): distinctive_tokens(), parse_whole_url(), ConverterTests, build(), _mautic_items(), old_combos(), old_matrix(), old_scores() (+85 more)
 
 ### Community 231 - "§1. Critical Assessment"
 Cohesion: 0.10
@@ -6970,9 +6950,9 @@ Nodes (31): Appendix: Methodology, Areas of Uncertainty, Assumptions, Bibliograp
 Cohesion: 0.18
 Nodes (12): AM_STATUS, CURL_RC, hc(), no_t(), reminder(), sb_agentmemory_graphify_synergy_active(), SB_AGENTMEMORY_MCP_ARTIFACT, sb_agentmemory_usage_state_path() (+4 more)
 
-### Community 245 - "Any"
-Cohesion: 0.14
-Nodes (42): _active(), advance(), approve(), _attempt_key(), build_brief(), cancel_ticket(), canonical(), capture_failure() (+34 more)
+### Community 245 - "rfl_native.py"
+Cohesion: 0.10
+Nodes (78): read_bounded(), abort_run(), abort_token_path(), _active(), advance(), approve(), _approved(), _attempt_key() (+70 more)
 
 ### Community 246 - "§1. Critical Assessment"
 Cohesion: 0.10
@@ -6995,20 +6975,20 @@ Cohesion: 0.33
 Nodes (7): Agentic Process Orchestrator, Lifecycle Span, DR Retrieve Qwen3.7+ Evidence, Silver Bullet, Silver Bullet GitHub Repository, Silver Bullet Official Site, Quality Release Enforcement
 
 ### Community 252 - "sbcov.py"
-Cohesion: 0.11
-Nodes (24): apply_known_limits(), _assignment_name(), _command_statement(), _fixed_arg(), _git_files(), _is_bash(), js_coverage(), _known_limit_label() (+16 more)
+Cohesion: 0.15
+Nodes (19): annotate(), bash_coverage(), _git_files(), _is_bash(), js_coverage(), load_known_limits(), load_scope(), main() (+11 more)
 
-### Community 253 - "audit"
-Cohesion: 0.13
-Nodes (6): audit(), FinalDecisionTests, LedgerEmbedTests, PatchLedgerTests, SmallHelperTests, vendor()
+### Community 253 - "skill-source/sb-deep-research-multi-ai/tests/test_cov_landscape_critique_artifacts.py"
+Cohesion: 0.07
+Nodes (9): audit(), ConsensusTableTests, CoverageMatrixTests, ExecutiveSummaryTests, FinalDecisionTests, LedgerEmbedTests, PatchLedgerTests, SmallHelperTests (+1 more)
 
 ### Community 254 - "test-stop-check.sh"
 Cohesion: 0.10
 Nodes (31): sb_required_skill_is_virtual_marker(), add_variant(), sb_skill_canonical_name(), sb_skill_is_installed(), sb_skill_name_variants(), sb_skill_namespace_is_trusted(), skill-discovery.sh script, add_contract_required_key() (+23 more)
 
 ### Community 255 - "lib/stack-compression-coordinator.sh"
-Cohesion: 0.08
-Nodes (47): sb_agentmemory_required(), sb_alumnium_required(), sb_context_mode_required(), sb_context_mode_read_deny_message(), sb_leanctx_required(), sb_recommended_tool_enforced(), sb_stack_leanctx_active(), sb_stack_owner_valid() (+39 more)
+Cohesion: 0.13
+Nodes (33): sb_context_mode_read_deny_message(), sb_stack_leanctx_active(), sb_stack_owner_valid(), sb_stack_surface_owner(), sb_stack_bash_leanctx_shell_marker(), sb_stack_bash_rtk_rewritten(), sb_stack_clear_mutex_violations(), sb_stack_compression_tools_enabled_count() (+25 more)
 
 ### Community 256 - "Can Subagents Launch Their Own Subagents? — Multi-Model Deep Research"
 Cohesion: 0.10
@@ -7027,8 +7007,8 @@ Cohesion: 0.06
 Nodes (30): Appendix A — per-slug inventories, Codebook (locked — do not change mid-count), `composer-2.5-high` — Issues 3 / Acc 1, `composer-2.5-xhigh` — Issues 2 / Acc 1, Corrections this pass, `cursor-grok-4.5-high` — Issues 5 / Acc 0, `cursor-grok-4.5-low` — Issues 11 / Acc 0, `cursor-grok-4.5-medium` — Issues 10 / Acc 0 (+22 more)
 
 ### Community 260 - "Already APPLYed — do not re-open unless residual in THIS freeze"
-Cohesion: 0.10
-Nodes (21): Already APPLYed — do not re-open unless residual in THIS freeze, Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual), Confirm R5i APPLY landed (do not re-file unless residual) (+13 more)
+Cohesion: 0.03
+Nodes (55): Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 06 review pass 15 (Pi Codex GPT-5.6 Sol Extra High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual) (+47 more)
 
 ### Community 261 - "Already APPLYed — do not re-open unless residual in THIS freeze"
 Cohesion: 0.06
@@ -7048,19 +7028,19 @@ Nodes (27): aidlcAws, aidlcScrAws, apoCh, apoNicheThin, backlogRows, ccScr, char
 
 ### Community 265 - "skill-prompt.sh"
 Cohesion: 0.11
-Nodes (27): build_matrix_prompt(), matrix_product_commit_clause(), matrix_router_workflow_prompt(), matrix_row11_outcome_clause(), matrix_row11_product_commit_clause(), matrix_row14_outcome_clause(), matrix_row14_outcome_only_clause(), matrix_row15_outcome_clause() (+19 more)
+Nodes (28): build_matrix_prompt(), matrix_baseline_evidence_clause(), matrix_product_commit_clause(), matrix_router_workflow_prompt(), matrix_row11_outcome_clause(), matrix_row11_product_commit_clause(), matrix_row14_outcome_clause(), matrix_row14_outcome_only_clause() (+20 more)
 
 ### Community 266 - "skill-source/sb-deep-research/scripts/verify_claim_support.py"
-Cohesion: 0.06
-Nodes (23): _assess_quote(), build_display_number_to_source_id(), canonicalize_locator(), cmd_report(), cmd_verify(), compute_source_id(), compute_support_score(), _conflict() (+15 more)
+Cohesion: 0.07
+Nodes (21): _assess_quote(), build_display_number_to_source_id(), canonicalize_locator(), cmd_report(), cmd_verify(), compute_source_id(), compute_support_score(), _conflict() (+13 more)
 
 ### Community 267 - "§1. Critical Assessment"
 Cohesion: 0.10
 Nodes (19): §1. Critical Assessment, 1. Formalize the conflict resolution rule registry, 2. Move research-specific content out of core rules, §2. Score the Skill on the 8-Dimension Rubric, 3. Define `--mode thorough` and `--mode quick`, §3. Top 5 Improvements (ranked by impact × effort), 4. Add a worked code-review or fact-check example, §4. Open Questions (+11 more)
 
 ### Community 268 - "silver-deep-research/scripts/verify_claim_support.py"
-Cohesion: 0.06
-Nodes (23): _assess_quote(), build_display_number_to_source_id(), canonicalize_locator(), cmd_report(), cmd_verify(), compute_source_id(), compute_support_score(), _conflict() (+15 more)
+Cohesion: 0.07
+Nodes (22): _assess_quote(), build_display_number_to_source_id(), canonicalize_locator(), cmd_report(), cmd_verify(), compute_source_id(), compute_support_score(), _conflict() (+14 more)
 
 ### Community 269 - "§1. Critical Assessment"
 Cohesion: 0.10
@@ -7087,8 +7067,8 @@ Cohesion: 0.10
 Nodes (19): §1. Critical Assessment (per file), 1. Define all referenced conflict resolution rules, 1. `SKILL.md`, 2. Define `thorough` and `quick` modes mechanically, 2. `rules/methodology.md`, §2. Score the Skill on the 8-Dimension Rubric, 3. Remove research-specific content from generic files, 3. `rules/dispatch-mechanics.md` (+11 more)
 
 ### Community 275 - "orchestrator-parent.sh"
-Cohesion: 0.14
-Nodes (27): sb_orchestrator_directive_context_block(), _sb_orch_parent_is_plugin_script(), _sb_orch_parent_load_analysis(), _sb_orch_parent_lone_argv(), _sb_orch_parent_prefix_free(), _sb_orch_parent_program_ok(), sb_orchestrator_extract_invoke_skill_adapter(), sb_orchestrator_guard_applies_to_workspace() (+19 more)
+Cohesion: 0.15
+Nodes (26): _sb_orch_parent_is_plugin_script(), _sb_orch_parent_load_analysis(), _sb_orch_parent_lone_argv(), _sb_orch_parent_prefix_free(), _sb_orch_parent_program_ok(), sb_orchestrator_extract_invoke_skill_adapter(), sb_orchestrator_guard_applies_to_workspace(), sb_orchestrator_host_identifies_workers() (+18 more)
 
 ### Community 276 - ".action"
 Cohesion: 0.08
@@ -7158,9 +7138,9 @@ Nodes (19): §1. Critical Assessment, 1. Fix the broken `majority-with-uncertain
 Cohesion: 0.10
 Nodes (6): run_vcs(), TestVerifyMixed, TestVerifyPartial, TestVerifySupported, TestVerifyUnsupported, write_jsonl()
 
-### Community 293 - "test-completion-audit.sh"
-Cohesion: 0.05
-Nodes (77): add_contract_required_key(), assert_blocks(), assert_contains(), assert_decoded_message_real_newlines(), assert_passes(), _full_state(), is_blocked(), _make_workflow() (+69 more)
+### Community 293 - "test-review-fix-ladder-guard.sh script"
+Cohesion: 0.08
+Nodes (49): abort_json(), cli(), denied(), drop_pointers(), edit_json(), guard(), issue(), pointers() (+41 more)
 
 ### Community 294 - "研究报告：测试主题"
 Cohesion: 0.07
@@ -7176,7 +7156,7 @@ Nodes (19): 1.1 `SKILL.md` (256 lines), 1.2 `rules/methodology.md` (208 lines), 
 
 ### Community 297 - "sb:deep-research-multi-ai/tests/test_report_security.py"
 Cohesion: 0.03
-Nodes (47): adopt_generated(), atomic_write_text(), _default_mode(), is_replaceable(), json_safe(), load_registry(), relative_path(), _save_registry() (+39 more)
+Nodes (44): build_hostile_run(), _hostile_markdown(), _strict_json(), TemplateScriptIntegrityTests, _write(), adopt_generated(), atomic_write_text(), _default_mode() (+36 more)
 
 ### Community 298 - "agent-delegate-common.sh"
 Cohesion: 0.09
@@ -7227,16 +7207,16 @@ Cohesion: 0.18
 Nodes (27): agent_delegate_exec_pinned_ni(), agent_host_build_argv(), agent_host_dump_argv(), agent_host_exec_native(), agent_host_pi_continue_for_file(), agent_host_pi_continue_prompt(), agent_host_pi_file_is_stub(), agent_host_pi_file_ok() (+19 more)
 
 ### Community 310 - "Fire"
-Cohesion: 0.07
-Nodes (9): AgentNameForgery, Corners, Fire, ConservativeScan, spellings(), CapAndBooleans, ContentCheckScope, Corners (+1 more)
+Cohesion: 0.05
+Nodes (11): AgentNameForgery, Corners, Fire, RunLock, ConservativeScan, spellings(), CapAndBooleans, ContentCheckScope (+3 more)
 
 ### Community 311 - "skill_md_retrieval_plan"
 Cohesion: 0.17
 Nodes (7): build_skill_md_raw_url(), enrich_github_search_hits(), naive_skill_md_raw_url(), parse_github_full_name(), resolve_default_branch(), skill_md_retrieval_plan(), TestGithubSkillMdRetrieval
 
 ### Community 312 - "test-workflow-chain-guard.sh"
-Cohesion: 0.16
-Nodes (18): Adversarial Release Gate, Code Security Gate, Live Coverage Gaps, Enhanced Review Prompt, Launch Review, Pre-Release Process Proposal, Streamlined Release Pipeline, assert_blocks() (+10 more)
+Cohesion: 0.11
+Nodes (26): Adversarial Release Gate, Code Security Gate, SENTINEL Audit: silver-release, Plugin Cache Paths, Live Matrix Release Gate, Public Content Refresh, Verification Bundle, Non-Skippable Gates (+18 more)
 
 ### Community 313 - ".assert_tiers"
 Cohesion: 0.08
@@ -7255,8 +7235,8 @@ Cohesion: 0.14
 Nodes (29): apply_denial_filesystem_block(), apply_file_write_block(), apply_permission_block(), bridge_block_denied_tool(), bridge_debug(), bridge_state_path(), build_synthetic_payload(), compute_matching_hook_specs() (+21 more)
 
 ### Community 317 - "hook-bootstrap.sh"
-Cohesion: 0.11
-Nodes (14): _sb_evidence_gate__script_path(), sb_evidence_schema_gate_enforce(), evidence-schema-gate.sh script, sb_hook_audit_log_path(), sb_hook_audit_record(), hook-audit.sh script, hook-bootstrap.sh script, _phase_lock_peek_on_exit() (+6 more)
+Cohesion: 0.10
+Nodes (18): sb_cert_run_bypass(), sb_cert_run_bypass_active(), _sb_passwd_home(), _sb_path_in_temp_root(), sb_runtime_in_test_sandbox(), cert-bypass.sh script, _sb_evidence_gate__script_path(), sb_evidence_schema_gate_enforce() (+10 more)
 
 ### Community 318 - "sb-project-gate.sh"
 Cohesion: 0.14
@@ -7275,8 +7255,8 @@ Cohesion: 0.07
 Nodes (27): Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 06 review pass 11 (Pi Codex GPT-5.6 Sol Extra High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual) (+19 more)
 
 ### Community 322 - ".ticket"
-Cohesion: 0.09
-Nodes (7): CaptureTest, ResumeTest, TicketTest, CancelNeverSkips, RejectedSpawn, RunLock, ExactSpawnParameters
+Cohesion: 0.15
+Nodes (4): SpawnTest, CancelNeverSkips, RejectedSpawn, ExactSpawnParameters
 
 ### Community 323 - "test-context-mode-libs-coverage.sh"
 Cohesion: 0.23
@@ -7290,13 +7270,13 @@ Nodes (27): Already APPLYed — do not re-open unless residual in THIS freeze, B
 Cohesion: 0.07
 Nodes (27): Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 06 review pass 11 (Pi Codex GPT-5.6 Sol Extra High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual) (+19 more)
 
-### Community 326 - "scripts/lib/recommended-tools/common.sh"
-Cohesion: 0.04
-Nodes (86): rt_any_five_tool_mutation_allowed(), rt_atomic_write_json(), rt_codex_toml_has_server(), rt_consent_for(), rt_emit_probe_result(), rt_evidence_json_array(), rt_five_tool_host_supported(), rt_git_main_worktree_root() (+78 more)
+### Community 326 - "receipts.sh"
+Cohesion: 0.09
+Nodes (42): rt_any_five_tool_mutation_allowed(), rt_atomic_write_json(), rt_is_suspended(), rt_mutation_allowed(), rt_validate_authorization(), rt_apply_host_convergence_batches(), rt_apply_host_hooks_batch(), rt_apply_host_mcp_batch() (+34 more)
 
 ### Community 327 - "Enterprise E2E Host Configuration"
-Cohesion: 0.08
-Nodes (54): Round 6 Gates, Round 6 Ledger, Round 6 Operational Addendum, Round 6 Outcomes, Round 6 Pause Checkpoint, Round 6 Session Handoff, Round 7 Gates, Round 7 Ledger (+46 more)
+Cohesion: 0.09
+Nodes (47): Round 6 Gates, Round 6 Ledger, Round 6 Operational Addendum, Round 6 Outcomes, Round 6 Pause Checkpoint, Round 6 Session Handoff, Round 7 Gates, Round 7 Ledger (+39 more)
 
 ### Community 328 - "sb:deep-research-multi-ai/scripts/landscape_critique_artifacts.py"
 Cohesion: 0.21
@@ -7330,9 +7310,9 @@ Nodes (14): agentmemory-gate.sh script, graphify-gate.sh script, leanctx-gate.sh
 Cohesion: 0.14
 Nodes (27): sb_instruction_ledger_all_resolved(), sb_instruction_ledger_auto_resolve_parents(), sb_instruction_ledger_bullet_count(), sb_instruction_ledger_clear(), sb_instruction_ledger_current_scope(), sb_instruction_ledger_drop_if_scope_mismatch(), sb_instruction_ledger_file(), sb_instruction_ledger_jq_update() (+19 more)
 
-### Community 336 - "test-recommended-tools-policy.sh"
-Cohesion: 0.67
-Nodes (5): assert_grep(), fail(), pass(), test-recommended-tools-policy.sh script, SILVER_BULLET_RUNTIME
+### Community 336 - "codex/sb-deep-research/scripts/extract_claims.py"
+Cohesion: 0.08
+Nodes (15): classify_claim(), cmd_add(), cmd_extract(), cmd_list(), cmd_stats(), compute_claim_id(), _extract_into(), extract_sentences() (+7 more)
 
 ### Community 337 - "legacy_pack"
 Cohesion: 0.08
@@ -7342,9 +7322,9 @@ Nodes (7): AliasTests, BuilderTests, CriteriaTests, legacy_pack(), LoaderTests, 
 Cohesion: 0.21
 Nodes (22): consensus_resolution_table_lines(), coverage_completeness_lines(), criterion_status_map(), _evidence_available(), executive_summary_lines(), first_evidence_cite(), _hard_exclusion_slugs(), _home_core_markets() (+14 more)
 
-### Community 339 - "codex/sb-deep-research/scripts/research_engine.py"
-Cohesion: 0.17
-Nodes (7): load_phases_config(), main(), ResearchEngine, ResearchMode, ResearchPhase, ResearchState, Source
+### Community 339 - "ResearchEngine"
+Cohesion: 0.18
+Nodes (5): ResearchEngine, ResearchMode, ResearchPhase, ResearchState, Source
 
 ### Community 340 - "logical_to_family"
 Cohesion: 0.04
@@ -7359,8 +7339,8 @@ Cohesion: 0.07
 Nodes (26): Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 06 review pass 10 (Pi Codex GPT-5.6 Sol Extra High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual) (+18 more)
 
 ### Community 343 - "skill-source/sb-deep-research-multi-ai/scripts/landscape_critique_artifacts.py"
-Cohesion: 0.19
-Nodes (23): pack_overlay(), consensus_resolution_table_lines(), coverage_completeness_lines(), criterion_status_map(), _evidence_available(), executive_summary_lines(), first_evidence_cite(), _hard_exclusion_slugs() (+15 more)
+Cohesion: 0.21
+Nodes (22): consensus_resolution_table_lines(), coverage_completeness_lines(), criterion_status_map(), _evidence_available(), executive_summary_lines(), first_evidence_cite(), _hard_exclusion_slugs(), _home_core_markets() (+14 more)
 
 ### Community 344 - "ResearchEngine"
 Cohesion: 0.18
@@ -7375,12 +7355,12 @@ Cohesion: 0.08
 Nodes (28): AI Integration, 7.2 Percent Delivery Stability Decrease per 25 Percent AI Adoption Increase, DeepSeek Research Scope, AI-Assisted and Agentic Software Engineering, Developer Experience and SPACE Framework, DORA Metrics and Capabilities, NIST SSDF, Observability and SRE (+20 more)
 
 ### Community 347 - "matrix.sh"
-Cohesion: 0.07
-Nodes (44): CLAUDE_INTERACTIVE_QUIET_TIMEOUT, CLAUDE_INTERACTIVE_READY_DELAY_MS, CLAUDE_INTERACTIVE_READY_TIMEOUT, CLAUDE_INTERACTIVE_TIMEOUT, CLAUDE_MODEL, CLAUDE_PERMISSION_MODE, claude_routing_state_file(), enterprise_e2e_matrix_ensure_internal_gate_markers() (+36 more)
+Cohesion: 0.05
+Nodes (61): sb_e2e_matrix_clear_routing_row_marker(), sb_e2e_matrix_routing_row_active(), sb_e2e_matrix_routing_row_marker_file(), sb_e2e_matrix_set_routing_row_marker(), e2e-matrix-routing.sh script, enterprise_e2e_matrix_quiesce_orchestrator_queue(), matrix-quiesce.sh script, CLAUDE_INTERACTIVE_QUIET_TIMEOUT (+53 more)
 
 ### Community 348 - "round9-gate3-driver.sh"
 Cohesion: 0.09
-Nodes (26): CLAUDE_INTERACTIVE_CUSTOM_API_KEY_STRATEGY, preflight_fail(), RTK_DISABLED, run_matrix(), SB_E2E_HOST_GIT_BRANCH_ENFORCE, SB_E2E_ISOLATED_CLAUDE_CONFIG, SB_E2E_LEDGER_FILE, SB_E2E_LEDGER_NO_UX_APPEND (+18 more)
+Nodes (25): CLAUDE_INTERACTIVE_CUSTOM_API_KEY_STRATEGY, preflight_fail(), RTK_DISABLED, run_matrix(), SB_E2E_HOST_GIT_BRANCH_ENFORCE, SB_E2E_ISOLATED_CLAUDE_CONFIG, SB_E2E_LEDGER_FILE, SB_E2E_LEDGER_NO_UX_APPEND (+17 more)
 
 ### Community 349 - "Silver New Workflow Audit"
 Cohesion: 0.50
@@ -7415,16 +7395,16 @@ Cohesion: 0.08
 Nodes (25): 3.1a Write silver-bullet.md, 3.1b Handle optional project instruction file, 3.1c Conflict detection (only when an existing project instruction file is found), 3.2.1 Orchestrator rule, 3.2.2 Install orchestrator worker templates, 3.2.5 CI setup, 3.2.6 Ignore phase-lock runtime state, 3.2 Create directories (+17 more)
 
 ### Community 357 - "PRD-silver-doctor-opt-in-coverage.md"
-Cohesion: 0.07
-Nodes (15): Counts, ISSUE-LEDGER — PRD silver-doctor opt-in coverage, Master inventory, Residuals open, RFL — PRD silver-doctor opt-in coverage, APPLY — rung 1 Cursor GLM 5.2 High, APPLY — rung 2 Cursor Kimi K3 High, APPLY — rung 3 Cursor Gemini 3.7 Flash High (+7 more)
+Cohesion: 0.05
+Nodes (24): sb_recommended_tool_ids(), sb_recommended_tool_install_pin(), recommended-tools-registry.sh script, CONTEXT — Phase 106: Doctor opt-in coverage (Session A), Counts, ISSUE-LEDGER — PRD silver-doctor opt-in coverage, Master inventory, Residuals open (+16 more)
 
 ### Community 358 - "scripts/sb-doctor.sh"
 Cohesion: 0.14
 Nodes (29): codex_skills_only_surface_present(), doctor_apply_fixes(), doctor_confirm_fix_if_needed(), doctor_fix_needs_confirm(), doctor_generic_manifest_path(), doctor_host_install_script(), doctor_print_summary(), doctor_realpath() (+21 more)
 
-### Community 359 - "lib/agentmemory-gate.sh"
-Cohesion: 0.06
-Nodes (77): sb_agentmemory_abs_export_path(), sb_agentmemory_block_message_no_mcp(), sb_agentmemory_block_message_no_server(), sb_agentmemory_clear_usage_state(), sb_agentmemory_cli_available(), sb_agentmemory_cli_path(), sb_agentmemory_edit_path_is_exempt(), sb_agentmemory_export_exists() (+69 more)
+### Community 359 - "stack-optimizer.sh"
+Cohesion: 0.11
+Nodes (45): sb_agentmemory_abs_export_path(), sb_agentmemory_scaffold_export_root(), sb_agentmemory_server_healthy(), sb_graphify_abs_graph_path(), sb_graphify_index_exists(), sb_graphify_platform_artifact_path(), sb_graphify_platform_artifact_present(), sb_recommended_tool_consent() (+37 more)
 
 ### Community 360 - "Fresh setup"
 Cohesion: 0.08
@@ -7475,8 +7455,8 @@ Cohesion: 0.06
 Nodes (7): CompareCategoryPackTests, PhaseGateSolutionTests, ProjectLocalPackTests, SearchOrchestratorFaultTests, ShortlistTests, SpaTests, _tree()
 
 ### Community 372 - "ResearchEngine"
-Cohesion: 0.17
-Nodes (7): load_phases_config(), main(), ResearchEngine, ResearchMode, ResearchPhase, ResearchState, Source
+Cohesion: 0.18
+Nodes (5): ResearchEngine, ResearchMode, ResearchPhase, ResearchState, Source
 
 ### Community 374 - "rfl-agent-interaction-modes-17ed9bf7/ISSUE-LEDGER.md"
 Cohesion: 0.06
@@ -7503,8 +7483,8 @@ Cohesion: 0.10
 Nodes (19): §1. Critical Assessment — file by file, 1. End the phase-numbering Schizophrenia: zero out Phase 3.5/3.6 → 3a/3b OR align decimals across files, 1. `SKILL.md` (entry point), 2. Add the missing `#### prefer-with-evidence-then-newer-then-strict` rule block (and `newer`, `most-cited`) to the named rule library, 2. `rules/methodology.md` (4-phase pipeline), §2. Score the Skill on the 8-Dimension Rubric, 3. Define `evidence-ledger.md` and `verification.md` schemas (or remove the `thorough` mode promise), 3. `rules/dispatch-mechanics.md` (4 dispatch mechanisms) (+11 more)
 
 ### Community 380 - "Silver Bullet Benefits Over Plain GSD"
-Cohesion: 0.07
-Nodes (28): SENTINEL Audit: silver-release, Plugin Cache Paths, Live Matrix Release Gate, Public Content Refresh, Verification Bundle, Silver Bullet Benefits Over Plain GSD, Artifact Protection, Artifact Review Governance (+20 more)
+Cohesion: 0.10
+Nodes (20): Silver Bullet Benefits Over Plain GSD, Artifact Protection, Artifact Review Governance, Compliance Visibility, Cross-Plugin Orchestration, DevOps Safety, Documentation Governance, Plain GSD (+12 more)
 
 ### Community 381 - "GSD-2"
 Cohesion: 0.09
@@ -7512,7 +7492,7 @@ Nodes (25): GSD-2 versus Silver Bullet Gap Analysis, Adaptive Learning and Conte
 
 ### Community 382 - "recommended-tools.sh"
 Cohesion: 0.06
-Nodes (79): sb_agentmemory_block_message_no_cli(), sb_agentmemory_record_usage(), sb_alumnium_block_message_no_mcp(), sb_context_mode_block_message_no_cli(), sb_context_mode_block_message_no_platform(), sb_context_mode_block_message_node(), sb_context_mode_claude_plugin_present(), _sb_context_mode_claude_wired() (+71 more)
+Nodes (74): sb_agentmemory_block_message_no_cli(), sb_agentmemory_block_message_no_mcp(), sb_agentmemory_platform_artifact_path(), sb_agentmemory_platform_artifact_present(), sb_alumnium_block_message_no_mcp(), sb_context_mode_block_message_no_cli(), sb_context_mode_block_message_no_platform(), sb_context_mode_block_message_node() (+66 more)
 
 ### Community 383 - "_write_fixture"
 Cohesion: 0.14
@@ -7522,8 +7502,8 @@ Nodes (5): IndependentPdfWriteTests, _fake_run(), IndependentPrintHtmlTests, _mi
 Cohesion: 0.10
 Nodes (19): §1. Critical Assessment, 1. Fix the Mechanism 2 timeout bug (4th consecutive review), 1. SKILL.md, 2. Fix the `run-manifest.json` canonical schema (4th consecutive review), 2. rules/methodology.md, §2. Score the Skill on the 8-Dimension Rubric, 3. Resolve the `primary_key` schema field contradiction, 3. rules/dispatch-mechanics.md (+11 more)
 
-### Community 385 - "codex/sb-deep-research/tests/test_citation_manager.py"
-Cohesion: 0.18
+### Community 385 - "run_cm"
+Cohesion: 0.17
 Nodes (5): run_cm(), TestAssignDisplayNumbers, TestExportBibliography, TestInitRun, TestRegisterSource
 
 ### Community 386 - "codex-r3-force36-driver.sh"
@@ -7547,7 +7527,7 @@ Cohesion: 0.08
 Nodes (24): Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 06 review pass 8 (Pi Codex GPT-5.6 Sol Extra High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual) (+16 more)
 
 ### Community 391 - "_write_fixture"
-Cohesion: 0.15
+Cohesion: 0.14
 Nodes (5): IndependentPdfWriteTests, _fake_run(), IndependentPrintHtmlTests, _minimal_chart(), _write_fixture()
 
 ### Community 392 - "§1. Critical Assessment (per file)"
@@ -7567,11 +7547,11 @@ Cohesion: 0.14
 Nodes (16): Blocker (accepted), High (accepted), Medium (accepted), RFL Ladder 4 — Opus Extra High — RE-VERIFY on `1096479c…` — PARENT ACCEPT, High H-1 — One artifact record; name the real emitters (accepted), High H-2 — `WF-SILVER-ROUTER` slug + owning_skill (accepted), Medium M-1 — `PP-SB-STARTUP-FAST.workflow_refs` order (accepted), RFL Ladder 4 — Opus Extra High — RE-VERIFY on `60cf413d…` — PARENT ACCEPT (+8 more)
 
 ### Community 396 - "repo_invariants.py"
-Cohesion: 0.07
-Nodes (25): binary_signatures(), code_point(), email_allowed(), email_hits(), expression_lines(), fold_for_identity(), generic_name(), has_signature() (+17 more)
+Cohesion: 0.05
+Nodes (37): Allowlist, autorun_kinds(), binary_signatures(), code_point(), decode_json_escapes(), dir_files(), dir_hash(), email_allowed() (+29 more)
 
 ### Community 397 - "_write_fixture"
-Cohesion: 0.15
+Cohesion: 0.14
 Nodes (5): IndependentPdfWriteTests, _fake_run(), IndependentPrintHtmlTests, _minimal_chart(), _write_fixture()
 
 ### Community 398 - "§1. Critical Assessment"
@@ -7587,8 +7567,8 @@ Cohesion: 0.18
 Nodes (11): Autonomous Task C01 Brief, feature/agent-claude-auto-c01 branch, GET /api/health endpoint, Health response JSON status ok contract, No matrix environment variables constraint, Silver route syntax, Autonomous health endpoint task brief, Test app (+3 more)
 
 ### Community 401 - "search-cli"
-Cohesion: 0.18
-Nodes (9): Independent V-loop — DR must-search social + GitLab (2026-08-14), Brave Provider, search-cli, Exa Provider, Firecrawl Provider, Host Search and Fetch Tools, Jina Provider, Serper Provider (+1 more)
+Cohesion: 0.03
+Nodes (61): Independent V-loop — DR must-search social + GitLab (2026-08-14), Brave Provider, search-cli, Exa Provider, GitHub Search API, hoolulu lang_config, Firecrawl Provider, host search and fetch fallback (+53 more)
 
 ### Community 402 - "sb:deep-research-multi-ai/scripts/dr_live_runner.py"
 Cohesion: 0.10
@@ -7631,12 +7611,12 @@ Cohesion: 0.08
 Nodes (13): Silver Bullet Backlog, GitHub Issue #48, gitleaks, Initial Git Commit, Issue Tracker Adapter, jq, PATH 9 Layer Parallelism, Phase 92 Record (+5 more)
 
 ### Community 414 - "run-all-tests.sh"
-Cohesion: 0.09
-Nodes (26): coverage-matrix.sh script, abort_run(), ALL_FILES, ALL_SUITE, close_suite(), FAILURE_REPORT, finish_one(), FINISHED (+18 more)
+Cohesion: 0.10
+Nodes (25): coverage-matrix.sh script, abort_run(), ALL_FILES, ALL_SUITE, close_suite(), FAILURE_REPORT, finish_one(), FINISHED (+17 more)
 
-### Community 415 - "Minimax M3 DR-RETRIEVE Evidence"
-Cohesion: 0.09
-Nodes (23): Codex AGENTS.md, Codex config.toml, Codex Context Mode Doctor, OpenAI Codex CLI, Codex hooks.json, RTK Prompt Layer, Adjacent-Only Products, cc10x (+15 more)
+### Community 415 - "scripts/lib/recommended-tools/common.sh"
+Cohesion: 0.10
+Nodes (31): rt_codex_toml_has_server(), rt_consent_for(), rt_emit_probe_result(), rt_evidence_json_array(), rt_five_tool_host_supported(), rt_git_main_worktree_root(), rt_git_toplevel(), rt_host_mcp_config_path() (+23 more)
 
 ### Community 416 - "enterprise-policy.sh"
 Cohesion: 0.18
@@ -7662,13 +7642,9 @@ Nodes (23): Already APPLYed — do not re-open unless residual in THIS freeze, B
 Cohesion: 0.08
 Nodes (23): Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 06 review pass 6 (Pi Codex GPT-5.6 Sol Extra High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual) (+15 more)
 
-### Community 422 - "TemplateContractTests"
-Cohesion: 0.05
-Nodes (5): _patch_pdf_export(), _linkify_markdown_vendors(), ChartBuilderTests, OverviewQualityTests, TemplateContractTests
-
 ### Community 423 - "skill-source/sb-deep-research/tests/covhelp.py"
 Cohesion: 0.02
-Nodes (43): block_network(), build_sample_matrix(), _no_network(), unblock_network(), FakeDT, setUpModule(), tearDownModule(), setUpModule() (+35 more)
+Nodes (47): block_network(), build_sample_matrix(), _no_network(), unblock_network(), FakeDT, setUpModule(), tearDownModule(), setUpModule() (+39 more)
 
 ### Community 424 - "SB Atomic Flow Redesign Plan"
 Cohesion: 0.11
@@ -7679,8 +7655,8 @@ Cohesion: 0.10
 Nodes (24): Team Topologies, AI Governance Committee, Anthropic Claude Code, Anthropic Code Review, Claude Code Auto Mode, Complicated-Subsystem Team, Enabling Team, Explore-Plan-Implement Loop (+16 more)
 
 ### Community 426 - "enterprise-e2e-row-pass-registry.sh"
-Cohesion: 0.17
-Nodes (20): registry-migrate-install.sh script, enterprise_e2e_install_fingerprint(), enterprise_e2e_install_surface_hash(), enterprise_e2e_row_pass_registry_complete(), enterprise_e2e_row_pass_registry_ensure(), enterprise_e2e_row_pass_registry_file(), enterprise_e2e_row_pass_registry_has_pass(), enterprise_e2e_row_pass_registry_pass_count() (+12 more)
+Cohesion: 0.10
+Nodes (33): classify_proof_level(), gates_verdict(), ledger_narrative_matrix_complete(), ledger_narrative_reconcile_complete(), ledger_narrative_strict_clean(), ledger_strict_clean_eligible(), product_audit_status(), registry_best_install() (+25 more)
 
 ### Community 427 - "run_cm"
 Cohesion: 0.17
@@ -7691,20 +7667,24 @@ Cohesion: 0.08
 Nodes (6): ContradictedOnlyWhenClear, FiguresCompareExactlyAsWritten, SeveralQuotesAndNoOverlap, status(), SupportedOnlyForANearQuote, verdict()
 
 ### Community 429 - "silver-deep-research/tests/covhelp.py"
-Cohesion: 0.02
-Nodes (47): block_network(), build_sample_matrix(), _no_network(), unblock_network(), tearDownModule(), setUpModule(), tearDownModule(), setUpModule() (+39 more)
+Cohesion: 0.01
+Nodes (58): build_matrix(), _countif(), _init_styles(), main(), _require_openpyxl(), _score_formula(), _set_user_cell(), _style_cell() (+50 more)
 
 ### Community 430 - "/sb:clarify — Clarify, Compare, and Hand Off"
 Cohesion: 0.09
 Nodes (22): 1. Orient, 2. Frame, 3. Explore, 4. Pressure-Test, 5. Converge, 6. Capture (light FLOW 3), Assumption protocol (former spec Step 5), Capture schema (`next=spec` brief) (+14 more)
 
+### Community 431 - "tests/scripts/test-reconcile-recommended-tools.sh"
+Cohesion: 0.09
+Nodes (32): rt_scope_includes_component(), rt_heartbeat_dir(), rt_heartbeat_path(), rt_heartbeat_root(), rt_reload_receipt_host_dir(), rt_reload_receipt_lock_dir(), rt_reload_receipt_path(), rt_reload_receipt_root() (+24 more)
+
 ### Community 433 - "Steps"
 Cohesion: 0.09
 Nodes (22): 4.1 Diagnostics and bootstrap (all hosts), 4.2 Host hook merge (all hosts), 4.2a v1 hook incompatibility check, 4.3 Phase 056 runtime parity checklist (project docs awareness), 4.4 Doc-scheme and task checklist refresh, 4.5 UI interface state (UI projects only), Notes, Prerequisites (+14 more)
 
-### Community 434 - "silver-retro skill"
-Cohesion: 0.07
-Nodes (29): CI Quality Gates, Content Search Audit, Deferred Work Item, Deployment Rollback, Documentation Scheme, Domain Audit Packs, Incident Postmortem, Production Logs (+21 more)
+### Community 434 - "Silver Deploy"
+Cohesion: 0.09
+Nodes (23): CI Quality Gates, Content Search Audit, Deferred Work Item, Deployment Rollback, Documentation Scheme, Domain Audit Packs, Incident Postmortem, Production Logs (+15 more)
 
 ### Community 435 - "§1. Critical Assessment"
 Cohesion: 0.11
@@ -7715,8 +7695,8 @@ Cohesion: 0.11
 Nodes (23): agentmemory Bridge, agentmemory CLI, agentmemory-gate Hook, agentmemory Memory MOC, agentmemory Pi Extension, agentmemory Server, Graphify and agentmemory Goose Verification, gitleaks (+15 more)
 
 ### Community 437 - "detach-background.sh"
-Cohesion: 0.08
-Nodes (32): codex-r2-force1516-driver.sh script, codex-r2-matrix-driver.sh script, codex-r2-tierb-smoke-driver.sh script, codex-r3-force4-driver.sh script, codex-r8-force1516-driver.sh script, codex-r8-force16-only-driver.sh script, codex-r8-force716-driver.sh script, codex-r8-tierbc-driver.sh script (+24 more)
+Cohesion: 0.07
+Nodes (38): codex-r2-force1516-driver.sh script, codex-r2-matrix-driver.sh script, codex-r2-tierb-smoke-driver.sh script, codex-r3-force4-driver.sh script, codex-r8-force1516-driver.sh script, codex-r8-force16-only-driver.sh script, codex-r8-force716-driver.sh script, codex-r8-tierbc-driver.sh script (+30 more)
 
 ### Community 438 - "legacy_pack"
 Cohesion: 0.08
@@ -7754,13 +7734,13 @@ Nodes (22): 1. Orient, 2. Frame, 3. Explore, 4. Pressure-Test, 5. Converge, 6. C
 Cohesion: 0.10
 Nodes (21): CLAUDE_INTERACTIVE_TIMEOUT, CURSOR_AGENT_MODEL, CURSOR_AGENT_TIMEOUT, CURSOR_MODEL, log(), mark_done(), phase_done(), RTK_DISABLED (+13 more)
 
-### Community 448 - "Task Details (explicit)"
-Cohesion: 0.13
-Nodes (15): Analyst-grade artifacts — wired as synthesize defaults (do not regress), Do-not-regress membership / taxonomy, Git / release, Host / model, Locked landscape run (do not re-derive), Report generation leftovers, Report generation / SPA / PDF — mostly landed, Scoring / charts — mostly landed (+7 more)
+### Community 448 - "/silver:handoff — DR engine (fresh session on main)"
+Cohesion: 0.09
+Nodes (23): Analyst-grade artifacts — wired as synthesize defaults (do not regress), Constraints and Invariants, Current Goal and Milestone, Do-not-regress membership / taxonomy, First 3 Actions for Next Session, Git / release, Host / model, Locked landscape run (do not re-derive) (+15 more)
 
 ### Community 449 - "PLAN — Phase 106: Doctor opt-in coverage (Session A)"
-Cohesion: 0.09
-Nodes (23): 10. Unresolved questions (non-blocking), 11. Process constraints for execute, 12. Next skill, 1. Goal, 2. Scope, 3. Current-system facts (do not re-litigate), 4. Dependencies, 5. TDD policy (+15 more)
+Cohesion: 0.05
+Nodes (40): 10. Unresolved questions (non-blocking), 11. Process constraints for execute, 12. Next skill, 1.0 Official docs consult (before probe/`--fix`), 1.1 Red tests (TDD), 1.2 Allowlist + registry pin, 1.3 Probe + repair + reconciler dispatch, 1.4 Close `--fix` swallow (same wave; affects every tool) (+32 more)
 
 ### Community 450 - "3. Coverage of brief-mandated topics"
 Cohesion: 0.09
@@ -7843,8 +7823,8 @@ Cohesion: 0.09
 Nodes (19): Fix verification, New-residual scan (bird’s-eye + ant’s-eye), Notes, R1 (I-14) — inline superseded markers on historical `X must_search: false` — APPLIED ✅, R2 (I-15) — official-JSON `site:` fallbacks best-effort degrade — APPLIED ✅, Review pass 3 — rung 1/8 (glm-5.2-high), Verdict, Verdict: CLEAN (+11 more)
 
 ### Community 471 - "verify_1-pass17.md"
-Cohesion: 0.09
-Nodes (21): AE1 / I-41 APPLY — §4.1 (~L330), AE1 / I-41 APPLY — §5 Phase 1 (~L351), AE1 / I-41 APPLY — §8.1 Modify `src/cache.rs` (~L736), AE1 / I-41 APPLY — §8.4 ten-line list item 2 (~L773), L85 rollup, Leftover gaps vs AE1 / I-41 APPLY charter, Notes, Regression guard (not AD1 re-verify) (+13 more)
+Cohesion: 0.07
+Nodes (23): Issue ledger (already identified), Residual-only review (Policy G), 1. Residual-only brief **and** treated as “file only one new ID”?, 2. Did the reviewer receive an issue ledger table (ID \| sev \| ACCEPT/REJECT \| resolved \| SHA \| one-line)?, 3. Encoder brief or handwritten?, 4. Policy G / pack-ledger read this session?, 5. Passes ≥ ~8 mostly 1 finding → Policy G not followed?, Course-correct (this hop) (+15 more)
 
 ### Community 472 - "Raw findings"
 Cohesion: 0.09
@@ -7883,16 +7863,16 @@ Cohesion: 0.13
 Nodes (4): FakeProc, FakeStdout, Harness, MainFakeTest
 
 ### Community 481 - "install-leanctx-sb.sh"
-Cohesion: 0.15
-Nodes (30): assert_guard_unchanged(), configure_leanctx_hook_management(), configure_rtk_passthrough(), context_mode_configured(), detect_host(), GUARD_PATHS, init_guard_paths(), install_leanctx_binary() (+22 more)
+Cohesion: 0.21
+Nodes (25): assert_guard_unchanged(), configure_leanctx_hook_management(), configure_rtk_passthrough(), context_mode_configured(), detect_host(), GUARD_PATHS, init_guard_paths(), install_leanctx_binary() (+17 more)
 
 ### Community 482 - "by_label"
 Cohesion: 0.08
 Nodes (10): AgentDelegationContractTest, by_label(), CatalogMutationTest, mutate(), DerivedViewsTest, details(), run_fail(), SiteDocFreshnessTest (+2 more)
 
 ### Community 484 - "test-dev-cycle-check.sh"
-Cohesion: 0.16
-Nodes (21): sb_integrity_forget(), assert_blocks(), assert_contains(), assert_decoded_message_real_newlines(), assert_file_exists(), assert_file_missing(), assert_not_contains(), assert_passes() (+13 more)
+Cohesion: 0.17
+Nodes (20): assert_blocks(), assert_contains(), assert_decoded_message_real_newlines(), assert_file_exists(), assert_file_missing(), assert_not_contains(), assert_passes(), create_active_workflow() (+12 more)
 
 ### Community 485 - "test-agent-mode.sh"
 Cohesion: 0.12
@@ -7946,10 +7926,6 @@ Nodes (20): Audit mode (read-only), Audit output contract, Audit Step 1 — Reso
 Cohesion: 0.10
 Nodes (20): Allowed Commands, Edge Cases, /sb:remove — Remove a Tracked Work Item, Security Boundary, Step 1 — Locate the project root, Step 2 — Validate and parse the ID argument, Step 3 — Read configuration, Step 4 — GitHub removal path (+12 more)
 
-### Community 498 - "SolutionClassifierTests"
-Cohesion: 0.13
-Nodes (3): _envelopes(), PackSchemaTests, SolutionClassifierTests
-
 ### Community 499 - "skill-source/sb-deep-research/scripts/matrix_builder.py"
 Cohesion: 0.22
 Nodes (8): build_matrix(), _countif(), _init_styles(), main(), _require_openpyxl(), _score_formula(), _set_user_cell(), _style_cell()
@@ -7983,8 +7959,8 @@ Cohesion: 0.07
 Nodes (9): DotColourTests, LabelFallbackSideTests, MarkdownEdgeTests, MatrixEntryHeadTests, OverviewFocusTests, PreviewEnrichmentTests, PreviewPayloadTests, ProseNegationTests (+1 more)
 
 ### Community 507 - "orchestrator-event-log.sh"
-Cohesion: 0.19
-Nodes (16): sb_orchestrator_event_append(), sb_orchestrator_event_log_file(), sb_orchestrator_event_log_trim(), sb_orchestrator_event_record_advance(), sb_orchestrator_event_record_dispatch(), sb_orchestrator_event_record_join(), sb_orchestrator_event_record_retry(), sb_orchestrator_event_record_stop_block() (+8 more)
+Cohesion: 0.18
+Nodes (16): sb_orchestrator_event_append(), sb_orchestrator_event_log_file(), sb_orchestrator_event_log_trim(), sb_orchestrator_event_record_dispatch(), sb_orchestrator_event_record_join(), sb_orchestrator_event_record_retry(), sb_orchestrator_event_record_stop_block(), _sb_orchestrator_event_write() (+8 more)
 
 ### Community 508 - "lib/token-compression-tools-gate.sh"
 Cohesion: 0.16
@@ -8038,10 +8014,6 @@ Nodes (4): cases(), envs(), VendorMentionCorpusTests, tagged()
 Cohesion: 0.07
 Nodes (8): _atoms(), _Budget, _cap(), _echo_output(), _Feed, _printf_output(), _units(), _word_source()
 
-### Community 521 - "skill-source/sb-deep-research-multi-ai/tests/test_data_safety.py"
-Cohesion: 0.07
-Nodes (10): ConsolidationRobustnessTests, LiveBriefAndProfileTests, LiveRunnerTests, dispatch(), dispatch(), ManifestProvenanceTests, PackOverlayTests, _strict() (+2 more)
-
 ### Community 522 - "codex-r8-force16-only-driver.sh"
 Cohesion: 0.10
 Nodes (20): CODEX_INTERACTIVE_IDLE_TIMEOUT, RTK_DISABLED, SB_E2E_FROZEN_BASELINE_SHA, SB_E2E_FROZEN_RESCORE_LOG, SB_E2E_LEDGER_FILE, SB_E2E_LEDGER_NO_UX_APPEND, SB_E2E_LIVE_RUNTIME, SB_E2E_MATRIX_BATCH_PID_FILE (+12 more)
@@ -8059,7 +8031,7 @@ Cohesion: 0.26
 Nodes (20): envelope(), fetchJson(), getGithubToken(), isDeepResearchRelevant(), loadPriorPartial(), main(), PARTIALS, QUERY_HASH (+12 more)
 
 ### Community 526 - "verify_2-pass8.md"
-Cohesion: 0.15
+Cohesion: 0.13
 Nodes (12): Leftover gaps vs W1–W7 APPLY charter, Notes, Regression guard (Facebook / X / gateway / doctor.rs / U1 / U2), SHA gate, Verdict, W1 / I-20 — Human `--quota-dir` default (never ProjectDirs), W2 / I-21 — `--allow-private` last `stable_hash` field, W3 / I-22 — `-d` canonicalized before `augment_query` (+4 more)
 
 ### Community 527 - "Brief — Rung 06 review pass 1 (Pi Codex GPT-5.6 Sol Extra High)"
@@ -8067,8 +8039,8 @@ Cohesion: 0.10
 Nodes (20): Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 06 review pass 1 (Pi Codex GPT-5.6 Sol Extra High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual) (+12 more)
 
 ### Community 528 - "Already APPLYed — do not re-open unless residual in THIS freeze"
-Cohesion: 0.10
-Nodes (21): Already APPLYed — do not re-open unless residual in THIS freeze, Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual), Confirm R5i APPLY landed (do not re-file unless residual) (+13 more)
+Cohesion: 0.06
+Nodes (33): Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 06 review pass 16 (Pi Codex GPT-5.6 Sol Extra High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual) (+25 more)
 
 ### Community 529 - "SENTINEL v2 Security Audit: silver:init"
 Cohesion: 0.12
@@ -8091,7 +8063,7 @@ Cohesion: 0.05
 Nodes (36): Artificial Analysis Intelligence Index snapshot, Assumptions, Autonomous defaults (log; do not stall), Clarify Brief — Quality-order performance + assignment analytics, Current context, Implementation waves (plan-only; do not execute freeze WS), Locked (user + freeze KEEP), Next-step notes (`silver:plan`) (+28 more)
 
 ### Community 534 - "sr/cli.py"
-Cohesion: 0.11
+Cohesion: 0.12
 Nodes (28): _briefs(), build_parser(), _cfg(), cmd_amend(), cmd_brief(), cmd_checklist(), cmd_compile(), cmd_estimate() (+20 more)
 
 ### Community 535 - "Deep Research Methodology: 9-Phase Pipeline"
@@ -8107,7 +8079,7 @@ Cohesion: 0.05
 Nodes (40): agentBrief, branch, cta, href, label, description, domain, externalDocs (+32 more)
 
 ### Community 538 - ".run_main"
-Cohesion: 0.08
+Cohesion: 0.07
 Nodes (5): MainArgumentsTest, MainBase, MainLoopTest, Script, step()
 
 ### Community 540 - "DR-006 Company Coverage Selection"
@@ -8115,8 +8087,8 @@ Cohesion: 0.10
 Nodes (15): Decision Record, Airbnb, Amazon/AWS, Apple, Atlassian, GitHub, Google, LinkedIn (+7 more)
 
 ### Community 541 - "claude-matrix-auth.sh"
-Cohesion: 0.16
-Nodes (20): claude_matrix_auth_env_lines(), claude_matrix_auth_has_api_key_env(), claude_matrix_auth_has_conflict(), _claude_matrix_auth_on_signal(), claude_matrix_auth_prepare(), claude_matrix_auth_restore(), claude_matrix_auth_should_strip_settings(), claude_matrix_export_settings_env() (+12 more)
+Cohesion: 0.15
+Nodes (21): matrix.sh script, claude_matrix_auth_env_lines(), claude_matrix_auth_has_api_key_env(), claude_matrix_auth_has_conflict(), _claude_matrix_auth_on_signal(), claude_matrix_auth_prepare(), claude_matrix_auth_restore(), claude_matrix_auth_should_strip_settings() (+13 more)
 
 ### Community 542 - "sb-tri-criteria-e2e.sh"
 Cohesion: 0.31
@@ -8128,15 +8100,15 @@ Nodes (10): Atlassian MCP, confluence_get_page, Figma MCP, get_design_context, g
 
 ### Community 544 - "PLAN — 01-standardize-plan-review-prompt"
 Cohesion: 0.03
-Nodes (59): Assumptions, Clarify Brief — Standardized RFL plan-review prompt, Current context, Locked decisions (autonomous defaults), Next-step notes, Options considered, Plan document definition (D1), PM framing (+51 more)
+Nodes (70): Assumptions, Clarify Brief — Standardized RFL plan-review prompt, Current context, Locked decisions (autonomous defaults), Next-step notes, Options considered, Plan document definition (D1), PM framing (+62 more)
 
 ### Community 546 - "CitationVerifier"
 Cohesion: 0.09
 Nodes (3): CitationVerifier, _SafeRedirectHandler, _urlopen()
 
-### Community 547 - "RflCase"
-Cohesion: 0.12
-Nodes (5): accept_policy(), RflCase, CycleTest, FingerprintTest, LegacyTimerCleanupTest
+### Community 547 - ".status"
+Cohesion: 0.10
+Nodes (6): accept_policy(), RflCase, CycleTest, LegacyTimerCleanupTest, ResumeTest, TicketTest
 
 ### Community 549 - "TemplateContractTests"
 Cohesion: 0.05
@@ -8175,8 +8147,8 @@ Cohesion: 0.08
 Nodes (9): write_json(), Maturity, Amend, Base, G0, Init, sha(), product() (+1 more)
 
 ### Community 559 - ".start"
-Cohesion: 0.09
-Nodes (6): mint_token(), AbortTest, StartAndApproveTest, TokenOrigin, TamperKeepsTheBudget, TokenReplayAndBinding
+Cohesion: 0.07
+Nodes (7): mint_token(), AbortTest, CaptureTest, StartAndApproveTest, TokenOrigin, TamperKeepsTheBudget, TokenReplayAndBinding
 
 ### Community 560 - "dev-cycle-check.sh"
 Cohesion: 0.36
@@ -8220,7 +8192,7 @@ Nodes (4): check_manifest-versions(), market_version(), check-repo-invariants.sh
 
 ### Community 570 - "integrity.sh"
 Cohesion: 0.10
-Nodes (33): sb_contract_is_writer(), sb_contract_skill_config_keys(), sb_contract_skill_tags(), sb_contract_unlocked(), contract-unlock.sh script, sb_integrity_baseline(), sb_integrity_config_snapshot(), sb_integrity_contract_drift() (+25 more)
+Nodes (38): sb_contract_is_writer(), sb_contract_skill_config_keys(), sb_contract_skill_tags(), sb_contract_unlocked(), contract-unlock.sh script, _sb_iv_rec_file(), _sb_iv_state_dir(), sb_integrity_baseline() (+30 more)
 
 ### Community 571 - "run-cert-cell.sh"
 Cohesion: 0.13
@@ -8266,17 +8238,17 @@ Nodes (19): Already APPLYed — do not re-open unless residual in THIS freeze, B
 Cohesion: 0.10
 Nodes (19): Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 05 review pass 13 (Pi Codex GPT-5.6 Sol High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual) (+11 more)
 
-### Community 583 - ".spawn_payload"
-Cohesion: 0.13
-Nodes (6): AbortPromptTest, CaptureTest, EditGuardTest, HookCase, SpawnTest, StopTest
+### Community 583 - ".fire"
+Cohesion: 0.11
+Nodes (6): AbortPromptTest, CaptureTest, EditGuardTest, HookCase, SessionStartTest, StopTest
 
 ### Community 584 - "SB Deep Research — Provenance Ledger"
 Cohesion: 0.10
 Nodes (17): Explicit non-dependencies, Legend, Milestone 1 — Core Contract, Milestone 2 — Retrieval, Milestone 3 — Reporting, Milestone 4 — Eval, SB Deep Research — Provenance Ledger, Authority tiers (`authority_tier`) (+9 more)
 
 ### Community 585 - "integrity-anchor.sh"
-Cohesion: 0.13
-Nodes (36): sb_integrity_activation_config(), sb_integrity_live_config_walk(), sb_integrity_prune_registry(), sb_integrity_record_root(), sb_integrity_register_root(), sb_integrity_root(), sb_integrity_unregister_root(), _sb_iv_cksum() (+28 more)
+Cohesion: 0.14
+Nodes (32): sb_integrity_activation_config(), sb_integrity_live_config_walk(), sb_integrity_prune_registry(), sb_integrity_record_root(), sb_integrity_register_root(), sb_integrity_root(), sb_integrity_unregister_root(), _sb_iv_cksum() (+24 more)
 
 ### Community 586 - "CitationVerifier"
 Cohesion: 0.09
@@ -8292,7 +8264,7 @@ Nodes (24): agent_plugins_check_publishable(), agent_plugins_commit_paths(), age
 
 ### Community 589 - "state-seal.sh"
 Cohesion: 0.15
-Nodes (35): _sb_iv_authentic(), _sb_iv_message(), _sb_iv_write(), _sb_seal_claim_name(), _sb_seal_claim_stale(), _sb_seal_lock_reclaim(), _sb_seal_lock_sane(), _sb_seal_lock_try() (+27 more)
+Nodes (33): _sb_iv_write(), _sb_seal_claim_name(), _sb_seal_claim_stale(), _sb_seal_lock_reclaim(), _sb_seal_lock_sane(), _sb_seal_lock_try(), _sb_state_last_agent_ok(), _sb_state_last_file() (+25 more)
 
 ### Community 590 - "sb:deep-research/tests/test_claim_checker_regression_corpus.py"
 Cohesion: 0.10
@@ -8339,16 +8311,16 @@ Cohesion: 0.11
 Nodes (18): Pre-flight: Load Preferences, /sb:spec -- Spec Compiler, Step 0: Mode Detection + Input Discovery, Step 10: Commit artifacts, Step 11: Summary, Step 1: Load Inputs (no live interview), Step 2: Build SB Spec Scaffold, Step 3: Domain Completeness + Gap-Fill Only (+10 more)
 
 ### Community 602 - "SDLC Gap Analysis"
-Cohesion: 0.06
-Nodes (25): Design Plugin, API Contract Design, CI/CD Setup, Compliance Audit, Default Configuration, SDLC Gap Analysis, Final Delivery Gate, full-dev-cycle Workflow (+17 more)
+Cohesion: 0.04
+Nodes (46): Release Notes, Design Plugin, API Contract Design, CHANGELOG, CI/CD Setup, Compliance Audit, Default Configuration, SDLC Gap Analysis (+38 more)
 
 ### Community 603 - "Learnings — 2026-05"
 Cohesion: 0.11
 Nodes (19): Active Session Ledger, Archive Namespace and Move Manifest, Authoritative Upstream Content, Canonical Policy, Completion Hook, DevOps Automation Practices, Current Documentation Inventory, Learnings — 2026-05 (+11 more)
 
-### Community 604 - "codex/sb-deep-research-multi-ai/tests/test_cov_independent_pdf.py"
-Cohesion: 0.09
-Nodes (6): ChartStructureTests, ComparisonHtmlTests, LoaderTests, PlaywrightArgvTests, PrintLinkAndModeTests, RenderCommandTests
+### Community 604 - "test-completion-audit.sh"
+Cohesion: 0.12
+Nodes (28): add_contract_required_key(), assert_blocks(), assert_contains(), assert_decoded_message_real_newlines(), assert_passes(), _full_state(), is_blocked(), _make_workflow() (+20 more)
 
 ### Community 605 - "Feature Matrix — Deep Research Skills v2 Replay"
 Cohesion: 0.15
@@ -8367,8 +8339,8 @@ Cohesion: 0.26
 Nodes (9): assert_gate_allows(), assert_gate_denies(), gh_bash_input(), gh_decision(), gh_edit_input(), gh_prelude_suite(), gh_reason(), gh_run() (+1 more)
 
 ### Community 609 - "sb:deep-research-multi-ai/tests/test_cov_independent_pdf.py"
-Cohesion: 0.04
-Nodes (14): ChartStructureTests, ComparisonHtmlTests, LoaderTests, PlaywrightArgvTests, PrintLinkAndModeTests, RenderCommandTests, SmallHelperTests, ChartStructureTests (+6 more)
+Cohesion: 0.02
+Nodes (30): ChartStructureTests, ComparisonHtmlTests, LoaderTests, PlaywrightArgvTests, PrintLinkAndModeTests, RenderCommandTests, LinkifyTests, ChartStructureTests (+22 more)
 
 ### Community 612 - "/sb:spec -- Spec Compiler"
 Cohesion: 0.11
@@ -8406,9 +8378,9 @@ Nodes (18): CODEX_INTERACTIVE_IDLE_TIMEOUT, RTK_DISABLED, SB_E2E_LEDGER_FILE, SB
 Cohesion: 0.06
 Nodes (12): _Base, CatalogGateTests, errors_for(), chart(), ChartGateTests, comparison(), CoreValidationTests, run() (+4 more)
 
-### Community 621 - "codex-r2-tierb-smoke-driver.sh"
-Cohesion: 0.11
-Nodes (18): CODEX_INTERACTIVE_IDLE_TIMEOUT, RTK_DISABLED, SB_E2E_LEDGER_FILE, SB_E2E_LEDGER_NO_UX_APPEND, SB_E2E_LIVE_RUNTIME, SB_E2E_MATRIX_BATCH_PID_FILE, SB_E2E_MATRIX_FORCE, SB_E2E_MATRIX_LOG (+10 more)
+### Community 621 - "enterprise-e2e-live-common.sh"
+Cohesion: 0.06
+Nodes (27): CODEX_INTERACTIVE_IDLE_TIMEOUT, RTK_DISABLED, SB_E2E_LEDGER_FILE, SB_E2E_LEDGER_NO_UX_APPEND, SB_E2E_LIVE_RUNTIME, SB_E2E_MATRIX_BATCH_PID_FILE, SB_E2E_MATRIX_FORCE, SB_E2E_MATRIX_LOG (+19 more)
 
 ### Community 622 - "codex-r8-force1516-driver.sh"
 Cohesion: 0.11
@@ -8455,8 +8427,8 @@ Cohesion: 0.11
 Nodes (18): Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 05 review pass 11 (Pi Codex GPT-5.6 Sol High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual) (+10 more)
 
 ### Community 634 - "Already APPLYed — do not re-open unless residual in THIS freeze"
-Cohesion: 0.11
-Nodes (19): Already APPLYed — do not re-open unless residual in THIS freeze, Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual), Confirm R5i APPLY landed (do not re-file unless residual) (+11 more)
+Cohesion: 0.03
+Nodes (65): APPLY — rung 6 Pi Codex GPT-5.6 Sol Extra High — re-run pass 12, Freeze line cites (post-APPLY), Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 06 review pass 13 (Pi Codex GPT-5.6 Sol Extra High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual) (+57 more)
 
 ### Community 635 - "Review Loop, State Tracking, and Audit Trail"
 Cohesion: 0.11
@@ -8467,24 +8439,24 @@ Cohesion: 0.15
 Nodes (10): WF-SILVER-NEW-WORKFLOW Composition, New Workflow Convert Mode, New Workflow Create Mode, New Workflow Meta Workflow Plan, New Workflow Enforcement Queue, Target Repository Safety, WF-SILVER-NEW-WORKFLOW Catalog Registration, New Workflow Post-Ship RFL Closeout (+2 more)
 
 ### Community 637 - "quotes.py"
-Cohesion: 0.10
-Nodes (22): _fresh(), g6(), g7(), archive_compile_outputs(), cells_sha(), compile_inputs(), _files(), _hash() (+14 more)
+Cohesion: 0.08
+Nodes (19): check_cell(), check_run(), check_text(), effective_level(), page_path(), read_page(), run(), word_count() (+11 more)
 
 ### Community 638 - "ScanFlowTest"
 Cohesion: 0.17
 Nodes (3): Base, ScanFlowTest, TrackerTest
 
-### Community 639 - "verify_1-pass14.md"
-Cohesion: 0.12
-Nodes (14): AC1–AC3 APPLY confirmation, L85 rollup, Leftover gaps vs AC1–AC3 APPLY charter, Notes, Regression guard (not full AB1–AB4 re-verify), SHA gate, Verdict, AD1 / I-40 APPLY confirmation (§6.12 ~L634) (+6 more)
+### Community 639 - "verify_1-pass16.md"
+Cohesion: 0.11
+Nodes (17): AD1 / I-40 APPLY confirmation (§6.12 ~L634), L85 rollup, Leftover gaps vs AD1 / I-40 APPLY charter, Notes, Regression guard (not full AC1–AC3 re-verify), SHA gate, Verdict, AE1 / I-41 APPLY — §4.1 (~L330) (+9 more)
 
-### Community 640 - "Social + GitLab.com (first-class must-search)"
-Cohesion: 0.18
-Nodes (11): 10-agent strategy, 5. Facebook — dedicated verdict, 6. search-cli vs SB gateway (this pass), 7. MVP vs full (social + GitLab slice), 8. Sources fetched 2026-08-14 (addendum), Best / fallback / paid, **Exclude from must-search** for tech/dev DR., Is Facebook worth it vs LinkedIn / X for tech DR? (+3 more)
+### Community 640 - "3. LinkedIn — partner APIs + `site:` (no public post search)"
+Cohesion: 0.04
+Nodes (46): 10-agent strategy, 10-agent strategy, 10-agent strategy, 10-agent strategy, 10-agent strategy, 1. GitLab.com — upgrade from weak secondary to first-class, 2. YouTube — tech talks + product demos, 3. LinkedIn — partner APIs + `site:` (no public post search) (+38 more)
 
 ### Community 641 - "enterprise-e2e-f2-matrix-setup.sh"
 Cohesion: 0.10
-Nodes (18): agent(), evidence_agent(), F2_CALLS, F2_CTL, F2_OVERRIDES, F2_RECORD_HEAVY, SB_E2E_FIXTURE_BRANCH_LOCK, SB_E2E_FIXTURE_BRANCH_PIN (+10 more)
+Nodes (19): agent(), evidence_agent(), F2_CALLS, F2_CTL, F2_OVERRIDES, F2_RECORD_HEAVY, SB_E2E_FIXTURE_BRANCH_LOCK, SB_E2E_FIXTURE_BRANCH_PIN (+11 more)
 
 ### Community 642 - "legacy_pack"
 Cohesion: 0.08
@@ -8558,9 +8530,9 @@ Nodes (10): §1. Critical Assessment, §2. Score the Skill on the 8-Dimension Ru
 Cohesion: 0.10
 Nodes (19): 1. Add proven worked examples for code-review and fact-check, §1. Critical Assessment, 1. `SKILL.md`, 2. Document `verification.md` and `evidence-ledger.md` schemas, 2. `rules/methodology.md`, §2. Score the Skill on the 8-Dimension Rubric, 3. `rules/dispatch-mechanics.md`, §3. Top 5 Improvements (ranked by impact × effort) (+11 more)
 
-### Community 660 - "Already APPLYed — do not re-open unless residual in THIS freeze"
-Cohesion: 0.10
-Nodes (20): Already APPLYed — do not re-open unless residual in THIS freeze, Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Confirm R5h APPLY landed (do not re-file unless residual), Confirm R5i APPLY landed (do not re-file unless residual) (+12 more)
+### Community 660 - "validate-evidence-findings.py"
+Cohesion: 0.15
+Nodes (17): audit_fingerprint(), normalize_text(), scan_fingerprint(), sha256_text(), canonical_header(), discover_artifacts(), format_text(), is_separator_row() (+9 more)
 
 ### Community 661 - "outcomes-gate.sh"
 Cohesion: 0.18
@@ -8582,9 +8554,9 @@ Nodes (10): §1. Critical Assessment, §2. Score the Skill on the 8-Dimension Ru
 Cohesion: 0.11
 Nodes (17): Process, /sb:update — Update Silver Bullet, Step 1: Read installed version, Step 2: Check latest version from GitHub, Step 3: Compare versions, Step 4: Fetch changelog and confirm, Step 5: Install the update, Step 6: Remove stale legacy entries (+9 more)
 
-### Community 668 - "with"
-Cohesion: 0.08
-Nodes (34): runs-on, steps, timeout-minutes, PYTHONDONTWRITEBYTECODE, SILVER_BULLET_RUNTIME, TAG, jobs, coverage (+26 more)
+### Community 668 - "test"
+Cohesion: 0.12
+Nodes (17): runs-on, timeout-minutes, PYTHONDONTWRITEBYTECODE, SILVER_BULLET_RUNTIME, jobs, coverage, test, validate (+9 more)
 
 ### Community 669 - "ISSUES"
 Cohesion: 0.11
@@ -8659,8 +8631,8 @@ Cohesion: 0.18
 Nodes (10): Artifacts, Checklist, Consolidated outputs, Copy-paste source, Dispatch & companion, Per-model source reports, Prior-Art Discovery — Multi-AI Research, Prompts & index (+2 more)
 
 ### Community 688 - "test-kay-codex-isolation.sh"
-Cohesion: 0.17
-Nodes (19): assert_command_succeeds(), assert_contains(), assert_eq(), assert_file_contains(), assert_file_exists(), assert_file_not_contains(), assert_file_unchanged(), assert_write_locked() (+11 more)
+Cohesion: 0.16
+Nodes (20): teardown_kay_codex_isolation(), assert_command_succeeds(), assert_contains(), assert_eq(), assert_file_contains(), assert_file_exists(), assert_file_not_contains(), assert_file_unchanged() (+12 more)
 
 ### Community 689 - "FileWriteTest"
 Cohesion: 0.06
@@ -8682,10 +8654,6 @@ Nodes (16): Allowed Commands, Edge Cases, /sb:create-release — Release Notes &
 Cohesion: 0.08
 Nodes (23): Anti-Fatigue Protocol, Anti-Hallucination Protocol, Bibliography Requirements (ZERO TOLERANCE), Bullet Point Policy, Citation Verification, Core Principles, Corpora pinning the behaviour, Error Handling (+15 more)
 
-### Community 694 - ".put"
-Cohesion: 0.11
-Nodes (3): _apo_run(), CliOutputRootTests, PackagingPreservesUserDataTests
-
 ### Community 695 - "sb:deep-research/tests/test_citation_manager.py"
 Cohesion: 0.18
 Nodes (5): run_cm(), TestAssignDisplayNumbers, TestExportBibliography, TestInitRun, TestRegisterSource
@@ -8699,8 +8667,8 @@ Cohesion: 0.18
 Nodes (11): Agent delegation, Diagnostics and migration, Enterprise E2E, Install, setup and tool stack, Live tests, Release, Runtime CLI and workflow helpers, scripts/ (+3 more)
 
 ### Community 698 - "silver-deep-research-multi-ai/scripts/generated_files.py"
-Cohesion: 0.06
-Nodes (29): adopt_generated(), atomic_write_text(), _default_mode(), is_replaceable(), json_safe(), load_registry(), relative_path(), _save_registry() (+21 more)
+Cohesion: 0.08
+Nodes (18): adopt_generated(), atomic_write_text(), _default_mode(), is_replaceable(), json_safe(), load_registry(), relative_path(), _save_registry() (+10 more)
 
 ### Community 699 - "test-enterprise-e2e-live-test-flow.sh"
 Cohesion: 0.10
@@ -8735,8 +8703,8 @@ Cohesion: 0.08
 Nodes (23): Anti-Fatigue Protocol, Anti-Hallucination Protocol, Bibliography Requirements (ZERO TOLERANCE), Bullet Point Policy, Citation Verification, Core Principles, Corpora pinning the behaviour, Error Handling (+15 more)
 
 ### Community 707 - "DevOps Skill Router"
-Cohesion: 0.10
-Nodes (28): DevOps Skill Router, awslabs:amazon-location-service, awslabs:aws-amplify, devops_plugins Configuration Section, hashicorp:packer-hcp, hashicorp:terraform-provider-development, pulumi:cloudformation-to-pulumi, pulumi:pulumi-arm-to-pulumi (+20 more)
+Cohesion: 0.13
+Nodes (23): DevOps Skill Router, awslabs:amazon-location-service, awslabs:aws-amplify, devops_plugins Configuration Section, hashicorp:packer-hcp, hashicorp:terraform-provider-development, pulumi:cloudformation-to-pulumi, pulumi:pulumi-arm-to-pulumi (+15 more)
 
 ### Community 708 - "/sb:ingest — External Artifact Ingestion Workflow"
 Cohesion: 0.12
@@ -8763,12 +8731,12 @@ Cohesion: 0.15
 Nodes (15): ALU_DOCTOR_RC, CM_DOCTOR_RC, d10_enable(), d10_probe(), fail(), HOME, pass(), PATH (+7 more)
 
 ### Community 714 - "Phase 056 Runtime Parity Context"
-Cohesion: 0.13
-Nodes (14): Phase 056 Implementation Summary, Phase 056 Runtime Parity Context, Audit Session 115077ee, Commit 97cbce5, Documentation Honesty Contract, Evidence Schema Validation Contract, Fingerprint Contract, Install UX Contract (+6 more)
+Cohesion: 0.06
+Nodes (34): Verification Evidence, Phase 056 Implementation Summary, Phase 056 verification evidence, Phase 056 Runtime Parity Context, Audit Session 115077ee, Commit 97cbce5, Documentation Honesty Contract, Evidence Schema Validation Contract (+26 more)
 
-### Community 715 - "Wave 1 — `search_cli` canary + close `--fix` swallow (PRD Phase 1)"
-Cohesion: 0.12
-Nodes (17): 1.0 Official docs consult (before probe/`--fix`), 1.1 Red tests (TDD), 1.2 Allowlist + registry pin, 1.3 Probe + repair + reconciler dispatch, 1.4 Close `--fix` swallow (same wave; affects every tool), 1.5 SKILL (canary row), 1.6 Sync + Wave 1 verify, 2.0 Official docs consult (existing allowlist) (+9 more)
+### Community 715 - "repo-snapshot.sh"
+Cohesion: 0.11
+Nodes (19): sb_repo_snapshot(), repo-snapshot.sh script, fail(), HOME, pass(), PATH, SB_RUNTIME_HOME_ROOT, SB_RUNTIME_STATE_DIR (+11 more)
 
 ### Community 716 - "ISSUES (new)"
 Cohesion: 0.12
@@ -8834,8 +8802,8 @@ Nodes (23): Anti-Fatigue Protocol, Anti-Hallucination Protocol, Bibliography Req
 Cohesion: 0.12
 Nodes (20): _auth_span(), classify(), classify_default(), _fallback_after(), _flag_tier(), is_reference(), _lex_command(), _literal_at() (+12 more)
 
-### Community 732 - "skill-source/sb-deep-research/tests/test_citation_manager.py"
-Cohesion: 0.18
+### Community 732 - "run_cm"
+Cohesion: 0.17
 Nodes (5): run_cm(), TestAssignDisplayNumbers, TestExportBibliography, TestInitRun, TestRegisterSource
 
 ### Community 733 - "DeepSeek Research Critique"
@@ -8855,8 +8823,8 @@ Cohesion: 0.23
 Nodes (14): cmd_preflight(), cmd_score(), cmd_start(), cmd_status(), default_work_dir(), main(), matrix_row_brief(), row_blocking_outcomes() (+6 more)
 
 ### Community 737 - "host.sh"
-Cohesion: 0.17
-Nodes (26): enterprise_e2e_reset_tui_monitor_offsets(), enterprise_e2e_sb_root(), enterprise_e2e_apply_host_path_default(), enterprise_e2e_apply_matrix_host_defaults(), enterprise_e2e_apply_test_app_fixture_default(), enterprise_e2e_assert_host_git_branch(), enterprise_e2e_harness_root(), enterprise_e2e_host_config_get() (+18 more)
+Cohesion: 0.12
+Nodes (36): enterprise_e2e_reset_tui_monitor_offsets(), enterprise_e2e_sb_root(), enterprise_e2e_apply_host_path_default(), enterprise_e2e_apply_matrix_host_defaults(), enterprise_e2e_apply_test_app_fixture_default(), enterprise_e2e_assert_host_git_branch(), enterprise_e2e_harness_root(), enterprise_e2e_host_config_get() (+28 more)
 
 ### Community 738 - "multi-ai-opencode-worker.sh"
 Cohesion: 0.16
@@ -8891,16 +8859,16 @@ Cohesion: 0.36
 Nodes (8): no_t(), rem(), SB_GLOBAL_TOOLSTACK_MANIFEST, SB_LEANCTX_MCP_ARTIFACT, sb_leanctx_usage_state_path(), test-leanctx-gate-lib-coverage.sh script, w(), yes_t()
 
 ### Community 747 - ".fire"
-Cohesion: 0.12
+Cohesion: 0.13
 Nodes (6): AgentIdentity, Coverage, Fire, NoStateAdvanceWithoutCapture, SessionScoping, StopGate
 
 ### Community 748 - "test-phase-lock-heartbeat.sh"
 Cohesion: 0.33
 Nodes (7): nope(), ok(), setup(), test-phase-lock-heartbeat.sh script, SILVER_BULLET_RUNTIME, SILVER_BULLET_TEST_HOOK_ENFORCED, teardown()
 
-### Community 749 - "tests/scripts/test-reconcile-recommended-tools.sh"
-Cohesion: 0.05
-Nodes (63): rt_scope_includes_component(), fail(), pass(), test-recommended-tools.sh script, SILVER_BULLET_TEST_HOOK_ENFORCED, write_cfg(), XDG_CONFIG_HOME, extract_ctx() (+55 more)
+### Community 749 - "test-silver-doctor.sh script"
+Cohesion: 0.07
+Nodes (44): fail(), pass(), test-recommended-tools.sh script, SILVER_BULLET_TEST_HOOK_ENFORCED, write_cfg(), XDG_CONFIG_HOME, extract_ctx(), fail() (+36 more)
 
 ### Community 750 - "Deep Research Skills Landscape Report"
 Cohesion: 0.16
@@ -8959,8 +8927,8 @@ Cohesion: 0.20
 Nodes (12): Core Comparison Category, Backstage vs Port Comparison Matrix, Plugins Feature, SSO Feature, Backstage vs Port Comparison Report, Engineering Leads Audience, Compare SPA Report Generator, IDP Category (+4 more)
 
 ### Community 766 - "opt-in-gate.sh"
-Cohesion: 0.06
-Nodes (40): sb_agentmemory_command_is_exempt(), sb_agentmemory_command_is_retrieval(), sb_alumnium_command_is_exempt(), sb_alumnium_command_requires_browser(), sb_alumnium_edit_path_requires_browser(), sb_alumnium_mcp_server_name(), sb_alumnium_npx_available(), sb_alumnium_platform_artifact_path() (+32 more)
+Cohesion: 0.09
+Nodes (26): sb_agentmemory_command_is_exempt(), sb_agentmemory_command_is_retrieval(), sb_alumnium_command_is_exempt(), sb_context_mode_command_is_exempt(), sb_graphify_command_is_exempt(), sb_graphify_command_is_retrieval(), sb_leanctx_command_is_exempt(), sb_leanctx_command_is_usage() (+18 more)
 
 ### Community 767 - "ups-coalesce.sh"
 Cohesion: 0.25
@@ -8978,9 +8946,9 @@ Nodes (25): type, type, type, enum, type, properties, atomic_flow, fallback_reas
 Cohesion: 0.12
 Nodes (15): Allowed Commands, Edge Cases, Path 1 — Session-level (stall / timeout / incomplete), Path 2 — Task-level (wrong output), Path 3 — General (open-ended), Post-mortem Report, Root cause statement format (all paths), /sb:forensics — Post-mortem Investigation (+7 more)
 
-### Community 771 - "skill-source/sb-deep-research-multi-ai/tests/test_cov_solution_classifier.py"
-Cohesion: 0.08
-Nodes (7): AuditIoTests, ClassifySlugTests, ClassifySolutionsTests, ExtractionTests, HelperTests, MarketClassificationTests, pack()
+### Community 771 - "pack"
+Cohesion: 0.10
+Nodes (6): ClassifySlugTests, ClassifySolutionsTests, ExtractionTests, HelperTests, MarketClassificationTests, pack()
 
 ### Community 772 - ".tier"
 Cohesion: 0.12
@@ -9018,9 +8986,9 @@ Nodes (15): Core Positioning, Parent orchestrator mode (default), Process, /silv
 Cohesion: 0.13
 Nodes (14): RTK_DISABLED, SB_E2E_LEDGER_FILE, SB_E2E_LIVE_RUNTIME, SB_E2E_MATRIX_FORCE, SB_E2E_MATRIX_LOG, SB_E2E_MONITOR_AUTO_RESTART, SB_E2E_SESSION0_SKIP, SB_E2E_SURFACE_SKIP (+6 more)
 
-### Community 781 - "/silver:handoff — spec_template_world_class RFL rung 07 (fresh session on main)"
-Cohesion: 0.12
-Nodes (16): Constraints and Invariants, Copy-paste prompt for next session, Current Goal and Milestone, First 3 Actions for Next Session, KEEP REJECT (do not reopen), Landed this conversation (through 2026-09-01), Model locks (this continuation), Open Follow-ups (+8 more)
+### Community 781 - "2026-09-01-spec-template-world-class-rfl-rung07-handoff.md"
+Cohesion: 0.04
+Nodes (51): Constraints and Invariants, Copy-paste prompt for next session, Current Goal and Milestone, First 3 Actions for Next Session, KEEP REJECT (do not reopen), Landed this conversation (through 2026-09-01), Model locks (this continuation), Open Follow-ups (+43 more)
 
 ### Community 782 - "Plan 061-01"
 Cohesion: 0.20
@@ -9043,8 +9011,8 @@ Cohesion: 0.12
 Nodes (12): ISSUE-LEDGER — DR search gateway plan (round 4 post-clarify), Issue ledger (Policy G encoder), Master inventory, RFL — DR search gateway plan (round 4 post-clarify), Canonical corpus (locked scope), Policy E, Policy F — two CLEAN **review** streaks (not verifies), Round 4 — post-clarify (2026-08-31 locks) (+4 more)
 
 ### Community 787 - "verify_1-pass10.md"
-Cohesion: 0.08
-Nodes (21): L85 rollup, Leftover gaps vs Y1 APPLY charter, Notes, Regression guard (not full X1 re-verify), SHA gate, Verdict, Y1 / I-30 APPLY confirmation, AA1–AA2 APPLY confirmation (+13 more)
+Cohesion: 0.12
+Nodes (14): L85 rollup, Leftover gaps vs Y1 APPLY charter, Notes, Regression guard (not full X1 re-verify), SHA gate, Verdict, Y1 / I-30 APPLY confirmation, AA1–AA2 APPLY confirmation (+6 more)
 
 ### Community 788 - "verify_1-pass7.md"
 Cohesion: 0.12
@@ -9059,8 +9027,8 @@ Cohesion: 0.12
 Nodes (14): Compact 11-rung status, Freeze status — READY, NOT EXECUTED, Ladder-complete matrix, Policy D — ladder-complete close-out (round 2), REJECT-as-wrong (not leftover), Residual, Compact 11-rung status, Freeze status — READY, NOT EXECUTED (+6 more)
 
 ### Community 791 - "kay-codex-isolation.sh"
-Cohesion: 0.18
-Nodes (17): resolve_kay_cli_path(), kay-cli.sh script, default_kay_isolation_parent(), kay_register_silver_bullet_project_hooks(), kay_silver_bullet_plugin_root(), mirror_kay_codex_runtime_surface(), normalize_kay_path(), seed_kay_codex_cli_shims() (+9 more)
+Cohesion: 0.19
+Nodes (16): resolve_kay_cli_path(), kay-cli.sh script, default_kay_isolation_parent(), kay_register_silver_bullet_project_hooks(), kay_silver_bullet_plugin_root(), mirror_kay_codex_runtime_surface(), normalize_kay_path(), seed_kay_codex_cli_shims() (+8 more)
 
 ### Community 792 - "RFL rung_03_verify_1 — VERIFY REPORT (pass 1/2) — Pi opencode-go/qwen3.8-max via /silver:agent-pi"
 Cohesion: 0.12
@@ -9134,6 +9102,10 @@ Nodes (25): type, type, type, enum, type, properties, atomic_flow, fallback_reas
 Cohesion: 0.14
 Nodes (17): _active_delegation(), append_ledger_entry(), BudgetPolicy, build_work_item_manifest(), _extra_system_tree(), _fold(), _inside(), new_attempt_id() (+9 more)
 
+### Community 811 - "silver-multi-ai-task/tests/test_worker_hardening.py"
+Cohesion: 0.12
+Nodes (7): _alive(), _kill_if_alive(), KillIfAliveTests, ProcessGroupTimeoutTests, _state(), UntrustedDataFramingTests, _wait_dead()
+
 ### Community 812 - "steps"
 Cohesion: 0.07
 Nodes (28): runs-on, steps, timeout-minutes, env, FORCE_JAVASCRIPT_ACTIONS_TO_NODE24, RUNTIMES_INPUT, runner, runtimes (+20 more)
@@ -9157,10 +9129,6 @@ Nodes (14): sb_planning_clarify_basename_segment(), sb_planning_clarify_doc_has_
 ### Community 817 - "resolve.py"
 Cohesion: 0.11
 Nodes (15): resolve(), _apply_consistency(), _evidence_rule(), _kept(), _licence_scope(), _load_group(), load_rulings(), _parts() (+7 more)
-
-### Community 818 - "SymlinksAndAncestors"
-Cohesion: 0.09
-Nodes (3): AbortValve, StopRelease, SymlinksAndAncestors
 
 ### Community 819 - "[0.32.1] — 2026-05-07"
 Cohesion: 0.22
@@ -9191,8 +9159,8 @@ Cohesion: 0.07
 Nodes (23): Contributing, Enforcement, Limits, The process model, The three pillars, This website, Day to day, Get in touch (+15 more)
 
 ### Community 828 - "test-enterprise-e2e-test-app-branch.sh"
-Cohesion: 0.19
-Nodes (15): assert_contains(), assert_eq(), fail(), pass(), SB_E2E_LEDGER_FILE, SB_E2E_LIVE_RUNTIME, SB_E2E_MATRIX_FORCE, SB_E2E_MATRIX_FORCE_ALL (+7 more)
+Cohesion: 0.13
+Nodes (20): enterprise_e2e_default_fixture_root(), enterprise_e2e_evidence_changed_since_baseline(), enterprise_e2e_fixture_default_baseline_sha(), enterprise-e2e-fixture-root.sh script, helpers.sh script, assert_contains(), assert_eq(), fail() (+12 more)
 
 ### Community 829 - "ProgramMechanismTable"
 Cohesion: 0.10
@@ -9226,9 +9194,9 @@ Nodes (8): Assess, errs(), Files, it(), Kinds, Others, SecurityNotes, VerifyAdju
 Cohesion: 0.13
 Nodes (15): Code-Only Graph Refresh, Plain Forge Templates for Cursor, Doc-Scheme Refresh, Doc-Scheme Session, Learnings — 2026-06, Fallback Filesystem Locks, Ranked Graph Retrieval Results, Host Runtime State Directory (+7 more)
 
-### Community 838 - "enterprise-e2e-live-common.sh"
-Cohesion: 0.07
-Nodes (25): SB_E2E_LIVE_RUNTIME, SB_E2E_MATRIX_BATCH_PID_FILE, codex-r3-force1416-launch.sh script, SILVER_BULLET_RUNTIME, CLAUDE_INTERACTIVE_CUSTOM_API_KEY_STRATEGY, RTK_DISABLED, SB_E2E_LEDGER_FILE, SB_E2E_LEDGER_NO_UX_APPEND (+17 more)
+### Community 838 - "round8-matrix-driver.sh"
+Cohesion: 0.12
+Nodes (16): CLAUDE_INTERACTIVE_CUSTOM_API_KEY_STRATEGY, RTK_DISABLED, SB_E2E_LEDGER_FILE, SB_E2E_LEDGER_NO_UX_APPEND, SB_E2E_MATRIX_FORCE, SB_E2E_MATRIX_LOG, SB_E2E_MATRIX_SKIP_SETTINGS_EXPORT, SB_E2E_MONITOR_AUTO_RESTART (+8 more)
 
 ### Community 839 - "silver-agent-claude skill"
 Cohesion: 0.18
@@ -9351,7 +9319,7 @@ Cohesion: 0.12
 Nodes (15): ConfigError, defaults(), load(), merge(), _merge(), validate(), validate(), detect_kind() (+7 more)
 
 ### Community 869 - ".make"
-Cohesion: 0.05
+Cohesion: 0.06
 Nodes (15): Base, TestBibliography, TestBibliographyTail, TestBrokenLinks, TestCitations, TestCounts, TestExecutiveSummary, TestLanguageProfile (+7 more)
 
 ### Community 870 - "Findings"
@@ -9375,7 +9343,7 @@ Cohesion: 0.13
 Nodes (14): CI Workflow Templates, Dart / Flutter (pubspec.yaml found), Elixir (mix.exs found), Go (go.mod found), Java / Kotlin — Gradle (build.gradle or build.gradle.kts found), Java / Maven (pom.xml found), .NET / C# (*.csproj or *.sln found), Node.js (package.json found) (+6 more)
 
 ### Community 875 - "merge-leanctx-mcp-config.py"
-Cohesion: 0.15
+Cohesion: 0.16
 Nodes (16): context_mode_present_claude(), context_mode_present_codex(), context_mode_present_opencode(), json_member(), leanctx_mcp_server(), leanctx_server_env(), legacy_lean_ctx_env(), load_json() (+8 more)
 
 ### Community 876 - "Pi Desktop"
@@ -9411,16 +9379,16 @@ Cohesion: 0.21
 Nodes (12): assert_contains(), assert_noop_json(), assert_not_contains(), run_hook(), SB_ORCHESTRATOR_WORKER, setup(), test-prompt-reminder.sh script, SILVER_BULLET_RUNTIME (+4 more)
 
 ### Community 884 - "codex-cli-isolation.sh"
-Cohesion: 0.07
-Nodes (41): default_codex_isolation_parent(), mirror_native_codex_runtime_surface(), normalize_codex_path(), refresh_native_codex_hook_surface(), seed_native_codex_cli_shims(), seed_native_codex_dependency_cache(), seed_native_codex_local_marketplaces(), seed_native_codex_runtime_config() (+33 more)
+Cohesion: 0.12
+Nodes (22): default_codex_isolation_parent(), mirror_native_codex_runtime_surface(), normalize_codex_path(), seed_native_codex_cli_shims(), seed_native_codex_dependency_cache(), seed_native_codex_local_marketplaces(), seed_native_codex_runtime_config(), setup_codex_cli_isolation() (+14 more)
 
 ### Community 886 - "test-agent-pi-quota-retry.sh"
 Cohesion: 0.39
 Nodes (8): assert_jq_true(), classify_file(), fail(), pass(), PI_MODEL, SB_AGENT_PI_DELEGATE_SCRIPT, SB_RFL_QUOTA_HOST, test-agent-pi-quota-retry.sh script
 
 ### Community 887 - "docs/README.md"
-Cohesion: 0.03
-Nodes (108): SEED-006 Cross-Surface Docs Audit, Cross-Surface Public Documentation Audit, README Version Freshness CI Check, Repository Agent Guide, Alumnium, Silver Bullet Changelog, Claude Agent Guidance, Doctor D1-D13 Checks (+100 more)
+Cohesion: 0.04
+Nodes (96): SEED-006 Cross-Surface Docs Audit, Cross-Surface Public Documentation Audit, README Version Freshness CI Check, Repository Agent Guide, Silver Bullet Changelog, Claude Agent Guidance, Contributing Guide, Agentmemory (+88 more)
 
 ### Community 888 - "sb:deep-research-multi-ai/tests/test_cov_landscape_critique_artifacts.py"
 Cohesion: 0.07
@@ -9482,9 +9450,13 @@ Nodes (6): no_t(), rem(), SB_ALUMNIUM_MCP_ARTIFACT, test-alumnium-gate-lib-cover
 Cohesion: 0.06
 Nodes (12): setUpModule(), tearDownModule(), TestAddPlatform, TestCLI, TestCombo, TestFormulaInjection, TestGuard, TestHelpers (+4 more)
 
-### Community 904 - "audit"
-Cohesion: 0.13
-Nodes (6): audit(), FinalDecisionTests, LedgerEmbedTests, PatchLedgerTests, SmallHelperTests, vendor()
+### Community 904 - "codex/sb-deep-research-multi-ai/tests/test_cov_landscape_critique_artifacts.py"
+Cohesion: 0.07
+Nodes (9): audit(), ConsensusTableTests, CoverageMatrixTests, ExecutiveSummaryTests, FinalDecisionTests, LedgerEmbedTests, PatchLedgerTests, SmallHelperTests (+1 more)
+
+### Community 905 - ".put"
+Cohesion: 0.11
+Nodes (3): _apo_run(), CliOutputRootTests, PackagingPreservesUserDataTests
 
 ### Community 906 - "test-integrity-attacks.sh"
 Cohesion: 0.20
@@ -9506,9 +9478,9 @@ Nodes (3): TrackedFilesTest, WormIndicatorsTest, write()
 Cohesion: 0.13
 Nodes (14): Brief — Rung 07 review pass 8 (Pi Claude Opus 5 High), Confirm R7b APPLY still landed (do not re-file unless residual), Confirm R7c APPLY still landed (do not re-file unless residual), Confirm R7d APPLY landed (do not re-file unless residual), Confirm R7e APPLY landed (do not re-file unless residual), Confirm R7f APPLY still landed (do not re-file unless residual), Confirm R7g APPLY landed (do not re-file unless residual), FORBIDDEN (+6 more)
 
-### Community 912 - "audit"
-Cohesion: 0.13
-Nodes (6): audit(), FinalDecisionTests, LedgerEmbedTests, PatchLedgerTests, SmallHelperTests, vendor()
+### Community 912 - "silver-deep-research-multi-ai/tests/test_cov_landscape_critique_artifacts.py"
+Cohesion: 0.07
+Nodes (9): audit(), ConsensusTableTests, CoverageMatrixTests, ExecutiveSummaryTests, FinalDecisionTests, LedgerEmbedTests, PatchLedgerTests, SmallHelperTests (+1 more)
 
 ### Community 913 - ".r9-followup-row11-row3-operator.sh"
 Cohesion: 0.36
@@ -9539,8 +9511,8 @@ Cohesion: 0.14
 Nodes (13): Charter V1–V10, Gate, I-48 MEDIUM — escalate-unavailable never clears the pending-escalate predicate: cross-invoke D4 re-arm loop contradicts "do not loop", I-49 MEDIUM — the §4.1 predicate's final clause reads `events.jsonl`, which is not a declared classifier input, I-50 MEDIUM — "in-wave Cursor follow-up" (D3 (2)) has no disk predicate, and prior-wave "reset" has no defined disk operation, I-51 LOW — `--max-wall-sec` / `--idle-sec` have no NI semantics, I-52 LOW — `session.json` `status` field has no enumerated values, I-53 NIT — §9 lists `tui-unavailable` as a retry-cannot-start cause, contradicting I-45's own landing (+5 more)
 
 ### Community 920 - "Findings"
-Cohesion: 0.11
-Nodes (18): Charter cross-check, F10 — Fingerprint version bump (`q3`→`q4`) future-proofing / cache migration, F11 — Flat-file cache vs SQLite/sled trade-off not discussed, F12 — i18n / non-English IDN limitation not acknowledged as a known limit, F13 — Observability/metrics beyond `search usage --json`, F1 — X union cascade: dedup contract/location underspecified, F2 — `site:` rows transitively require Serper consent; consent flow doesn't cross-reference, F3 — xweb ban-risk warning missing from `silver:init` consent flow (+10 more)
+Cohesion: 0.08
+Nodes (22): Charter cross-check, F10 — Fingerprint version bump (`q3`→`q4`) future-proofing / cache migration, F11 — Flat-file cache vs SQLite/sled trade-off not discussed, F12 — i18n / non-English IDN limitation not acknowledged as a known limit, F13 — Observability/metrics beyond `search usage --json`, F1 — X union cascade: dedup contract/location underspecified, F2 — `site:` rows transitively require Serper consent; consent flow doesn't cross-reference, F3 — xweb ban-risk warning missing from `silver:init` consent flow (+14 more)
 
 ### Community 921 - "cov-a-dc.sh"
 Cohesion: 0.14
@@ -9659,8 +9631,8 @@ Cohesion: 0.32
 Nodes (6): assert_all_complete(), assert_eq(), SB_RUNTIME_PRESERVE_STATE_DIR, SB_RUNTIME_STATE_DIR, test-orchestrator-workflow-csv.sh script, SILVER_BULLET_TEST_HOOK_ENFORCED
 
 ### Community 952 - "five_tool_instances.py"
-Cohesion: 0.18
-Nodes (12): _adapter_environment(), claude_native_context_mode_enabled(), ensure_global_instances(), global_instances_manifest_path(), global_toolstack_home(), _legacy_manifest_path(), _legacy_override_home(), add_unique() (+4 more)
+Cohesion: 0.14
+Nodes (15): _adapter_environment(), claude_native_context_mode_enabled(), disable_claude_native_context_mode(), ensure_global_instances(), global_instances_manifest_path(), global_toolstack_home(), _legacy_manifest_path(), _legacy_override_home() (+7 more)
 
 ### Community 953 - "Project Knowledge — 2026-10"
 Cohesion: 0.29
@@ -9802,9 +9774,9 @@ Nodes (28): Agent Delegate Worker Contract, Durable Evidence Artifact, silver-ag
 Cohesion: 0.22
 Nodes (13): Claude Runtime, Codex Runtime, Shared Live Matrix, Runtime Adapters, Shared Scenario Suite, Serialized Multi-Runtime Runs, Shared Silver Bullet State Path, Cross-Runtime Delegation (+5 more)
 
-### Community 997 - "Superpowers"
-Cohesion: 0.11
-Nodes (21): Factory.ai, BMAD, Comparative Measurement, Deterministic Gate Enforcement, Claude Opus Critique, Primary Seed Evidence, Startup Buyer Weighting, Factory.ai Capability Report (+13 more)
+### Community 997 - "_write_fixture"
+Cohesion: 0.14
+Nodes (5): IndependentPdfWriteTests, _fake_run(), IndependentPrintHtmlTests, _minimal_chart(), _write_fixture()
 
 ### Community 998 - "test-site-session-mktemp-portability.sh"
 Cohesion: 0.52
@@ -9890,9 +9862,9 @@ Nodes (12): capability_score.py, Cross-Source Verification, parallel-web GitHub 
 Cohesion: 0.15
 Nodes (12): Gate, I-25 MEDIUM — `--allow-mode-fallback` scope contradicts D4 / §4.2 / §9 / §12, I-26 MINOR — split event vocabulary: `clarify` and `0-token` in §5.2 loop absent from §6.3 event list, I-27 MINOR — `mode.json` schema inconsistent across sections; `classified` undefined for pinned invokes, I-28 MINOR — D4's `prior_result.md` is a dangling artifact; escalation payload disagrees with §4.2, I-29 MINOR — wave boundary across D4 escalation undefined (wall/turn budget fresh or inherited?), I-30 MINOR — `session.json` schema and liveness detection undefined (distinct from I-14), I-31 NIT — four small surface gaps (+4 more)
 
-### Community 1020 - "RFL rung 2 — review pass 3 (residual-only, Policy G)"
-Cohesion: 0.15
-Nodes (11): Next resume when continuing, Policy, RFL pause / resume checkpoint — round 4 post-clarify, Rung 1, Rung 2 (Kimi K3 High), Considered, not filed (invalid), Leftover, R2P3-1 — NIT — §2.2 bucket-id enumeration omits `x` / `xweb` (+3 more)
+### Community 1020 - "rung-02-cursor-kimi-k3-high/verify_1-pass3.md"
+Cohesion: 0.09
+Nodes (19): Next resume when continuing, Policy, RFL pause / resume checkpoint — round 4 post-clarify, Rung 1, Rung 2 (Kimi K3 High), Considered, not filed (invalid), Leftover, R2P3-1 — NIT — §2.2 bucket-id enumeration omits `x` / `xweb` (+11 more)
 
 ### Community 1021 - "RFL rung 2 — verify_2 pass 2 (independent)"
 Cohesion: 0.15
@@ -9986,9 +9958,9 @@ Nodes (12): 1. Freeze SHA + twins (recomputed), 2. CLEAN claim in `review-rerun-
 Cohesion: 0.15
 Nodes (12): 1. Freeze SHA + twins (recomputed), 2. CLEAN claim in `review-rerun-13.md`, 3. Prior reviews not overwritten, 4. KEEP REJECT intact (freeze contract), 5. Same SHA as pass 12 (Policy F consecutive prerequisite), 6. Challenges to verify_1, 7. Policy F streak (confirm not recorded by verify_2), 8. Tooling notes (verify_2 session) (+4 more)
 
-### Community 1044 - "APPLY-rerun-12.md"
-Cohesion: 0.22
-Nodes (8): APPLY — rung 6 Pi Codex GPT-5.6 Sol Extra High — re-run pass 12, Freeze line cites (post-APPLY), Authenticity and pin verification, Outcome, R6k landing confirmation (do not re-file), R6l-F01 — MED — ACCEPT, RFL Triage — Rung 06 Extra High pass 12, Triage decisions
+### Community 1044 - "RTK + Context Mode README"
+Cohesion: 0.10
+Nodes (21): Automatic Host Detection, Codex, Context Mode Sandbox, Cursor, RTK + Context Mode README, Goose, Graphify + agentmemory Stack, Hermes (+13 more)
 
 ### Community 1045 - "Already APPLYed — do not re-open unless residual in THIS freeze"
 Cohesion: 0.15
@@ -10012,7 +9984,7 @@ Nodes (13): 1. Freeze SHA-256 recomputed (independent), 2. `review-rerun-9.md` s
 
 ### Community 1050 - ".load"
 Cohesion: 0.06
-Nodes (10): TestAddPlatform, TestCLI, TestCombo, TestFormulaInjection, TestGuard, TestHelpers, TestReadOnlyViews, TestReorderColumns (+2 more)
+Nodes (12): setUpModule(), tearDownModule(), TestAddPlatform, TestCLI, TestCombo, TestFormulaInjection, TestGuard, TestHelpers (+4 more)
 
 ### Community 1052 - "Findings (new this pass)"
 Cohesion: 0.15
@@ -10021,10 +9993,6 @@ Nodes (13): Findings (new this pass), R7d-F01 — HIGH — `decision-count = max
 ### Community 1053 - "Per-ID verification"
 Cohesion: 0.15
 Nodes (13): Per-ID verification, R7d-F01 — HIGH, R7d-F02 — HIGH, R7d-F03 — MED, R7d-F04 — MED, R7d-F05 — MED, R7d-F06 — LOW, R7d-F07 — LOW (+5 more)
-
-### Community 1054 - "support_of"
-Cohesion: 0.13
-Nodes (4): ClaimParserTests, ListParsingTests, SlugScopedProseTests, support_of()
 
 ### Community 1055 - "test-kay-project-hook-bridge-faults.sh"
 Cohesion: 0.25
@@ -10042,17 +10010,17 @@ Nodes (12): Auto-Continuation Protocol, Context Loading (CRITICAL), Continuation
 Cohesion: 0.12
 Nodes (17): additionalProperties, properties, required, type, default, type, default, type (+9 more)
 
-### Community 1061 - "rung-01-cursor-glm-5.2-high/verify_1-pass2.md"
-Cohesion: 0.11
+### Community 1061 - "round-4-post-clarify/rung-01-cursor-glm-5.2-high/APPLY.md"
+Cohesion: 0.05
 Nodes (16): F1–F13 evidence, Leftover gaps vs ACCEPT charter, Notes, F1–F13 evidence (still present), Leftover gaps vs R1+R2 APPLY charter, Notes, R1 — Historical §1.2 X `must_search: false` ledger superseded markers, R2 — Official-JSON `site:` fallbacks vs Serper/Brave consent (+8 more)
 
 ### Community 1062 - "Merged themes (cross-model consensus)"
 Cohesion: 0.15
 Nodes (13): 10. Chart/prose Leader schema collision — **P0** (Opus + Terra), 11. Catalog / card corruption — **P0** (Terra-dominant; Opus partial), 12. MetaGPT classification self-conflict — **P0** (Terra), 1. Empty Challengers / leader saturation — **P0** (OCG 4–5/5 + Opus + Terra), 2. Silver Bullet self-placement / buying-guidance bias — **P1→P0 with Opus/Terra** (OCG + Opus + Terra), 3. Wave count vs plotted set mismatch — **P0/P1** (OCG + Terra), 4. Zuvo identity / coverage / Leader collision — **P0** (OCG + Terra), 5. Devin / host-runtime scope contradiction — **P0** (OCG + Opus + Terra) (+5 more)
 
-### Community 1063 - "Best search method per must-search source (10 concurrent agents)"
-Cohesion: 0.15
-Nodes (13): 1. Executive recommendation, 2. Per-source table, 3. search-cli augmentation proposal, 4. SB DR engine wiring proposal (skills/, not implement), 5. Minimum viable vs full must-search, 6. Honest gaps / blockers, 7. Sources fetched 2026-08-14 / 2026-08-15, Aggregator free tiers (Method B — pick 1–2, not 5) (+5 more)
+### Community 1063 - "codex-hook-transplant.sh"
+Cohesion: 0.19
+Nodes (19): refresh_native_codex_hook_surface(), sb_dedupe_hook_state_blocks(), sb_ensure_silver_bullet_registry_entry(), sb_extract_user_hook_state_blob(), sb_inject_user_hook_state_blob(), sb_refresh_plugin_cache_current_symlinks(), sb_rewrite_hook_surface_tree(), sb_rewrite_text_file_runtime_paths() (+11 more)
 
 ### Community 1064 - "agent-codex/lib.sh"
 Cohesion: 0.27
@@ -10074,9 +10042,9 @@ Nodes (12): rt_probe_search_cli(), rt_probe_search_cli_cli(), rt_probe_search_cl
 Cohesion: 0.36
 Nodes (11): append_finding(), append_ledger_ux(), count_matrix_passes(), discover_batch_pid(), ensure_monitor_alive(), find_active_row(), log(), matrix_complete() (+3 more)
 
-### Community 1070 - "silver-add skill"
-Cohesion: 0.15
-Nodes (13): Work item classification rubric, Custom PM adapter, Finding deduplication, Finding fingerprint, GitHub CLI, Git CLI, GitHub project board, jq command (+5 more)
+### Community 1070 - "CommitTests"
+Cohesion: 0.21
+Nodes (4): CommitTests, git(), MainTests, Repo
 
 ### Community 1071 - "Deep Research Capability Rubric"
 Cohesion: 0.15
@@ -10130,10 +10098,6 @@ Nodes (18): sb_session_ledger_append_block(), sb_session_ledger_append_request()
 Cohesion: 0.27
 Nodes (11): agent_cli_path(), agent_invoke(), agent_preflight(), agent_transcript_dir(), codex_transcript_dir(), kay_capture_transcript(), kay_live_guard_context(), kay_resolve_session_archive() (+3 more)
 
-### Community 1087 - "resolve_pack_from_need"
-Cohesion: 0.12
-Nodes (4): resolve_pack_from_need(), _envelopes_from_claims(), MaterializeSolutionArtifactsTests, TaggingContractTests
-
 ### Community 1089 - "Generation Steps"
 Cohesion: 0.17
 Nodes (11): Design Principles, Generation Steps, HTML Generation: McKinsey Style Report, PDF Generation, Step 1: Read McKinsey Template, Step 2: Extract Key Metrics, Step 3: Convert MD to HTML, Step 4: Add Citation Tooltips (Optional) (+3 more)
@@ -10170,9 +10134,9 @@ Nodes (11): avoid_chart_coord_collisions(), avoid_wave_coord_collisions(), _enfo
 Cohesion: 0.14
 Nodes (16): Auto-Capture Enforcement, Awk ENVIRON Insight Handling, Pre-Release Quality Gate Round 9 Review, Pre-Release Run 2026-07-06, Security Review v0.25.0, SENTINEL Silver Bullet Pass 2 Audit, Milestone Summary v0.19.0, Milestone Summary v0.25.0 (+8 more)
 
-### Community 1101 - "time"
-Cohesion: 0.02
-Nodes (79): _alive(), _kill_if_alive(), ProcessGroupTimeoutTests, _state(), UntrustedDataFramingTests, _wait_dead(), _argv_safe(), load_request() (+71 more)
+### Community 1101 - "sb:multi-ai-task/tests/test_worker_hardening.py"
+Cohesion: 0.12
+Nodes (7): _alive(), _kill_if_alive(), KillIfAliveTests, ProcessGroupTimeoutTests, _state(), UntrustedDataFramingTests, _wait_dead()
 
 ### Community 1102 - "Phase 27 Plan 01"
 Cohesion: 0.21
@@ -10283,16 +10247,16 @@ Cohesion: 0.17
 Nodes (11): AD1 regression — §6.12 seed/assert text (~L634), AE1 / I-41 — §4.1 `clear()` preserve roster (~L330), AE1 / I-41 — §5 Phase 1 `cache::clear` preserve roster (~L351), AE1 / I-41 — §8.1 Modify `src/cache.rs` preserve roster (~L736), AE1 / I-41 — §8.4 ten-line list item 2 preserve roster (~L773), L85 rollup, Leftover gaps vs AE1 / I-41 APPLY charter, Notes (+3 more)
 
 ### Community 1131 - "verify_2-pass17.md"
-Cohesion: 0.09
-Nodes (17): Issue ledger (already identified), Residual-only review (Policy G), F1–F13 evidence (independent), Leftover gaps vs ACCEPT charter, Notes, AF1 / I-42 — §4.1 `clear()` delete-set roster (~L330), AF1 / I-42 — §5 Phase 1 `cache::clear` delete-set roster (~L351), AF1 / I-42 — §8.1 Modify `src/cache.rs` delete-set roster (~L736) (+9 more)
-
-### Community 1132 - "New findings"
 Cohesion: 0.17
-Nodes (11): Evaluated-not-filed leftovers, K10 — nit — §2.2 / §5 Phase 3 "SB repo `.gitignore`" phrasing mis-targets the root ignore, K11 — nit — §7 mermaid providers subgraph omits `x` / `xweb`, K7 — nit — §7 mermaid quota subgraph omits the Reddit token node, K8 — LOW — §6.12 `config.example.toml` test bundles Phase 2 X keys with no phase-gating, K9 — nit — §2.3 fingerprint summary omits `--allow-private`, Ledger re-report check, Leftover (+3 more)
+Nodes (11): AF1 / I-42 — §4.1 `clear()` delete-set roster (~L330), AF1 / I-42 — §5 Phase 1 `cache::clear` delete-set roster (~L351), AF1 / I-42 — §8.1 Modify `src/cache.rs` delete-set roster (~L736), AF1 / I-42 — §8.4 item 10 tests delete-set roster (~L781), AF1 / I-42 — §8.4 ten-line list item 2 delete-set roster (~L773), L85 rollup, Leftover gaps vs AF1 / I-42 APPLY charter, Notes (+3 more)
 
-### Community 1133 - "rung-02-cursor-kimi-k3-high/verify_1-pass2.md"
-Cohesion: 0.10
-Nodes (19): K10 / I-54 APPLY — researched-project root `.gitignore` (~L125, ~L353), K11 / I-55 APPLY — §7 mermaid providers subgraph (~L696), K7 / I-51 APPLY — §7 mermaid quota subgraph (~L693), K8 / I-52 APPLY — §6.12 `config.example.toml` phase-gating (~L646), K9 / I-53 APPLY — §2.3 fingerprint summary (~L139), L85 rollup — Rung 2 Kimi pass-2 ACCEPTs (~L85), Leftover gaps vs K7–K11 / I-51–I-55 APPLY charter, Notes (+11 more)
+### Community 1132 - "rung-02-cursor-kimi-k3-high/verify_1-pass2.md"
+Cohesion: 0.08
+Nodes (22): Evaluated-not-filed leftovers, K10 — nit — §2.2 / §5 Phase 3 "SB repo `.gitignore`" phrasing mis-targets the root ignore, K11 — nit — §7 mermaid providers subgraph omits `x` / `xweb`, K7 — nit — §7 mermaid quota subgraph omits the Reddit token node, K8 — LOW — §6.12 `config.example.toml` test bundles Phase 2 X keys with no phase-gating, K9 — nit — §2.3 fingerprint summary omits `--allow-private`, Ledger re-report check, Leftover (+14 more)
+
+### Community 1133 - "silver-deep-research-multi-ai/scripts/validate_landscape_content.py"
+Cohesion: 0.21
+Nodes (11): _check_catalog_audit_gates(), _listed_in_core(), _normalize_h3_title(), _collect_topn_slugs(), _critical_fill_rate(), _load_json(), main(), _resolve_must_have_features() (+3 more)
 
 ### Community 1134 - "RFL Ladder 2 — Composer 2.5 Extra High — Architecture Review"
 Cohesion: 0.17
@@ -10442,9 +10406,9 @@ Nodes (8): cmd_add(), cmd_export(), cmd_init(), cmd_list(), compute_evidence_id(
 Cohesion: 0.17
 Nodes (12): Constraints, CONTEXT — world-class SPEC template + software-kind packs, Dependencies, Evidence already collected, Freeze identity, Locked decisions, Non-goals, Planning handoff (+4 more)
 
-### Community 1173 - "resolve_pack_from_need"
-Cohesion: 0.08
-Nodes (10): resolve_pack_from_need(), plain_vendor_spellings(), plain(), with_apo_pack_run(), in_pack_run(), run(), with_apo_pack_run_plain_names(), _envelopes_from_claims() (+2 more)
+### Community 1173 - "skill-source/sb-deep-research-multi-ai/tests/apo_pack_run_fixture.py"
+Cohesion: 0.21
+Nodes (6): plain_vendor_spellings(), plain(), with_apo_pack_run(), in_pack_run(), run(), with_apo_pack_run_plain_names()
 
 ### Community 1174 - "Generation Steps"
 Cohesion: 0.17
@@ -10495,8 +10459,8 @@ Cohesion: 0.18
 Nodes (5): checklist, EVIDENCE, rebuildWaveTable(), ROOT, waveLabel()
 
 ### Community 1187 - "Generic coding agent exclusion"
-Cohesion: 0.17
-Nodes (12): Magic.dev Capability Report, Aider, Augment Code, Cline, Generic coding agent exclusion, Cognition, Continue, Cursor Background Agents (+4 more)
+Cohesion: 0.11
+Nodes (18): Codex CLI, Cursor, GitHub Copilot Capability Report, Host Runtime, LangChain, Magic.dev Capability Report, Aider, Augment Code (+10 more)
 
 ### Community 1188 - "optimize-five-tool-stack.sh"
 Cohesion: 0.31
@@ -10510,13 +10474,13 @@ Nodes (12): cmd_adapter_create(), cmd_adapter_dedup(), cmd_dedup(), cmd_fingerpr
 Cohesion: 0.15
 Nodes (12): activated(), apply_values(), converted(), for_research_dir(), wrapper(), _frozen(), _pairs(), _prose_signals() (+4 more)
 
-### Community 1191 - "_shell_scope"
-Cohesion: 0.13
-Nodes (13): check_entries(), check_write_config(), destination_branches(), effective_dir(), harmless_assignment(), parse_push_args(), plain_words(), plan_destinations() (+5 more)
+### Community 1191 - "Strict"
+Cohesion: 0.14
+Nodes (11): branch_name_ok(), destination_branches(), env_check(), env_config_check(), is_coverage_tracer(), _mcp_scope(), parse_push_args(), read_facts() (+3 more)
 
-### Community 1192 - "resolve_pack_from_need"
-Cohesion: 0.08
-Nodes (10): resolve_pack_from_need(), plain_vendor_spellings(), plain(), with_apo_pack_run(), in_pack_run(), run(), with_apo_pack_run_plain_names(), _envelopes_from_claims() (+2 more)
+### Community 1192 - "silver-deep-research-multi-ai/tests/apo_pack_run_fixture.py"
+Cohesion: 0.21
+Nodes (6): plain_vendor_spellings(), plain(), with_apo_pack_run(), in_pack_run(), run(), with_apo_pack_run_plain_names()
 
 ### Community 1193 - "startup"
 Cohesion: 0.20
@@ -10578,25 +10542,25 @@ Nodes (14): _arg_ok(), _balanced_end(), entropy(), is_code(), is_expr(), is_iden
 Cohesion: 0.27
 Nodes (10): assert_file_contains(), assert_file_exists(), assert_json_eq(), GH_LOG_FILE, make_workspace(), PATH, run_file(), run_record() (+2 more)
 
-### Community 1209 - "silver-plan"
-Cohesion: 0.18
-Nodes (12): Requirements, silver-plan, Changed files, Risk areas, silver-review-request, Feature requirements, silver-spec, SPEC.md (+4 more)
+### Community 1209 - "silver-triage"
+Cohesion: 0.05
+Nodes (38): Custom PM adapter, GitHub project board, Local issue documentation, Issue tracker routing, divide(), Division-by-Zero Explicit Error Behavior, divide(), Requirements (+30 more)
 
-### Community 1210 - "silver-test"
-Cohesion: 0.17
-Nodes (12): Baseline tests, .planning/REFACTOR.md, silver-refactor, Test health, RED/GREEN evidence, silver-test, TEST-ENGINEERING.md, RED/GREEN/REFACTOR cycle (+4 more)
+### Community 1210 - "skill-source/sb-deep-research-multi-ai/scripts/validate_landscape_content.py"
+Cohesion: 0.21
+Nodes (11): _check_catalog_audit_gates(), _listed_in_core(), _normalize_h3_title(), _collect_topn_slugs(), _critical_fill_rate(), _load_json(), main(), _resolve_must_have_features() (+3 more)
 
-### Community 1211 - "silver-triage"
-Cohesion: 0.18
-Nodes (12): Implementation diff, silver-review-fix-ladder, Two-pass verification, Review findings, silver-review, PM items, Raw review findings, silver-review-triage (+4 more)
+### Community 1211 - "codex/sb-deep-research-multi-ai/scripts/validate_landscape_content.py"
+Cohesion: 0.21
+Nodes (11): _check_catalog_audit_gates(), _listed_in_core(), _normalize_h3_title(), _collect_topn_slugs(), _critical_fill_rate(), _load_json(), main(), _resolve_must_have_features() (+3 more)
 
 ### Community 1212 - "R9 smoke RED triage"
 Cohesion: 0.20
 Nodes (11): R9 MCP unblock operator run, R9 row 3 retry 4 MCP regression, R9 smoke 6/6 GREEN checkpoint, R9 smoke RED triage, R9 smoke retry 2 triage, Enterprise E2E MCP environment setup, Enterprise E2E smoke matrix, Graphify and agentmemory code intelligence (+3 more)
 
-### Community 1213 - "AnalystGradeMembershipFixes"
-Cohesion: 0.09
-Nodes (3): filter_comparison_for_pack(), _keep(), AnalystGradeMembershipFixes
+### Community 1213 - "with"
+Cohesion: 0.18
+Nodes (17): steps, TAG, env, if, name, run, uses, with (+9 more)
 
 ### Community 1215 - "Process"
 Cohesion: 0.18
@@ -10639,8 +10603,8 @@ Cohesion: 0.06
 Nodes (9): TempTree, TestArtifactSatisfied, TestCategoryPack, TestCheckModeComplete, TestCheckPhase, TestCLI, TestLoadPhasesConfig, TestNeedProfileGate (+1 more)
 
 ### Community 1227 - "Forensics Skill Design Specification"
-Cohesion: 0.18
-Nodes (11): Forensics Skill Design Specification, Forensics Invocation, General Investigation Path, Git History Evidence, No New Hooks Requirement, Pure Instruction Layer, Root Cause Statement, Session-Level Investigation Path (+3 more)
+Cohesion: 0.10
+Nodes (20): Forensics Skill Design Specification, Forensics Invocation, General Investigation Path, Git History Evidence, No New Hooks Requirement, Pure Instruction Layer, Root Cause Statement, Session-Level Investigation Path (+12 more)
 
 ### Community 1228 - "env"
 Cohesion: 0.18
@@ -10650,9 +10614,9 @@ Nodes (5): DiscoverTests, env(), MaterializeTests, ParseFeatureSupportTests, Scr
 Cohesion: 0.52
 Nodes (6): sb_prompt_is_bare_work_request(), sb_prompt_is_delivery_adjacent(), sb_prompt_is_informational_query(), sb_prompt_is_orchestrator_followup(), sb_prompt_trim(), prompt-classifier.sh script
 
-### Community 1230 - "recommended-tools-registry.sh"
-Cohesion: 0.12
-Nodes (14): sb_recommended_tool_ids(), sb_recommended_tool_install_pin(), recommended-tools-registry.sh script, Charter verification signals, Overall: **PASS**, Per-finding table, Residuals (do not undo ACCEPT), SHA-256 (+6 more)
+### Community 1230 - "verify_1 — rung 7 Pi Claude Opus 5 High"
+Cohesion: 0.22
+Nodes (8): Charter verification signals, Overall: **PASS**, Per-finding table, Residuals (do not undo ACCEPT), SHA-256, Spot-checks, Verdict rule, verify_1 — rung 7 Pi Claude Opus 5 High
 
 ### Community 1231 - "stop-coalesce.sh"
 Cohesion: 0.33
@@ -10926,9 +10890,9 @@ Nodes (6): Chart And Matrix Artifacts, Commercial OSS Stratification, Confidence
 Cohesion: 0.19
 Nodes (3): home_path(), mail(), PersonalDataTest
 
-### Community 1300 - "live-test.sh"
-Cohesion: 0.23
-Nodes (11): SB_E2E_HOOK_DELIVERY_SKIP_BOOTSTRAP, SB_E2E_MATRIX_LOG, SB_RTK_COMPAT_MODE, live-test.sh script, start_harness_background(), usage(), enterprise_e2e_consecutive_rounds_resolve_host_defaults(), enterprise_e2e_gates_strict_clean_status() (+3 more)
+### Community 1300 - "verify_1-pass13.md"
+Cohesion: 0.12
+Nodes (14): AB1–AB4 APPLY confirmation, L85 rollup, Leftover gaps vs AB1–AB4 APPLY charter, Notes, Regression guard (not full AA1–AA2 re-verify), SHA gate, Verdict, AC1–AC3 APPLY confirmation (+6 more)
 
 ### Community 1301 - "phases"
 Cohesion: 0.09
@@ -11134,21 +11098,21 @@ Nodes (9): sb_check_sb_update(), sb_check_sb_update_prompt_block(), sb_update_fe
 Cohesion: 0.22
 Nodes (3): _mtime_epoch(), resolve_doc_key_state(), gates.sh script
 
-### Community 1358 - "lib/context-mode-read-deny.sh"
-Cohesion: 0.19
-Nodes (16): sb_alumnium_edit_path_is_exempt(), sb_context_mode_edit_path_is_exempt(), sb_context_mode_file_size_bytes(), _sb_context_mode_read_ack_path(), _sb_context_mode_read_bytes(), sb_context_mode_read_deny_bypassed(), sb_context_mode_read_deny_bytes(), sb_context_mode_read_path_is_exempt() (+8 more)
+### Community 1358 - "lib/leanctx-gate.sh"
+Cohesion: 0.07
+Nodes (42): sb_alumnium_edit_path_is_exempt(), sb_context_mode_edit_path_is_exempt(), sb_context_mode_file_size_bytes(), _sb_context_mode_read_ack_path(), _sb_context_mode_read_bytes(), sb_context_mode_read_deny_bypassed(), sb_context_mode_read_deny_bytes(), sb_context_mode_read_path_is_exempt() (+34 more)
 
 ### Community 1359 - "core-rules-integrity.sh"
 Cohesion: 0.33
 Nodes (8): sb_core_rules_compact_digest(), sb_core_rules_compute_hash(), sb_core_rules_expected_hash(), sb_core_rules_integrity_ok(), sb_core_rules_pin_file(), sb_core_rules_read_verified(), sb_core_rules_read_verified_digest(), core-rules-integrity.sh script
 
-### Community 1360 - "cert-bypass.sh"
-Cohesion: 0.17
-Nodes (15): sb_cert_run_bypass(), sb_cert_run_bypass_active(), _sb_passwd_home(), _sb_path_in_temp_root(), sb_runtime_in_test_sandbox(), cert-bypass.sh script, sb_github_overrides_allowed(), sb_github_run_list_json() (+7 more)
+### Community 1360 - "github-run-list.sh"
+Cohesion: 0.16
+Nodes (16): sb_github_overrides_allowed(), sb_github_run_list_json(), github-run-list.sh script, sb_run_hooked_command(), hook-subproc-timeout.sh script, resolve_release_commit_sha(), verify-release-announcement-ci.sh script, status_summary() (+8 more)
 
 ### Community 1361 - "path-canonical.sh"
-Cohesion: 0.16
-Nodes (25): sb_canonical_path(), _sb_path_abs(), sb_path_case_insensitive(), sb_path_compare_key(), sb_path_fold(), sb_path_from_host(), _sb_path_host(), sb_path_is_within() (+17 more)
+Cohesion: 0.17
+Nodes (24): sb_canonical_path(), _sb_path_abs(), sb_path_case_insensitive(), sb_path_compare_key(), sb_path_fold(), sb_path_from_host(), _sb_path_host(), sb_path_is_within() (+16 more)
 
 ### Community 1362 - "rtk-cm-global.sh"
 Cohesion: 0.24
@@ -11258,9 +11222,9 @@ Nodes (9): Constraints, Do not re-file I-1..I-65 unless still wrong, Graphify fi
 Cohesion: 0.20
 Nodes (9): Constraints, Do not re-file I-1..I-66 unless still wrong, Graphify first, Mandatory read order, Output format (file + final message), Plan, Review lenses, RFL rung 9 — GPT-5.6 Sol Extra High (REVIEW ONLY) (+1 more)
 
-### Community 1394 - "Five answers"
-Cohesion: 0.20
-Nodes (10): 1. Residual-only brief **and** treated as “file only one new ID”?, 2. Did the reviewer receive an issue ledger table (ID \| sev \| ACCEPT/REJECT \| resolved \| SHA \| one-line)?, 3. Encoder brief or handwritten?, 4. Policy G / pack-ledger read this session?, 5. Passes ≥ ~8 mostly 1 finding → Policy G not followed?, Course-correct (this hop), Five answers, Policy G paragraphs used (+2 more)
+### Community 1394 - "Consolidated Prior-Art & Adjacent-Landscape Research -- Silver Bullet (SB) APO"
+Cohesion: 0.12
+Nodes (15): 1. Executive Summary (consensus across 6 agents), 2. Consolidated Dedup Table (36 unique products), 3. Scoring Matrix (consensus across 4 of 6 agents), 4.1 Category conflict -- most-contested candidates, 4.2 Maturity / version conflicts, 4.3 Coverage gaps (acknowledged by agents), 4. Unresolved Conflicts (require human adjudication), 5. Top 5 Direct Competitors (consensus ranking) (+7 more)
 
 ### Community 1395 - "Review pass 19 — Policy G pack (residual-only)"
 Cohesion: 0.20
@@ -11580,7 +11544,7 @@ Nodes (9): RunDrLiveTests, dispatch(), dispatch(), dispatch(), dispatch(), dispa
 
 ### Community 1476 - "FakeRepo"
 Cohesion: 0.14
-Nodes (4): FakeRepo, RemoteTests, SigningAndBooleanTests, WrapperAndLogicalCwdTests
+Nodes (4): FakeRepo, McpTests, RemoteTests, WrapperAndLogicalCwdTests
 
 ### Community 1477 - "Policy C — Pi Codex GPT-5.6 Sol Extra High (re-run pass 10)"
 Cohesion: 0.20
@@ -11658,9 +11622,9 @@ Nodes (9): PI_CONTINUE_MAX, PI_EXPECT_FILE_MIN_BYTES, PI_MODEL, PI_NI_ZERO_BYTE_
 Cohesion: 0.20
 Nodes (9): PI_CONTINUE_MAX, PI_EXPECT_FILE_MIN_BYTES, PI_MODEL, PI_NI_ZERO_BYTE_IDLE_NON_QWEN_SEC, PI_NI_ZERO_BYTE_IDLE_SEC, PI_PROVIDER, PI_RUN_TAIL_IDLE_TIMEOUT, PI_RUN_TIMEOUT (+1 more)
 
-### Community 1496 - "launch-review-attempt11b.sh"
-Cohesion: 0.20
-Nodes (9): PI_CONTINUE_MAX, PI_EXPECT_FILE_MIN_BYTES, PI_MODEL, PI_NI_ZERO_BYTE_IDLE_NON_QWEN_SEC, PI_NI_ZERO_BYTE_IDLE_SEC, PI_PROVIDER, PI_RUN_TAIL_IDLE_TIMEOUT, PI_RUN_TIMEOUT (+1 more)
+### Community 1496 - "currency_scan.py"
+Cohesion: 0.21
+Nodes (9): added_line_numbers(), changed_files(), _closes_on_line(), code_lines(), commit_adds_currency(), _git(), language(), main() (+1 more)
 
 ### Community 1497 - "launch-review-attempt9.sh"
 Cohesion: 0.20
@@ -11730,9 +11694,9 @@ Nodes (9): fence, fs, jsonStr, outDir, path, payload, raw, rawPath (+1 more)
 Cohesion: 0.20
 Nodes (10): 1) OCG Lite — `/silver:multi-ai-task`, 2) GPT-5.6 Sol High → **redirected to Terra High**, 2b) GPT-5.6 Terra High — `/silver:agent-codex` (explicit Sol replacement), 3) Opus 4.8 High — `/silver:agent-claude`, Constraints honored, Deliverables, Final status table, Invocation (+2 more)
 
-### Community 1515 - "[0.37.2] — 2026-05-21"
-Cohesion: 0.50
-Nodes (4): [0.37.2] — 2026-05-21, Bug Fixes, Chores, Docs
+### Community 1515 - "silver-deep-research/scripts/matrix_builder.py"
+Cohesion: 0.22
+Nodes (8): build_matrix(), _countif(), _init_styles(), main(), _require_openpyxl(), _score_formula(), _set_user_cell(), _style_cell()
 
 ### Community 1516 - "install-recommended-tools-global.sh"
 Cohesion: 0.32
@@ -11750,6 +11714,10 @@ Nodes (3): env(), GenerativeVendorIdentityTests, titled()
 Cohesion: 0.19
 Nodes (3): env(), GenerativeVendorIdentityTests, titled()
 
+### Community 1520 - "test_apo_multi_ai_catalog.py"
+Cohesion: 0.31
+Nodes (3): _atomic(), BuildFlowStepsTest, MergeCatalogTest
+
 ### Community 1521 - "[0.37.3] — 2026-05-22"
 Cohesion: 0.50
 Nodes (4): [0.37.3] — 2026-05-22, Bug Fixes, Chores, Docs
@@ -11759,8 +11727,8 @@ Cohesion: 0.19
 Nodes (3): env(), GenerativeVendorIdentityTests, titled()
 
 ### Community 1524 - "codex/sb-multi-ai-task/tests/test_worker_hardening.py"
-Cohesion: 0.13
-Nodes (6): _alive(), _kill_if_alive(), ProcessGroupTimeoutTests, _state(), UntrustedDataFramingTests, _wait_dead()
+Cohesion: 0.12
+Nodes (7): _alive(), _kill_if_alive(), KillIfAliveTests, ProcessGroupTimeoutTests, _state(), UntrustedDataFramingTests, _wait_dead()
 
 ### Community 1525 - "source_type"
 Cohesion: 0.67
@@ -11818,17 +11786,13 @@ Nodes (9): extract_ctx(), fail(), pass(), run_session(), setup_session_project()
 Cohesion: 0.33
 Nodes (8): assert_contains(), assert_passes(), assert_session_contains(), run_hook(), setup(), test-spec-session-record.sh script, SILVER_BULLET_TEST_HOOK_ENFORCED, teardown()
 
-### Community 1539 - ".feature"
-Cohesion: 0.15
-Nodes (3): InertGitTests, RootCauseTests, StateStepTests
-
 ### Community 1540 - "test-timeout-check.sh"
 Cohesion: 0.31
 Nodes (10): cleanup_tier2(), cleanup_tmp(), run_hook(), run_hook_tier2(), test-timeout-check.sh script, SILVER_BULLET_PROJECT_ROOT, SILVER_BULLET_TEST_HOOK_ENFORCED, write_mode() (+2 more)
 
 ### Community 1541 - "env"
-Cohesion: 0.23
-Nodes (4): DiscoverTests, env(), ParseFeatureSupportTests, ScrTests
+Cohesion: 0.18
+Nodes (5): DiscoverTests, env(), MaterializeTests, ParseFeatureSupportTests, ScrTests
 
 ### Community 1542 - "test-graphify-enforcement.sh"
 Cohesion: 0.24
@@ -11847,8 +11811,8 @@ Cohesion: 0.50
 Nodes (4): [0.44.2] — 2026-06-18, Bug Fixes, Documentation, Tests
 
 ### Community 1546 - "test-install-codex.sh"
-Cohesion: 0.06
-Nodes (48): sb_repo_snapshot(), repo-snapshot.sh script, sb_tree_contains(), sb_tree_grep(), tree-search.sh script, assert_command_fails(), assert_command_succeeds(), assert_contains() (+40 more)
+Cohesion: 0.16
+Nodes (21): sb_tree_contains(), sb_tree_grep(), tree-search.sh script, assert_command_fails(), assert_command_succeeds(), assert_contains(), assert_eq_text(), assert_file_absent() (+13 more)
 
 ### Community 1547 - "test-phase-lock.sh"
 Cohesion: 0.31
@@ -12000,10 +11964,10 @@ Nodes (9): Brief — Rung 07 review pass 3 (Pi Claude Opus 5 High), Confirm R7b 
 
 ### Community 1589 - "html"
 Cohesion: 0.02
-Nodes (90): collect_general(), generate_spa_report_file(), load_consolidation(), _load_json(), load_manifest(), main(), render_general(), _require_landscape_type() (+82 more)
+Nodes (89): collect_general(), generate_spa_report_file(), load_consolidation(), _load_json(), load_manifest(), main(), render_general(), _require_landscape_type() (+81 more)
 
 ### Community 1590 - "Brief — Rung 05 review pass 7 (Pi Codex GPT-5.6 Sol High)"
-Cohesion: 0.13
+Cohesion: 0.12
 Nodes (15): Already APPLYed — do not re-open unless residual in THIS freeze, Brief — Rung 05 review pass 7 (Pi Codex GPT-5.6 Sol High), Confirm R5 APPLY landed (do not re-file unless residual), Confirm R5b APPLY landed (do not re-file unless residual), Confirm R5c APPLY landed (do not re-file unless residual), Confirm R5e APPLY landed (do not re-file unless residual), Confirm R5f APPLY landed (do not re-file unless residual), Finding format (+7 more)
 
 ### Community 1591 - "make"
@@ -12069,10 +12033,6 @@ Nodes (9): PATH 11: VERIFY, PATH 16: DOCUMENT, PATH 9: REVIEW, Artifact Review A
 ### Community 1608 - "Silver Bullet Flows Launch Audit Round 2"
 Cohesion: 0.25
 Nodes (6): Silver Bullet Flows Launch Audit Round 2, Fourteen Findings Remediated, jq Enforcement for Initiated Flows, Migrate Inference Alignment, Plugin Mirror Hook Alignment, Post-Execution Review Verify Secure Order
-
-### Community 1610 - "Brief — Rung 06 review pass 16 (Pi Codex GPT-5.6 Sol Extra High)"
-Cohesion: 0.11
-Nodes (17): Brief — Rung 06 review pass 16 (Pi Codex GPT-5.6 Sol Extra High), Finding format, FORBIDDEN, Freeze (pin this SHA), Independent re-hunt (do not skip because pass 15 was CLEAN), Issue ledger (already identified), KEEP REJECT (do not reopen as goals), Output (+9 more)
 
 ### Community 1611 - "Checklist Resolution — Session 2026-08-25 (Current Context: rfl-agent-interaction-modes)"
 Cohesion: 0.22
@@ -12398,10 +12358,6 @@ Nodes (9): Compare Smoke Fixture, Landscape Smoke Fixture, Need Profile Artifact
 Cohesion: 0.12
 Nodes (19): description, add, package, scope, synthesize, triangulate, research_types, default (+11 more)
 
-### Community 1697 - "InterruptTests"
-Cohesion: 0.15
-Nodes (3): InterruptTests, fake(), spy()
-
 ### Community 1698 - "minimax-openai-proxy.mjs"
 Cohesion: 0.18
 Nodes (13): BodyTooLarge, decodeBody(), forwardRequest(), HOP_BY_HOP, MAX_BODY_BYTES, normalizeMiniMaxJson(), normalizeSseBody(), PORT (+5 more)
@@ -12494,9 +12450,9 @@ Nodes (7): fail(), pass(), run_bash_hook(), run_mcp_hook(), setup(), test-record
 Cohesion: 0.24
 Nodes (4): ec_fail(), ec_freeze_date(), ec_real(), e-core-helpers.sh script
 
-### Community 1724 - "smoke-target.py"
-Cohesion: 0.28
-Nodes (4): divide(), Division-by-Zero Explicit Error Behavior, divide(), Review charter
+### Community 1724 - "GSD-2 Gap Narrowing Design Specification"
+Cohesion: 0.19
+Nodes (14): Model Routing, Anti-Stall Rules, GSD-2 Gap Narrowing Design Specification, Finalization Agent Wave, GSD Wave Execution, Hybrid Hook and Skill Architecture, Post-Commit CI Status Hook, Quality Gate Agent Wave (+6 more)
 
 ### Community 1725 - "_known_phrases"
 Cohesion: 0.11
@@ -12522,9 +12478,9 @@ Nodes (7): Bounded scope, Host routing syntax, Mandatory tooling (when available
 Cohesion: 0.25
 Nodes (7): `--assumptions` mode, Exit Gate, Modes, Output, Process, /sb:context - Phase Context, Standard mode (no flags)
 
-### Community 1731 - "verify_2 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 15"
-Cohesion: 0.11
-Nodes (15): R6n-F01 landing (independent freeze read), Residual hunt (R6o), Review authenticity (not stub), SHA and twin verification, Verdict, verify_1 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 15, 1. Freeze SHA-256 recomputed (independent), 2. `review-rerun-15.md` authenticity (not stub CLEAN) (+7 more)
+### Community 1731 - "test-sync-codex-package.sh"
+Cohesion: 0.26
+Nodes (13): assert_codex_skill_titles_match_picker_namespace(), assert_command_fails(), assert_command_succeeds(), assert_contains(), assert_file_exists(), assert_not_contains(), assert_not_symlink(), assert_path_absent() (+5 more)
 
 ### Community 1732 - "TempRoot"
 Cohesion: 0.13
@@ -12562,9 +12518,9 @@ Nodes (3): [0.36.1] — 2026-05-17, Bug Fixes, Refactoring
 Cohesion: 0.67
 Nodes (3): [0.37.14] — 2026-06-08, Bug Fixes, Tests
 
-### Community 1745 - "[0.37.15] — 2026-06-08"
-Cohesion: 0.67
-Nodes (3): [0.37.15] — 2026-06-08, Bug Fixes, Tests
+### Community 1745 - "CMF Worksheet v3.0 — Silver Bullet Homepage"
+Cohesion: 0.17
+Nodes (13): Code-Intelligence Stack, CMF Worksheet v3.0 — Silver Bullet Homepage, Evidence and Proof, Aspirational Future State, Host Runtime Contract, Identity Hook, Install Call to Action, Problem Articulation (+5 more)
 
 ### Community 1746 - "/sb:undo — Safe Phase and Plan Revert"
 Cohesion: 0.25
@@ -12578,9 +12534,9 @@ Nodes (10): Canonical and Derived Architecture, Five-Tool Routed Stack, LeanCTX 
 Cohesion: 0.25
 Nodes (4): Deferred-Item Capture, Tech Debt and Backlog Disconnection, Deferred Items Sweep Forensics Report, Pre-existing Timeout Test Failure
 
-### Community 1749 - "Verification Evidence"
-Cohesion: 0.25
-Nodes (8): Verification Evidence, Phase 056 verification evidence, Full suite green, Review Verification, silver-verify, Freshness evidence, Verification commands, verify-tests
+### Community 1749 - "silver-deep-research/tests/test_cov_small_modules.py"
+Cohesion: 0.17
+Nodes (3): setUpModule(), TestScoreCapabilityImport, TestScoreCapabilityWrapper
 
 ### Community 1750 - "SB-Owned Dependency Absorption"
 Cohesion: 0.25
@@ -12615,8 +12571,8 @@ Cohesion: 0.19
 Nodes (11): fail(), pass(), PATH, SB_CONTEXT_MODE_MCP_ARTIFACT, SB_LEANCTX_MCP_ARTIFACT, SB_RUNTIME_PRESERVE_STATE_DIR, SB_RUNTIME_STATE_DIR, test-stack-compression-coordinator.sh script (+3 more)
 
 ### Community 1759 - "verifier"
-Cohesion: 0.21
-Nodes (3): CitationGateTests, quiet(), verifier()
+Cohesion: 0.09
+Nodes (8): CitationGateTests, FakeResp, public_resolver(), quiet(), resolver_for(), SsrfTests, build(), verifier()
 
 ### Community 1760 - "record-skill.sh"
 Cohesion: 0.24
@@ -12634,9 +12590,9 @@ Nodes (7): Bounded scope, Host routing syntax, Mandatory tooling (when available
 Cohesion: 0.25
 Nodes (7): `--assumptions` mode, Exit Gate, Modes, Output, Process, /sb:context - Phase Context, Standard mode (no flags)
 
-### Community 1765 - "Review — Rung 03 (Cursor Gemini 3.7 Flash High) — review-plan"
-Cohesion: 0.10
-Nodes (18): Appendix — Freeze SHA, Findings, Freeze integrity, Method, Prior APPLY Confirmation (Rungs 01 & 02), Quality Criteria Evaluation (`skills/review-plan/SKILL.md`), Review — Rung 03 (Cursor Gemini 3.7 Flash High) — review-plan, Template A Checklist Evaluation (Plan-Doc Emphasis) (+10 more)
+### Community 1765 - "verify_1 — Rung 03 (Cursor Gemini 3.7 Flash High)"
+Cohesion: 0.22
+Nodes (9): Appendix — SHA, Claimed findings, Freeze integrity, Method, Overall verdict, Prior APPLY still in freeze text, Reviewer meta-checks, Spot-check for holes Gemini missed (+1 more)
 
 ### Community 1766 - "parse_structured_matrix_entries"
 Cohesion: 0.12
@@ -12654,9 +12610,9 @@ Nodes (7): SL-1: Exit Condition Check (D-07.1), SL-2: Composition Evaluation (D-
 Cohesion: 0.08
 Nodes (9): FilterTests, fake(), HealthBudgetTests, HealthTests, fake(), _http_error(), _NoNetwork, _NoStatusResp (+1 more)
 
-### Community 1771 - "types"
-Cohesion: 0.02
-Nodes (11): BuildPhaseQueryTests, ResultIndexAndCompletenessTests, HtmlEscapingTests, ValidateReportTests, BuildPhaseQueryTests, ResultIndexAndCompletenessTests, BuildPhaseQueryTests, ResultIndexAndCompletenessTests (+3 more)
+### Community 1771 - "OpenWorldEndToEndTests"
+Cohesion: 0.26
+Nodes (3): _fake_dispatch(), OpenWorldEndToEndTests, _payload()
 
 ### Community 1774 - "HealthTests"
 Cohesion: 0.08
@@ -12758,9 +12714,9 @@ Nodes (8): 157 Entity Workflow and Atomic Flow Catalog, AF-AGENT-DELEGATE Flow S
 Cohesion: 0.22
 Nodes (9): mk_receipt(), RT_CHANGE_SET_ID, RT_ENTRY_POINT, RT_HOST, RT_MODE, RT_PRE_CONFIG_HASHES, RT_PROJECT_ROOT, RT_SCOPE (+1 more)
 
-### Community 1803 - "Mimo v2.5 DR-RETRIEVE Evidence"
-Cohesion: 0.06
-Nodes (42): Cognition Scout Hard Exclusion, GSD, GSD, Spec-driven and Context-engineering Workflows, Magic.dev Hard Exclusion, Agentic SDLC Process Orchestrator Market Contract, Category Pack Analysis, Devin (+34 more)
+### Community 1803 - "Minimax M3 DR-RETRIEVE Evidence"
+Cohesion: 0.04
+Nodes (62): Codex AGENTS.md, Codex config.toml, Codex Context Mode Doctor, OpenAI Codex CLI, Codex hooks.json, RTK Prompt Layer, GSD, GSD (+54 more)
 
 ### Community 1804 - "[0.43.9] — 2026-06-16"
 Cohesion: 0.67
@@ -12898,9 +12854,9 @@ Nodes (10): comp(), FIVE_TOOL_STACK_HOME, pty_doctor(), recon(), run(), SB_GLOBA
 Cohesion: 0.07
 Nodes (10): fake_urlopen(), FilterTests, fake(), HealthBudgetTests, HealthTests, fake(), _http_error(), _NoNetwork (+2 more)
 
-### Community 1839 - "Phase 53 Silver Update Overhaul Summary"
-Cohesion: 0.16
-Nodes (17): Phase 53 Silver Update Overhaul Plan 01, Phase 53 Silver Update Overhaul Summary, Claude CLI Marketplace Install Command, Installed Plugins Registry, Phase 53 silver-update Overhaul Verification Report, Claude marketplace install command, alo-labs cache directory, Phase 53: silver-update Overhaul (+9 more)
+### Community 1839 - "silver-deep-research/scripts/need_profile_personas.py"
+Cohesion: 0.27
+Nodes (6): apply_persona_priority(), _catalog(), get_persona(), list_persona_ids(), max_priority(), _priority_rank()
 
 ### Community 1841 - "codex/sb-deep-research-multi-ai/tests/test_synthesize_landscape_profiles.py"
 Cohesion: 0.06
@@ -12958,17 +12914,17 @@ Nodes (12): load(), dependencies, playwright@1.64.1, description, name, private,
 Cohesion: 0.25
 Nodes (7): Comparator capability framework (MultAI parity), Outputs, Phase 0 — operation, Phase 2 — capability framework (compare / build), Scoring weights (SB `matrix_core`), Scripts, Tick judgment
 
-### Community 1858 - "sb:deep-research/scripts/citation_manager.py"
-Cohesion: 0.18
-Nodes (7): canonicalize_locator(), cmd_assign_display_numbers(), cmd_export_bibliography(), cmd_init_run(), cmd_register_source(), compute_source_id(), main()
+### Community 1858 - "verify_1 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 11"
+Cohesion: 0.17
+Nodes (12): 1. Freeze pin + twins, 2. Official review artifact authenticity, 3. R6j-F01 / R6j-F02 landing confirmation (do not re-file), 4. Falsify / sustain R6k-F01, 4a. What the freeze actually says about Coverage Matrix, 4b. Absence checks (machine contract names), 4c. Not already encoded by QC-8 / R6h / R6i / R6j, 4d. Severity (+4 more)
 
 ### Community 1860 - "Supervision Loop — Detailed Reference"
 Cohesion: 0.25
 Nodes (7): SL-1: Exit Condition Check (D-07.1), SL-2: Composition Evaluation (D-07.2), SL-3: Anti-Stall Check (D-07.3), SL-4: Advance (D-07.4), SL-5: Progress Report (D-09), SL-6: WORKFLOW.md Update (D-10), Supervision Loop — Detailed Reference
 
-### Community 1861 - "codex/sb-deep-research/scripts/citation_manager.py"
-Cohesion: 0.18
-Nodes (7): canonicalize_locator(), cmd_assign_display_numbers(), cmd_export_bibliography(), cmd_init_run(), cmd_register_source(), compute_source_id(), main()
+### Community 1861 - "CONTEXT — SPEC.md + REQUIREMENTS.md structure"
+Cohesion: 0.17
+Nodes (12): Constraints, CONTEXT — SPEC.md + REQUIREMENTS.md structure, Dependencies, Evidence already collected, Freeze identity, Locked decisions, Non-goals, Planning handoff (+4 more)
 
 ### Community 1862 - "VERIFY-ONLY pass 2/2 — Pi codex/gpt-5.6-sol-high via /silver:agent-pi"
 Cohesion: 0.22
@@ -12982,9 +12938,9 @@ Nodes (3): [0.48.2] — 2026-06-25, Bug Fixes, Tests
 Cohesion: 0.18
 Nodes (7): canonicalize_locator(), cmd_assign_display_numbers(), cmd_export_bibliography(), cmd_init_run(), cmd_register_source(), compute_source_id(), main()
 
-### Community 1865 - "test-e2e-live-mcp-auth-cache.sh"
-Cohesion: 0.32
-Nodes (7): backup_session_state(), assert_eq(), assert_file_exists(), HOME, SB_E2E_LIVE_RUNTIME, SB_TEST_TODO_APP_ROOT, test-e2e-live-mcp-auth-cache.sh script
+### Community 1865 - "prepare_workspace"
+Cohesion: 0.21
+Nodes (12): backup_session_state(), bootstrap_claude_dependencies(), prepare_workspace(), refresh_runtime_installation(), setup_workspace(), trust_runtime_workspace(), assert_eq(), assert_file_exists() (+4 more)
 
 ### Community 1866 - "run_ec"
 Cohesion: 0.13
@@ -13035,8 +12991,8 @@ Cohesion: 0.39
 Nodes (6): rt_probe_rtk(), rt_probe_rtk_before_cm(), rt_probe_rtk_leanctx_rewrite_absent(), rt_probe_rtk_shell_owner(), rt_probe_rtk_vendor_doctor(), probe-rtk.sh script
 
 ### Community 1879 - "scripts/reconcile-recommended-tools.sh"
-Cohesion: 0.18
-Nodes (11): CONTEXT — Phase 106: Doctor opt-in coverage (Session A), RT_ALL_FAILURES, RT_COMPONENT_RESULTS, rt_forced_host_convergence_pass(), rt_reprobe_sibling_components(), rt_run_component(), SB_INSTALL_RUN_START, reconcile-recommended-tools.sh script (+3 more)
+Cohesion: 0.33
+Nodes (8): RT_ALL_FAILURES, RT_COMPONENT_RESULTS, rt_forced_host_convergence_pass(), rt_reprobe_sibling_components(), rt_run_component(), SB_INSTALL_RUN_START, reconcile-recommended-tools.sh script, usage()
 
 ### Community 1880 - "verify-tests.sh"
 Cohesion: 0.43
@@ -13067,8 +13023,8 @@ Cohesion: 0.06
 Nodes (7): AxisAndLoaderTests, BucketTests, CatalogLabelTests, LinkifyTests, ProfileTests, ScrTests, UrlTests
 
 ### Community 1888 - "Modularity Skill"
-Cohesion: 0.21
-Nodes (17): DevOps Quality Gates Adversarial Mode, IaC Change-Safety Checks, DevOps Quality Gates Design-Time Mode, IaC Observability Checks, Silver: DevOps Quality Gates, Silver: Modularity, Modularity Skill, Change Locality (+9 more)
+Cohesion: 0.36
+Nodes (12): Silver: Modularity, Modularity Skill, Change Locality, Feature-Based Co-Location, Context-Window-Aware Decomposition, Dependency Direction, File Size Limits, Interface-First Design (+4 more)
 
 ### Community 1889 - "metadata_status"
 Cohesion: 0.50
@@ -13102,9 +13058,9 @@ Nodes (9): Blocker B-1 — Name `DELEGATE_STEP_DEFS`; adding to ORDER is not eno
 Cohesion: 0.18
 Nodes (11): g1(), canonical_key(), _derive_slug(), gate(), _host_path(), limits_section(), merge(), add() (+3 more)
 
-### Community 1898 - "silver-deep-research-multi-ai/tests/test_cov_materialize.py"
-Cohesion: 0.13
-Nodes (3): ClaimClassificationTests, RubricTests, WriteRunFeaturesTests
+### Community 1898 - "with_apo_pack_run"
+Cohesion: 0.18
+Nodes (3): ClaimClassificationTests, MainTests, WriteRunFeaturesTests
 
 ### Community 1899 - "ensure_runtime_dependency_access_preflight"
 Cohesion: 0.18
@@ -13117,10 +13073,6 @@ Nodes (7): assert_fail(), assert_file_contains(), assert_pass(), test-hook-audit
 ### Community 1901 - "silver-deep-research-multi-ai/tests/test_synthesize_landscape_profiles.py"
 Cohesion: 0.06
 Nodes (7): AxisAndLoaderTests, BucketTests, CatalogLabelTests, LinkifyTests, ProfileTests, ScrTests, UrlTests
-
-### Community 1902 - "test-record-graphify-query.sh"
-Cohesion: 0.39
-Nodes (6): fail(), pass(), run_bash_hook(), setup(), test-record-graphify-query.sh script, SILVER_BULLET_TEST_HOOK_ENFORCED
 
 ### Community 1903 - "test-rtk-compat.sh"
 Cohesion: 0.32
@@ -13154,17 +13106,17 @@ Nodes (7): agent_cli_path(), agent_invoke(), agent_preflight(), claude_should_us
 Cohesion: 0.57
 Nodes (7): assert_sets_equal(), normalize_token(), parse_guard_pre_exec(), parse_orchestrator_pre_exec(), parse_skill_pre_exec(), test-composition-triple-alignment.sh script, to_sorted_csv()
 
-### Community 1911 - "test-enterprise-e2e-certification-status.sh"
-Cohesion: 0.64
-Nodes (7): assert_contains(), assert_executable(), assert_file_exists(), fail(), pass(), SB_ROOT, test-enterprise-e2e-certification-status.sh script
+### Community 1911 - "_command_statement"
+Cohesion: 0.29
+Nodes (8): _assignment_name(), _command_statement(), _fixed_arg(), _leaf_statement(), _literal_arg(), _literal_word(), Statement, _text()
 
 ### Community 1912 - "quota_window.py"
-Cohesion: 0.23
-Nodes (9): _classify(), classify_quota_window(), enrich_quota_blob(), _host_from_env(), isoformat_z(), parse_iso_datetime(), parse_reset_seconds(), _upgrade_claude_five_hour() (+1 more)
+Cohesion: 0.22
+Nodes (10): _classify(), classify_quota_window(), enrich_quota_blob(), _host_from_env(), isoformat_z(), parse_iso_datetime(), parse_reset_seconds(), _upgrade_claude_five_hour() (+2 more)
 
 ### Community 1913 - "test-review-fix-ladder.sh"
-Cohesion: 0.71
-Nodes (7): assert_file_exists(), assert_jq_false(), assert_jq_true(), assert_json_eq(), fail(), pass(), test-review-fix-ladder.sh script
+Cohesion: 0.49
+Nodes (9): assert_file_exists(), assert_jq_false(), assert_jq_true(), assert_json_eq(), changelog_heading(), check(), fail(), pass() (+1 more)
 
 ### Community 1914 - "test-sb-diagnostics.sh"
 Cohesion: 0.75
@@ -13186,17 +13138,21 @@ Nodes (6): Decision — Round-25 ACCEPT: GPT Max H-1 + Opus Extra High re-verify
 Cohesion: 0.29
 Nodes (6): `--auto`, Behavior, Catalog, /sb:compare — Named Solution Comparison, Usage, Validation
 
-### Community 1920 - "Independent V-loop (social + GitLab must-search)"
-Cohesion: 0.22
-Nodes (9): agentmemory, Facebook one-sentence verdict — **CONFIRMED**, Gateway, Independent V-loop (social + GitLab must-search), Live docs (independent refetch), PASS/FAIL table, Patches this V-loop, Verdict (+1 more)
-
 ### Community 1923 - "Comparator reference"
 Cohesion: 0.29
 Nodes (6): Comparator reference, Forbidden, Personas, Primary path, Weights, XLSX export
 
+### Community 1924 - "Brief — Rung 06 review pass 12 (Pi Codex GPT-5.6 Sol Extra High)"
+Cohesion: 0.20
+Nodes (10): Brief — Rung 06 review pass 12 (Pi Codex GPT-5.6 Sol Extra High), Finding format, FORBIDDEN, Freeze (pin this SHA), Independent re-hunt (do not skip because R6k just APPLYed), KEEP REJECT (do not reopen as goals), Output, Policy E key tasks (from RUNG-PROMPT-APPROVAL.md) (+2 more)
+
 ### Community 1925 - "category_priority_floor"
 Cohesion: 0.29
 Nodes (7): Audit and traceability, Data residency, Governance, Identity and access, Security and compliance, category_priority_floor, category_priority_floor
+
+### Community 1926 - "LiveRunnerTests"
+Cohesion: 0.31
+Nodes (5): LiveRunnerTests, dispatch(), dispatch(), _strict(), _worker()
 
 ### Community 1927 - "sb:deep-research/schemas/run_manifest.schema.json"
 Cohesion: 0.29
@@ -13246,17 +13202,9 @@ Nodes (7): Project-Scoped Knowledge Directory, Portable Learnings Directory, Kno
 Cohesion: 0.42
 Nodes (8): ca_apply_change_class_floor(), _ca_change_base(), ca_change_base_unknown(), ca_classify_path(), ca_collect_changed_paths(), ca_detect_change_class(), ca_subset_skills_for_light_class(), change-class.sh script
 
-### Community 1946 - "Path"
-Cohesion: 0.19
-Nodes (10): dir_files(), dir_hash(), git_toplevel(), main(), refresh_skills_lock(), skill_hash(), tool_managed_dirs(), tracked_file_size() (+2 more)
-
 ### Community 1947 - "jq-gate.sh"
 Cohesion: 0.18
 Nodes (20): sb_emit_hook_context(), sb_emit_hook_decision(), sb_emit_hook_message(), sb_emit_hook_message_json(), _sb_hook_is_json_string(), _sb_hook_join(), _sb_hook_json_bash(), _sb_hook_json_str() (+12 more)
-
-### Community 1948 - "test-codex-hook-adapter-timeout.sh"
-Cohesion: 0.33
-Nodes (8): sb_run_hooked_command(), hook-subproc-timeout.sh script, diag(), fail(), mk_slow_stub(), pass(), run_slow(), test-codex-hook-adapter-timeout.sh script
 
 ### Community 1949 - "prerequisite-probe.sh"
 Cohesion: 0.43
@@ -13273,10 +13221,6 @@ Nodes (6): enforce(), ev(), EV_ARGV, rc(), reset(), test-delivery-evidence-libs.
 ### Community 1952 - "test-doc-scheme-gate-lib.sh"
 Cohesion: 0.25
 Nodes (11): dirty_log(), fresh_branch_repo(), gitq(), jqfail(), jqunstub(), low_gran_empty(), rc(), reset_docs() (+3 more)
-
-### Community 1953 - "run-live-tests.sh"
-Cohesion: 0.21
-Nodes (9): release-live-matrix Marker, CODEX_INTERACTIVE_TIMEOUT, run_suite(), runtime_model(), runtime_model_provider(), runtime_reasoning_effort(), run-live-tests.sh script, SB_LIVE_CODEX_GUARD (+1 more)
 
 ### Community 1954 - "Comparator reference"
 Cohesion: 0.29
@@ -13307,8 +13251,8 @@ Cohesion: 0.29
 Nodes (6): Exit Gate, Experiment Safety Rules, Modes, Output, Process, /sb:spike — Feasibility Experiments
 
 ### Community 1966 - "analyze_bash"
-Cohesion: 0.19
-Nodes (13): analyze_bash(), add(), visit(), visit_substitutions(), widen(), annotate(), bash_coverage(), Function (+5 more)
+Cohesion: 0.33
+Nodes (8): analyze_bash(), add(), visit(), visit_substitutions(), widen(), apply_known_limits(), Function, _known_limit_label()
 
 ### Community 1967 - "test-g4-floor-trace.sh"
 Cohesion: 0.23
@@ -13463,8 +13407,8 @@ Cohesion: 0.29
 Nodes (6): Blocker B-1 — the mandated first regen turns a currently-green named invariant red (accepted), High H-1 — stop stripping OpenCode/Pi from the delegate AF (accepted), High H-2 — the parity gate is red on arrival with no reconcile step (accepted), Medium M-1 — patch the inline AF V-loop, not a fictional sibling family (accepted), RFL Ladder 4 — Opus Extra High — RE-VERIFY on `701cc664…` — PARENT ACCEPT, VERDICT: NOT CLEAN
 
 ### Community 2006 - "ci.yml"
-Cohesion: 0.10
-Nodes (15): concurrency, cancel-in-progress, group, env, FORCE_JAVASCRIPT_ACTIONS_TO_NODE24, name, on, permissions (+7 more)
+Cohesion: 0.14
+Nodes (11): concurrency, cancel-in-progress, group, env, FORCE_JAVASCRIPT_ACTIONS_TO_NODE24, name, on, permissions (+3 more)
 
 ### Community 2007 - "RFL Rung 3 — Kimi K3 Max / XHigh — Adversarial Architecture Review (Cycle 1)"
 Cohesion: 0.29
@@ -13523,8 +13467,8 @@ Cohesion: 0.39
 Nodes (8): edit(), hb_json(), manifest(), peek_rc(), peek_run(), PL_LOG, reset(), test-phase-lock-hooks-paths.sh script
 
 ### Community 2021 - "HealthTests"
-Cohesion: 0.08
-Nodes (9): FilterTests, fake(), HealthBudgetTests, HealthTests, fake(), _http_error(), _NoNetwork, _NoStatusResp (+1 more)
+Cohesion: 0.07
+Nodes (10): fake_urlopen(), FilterTests, fake(), HealthBudgetTests, HealthTests, fake(), _http_error(), _NoNetwork (+2 more)
 
 ### Community 2022 - "RFL Final Review — Rung 6/11 REVIEW-ONLY"
 Cohesion: 0.29
@@ -13622,9 +13566,9 @@ Nodes (8): CritiqueItemsTests, DisagreementTests, FormatTests, MergeTests, Norma
 Cohesion: 0.19
 Nodes (3): FigureTests, sample_points(), SvgScatterTests
 
-### Community 2046 - "test_push_scope.py"
-Cohesion: 0.13
-Nodes (4): AnalysisIntegrationTests, Base, ParserTests, TracerAndTimeoutTests
+### Community 2046 - "Base"
+Cohesion: 0.20
+Nodes (3): Base, McpAnalysisTests, TracerAndTimeoutTests
 
 ### Community 2051 - "RFL review — rung-07 Pi Claude Opus 5 High — pass 4 (residual-only)"
 Cohesion: 0.29
@@ -13947,8 +13891,8 @@ Cohesion: 0.27
 Nodes (6): hd_cfg(), hd_happy(), hd_sh(), hd_stage(), hd_write_sb_md(), h-doctor-stage.sh script
 
 ### Community 2163 - ".entry"
-Cohesion: 0.17
-Nodes (6): _AgentScan, _describe(), mentions_reserved_agent(), _normalise_agent_text(), _problem(), _stat_reason()
+Cohesion: 0.11
+Nodes (10): agent_dirs(), _agent_scan_dirs(), _AgentScan, _describe(), mentions_reserved_agent(), _normalise_agent_text(), _own_plugin_agents(), _problem() (+2 more)
 
 ### Community 2166 - "Solution Compare Reference"
 Cohesion: 0.33
@@ -13971,8 +13915,8 @@ Cohesion: 0.33
 Nodes (5): features.json schema, Output per solution, Rules, SCR sections (scr.md), Solution Capability Report (SCR) — extraction guide
 
 ### Community 2172 - "push_scope.py"
-Cohesion: 0.19
-Nodes (9): branch_name_ok(), default_names(), github_slug(), mcp_scope(), _mcp_scope(), remote_head_symrefs(), remote_variable(), shell_scope() (+1 more)
+Cohesion: 0.15
+Nodes (9): commit_facts(), inert_git(), literals(), mcp_scope(), node_words(), options_ok(), shell_scope(), strict() (+1 more)
 
 ### Community 2173 - "properties"
 Cohesion: 0.33
@@ -14270,8 +14214,8 @@ Nodes (5): Attempts (this launch), Prior skip (same 401, earlier this ladder), S
 Cohesion: 0.18
 Nodes (3): Sandbox, BuildCatalogTest, MainTest
 
-### Community 2248 - "Case"
-Cohesion: 0.23
+### Community 2248 - "test_agent_redact_r9.py"
+Cohesion: 0.22
 Nodes (6): Case, EdgeShapeTests, FallbackTests, PrefixedStringTests, secret(), WrapperAndSetterTests
 
 ### Community 2249 - "BuildChartTests"
@@ -14470,10 +14414,6 @@ Nodes (6): run_apply(), run_report(), run_verify(), SB_INSTALL_RUN_START, sb-opt
 Cohesion: 0.33
 Nodes (6): Agent Isolation, Capability Delegation, Message Authentication, Multi-Agent Safety, Recursive Injection Prevention, Termination Guarantees
 
-### Community 2307 - "test-agentmemory-platform-install.sh"
-Cohesion: 0.57
-Nodes (6): assert_grep(), fail(), pass(), test-agentmemory-platform-install.sh script, SILVER_BULLET_TEST_HOOK_ENFORCED, write_cfg()
-
 ### Community 2308 - "verdict-parse.mjs"
 Cohesion: 0.26
 Nodes (12): extractVerdict(), hasMaterialFindings(), isItem(), linesWithFences(), MATERIAL, plain(), reviewStatus(), tableSeverityRow() (+4 more)
@@ -14536,7 +14476,7 @@ Nodes (10): sb_capability_hooks_present(), sb_capability_tier_banner(), sb_capab
 
 ### Community 2325 - "sb:deep-research-multi-ai/tests/test_vendor_link_and_buckets.py"
 Cohesion: 0.11
-Nodes (4): build_vendor_buckets(), MembershipFramingAndOssBucketTests, SpaTemplateContracts, VendorBucketMqAuthorityTests
+Nodes (3): MembershipFramingAndOssBucketTests, SpaTemplateContracts, VendorBucketMqAuthorityTests
 
 ### Community 2327 - "skill-source/sb-multi-ai-task/tests/test_cov_repair.py"
 Cohesion: 0.11
@@ -14598,9 +14538,9 @@ Nodes (4): fail(), HOME, pass(), test-merge-leanctx-mcp-config.sh script
 Cohesion: 0.73
 Nodes (5): assert_contains(), assert_not_contains(), fail(), pass(), test-model-selection-boundary.sh script
 
-### Community 2344 - "sys"
-Cohesion: 0.01
-Nodes (99): JargonTests, write_jsonl_atomic(), call_main(), run_script(), TestOfflineQuickFixture, write_fixture_tree(), TestCatalogLoader, _no_network() (+91 more)
+### Community 2344 - "pathlib"
+Cohesion: 0.00
+Nodes (100): _fake_dispatch(), _payload(), JargonTests, write_jsonl_atomic(), call_main(), run_script(), TestOfflineQuickFixture, write_fixture_tree() (+92 more)
 
 ### Community 2345 - "test-rfl-launcher-policy.sh"
 Cohesion: 0.87
@@ -14638,9 +14578,9 @@ Nodes (5): fail(), pass(), seed_good_fixture(), test-validate-host-install-surfa
 Cohesion: 0.70
 Nodes (4): assert_fail(), assert_pass(), test-validate-host-skill-surface.sh script, write_skill()
 
-### Community 2355 - "silver-ship"
-Cohesion: 0.33
-Nodes (6): Security blockers, Security checks, silver-secure, Branch finishing, Delivery readiness, silver-ship
+### Community 2355 - "Rung 06 — Pi Codex GPT-5.6 Sol Extra High — review pass 11"
+Cohesion: 0.22
+Nodes (9): Finding, Independent residual-hunt notes, Outcome, R6j APPLY landing confirmation, R6j-F01 — Functional AC-cell cardinality, R6j-F02 — Step 8/XART `nfr-source-cell-list`, R6k-F01 — MED — Coverage Matrix cells and edge consistency still lack a normative machine contract, Review identity and freeze verification (+1 more)
 
 ### Community 2356 - "silver-ui-contract"
 Cohesion: 0.33
@@ -14730,9 +14670,9 @@ Nodes (4): Exit Gate, Output, Process, /sb:debug - Systematic Debugging
 Cohesion: 0.33
 Nodes (6): Independent residual-hunt notes, Prior APPLY residual check, R5f APPLY confirmation, Result, Review identity, Rung 05 — Pi Codex GPT-5.6 Sol High — Review pass 7
 
-### Community 2378 - "verify_2 — Rung 04 re-run pass 2 (Cursor Grok 4.6 High)"
-Cohesion: 0.03
-Nodes (68): Brief — Rung 04 re-review pass 1 (Cursor Grok 4.6 High), Finding format, Freeze (pin this SHA), Output, Review this as plan + SPEC template + kind packs, Why this pass exists, Brief — Rung 04 re-review pass 2 (Cursor Grok 4.6 High), Finding format (+60 more)
+### Community 2378 - "verify_2 — Rung 04 re-run pass 1 (Cursor Grok 4.6 High)"
+Cohesion: 0.02
+Nodes (82): Brief — Rung 04 re-review pass 1 (Cursor Grok 4.6 High), Finding format, Freeze (pin this SHA), Output, Review this as plan + SPEC template + kind packs, Why this pass exists, Brief — Rung 04 re-review pass 2 (Cursor Grok 4.6 High), Finding format (+74 more)
 
 ### Community 2379 - "Adversarial Review Protocol"
 Cohesion: 0.40
@@ -14779,7 +14719,7 @@ Cohesion: 0.40
 Nodes (5): Entry conditions, Exit condition, Fresh setup, Phase 3: Scaffold, Update mode (`.silver-bullet.json` exists)
 
 ### Community 2390 - "MultiMarketMembershipConsistencyTests"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (3): MultiMarketClassifierTests, MultiMarketMaterializeTests, MultiMarketMembershipConsistencyTests
 
 ### Community 2391 - "[0.30.0] — 2026-04-28"
@@ -15038,9 +14978,9 @@ Nodes (9): cancel(), cas_select_authoritative_attempt(), launch(), _launch_echo(
 Cohesion: 0.20
 Nodes (12): scannableText(), sensitiveFindings(), entropy(), findSecrets(), isSecretName(), isSensitivePath(), looksRandom(), nameWords() (+4 more)
 
-### Community 2464 - "ExtractorSelfCheck"
-Cohesion: 0.20
-Nodes (4): _calls(), ExtractorSelfCheck, invocations(), subcommands()
+### Community 2464 - "DocsMatchCli"
+Cohesion: 0.12
+Nodes (6): _calls(), DocsMatchCli, ExtractorSelfCheck, invocations(), positional_choices(), subcommands()
 
 ### Community 2466 - "with_apo_pack_run_plain_names"
 Cohesion: 0.14
@@ -15439,16 +15379,16 @@ Cohesion: 0.40
 Nodes (5): ANNOUNCE_CI_TIMEOUT_SECONDS, GITHUB_REPOSITORY, RELEASE_CI_TIMEOUT_SECONDS, runs(), test-verify-release-ci-paths.sh script
 
 ### Community 2577 - "avoid_chart_coord_collisions"
-Cohesion: 0.15
-Nodes (4): avoid_chart_coord_collisions(), MultiMarketClassifierTests, MultiMarketMaterializeTests, MultiMarketMembershipConsistencyTests
+Cohesion: 0.13
+Nodes (5): avoid_chart_coord_collisions(), avoid_wave_coord_collisions(), MultiMarketClassifierTests, MultiMarketMaterializeTests, MultiMarketMembershipConsistencyTests
 
 ### Community 2579 - "test-documentation-scheme.sh"
 Cohesion: 0.70
 Nodes (4): fail(), pass(), section(), test-documentation-scheme.sh script
 
-### Community 2580 - "ensure_e2e_recommended_tools_opt_in"
-Cohesion: 0.47
-Nodes (5): ensure_e2e_recommended_tools_opt_in(), sb_e2e_assert_all_recommended_tools_enabled(), sb_e2e_enable_all_recommended_tools(), sb_e2e_recommended_tool_ids(), recommended-tools-e2e.sh script
+### Community 2580 - "lib/alumnium-gate.sh"
+Cohesion: 0.14
+Nodes (19): sb_alumnium_command_requires_browser(), sb_alumnium_edit_path_requires_browser(), sb_alumnium_mcp_server_name(), sb_alumnium_npx_available(), sb_alumnium_platform_artifact_path(), sb_alumnium_platform_artifact_present(), sb_alumnium_prompt_reminder_line(), alumnium-gate.sh script (+11 more)
 
 ### Community 2581 - "test-codex-hook-contract.sh"
 Cohesion: 0.70
@@ -15611,8 +15551,8 @@ Cohesion: 0.07
 Nodes (5): FakeDT, setUpModule(), tearDownModule(), TestCLI, TestEvaluator
 
 ### Community 2626 - "orchestrator-directive.sh"
-Cohesion: 0.08
-Nodes (43): sb_orchestrator_directive_clear(), sb_orchestrator_directive_file(), sb_orchestrator_directive_from_pending_outcome(), sb_orchestrator_directive_is_blocking(), sb_orchestrator_directive_next_skill(), sb_orchestrator_directive_read(), sb_orchestrator_directive_write(), sb_orchestrator_directive_write_batch() (+35 more)
+Cohesion: 0.07
+Nodes (48): sb_orchestrator_directive_clear(), sb_orchestrator_directive_context_block(), sb_orchestrator_directive_file(), sb_orchestrator_directive_from_pending_outcome(), sb_orchestrator_directive_is_blocking(), sb_orchestrator_directive_next_skill(), sb_orchestrator_directive_read(), sb_orchestrator_directive_write() (+40 more)
 
 ### Community 2627 - "test-opt-in-gate-lib.sh"
 Cohesion: 0.16
@@ -15717,6 +15657,10 @@ Nodes (4): Forge, Forge max_tokens Setting, MiniMax-M2.7, Learnings 2026-04
 ### Community 2657 - "Learnings — 2026-08"
 Cohesion: 0.50
 Nodes (3): Learnings — 2026-08, practice:documentation, practice:release
+
+### Community 2658 - ".strict"
+Cohesion: 0.18
+Nodes (3): PushArgumentTests, ShapeTests, StateStepTests
 
 ### Community 2659 - "test-uat-gate-paths.sh"
 Cohesion: 0.60
@@ -16054,9 +15998,9 @@ Nodes (3): Constraints (report whether intact), Hard rules, Task
 Cohesion: 0.50
 Nodes (3): Constraints (report whether intact), Hard rules, Task
 
-### Community 2750 - "tmpdir"
-Cohesion: 0.16
-Nodes (10): get_jsonl(), put(), put_jsonl(), run_cmd(), TestCmdReport, TestCmdVerify, TestFindReport, TestJsonl (+2 more)
+### Community 2750 - "silver-deep-research/tests/test_verify_claim_support_unit.py"
+Cohesion: 0.05
+Nodes (19): get_jsonl(), _no_network(), put(), put_jsonl(), run_cmd(), setUpModule(), TestBibliography, TestCanonicalParity (+11 more)
 
 ### Community 2751 - "rung-08-codex-gpt-5.6-sol-high/run-verify-1-pi.sh"
 Cohesion: 0.50
@@ -16162,9 +16106,9 @@ Nodes (3): bootstrap_composer(), SB_RUNTIME_STATE_DIR, bootstrap-orchestrator-tr
 Cohesion: 0.50
 Nodes (4): 0.11.0 (2026-04-06), Added, Changed, Fixed
 
-### Community 2777 - "[0.13.1] — 2026-04-09"
-Cohesion: 0.50
-Nodes (4): [0.13.1] — 2026-04-09, Added, Changed, Fixed
+### Community 2777 - "configured_rungs"
+Cohesion: 0.31
+Nodes (6): apply_rung_spec(), configured_rungs(), normalize_spec(), parse_rung(), record_user_rungs(), _rung_sort_key()
 
 ### Community 2778 - "[0.20.1] — 2026-04-15"
 Cohesion: 0.50
@@ -16187,8 +16131,8 @@ Cohesion: 0.50
 Nodes (4): [0.23.3] — 2026-04-19, Audit methodology, Resolved FAIL, Resolved WARN
 
 ### Community 2783 - "Reliability Skill"
-Cohesion: 0.31
-Nodes (13): Circuit Breaker, Explicit Timeouts, Silver: Reliability, Reliability Skill, Circuit Breaker Pattern, Data Integrity, External Call Failure Handling, Graceful Degradation (+5 more)
+Cohesion: 0.19
+Nodes (18): DevOps Quality Gates Adversarial Mode, IaC Change-Safety Checks, DevOps Quality Gates Design-Time Mode, IaC Observability Checks, Silver: DevOps Quality Gates, Circuit Breaker, Explicit Timeouts, Silver: Reliability (+10 more)
 
 ### Community 2784 - "0.5.0 (2026-04-03)"
 Cohesion: 0.50
@@ -16322,8 +16266,8 @@ Nodes (3): Evidence-backed notes, Executive summary, Solution Capability Report:
 Cohesion: 0.50
 Nodes (3): Evidence-backed notes, Executive summary, Solution Capability Report: Deepwork
 
-### Community 2821 - "jsonl"
-Cohesion: 0.24
+### Community 2821 - ".cli"
+Cohesion: 0.27
 Nodes (3): ExtractClaimsBoundsTests, jsonl(), StrictGateEndToEndTests
 
 ### Community 2823 - "budgets"
@@ -16331,11 +16275,11 @@ Cohesion: 0.15
 Nodes (13): budgets, deep, quick, standard, ultradeep, max_sources, min_avg_credibility, max_sources (+5 more)
 
 ### Community 2826 - "user-consent.sh"
-Cohesion: 0.16
-Nodes (27): _sb_rt_notice_marker(), sb_consent_capability_valid(), _sb_consent_claim_name(), _sb_consent_claim_stale(), _sb_consent_clean_source(), sb_consent_decision(), _sb_consent_err(), _sb_consent_lock_reclaim() (+19 more)
+Cohesion: 0.17
+Nodes (26): sb_consent_capability_valid(), _sb_consent_claim_name(), _sb_consent_claim_stale(), _sb_consent_clean_source(), sb_consent_decision(), _sb_consent_err(), _sb_consent_lock_reclaim(), _sb_consent_lock_sane() (+18 more)
 
-### Community 2827 - "jsonl"
-Cohesion: 0.24
+### Community 2827 - ".cli"
+Cohesion: 0.27
 Nodes (3): ExtractClaimsBoundsTests, jsonl(), StrictGateEndToEndTests
 
 ### Community 2828 - "analyze"
@@ -16375,8 +16319,8 @@ Cohesion: 0.17
 Nodes (4): ChartSlugTests, FindMarkdownTests, OfflineCase, RenderPreviewTests
 
 ### Community 2842 - "test-enterprise-e2e-core-fixture.sh"
-Cohesion: 0.83
-Nodes (3): call(), fx(), test-enterprise-e2e-core-fixture.sh script
+Cohesion: 0.35
+Nodes (11): acc(), c3(), c5(), call(), fx(), fx2(), fx3(), fx5() (+3 more)
 
 ### Community 2843 - "source_id"
 Cohesion: 0.50
@@ -16602,9 +16546,9 @@ Nodes (12): expect(), payload(), reason(), run_ca(), SB_ENTERPRISE_HUMAN_DEPLOY_
 Cohesion: 0.67
 Nodes (3): Claude Desktop Plugin Manager, Plugin Update Command Instructions, GitHub Latest Release Endpoint
 
-### Community 2946 - "AnalyzerCorpusTest"
-Cohesion: 0.22
-Nodes (4): analyzer(), AnalyzerCorpusTest, CorpusEnvMixin, LegacyCliCorpusTest
+### Community 2946 - "run_tool_input_script"
+Cohesion: 0.07
+Nodes (12): analyzer(), AnalyzerCorpusTest, CorpusEnvMixin, CorpusShapeTest, LegacyCliCorpusTest, verdict(), PatchPathsTest, payload() (+4 more)
 
 ### Community 2949 - "Silver Agent Worker"
 Cohesion: 0.67
@@ -16617,10 +16561,6 @@ Nodes (3): API Quality Criteria, REST Compliance, Artifact Review Assessor
 ### Community 2951 - "Silver Init Skill Rename"
 Cohesion: 0.67
 Nodes (3): Silver Init Skill Rename, Skill Rename Plan, Skill Rename Summary
-
-### Community 2952 - "OpenWorldEndToEndTests"
-Cohesion: 0.26
-Nodes (3): _fake_dispatch(), OpenWorldEndToEndTests, _payload()
 
 ### Community 2953 - "SENTINEL Audit: multi-ai-task"
 Cohesion: 0.67
@@ -16701,10 +16641,6 @@ Nodes (4): deny(), is_protected(), note(), planning-file-guard.sh script
 ### Community 2982 - "review-fix-ladder-guard.sh"
 Cohesion: 1.00
 Nodes (3): fail_closed(), has_live(), review-fix-ladder-guard.sh script
-
-### Community 2983 - "sb:deep-research/scripts/need_profile_personas.py"
-Cohesion: 0.27
-Nodes (6): apply_persona_priority(), _catalog(), get_persona(), list_persona_ids(), max_priority(), _priority_rank()
 
 ### Community 2990 - "authority_tier"
 Cohesion: 0.67
@@ -16846,10 +16782,6 @@ Nodes (4): LiveBudgetTests, OcgRequestPathTests, PhaseInstructionTests, PopenCas
 Cohesion: 0.27
 Nodes (6): apply_persona_priority(), _catalog(), get_persona(), list_persona_ids(), max_priority(), _priority_rank()
 
-### Community 3088 - "codex/sb-deep-research/scripts/need_profile_personas.py"
-Cohesion: 0.27
-Nodes (6): apply_persona_priority(), _catalog(), get_persona(), list_persona_ids(), max_priority(), _priority_rank()
-
 ### Community 3090 - "silver-triage-v1 JSON summary"
 Cohesion: 1.00
 Nodes (3): silver-triage-v1 JSON summary, /silver:review-triage, /silver:triage
@@ -16866,17 +16798,17 @@ Nodes (12): REQUIRE_LIVE, steps, env, if, name, run, uses, with (+4 more)
 Cohesion: 0.67
 Nodes (3): TDD skill, Failing-test-first policy, Red-Green-Refactor process
 
-### Community 3107 - "check_program_config"
-Cohesion: 0.21
-Nodes (7): bare_remote(), benign_pager(), cfg_get(), check_program_config(), check_signing(), effective_editor(), git_bool()
+### Community 3107 - "_shell_scope"
+Cohesion: 0.12
+Nodes (13): bare_remote(), benign_pager(), cfg_get(), check_program_config(), check_signing(), check_write_config(), default_names(), effective_dir() (+5 more)
 
 ### Community 3112 - "test-enterprise-e2e-matrix-internal-gates.sh"
 Cohesion: 0.83
 Nodes (3): assert_ok(), registry_state(), test-enterprise-e2e-matrix-internal-gates.sh script
 
 ### Community 3115 - "classify_argv"
-Cohesion: 0.17
-Nodes (6): classify_argv(), commit_facts(), inert_git(), options_ok(), parse_new_branch(), split_git_globals()
+Cohesion: 0.20
+Nodes (5): check_entries(), check_state_steps(), classify_argv(), parse_new_branch(), split_git_globals()
 
 ### Community 3116 - "test-post-release-host-verify.sh"
 Cohesion: 0.83
@@ -16887,8 +16819,8 @@ Cohesion: 1.00
 Nodes (3): check_eq(), check_pin(), test-release-version-alignment.sh script
 
 ### Community 3122 - "stock_signer"
-Cohesion: 0.18
-Nodes (6): pinned_program(), safe_chain(), stock_helper(), stock_signer(), trusted_credential_helper(), user_trusted_programs()
+Cohesion: 0.17
+Nodes (6): file_digest(), main(), pinned_program(), safe_chain(), stock_signer(), trust_entry()
 
 ### Community 3125 - "silver-phase"
 Cohesion: 0.67
@@ -16929,10 +16861,6 @@ Nodes (3): _fake_dispatch(), OpenWorldEndToEndTests, _payload()
 ### Community 3622 - "test-sb-diagnostics-reallibs.sh"
 Cohesion: 0.50
 Nodes (3): SB_AGENTMEMORY_HOME, SB_DIAG_PROJECT_ROOT, test-sb-diagnostics-reallibs.sh script
-
-### Community 3626 - "SsrfTests"
-Cohesion: 0.20
-Nodes (4): public_resolver(), resolver_for(), SsrfTests, build()
 
 ### Community 3631 - "PopenCase"
 Cohesion: 0.17
@@ -16982,6 +16910,10 @@ Nodes (10): check_scope(), cmd_payload(), dv(), exempt(), load(), pn(), sf_cfg()
 Cohesion: 0.18
 Nodes (4): ReviewListTests, Run, ShortFactualSentenceTests, StoreConcurrencyTests
 
+### Community 3821 - "silver-deep-research-multi-ai/tests/test_data_safety.py"
+Cohesion: 0.07
+Nodes (10): ConsolidationRobustnessTests, LiveBriefAndProfileTests, LiveRunnerTests, dispatch(), dispatch(), ManifestProvenanceTests, PackOverlayTests, _strict() (+2 more)
+
 ### Community 3836 - "cand"
 Cohesion: 0.29
 Nodes (4): cand(), health(), Qualifies, Upgrade
@@ -17002,17 +16934,9 @@ Nodes (4): ReviewListTests, Run, ShortFactualSentenceTests, StoreConcurrencyTest
 Cohesion: 0.18
 Nodes (11): 1. Freeze SHA + twins, 2. review-rerun-11 authenticity (NOT CLEAN + R5k-F01), 3. Prior reviews not overwritten, 4. R5k-F01 on freeze text — sustained (ACCEPT-worthy), 5. KEEP REJECT intact, Boundaries observed by verify_1, Freeze quotes (pin SHA above), Return summary (+3 more)
 
-### Community 3872 - "Brief — Rung 06 review pass 13 (Pi Codex GPT-5.6 Sol Extra High)"
-Cohesion: 0.18
-Nodes (10): Brief — Rung 06 review pass 13 (Pi Codex GPT-5.6 Sol Extra High), Finding format, FORBIDDEN, Freeze (pin this SHA), Independent re-hunt (do not skip because R6l just APPLYed), KEEP REJECT (do not reopen as goals), Output, Policy E key tasks (from RUNG-PROMPT-APPROVAL.md) (+2 more)
-
-### Community 3875 - "Brief — Rung 06 review pass 14 (Pi Codex GPT-5.6 Sol Extra High)"
-Cohesion: 0.18
-Nodes (10): Brief — Rung 06 review pass 14 (Pi Codex GPT-5.6 Sol Extra High), Finding format, FORBIDDEN, Freeze (pin this SHA), Independent re-hunt (do not skip because R6m just APPLYed), KEEP REJECT (do not reopen as goals), Output, Policy E key tasks (from RUNG-PROMPT-APPROVAL.md) (+2 more)
-
-### Community 3882 - "APPLY acceptance criteria"
-Cohesion: 0.18
-Nodes (11): 1. Live staged-SPEC AC namespace closure (fail-closed), 2. QC-8 bidirectional (not one-directional), 3. Phantom `AC-99` / `REQ-99` negative fixture, 4. Bound to QC / Step 8 / XART / compiler (not prose-only), 5. R6k-F01 not regressed, 6. KEEP REJECT intact, APPLY acceptance criteria, Review encoding (not re-litigated) (+3 more)
+### Community 3882 - "_Tmp"
+Cohesion: 0.25
+Nodes (3): ManifestProvenanceTests, PackOverlayTests, _Tmp
 
 ### Community 3883 - "Run"
 Cohesion: 0.18
@@ -17025,10 +16949,6 @@ Nodes (3): [0.37.21] — 2026-06-08, Bug Fixes, Tests
 ### Community 3923 - "codex/sb-multi-ai-task/tests/test_cov_multi_ai_core.py"
 Cohesion: 0.08
 Nodes (6): DocumentBuilderTests, DryRunReportTests, IdAndMoneyTests, ids(), RegistryTests, ResolvePoolTests
-
-### Community 3935 - "[0.43.3] — 2026-06-15"
-Cohesion: 0.67
-Nodes (3): [0.43.3] — 2026-06-15, Bug Fixes, Tests
 
 ### Community 3941 - "[0.44.3] — 2026-06-18"
 Cohesion: 0.67
@@ -17051,8 +16971,8 @@ Cohesion: 0.17
 Nodes (4): ChartSlugTests, FindMarkdownTests, OfflineCase, RenderPreviewTests
 
 ### Community 3982 - "PopenCase"
-Cohesion: 0.18
-Nodes (4): FallbackPolicyTests, OcgRequestPathTests, PhaseInstructionTests, PopenCase
+Cohesion: 0.17
+Nodes (4): LiveBudgetTests, OcgRequestPathTests, PhaseInstructionTests, PopenCase
 
 ### Community 3983 - "Stage 02: Preregistration"
 Cohesion: 0.18
@@ -17066,10 +16986,6 @@ Nodes (11): Brief — Rung 07 review pass 5 (Pi Claude Opus 5 High), Confirm R7b
 Cohesion: 0.17
 Nodes (4): ChartSlugTests, FindMarkdownTests, OfflineCase, RenderPreviewTests
 
-### Community 3987 - "Brief — Rung 03 re-review pass 2 (Cursor Gemini 3.7 Flash High)"
-Cohesion: 0.29
-Nodes (6): Brief — Rung 03 re-review pass 2 (Cursor Gemini 3.7 Flash High), Finding format, Freeze (pin this SHA), Output, Review this as plan + SPEC template + kind packs, Why this pass exists
-
 ### Community 3988 - "Stage 15: Final gate"
 Cohesion: 0.18
 Nodes (10): Commands, Gate, How the gates decide, Inputs, Lessons this stage guards against, Mode and lane differences, Outputs, Purpose (+2 more)
@@ -17082,9 +16998,9 @@ Nodes (4): ChartSlugTests, FindMarkdownTests, OfflineCase, RenderPreviewTests
 Cohesion: 0.18
 Nodes (5): f4_alive(), f4_mon_setup(), f4_stage(), f4_trust(), enterprise-e2e-f4-helpers.sh script
 
-### Community 3992 - "figures.py"
-Cohesion: 0.25
-Nodes (6): _blank(), check(), flatten_numbers(), _line(), strip_nocheck(), g8()
+### Community 3992 - "provenance.py"
+Cohesion: 0.12
+Nodes (17): _blank(), check(), flatten_numbers(), _line(), strip_nocheck(), _fresh(), g6(), g7() (+9 more)
 
 ### Community 3993 - "test-agent-live-pi-delegate.sh"
 Cohesion: 0.17
@@ -17129,10 +17045,6 @@ Nodes (10): assert_allowed(), assert_denied(), bad(), guard_write(), new_project
 ### Community 4012 - "test-push-scope-gates.sh"
 Cohesion: 0.40
 Nodes (10): add_origin(), expect_feature(), expect_strict(), GIT_CONFIG_NOSYSTEM, mcp_allow(), mcp_strict(), run_bash(), run_payload() (+2 more)
-
-### Community 4013 - "codex/sb-deep-research-multi-ai/tests/test_cov_landscape_critique_artifacts.py"
-Cohesion: 0.12
-Nodes (3): ConsensusTableTests, CoverageMatrixTests, ExecutiveSummaryTests
 
 ### Community 4014 - "TestOrchestrate"
 Cohesion: 0.08
@@ -17203,8 +17115,8 @@ Cohesion: 0.53
 Nodes (5): sb_artifact_substance_gate_enforce(), _sb_substance_find_artifact(), _sb_substance_has_command_output(), _sb_substance_is_stub(), artifact-substance-gate.sh script
 
 ### Community 4043 - "silver-deep-research/scripts/phase_gate.py"
-Cohesion: 0.08
-Nodes (26): comparison_matrix_xlsx_filename(), comparison_matrix_xlsx_href(), comparison_matrix_xlsx_path(), default_spa_report_path(), priority_weight(), research_dir_slug(), _sanitize_cell_value(), score_solutions_from_rows() (+18 more)
+Cohesion: 0.07
+Nodes (27): comparison_matrix_xlsx_filename(), comparison_matrix_xlsx_href(), comparison_matrix_xlsx_path(), default_spa_report_path(), priority_weight(), research_dir_slug(), _sanitize_cell_value(), score_solutions_from_rows() (+19 more)
 
 ### Community 4046 - "write_json"
 Cohesion: 0.23
@@ -17226,10 +17138,6 @@ Nodes (10): properties, section_id, _support_notes, text, description, type, des
 Cohesion: 0.23
 Nodes (3): CollectPayloadTests, LoaderTests, write_json()
 
-### Community 4056 - "Silver Deep Research Multi AI Skill"
-Cohesion: 0.22
-Nodes (9): Multi AI Task Primitive, DR Critique Phase, DR Retrieve Phase, DR Triangulate Phase, Silver Deep Research Multi AI Skill, Comparator Capability Framework, Category Market Packs, Landscape Consolidation Guide (+1 more)
-
 ### Community 4059 - "write_json"
 Cohesion: 0.23
 Nodes (3): CollectPayloadTests, LoaderTests, write_json()
@@ -17246,6 +17154,10 @@ Nodes (3): _mk(), TestValidateCompare, TestValidateLandscape
 Cohesion: 0.25
 Nodes (8): ALH_COUNT, ALH_ENV_KEYS, ALH_RECORD, ALH_SCRIPT, run_cd(), SB_AGENT_MODE_TUI_AVAILABLE, test-agent-live-claude-delegate-logs.sh script, TMPDIR
 
+### Community 4074 - "verify_1 — APPLY — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 11"
+Cohesion: 0.29
+Nodes (7): 1. SHA + twins (computed independently), 2. APPLY artifact authenticity, 3. Must-confirm checklist (R6k-F01 encoding), 4. Freeze line cites (post-APPLY, native read), 5. Outcome, Verdict, verify_1 — APPLY — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 11
+
 ### Community 4076 - "GoldenRunConfiguration"
 Cohesion: 0.27
 Nodes (3): available(), problem(), GoldenRunConfiguration
@@ -17257,6 +17169,10 @@ Nodes (3): OcgPoolCohortTests, fake(), proc_ok()
 ### Community 4089 - "OcgPoolCohortTests"
 Cohesion: 0.14
 Nodes (3): OcgPoolCohortTests, fake(), proc_ok()
+
+### Community 4093 - "validate-plugin-mirror.sh script"
+Cohesion: 0.38
+Nodes (4): report(), same_entry(), validate-plugin-mirror.sh script, test-plugin-mirror-validator.sh script
 
 ### Community 4098 - "test-alumnium-gate.sh"
 Cohesion: 0.32
@@ -17275,16 +17191,16 @@ Cohesion: 0.46
 Nodes (7): blk(), blocking(), eff(), fp(), m(), rev(), test-enterprise-e2e-outcome-logs.sh script
 
 ### Community 4102 - "orchestrator-state.sh"
-Cohesion: 0.20
-Nodes (19): sb_orchestrator_flow_to_skill(), _sb_orch_floor_csv(), _sb_orch_queue_ran_before(), _sb_orch_raw_queue_for_composer(), sb_orchestrator_apply_deploy_floor(), sb_orchestrator_apply_planning_floor(), sb_orchestrator_default_queue_for_composer(), sb_orchestrator_detect_full_software_intent() (+11 more)
+Cohesion: 0.13
+Nodes (26): sb_orchestrator_flow_to_skill(), sb_scheduler_build_handoffs_json(), sb_scheduler_seed_runtime_state(), _sb_orch_floor_csv(), _sb_orch_queue_ran_before(), _sb_orch_raw_queue_for_composer(), sb_orchestrator_apply_deploy_floor(), sb_orchestrator_apply_planning_floor() (+18 more)
 
 ### Community 4104 - "test-agent-delegate-common-behavior.sh"
 Cohesion: 0.12
 Nodes (21): blocks(), FAKE_LOG, fc(), git(), head(), KEEP_ME, pinned(), pre() (+13 more)
 
-### Community 4105 - "Brief — Rung 03 re-review pass 1 (Cursor Gemini 3.7 Flash High)"
-Cohesion: 0.29
-Nodes (6): Brief — Rung 03 re-review pass 1 (Cursor Gemini 3.7 Flash High), Finding format, Freeze (pin this SHA), Output, Review this as plan + SPEC template + kind packs, Why this pass exists
+### Community 4105 - "test-pr-traceability-jq.sh"
+Cohesion: 0.57
+Nodes (6): fail(), pass(), test-pr-traceability-jq.sh script, SILVER_BULLET_TEST_HOOK_ENFORCED, test_no_handrolled_sed_sanitizer(), test_uses_jq_for_body()
 
 ### Community 4106 - "TestGenerateXlsx"
 Cohesion: 0.12
@@ -17293,10 +17209,6 @@ Nodes (4): _comparison(), TestBuilderConfig, TestGenerateXlsx, fake_build()
 ### Community 4107 - "updates"
 Cohesion: 0.20
 Nodes (9): patterns, github-actions, interval, updates, directory, groups, package-ecosystem, schedule (+1 more)
-
-### Community 4108 - "TestCompareSolutions"
-Cohesion: 0.12
-Nodes (3): TestCompareSolutions, TestHelpers, _write_features()
 
 ### Community 4146 - "TestGenerateXlsx"
 Cohesion: 0.12
@@ -17327,8 +17239,12 @@ Cohesion: 0.52
 Nodes (6): build_tree(), live_procs(), pid_alive(), run_smoke(), test-run-tri-host-install-smoke-paths.sh script, smoke()
 
 ### Community 4275 - "check_config"
-Cohesion: 0.20
-Nodes (5): check_config(), hosted_url(), rewrite_url(), safe_url(), url_host()
+Cohesion: 0.17
+Nodes (6): check_config(), hosted_url(), remote_variable(), rewrite_url(), safe_url(), url_host()
+
+### Community 4276 - "silver-deep-research-multi-ai/tests/test_cov_dr_live_runner.py"
+Cohesion: 0.13
+Nodes (3): BuildPhaseQueryTests, ResultIndexAndCompletenessTests, SmallHelperTests
 
 ### Community 4278 - "RFL Summary — router_subagent_surfaces_85bf9f09"
 Cohesion: 0.33
@@ -17342,9 +17258,9 @@ Nodes (4): _comparison(), TestBuilderConfig, TestGenerateXlsx, fake_build()
 Cohesion: 0.12
 Nodes (3): TestCompareSolutions, TestHelpers, _write_features()
 
-### Community 4283 - "env_check"
-Cohesion: 0.20
-Nodes (5): check_push_programs(), env_check(), env_config_check(), is_coverage_tracer(), ssh_command_ok()
+### Community 4283 - "check_push_programs"
+Cohesion: 0.25
+Nodes (4): check_push_programs(), ssh_command_ok(), stock_helper(), trusted_credential_helper()
 
 ### Community 4285 - "LiveRunnerTests"
 Cohesion: 0.31
@@ -17353,10 +17269,6 @@ Nodes (5): LiveRunnerTests, dispatch(), dispatch(), _strict(), _worker()
 ### Community 4287 - "phases"
 Cohesion: 0.20
 Nodes (9): id, name, order, repair_triggers, required_artifacts, vloop_checks, phases, critique (+1 more)
-
-### Community 4288 - "test-enterprise-policy.sh"
-Cohesion: 0.47
-Nodes (5): assert_contains(), assert_eq(), test-enterprise-policy.sh script, SILVER_BULLET_TEST_HOOK_ENFORCED, SILVER_BULLET_UPDATE_CHECK_DISABLED
 
 ### Community 4290 - "properties"
 Cohesion: 0.20
@@ -17402,21 +17314,17 @@ Nodes (5): fail(), pass(), SB_APO_CATALOG_FILE, SB_RUNTIME_STATE_DIR, test-step-
 Cohesion: 0.20
 Nodes (10): Exact `subagent_type` (quota fallback), Frozen plan SHA (parent fills at start time), KEEP REJECT pointer, Parent checklist when actually starting ladder 4, Quota fallback — Codex / Claude only, Review-only (every ladder-4 rung), RFL ladder 4 — start instruction (do not execute yet), Same rung table as ladder 3 (High+ order) (+2 more)
 
-### Community 4313 - "Policy C — Cursor Kimi K3 High"
-Cohesion: 0.20
-Nodes (9): Blockers / Highs / Mediums, HIGH, LOW, MED, NIT, Policy C — Cursor Kimi K3 High, Reported issues (by severity), Resolved (after launcher ACCEPT fixes) (+1 more)
-
 ### Community 4314 - "test-agent-mode-resolver.sh"
 Cohesion: 0.18
 Nodes (16): cls(), fresh(), gate(), launch(), mk_session(), mkbin(), now(), rdr() (+8 more)
 
-### Community 4316 - "Policy C — Cursor Grok 4.6 High"
-Cohesion: 0.20
-Nodes (9): Blockers / Highs / Mediums, HIGH, LOW, MED, NIT, Policy C — Cursor Grok 4.6 High, Reported issues (by severity), Resolved (after launcher ACCEPT fixes) (+1 more)
-
 ### Community 4317 - "Review — Rung 01 re-run pass 1 (Cursor GLM 5.2 High) — world-class SPEC template + software-kind packs"
 Cohesion: 0.20
 Nodes (10): Considered, not filed, Findings, Method, R1b-F01 — MED — QC-7 kind-awareness is a closed kind list; `multi` (and catalog computation) can still contradict QC-1, R1b-F02 — MED — Wave 4 capture schema does not name brief fields for eight kind-gated packs the compiler concatenates from “non-empty brief fields”, R1b-F03 — LOW — Blast radius still lists Clarify “optional quality prompt” after R2-F01 replaced it with a real `nfr` turn, Review — Rung 01 re-run pass 1 (Cursor GLM 5.2 High) — world-class SPEC template + software-kind packs, Secondary (plan / hygiene) — no additional findings (+2 more)
+
+### Community 4318 - "hook-audit.sh"
+Cohesion: 0.40
+Nodes (5): sb_hook_audit_log_path(), sb_hook_audit_record(), hook-audit.sh script, sb_runtime_path_is_state_scoped(), sb_trivial_path_trusted()
 
 ### Community 4320 - "Brief — Rung 06 review pass 10 (Pi Codex GPT-5.6 Sol Extra High)"
 Cohesion: 0.20
@@ -17425,10 +17333,6 @@ Nodes (10): Brief — Rung 06 review pass 10 (Pi Codex GPT-5.6 Sol Extra High), 
 ### Community 4322 - "Pipeline"
 Cohesion: 0.11
 Nodes (13): AndOr, Pipeline, Findings, Method, R3-F01 — HIGH — `review-spec` QC-7 is kind-blind and causes an impossible review failure on UX-forbidden kinds when `figma-url` is provided, R3-F02 — MED — `review-cross-artifact` QC-1 Step 4 will flag all `NFR-nn` rows in REQUIREMENTS.md as orphaned (`XART-F02`), R3-F03 — MED — `silver-spec` Step 1 domain mapping table is kind-blind and misroutes domain content into UX Flows / AC / OQ, R3-F04 — LOW — Wave 2 verify `rg` command snippet omits `QC-9`, `QC-10`, `SPEC-F71`, `SPEC-F72`, `REQ-F70` (+5 more)
-
-### Community 4323 - "Brief — Rung 06 review pass 15 (Pi Codex GPT-5.6 Sol Extra High)"
-Cohesion: 0.20
-Nodes (10): Brief — Rung 06 review pass 15 (Pi Codex GPT-5.6 Sol Extra High), Finding format, FORBIDDEN, Freeze (pin this SHA), Independent re-hunt (do not skip because R6n just APPLYed), KEEP REJECT (do not reopen as goals), Output, Policy E key tasks (from RUNG-PROMPT-APPROVAL.md) (+2 more)
 
 ### Community 4324 - "codex/sb-deep-research/scripts/matrix_builder.py"
 Cohesion: 0.22
@@ -17466,9 +17370,9 @@ Nodes (10): Brief — Rung 06 review pass 9 (Pi Codex GPT-5.6 Sol Extra High), F
 Cohesion: 0.20
 Nodes (10): 1. Freeze pin + twins, 2. Official review artifact, 3. Prior reviews not overwritten, 4. Finding adjudication on freeze, 5. KEEP REJECT intact, **PASS**, R6j-F01 MED — Functional AC-cell cardinality not carried into compiler / XART, R6j-F02 MED — `nfr-source-cell-list` not bound to Step 8 / XART (+2 more)
 
-### Community 4334 - "verify_1 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 12"
-Cohesion: 0.20
-Nodes (10): Absence checks, Attack scenario (valid under current freeze), Freeze evidence (native read), R6k-F01 landing (do not re-file), R6l-F01 independent falsification, Review authenticity, SHA and twin verification, Triage verification (+2 more)
+### Community 4334 - "APPLY — rung 2 Kimi K3 High"
+Cohesion: 0.33
+Nodes (6): APPLY — rung 2 Kimi K3 High, Pass 1 (K1–K6 / I-45–I-50) — Policy G pack, Pass 2 (K7–K11 / I-51–I-55) — Policy G pack, Pass 3 (R2P3-1–R2P3-2 / I-56–I-57) — Policy G pack, Pass 4 (R2P4-1–R2P4-3 / I-58–I-60) — Policy G pack, Pass 5 (R2P5-1–R2P5-4 / I-61–I-64) — Policy G pack
 
 ### Community 4335 - "verify_1 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 5"
 Cohesion: 0.20
@@ -17526,10 +17430,6 @@ Nodes (10): 1. Freeze pin + twins, 2. Official review artifact, 3. Prior reviews
 Cohesion: 0.20
 Nodes (10): 1. Freeze SHA-256 recomputed (independent), 2. `review-rerun-6.md` states NOT CLEAN + R6f-F01 MED, 3. Prior reviews not overwritten, 5. KEEP REJECT intact, 6. Policy F recording (pass 6 / this verify), 7. Challenge to verify_1 (not rubber-stamp), Constraints observed, Return summary (+2 more)
 
-### Community 4351 - "[0.37.19] — 2026-06-08"
-Cohesion: 0.67
-Nodes (3): [0.37.19] — 2026-06-08, Bug Fixes, Tests
-
 ### Community 4352 - "Brief — Rung 07 review pass 2 (Pi Claude Opus 5 High)"
 Cohesion: 0.20
 Nodes (9): Brief — Rung 07 review pass 2 (Pi Claude Opus 5 High), Confirm R7 APPLY landed (do not re-file unless residual), FORBIDDEN, Freeze (do not mutate), Issue ledger (already identified), Mandatory tools, Residual-only review (Policy G), Scope (+1 more)
@@ -17562,17 +17462,9 @@ Nodes (9): id, name, order, repair_triggers, required_artifacts, vloop_checks, p
 Cohesion: 0.20
 Nodes (10): properties, section_id, _support_notes, text, description, type, description, type (+2 more)
 
-### Community 4364 - "[0.44.7] — 2026-06-18"
-Cohesion: 0.67
-Nodes (3): [0.44.7] — 2026-06-18, Bug Fixes, Tests
-
-### Community 4366 - "silver-deep-research-multi-ai/tests/test_cov_landscape_critique_artifacts.py"
-Cohesion: 0.12
-Nodes (3): ConsensusTableTests, CoverageMatrixTests, ExecutiveSummaryTests
-
-### Community 4369 - "[0.49.1] — 2026-07-01"
-Cohesion: 0.67
-Nodes (3): [0.49.1] — 2026-07-01, Bug Fixes, Tests
+### Community 4366 - "LineMap"
+Cohesion: 0.33
+Nodes (3): line_loader(), construct(), LineMap
 
 ### Community 4372 - "Combinations"
 Cohesion: 0.20
@@ -17638,10 +17530,6 @@ Nodes (9): Commands, Gate, Inputs, Lessons this stage guards against, Mode and l
 Cohesion: 0.20
 Nodes (8): Common messages, Red CI and a fix to push, The two floors, When a step cannot be done, Why the gates cannot simply be switched off, Example, What it runs, When to use it
 
-### Community 4504 - "LiveRunnerTests"
-Cohesion: 0.31
-Nodes (5): LiveRunnerTests, dispatch(), dispatch(), _strict(), _worker()
-
 ### Community 4505 - "test-agent-codex-delegate-run.sh"
 Cohesion: 0.83
 Nodes (3): delegate(), reset(), test-agent-codex-delegate-run.sh script
@@ -17702,9 +17590,9 @@ Nodes (5): new_tree(), release_tree(), remote_sb(), run_release(), test-sync-rel
 Cohesion: 0.83
 Nodes (3): run_validate(), test-validate-host-install-surface-args.sh script, stub_validators()
 
-### Community 4801 - "TestEvaluator"
-Cohesion: 0.07
-Nodes (5): FakeDT, setUpModule(), tearDownModule(), TestCLI, TestEvaluator
+### Community 4810 - "test-codex-runtime-bootstrap.sh"
+Cohesion: 0.47
+Nodes (4): assert_eq(), assert_not_contains(), test-codex-runtime-bootstrap.sh script, SILVER_BULLET_TEST_HOOK_ENFORCED
 
 ### Community 4812 - "Brief — Rung 07 review pass 9 (Pi Claude Opus 5 High)"
 Cohesion: 0.12
@@ -17726,9 +17614,9 @@ Nodes (4): classify(), is_chip(), katex_runs(), main()
 Cohesion: 0.28
 Nodes (4): LiveQuotes, C(), H(), row()
 
-### Community 4823 - "cfg_with"
-Cohesion: 0.31
-Nodes (3): cfg_with(), Families, PrimaryPredicate
+### Community 4823 - "test_combo_config.py"
+Cohesion: 0.12
+Nodes (5): cfg_with(), Families, Marginal, PrimaryPredicate, SearchGuard
 
 ### Community 4825 - "steps"
 Cohesion: 0.28
@@ -17743,8 +17631,8 @@ Cohesion: 0.39
 Nodes (8): _sb_orch_claim_name(), _sb_orch_claim_stale(), _sb_orch_lock_acquire(), _sb_orch_lock_reclaim(), _sb_orch_lock_sane(), _sb_orch_lock_try(), sb_orchestrator_lock_dir(), orchestrator-io.sh script
 
 ### Community 4837 - "Git"
-Cohesion: 0.22
-Nodes (3): Git, origin_slug(), parse_config_z()
+Cohesion: 0.18
+Nodes (4): Git, github_slug(), origin_slug(), parse_config_z()
 
 ### Community 4840 - "search_cli"
 Cohesion: 0.22
@@ -17754,10 +17642,6 @@ Nodes (9): providers_available, search_cli, status, type, additionalProperties, 
 Cohesion: 0.22
 Nodes (8): agentmemory, Frozen SHA-256 verification, KEEP REJECT — re-confirmed (not reopened), New defects found, Return, RFL Ladder-4 Review — GLM 5.2 Max, Spot-check landings — all PASS, VERDICT
 
-### Community 4847 - "Policy C — Cursor Gemini 3.7 Flash High"
-Cohesion: 0.22
-Nodes (9): Blockers / Highs / Mediums, HIGH, LOW, MED, NIT, Policy C — Cursor Gemini 3.7 Flash High, Reported issues (by severity), Resolved (after launcher ACCEPT fixes) (+1 more)
-
 ### Community 4848 - "Brief — Rung 05 review pass 11 (Pi Codex GPT-5.6 Sol High)"
 Cohesion: 0.22
 Nodes (9): Brief — Rung 05 review pass 11 (Pi Codex GPT-5.6 Sol High), Finding format, FORBIDDEN, Freeze (pin this SHA), Independent re-hunt (do not skip because R5j-F01 is APPLYed), KEEP REJECT (do not reopen as goals), Output, Tools (mandatory) (+1 more)
@@ -17765,14 +17649,6 @@ Nodes (9): Brief — Rung 05 review pass 11 (Pi Codex GPT-5.6 Sol High), Finding
 ### Community 4849 - "Brief — Rung 05 review pass 8 (Pi Codex GPT-5.6 Sol High)"
 Cohesion: 0.22
 Nodes (9): Brief — Rung 05 review pass 8 (Pi Codex GPT-5.6 Sol High), Finding format, FORBIDDEN, Freeze (pin this SHA), Independent re-hunt (do not skip because pass 7 was CLEAN), KEEP REJECT (do not reopen as goals), Output, Tools (mandatory) (+1 more)
-
-### Community 4850 - "Rung 06 — Pi Codex GPT-5.6 Sol Extra High — review pass 15"
-Cohesion: 0.22
-Nodes (9): Allocators, tombstones, pair commit, and migration, Exact joins, cell grammars, and lineage, Findings, Independent residual re-hunt, Outcome, R6n APPLY landing confirmation, Review identity and freeze verification, Rung 06 — Pi Codex GPT-5.6 Sol Extra High — review pass 15 (+1 more)
-
-### Community 4851 - "SPEC.md + REQUIREMENTS.md structure — Spec"
-Cohesion: 0.22
-Nodes (9): Acceptance Criteria, Assumptions, Implementations, Open Questions, Out of Scope, Overview, SPEC.md + REQUIREMENTS.md structure — Spec, User Stories (+1 more)
 
 ### Community 5121 - "search_cli"
 Cohesion: 0.22
@@ -17787,8 +17663,8 @@ Cohesion: 0.22
 Nodes (8): Capability probe, Environments and lanes, Lane A: Claude Code (everything), Lane B: Codex, Lane C: Claude.ai, Lane D: ChatGPT, What changes by lane, When the lane is missing something
 
 ### Community 5129 - "site-preview.sh"
-Cohesion: 0.53
-Nodes (8): alive(), end_server(), healthy(), running_pid(), site-preview.sh script, start(), status(), stop()
+Cohesion: 0.47
+Nodes (9): alive(), end_server(), healthy(), running_pid(), site-preview.sh script, signal_server(), start(), status() (+1 more)
 
 ### Community 5130 - "faq.md"
 Cohesion: 0.22
@@ -17817,10 +17693,6 @@ Nodes (8): has_rec(), ok_cmd(), planned(), reg_has(), test-integrity-honest.sh s
 ### Community 5143 - "test-jq-gate.sh"
 Cohesion: 0.44
 Nodes (8): arr_payload(), gate(), gate_compat(), payload(), reason(), run_hook_nojq(), test-jq-gate.sh script, verdict()
-
-### Community 5144 - "hooks/test-semantic-compress.sh"
-Cohesion: 0.33
-Nodes (7): assert_contains(), assert_eq(), assert_json_key(), assert_neq(), test-semantic-compress.sh script, SILVER_BULLET_PROJECT_ROOT, SILVER_BULLET_TEST_HOOK_ENFORCED
 
 ### Community 5146 - "is_unusable_overview_claim"
 Cohesion: 0.29
@@ -17886,13 +17758,9 @@ Nodes (8): Charter signals (orchestrator), Graphify / tools note, Overall: **PAS
 Cohesion: 0.25
 Nodes (8): Charter signals (repo root), Overall: **PASS**, Per-finding table (F-8-1…F-8-12), Prior locks I-1…I-64, Retrieval / tooling notes, SHA table, Verdict summary, Verify_1 — Rung 8 / Pi Claude Opus 5 Extra High
 
-### Community 5284 - "rfl-spec-requirements-structure/ISSUE-LEDGER.md"
-Cohesion: 0.25
-Nodes (5): ISSUE LEDGER — SPEC.md + REQUIREMENTS.md structure, Rung 01 — GLM 5.2 High (Cursor) — CLEAN, Rung 02 — Kimi K3 High (Cursor) — CLEAN, Rung 03 — Gemini 3.7 Flash High (Cursor) — CLEAN, Rung 04 — Grok 4.6 High (Cursor) — NOT CLEAN
-
-### Community 5286 - "POST-RUNG — parent checklist"
-Cohesion: 0.25
-Nodes (6): LADDER — SPEC.md + REQUIREMENTS.md structure, Encoder-mandatory user update (paste stdout), Host routing (do not remap), Order (mandatory), POST-RUNG — parent checklist, Sibling artifacts (only when they apply)
+### Community 5286 - "Generic Five-Tool Runtime"
+Cohesion: 0.40
+Nodes (4): Coordination contract, Generic Five-Tool Runtime, Silver Bullet adapter and migration, Standalone commands
 
 ### Community 5288 - "test-agent-host-exec-lib.sh"
 Cohesion: 0.21
@@ -17918,9 +17786,9 @@ Nodes (4): DispatchPhaseParallelTests, ParseCohortOutputTests, PureHelperTests, 
 Cohesion: 0.10
 Nodes (3): FakeResp, TestVerifyDoi, TestVerifyUrl
 
-### Community 5304 - "codex/sb-deep-research/tests/test_verify_claim_support_unit.py"
-Cohesion: 0.05
-Nodes (19): get_jsonl(), _no_network(), put(), put_jsonl(), run_cmd(), setUpModule(), TestBibliography, TestCanonicalParity (+11 more)
+### Community 5304 - "tmpdir"
+Cohesion: 0.16
+Nodes (10): get_jsonl(), put(), put_jsonl(), run_cmd(), TestCmdReport, TestCmdVerify, TestFindReport, TestJsonl (+2 more)
 
 ### Community 5305 - "codex/sb-multi-ai-task/tests/test_cov_live_dispatch.py"
 Cohesion: 0.10
@@ -17970,10 +17838,6 @@ Nodes (4): make_verifier(), _public_resolver(), TestReadAndExtract, TestSimilari
 Cohesion: 0.25
 Nodes (8): Findings, Independent residual-hunt notes, Outcome, R6i landing confirmation, R6j-F01 — MED — Functional AC-cell cardinality is not carried into the compiler and cross-artifact consumer contract, R6j-F02 — MED — `nfr-source-cell-list` is not bound to Step 8 or `review-cross-artifact` despite both performing reverse/exclusive coverage, Review identity and freeze verification, Rung 06 — Pi Codex GPT-5.6 Sol Extra High — review pass 10
 
-### Community 5329 - "verify_2 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 16"
-Cohesion: 0.25
-Nodes (8): 1. Freeze SHA-256 recomputed (independent), 2. `review-rerun-16.md` authenticity (not stub CLEAN), 3. Independent falsification hunt (Policy G, all severities incl. nits), 4. verify_1 challenge, Falsification outcome, Return summary, Verdict, verify_2 — Rung 06 Pi Codex GPT-5.6 Sol Extra High — pass 16
-
 ### Community 5332 - "make_verifier"
 Cohesion: 0.14
 Nodes (4): make_verifier(), _public_resolver(), TestReadAndExtract, TestSimilarity
@@ -17986,21 +17850,17 @@ Nodes (3): is_matrix_dump_claim(), is_unusable_overview_claim(), OverviewIdentit
 Cohesion: 0.14
 Nodes (4): make_verifier(), _public_resolver(), TestReadAndExtract, TestSimilarity
 
-### Community 5349 - "Checks"
-Cohesion: 0.17
-Nodes (11): 1. Artifact structure — PASS, 2. Live-doc spot-checks — PASS, 3. Invented numeric limits — PASS after patch, 4. 10-agent design — PASS, 5. Papers with Code / Hugging Face — PASS, Checks, Not patched (not FAILs), Overall: **PASS** (+3 more)
-
 ### Community 5354 - "Documentation Migration — Detailed Reference"
 Cohesion: 0.25
 Nodes (7): Detection Scan (Step A), Documentation Migration — Detailed Reference, Executing Renames (Step D), Legacy Knowledge Split Logic, Migration Mapping Table (Step B), Migration Summary Output, User Approval Flow
 
-### Community 5357 - "TestValidateStructure"
-Cohesion: 0.07
-Nodes (3): TestCapabilityScore, TestChainTrackerMain, TestValidateStructure
+### Community 5359 - "test-skill-atom-mapping.sh"
+Cohesion: 0.70
+Nodes (4): fail(), pass(), resolve(), test-skill-atom-mapping.sh script
 
-### Community 5359 - "sb_scheduler_resolve_atom_id"
-Cohesion: 0.36
-Nodes (7): sb_scheduler_catalog_atom_exists(), sb_scheduler_resolve_atom_id(), orchestrator-skill-atom.sh script, fail(), pass(), resolve(), test-skill-atom-mapping.sh script
+### Community 5362 - "skill-source/sb-multi-ai-task/tests/test_worker_hardening.py"
+Cohesion: 0.12
+Nodes (7): _alive(), _kill_if_alive(), KillIfAliveTests, ProcessGroupTimeoutTests, _state(), UntrustedDataFramingTests, _wait_dead()
 
 ### Community 5364 - "Brief: rate one product on the checklist"
 Cohesion: 0.25
@@ -18010,10 +17870,6 @@ Nodes (7): Brief: rate one product on the checklist, Calibration (blind; the lea
 Cohesion: 0.31
 Nodes (9): cancel(), cas_select_authoritative_attempt(), launch(), _launch_echo(), LaunchRequest, live_status(), main(), seconds_until() (+1 more)
 
-### Community 5368 - "sb:deep-research/tests/test_cov_boundaries.py"
-Cohesion: 0.06
-Nodes (6): FakeDT, setUpModule(), TestMatrixOpsBehaviours, TestSourceEvaluatorBoundaries, TestValidateReportBoundaries, TestWriteBehaviours
-
 ### Community 5370 - "Composition with other research tools"
 Cohesion: 0.25
 Nodes (7): Composition with other research tools, deep-research skill (Quick and Standard), Fallbacks, Handoffs, hpr primitives, hyperresearch full run (Rigorous only), perplexity skill
@@ -18022,17 +17878,9 @@ Nodes (7): Composition with other research tools, deep-research skill (Quick and
 Cohesion: 0.20
 Nodes (3): RunMultiAiLiveTests, fake(), fake()
 
-### Community 5372 - "skill-source/sb-deep-research-multi-ai/tests/test_cov_landscape_critique_artifacts.py"
-Cohesion: 0.12
-Nodes (3): ConsensusTableTests, CoverageMatrixTests, ExecutiveSummaryTests
-
 ### Community 5373 - "Make cloud sessions of this project match my local Claude Code setup"
 Cohesion: 0.20
 Nodes (9): Deliverables, Facts about cloud sessions (verify; they may have changed), Ground rules, Make cloud sessions of this project match my local Claude Code setup, Step 1 — Inventory everything that shapes my local sessions of this project, Step 2 — Decide where each item lives, Step 3 — Build or update the private bootstrap (shared by all projects), Step 4 — Wire this project's cloud environment (+1 more)
-
-### Community 5374 - "Provenance Ledger"
-Cohesion: 0.20
-Nodes (10): GitHub Search API, hoolulu lang_config, host search and fetch fallback, Silver Deep Research README, Provenance Ledger, Confidence Assessment Block, NATO Admiralty-Style Source Grading, silver-deep-research skill (+2 more)
 
 ### Community 5375 - "codex/sb-deep-research/tests/test_cov_boundaries.py"
 Cohesion: 0.06
@@ -18062,17 +17910,9 @@ Nodes (7): Context, Findings, Limits, Open Questions for the SB Workflow, Recomm
 Cohesion: 0.20
 Nodes (3): RunMultiAiLiveTests, fake(), fake()
 
-### Community 5384 - "3. LinkedIn — partner APIs + `site:` (no public post search)"
-Cohesion: 0.20
-Nodes (10): 10-agent strategy, 3. LinkedIn — partner APIs + `site:` (no public post search), Best method (legal “whatever it takes”), Evidence, Fallback, Free / paid limits, Posts vs company pages vs jobs, ToS (+2 more)
-
 ### Community 5385 - "run-pre-release-host-smoke.sh"
 Cohesion: 0.35
 Nodes (13): sb_smoke_begin_claude(), sb_smoke_begin_codex(), sb_smoke_clear_host_env(), sb_smoke_host_root(), sb_smoke_track_root(), assert_invoke_route(), SB_PRE_RELEASE_REPO_ROOT, run-pre-release-host-smoke.sh script (+5 more)
-
-### Community 5386 - "silver-deep-research/tests/test_cov_boundaries.py"
-Cohesion: 0.06
-Nodes (6): FakeDT, setUpModule(), TestMatrixOpsBehaviours, TestSourceEvaluatorBoundaries, TestValidateReportBoundaries, TestWriteBehaviours
 
 ### Community 5388 - "Build and fix"
 Cohesion: 0.25
@@ -18083,8 +17923,8 @@ Cohesion: 0.20
 Nodes (3): RunMultiAiLiveTests, fake(), fake()
 
 ### Community 5390 - "hooks/helpers/common.sh"
-Cohesion: 0.16
-Nodes (7): common.sh script, SILVER_BULLET_RUNTIME, common.sh script, sb_test_assert_sandboxed(), sb_test_scrub_host_env(), sb_test_scrub_runtime_env(), sandbox-env.sh script
+Cohesion: 0.15
+Nodes (8): common.sh script, SILVER_BULLET_RUNTIME, common.sh script, sb_test_assert_sandboxed(), sb_test_scrub_host_env(), sb_test_scrub_runtime_env(), sandbox-env.sh script, run_one()
 
 ### Community 5391 - "test-trivial-file-guard.sh"
 Cohesion: 0.36
@@ -18114,10 +17954,6 @@ Nodes (3): is_matrix_dump_claim(), is_unusable_overview_claim(), OverviewIdentit
 Cohesion: 0.22
 Nodes (3): HermeticCase, spy(), NetworkAttempt
 
-### Community 5405 - "_Tmp"
-Cohesion: 0.25
-Nodes (3): ManifestProvenanceTests, PackOverlayTests, _Tmp
-
 ### Community 5411 - "HermeticCase"
 Cohesion: 0.22
 Nodes (3): HermeticCase, spy(), NetworkAttempt
@@ -18126,17 +17962,13 @@ Nodes (3): HermeticCase, spy(), NetworkAttempt
 Cohesion: 0.22
 Nodes (3): HermeticCase, spy(), NetworkAttempt
 
-### Community 5423 - "2. YouTube — tech talks + product demos"
-Cohesion: 0.22
-Nodes (9): 10-agent strategy, 2. YouTube — tech talks + product demos, Best method, Evidence, Fallback, Free / paid limits (cited 2026-08-14) — **quota model changed vs folklore**, ToS, Transcripts (+1 more)
-
 ### Community 5424 - "pre-release-host-isolation.sh"
 Cohesion: 0.21
 Nodes (15): begin_host(), host_install(), run_install_cell(), SB_PRE_RELEASE_REPO_ROOT, seed_upgrade(), host-smoke-cell.sh script, sb_smoke_checkout_at_tag(), sb_smoke_init_root() (+7 more)
 
 ### Community 5425 - "collect"
-Cohesion: 0.29
-Nodes (5): collect(), flush(), flush_run(), _first_word(), _trace_token()
+Cohesion: 0.18
+Nodes (7): collect(), flush(), flush_run(), _first_word(), _sig(), _trace_sig(), _trace_token()
 
 ### Community 5430 - "test-debug-dump.sh"
 Cohesion: 0.46
@@ -18166,10 +17998,6 @@ Nodes (7): claims(), date(), fresh(), logged(), rm(), test-state-seal.sh script,
 Cohesion: 0.25
 Nodes (7): Detection Scan (Step A), Documentation Migration — Detailed Reference, Executing Renames (Step D), Legacy Knowledge Split Logic, Migration Mapping Table (Step B), Migration Summary Output, User Approval Flow
 
-### Community 5443 - "silver-deep-research/tests/test_cov_md_to_html.py"
-Cohesion: 0.25
-Nodes (3): setUpModule(), tearDownModule(), TestBibliography
-
 ### Community 5444 - "skill-source/sb-deep-research/tests/test_cov_md_to_html.py"
 Cohesion: 0.25
 Nodes (3): setUpModule(), tearDownModule(), TestBibliography
@@ -18178,21 +18006,17 @@ Nodes (3): setUpModule(), tearDownModule(), TestBibliography
 Cohesion: 0.50
 Nodes (6): alive(), append_status(), count_passes(), ensure_monitor(), ensure_watch(), tui-monitor-agent-loop.sh script
 
-### Community 5450 - "/silver:handoff — DR engine (fresh session on main)"
-Cohesion: 0.25
-Nodes (8): Constraints and Invariants, Current Goal and Milestone, First 3 Actions for Next Session, Open Follow-ups, Project Identity, Read First, /silver:handoff — DR engine (fresh session on main), Verification and Release State
-
 ### Community 5452 - "test-site-preview.sh"
 Cohesion: 0.39
 Nodes (7): alive(), install_kit(), kill_preview(), SB_SITE_PREVIEW_DIR, SB_SITE_PREVIEW_PORT, server(), test-site-preview.sh script
 
-### Community 5455 - "1. GitLab.com — upgrade from weak secondary to first-class"
-Cohesion: 0.25
-Nodes (8): 10-agent strategy, 1. GitLab.com — upgrade from weak secondary to first-class, Best method, Evidence, Fallback, Free / paid limits (cited 2026-08-14), ToS, Where the adapter lives
+### Community 5455 - "Alumnium"
+Cohesion: 0.50
+Nodes (4): Alumnium, silver-ui-review skill, silver-validate skill, silver-verify skill
 
-### Community 5456 - "4. Twitter / X — paid official API is the real answer"
-Cohesion: 0.25
-Nodes (8): 10-agent strategy, 4. Twitter / X — paid official API is the real answer, Best method, Evidence, Fallback, Free / paid limits (cited 2026-08-14), Nitter / syndication / scrapers, Where the adapter lives
+### Community 5456 - "Stack Compression Mutex"
+Cohesion: 0.50
+Nodes (4): Doctor D1-D13 Checks, Stack Compression Mutex, Silver Clear Stack State, Silver Doctor
 
 ### Community 5457 - "post-release-uninstall.sh"
 Cohesion: 0.52
@@ -18201,10 +18025,6 @@ Nodes (6): _sb_post_release_forget(), _sb_post_release_rm_dir(), sb_post_release
 ### Community 5458 - "Artifact Contract"
 Cohesion: 0.29
 Nodes (7): DISMISS Findings, Artifact Review Assessor Skill, MUST-FIX Findings, NICE-TO-HAVE Findings, No Self-Review Rule, Reviewer Finding Triage Categories, Artifact Contract
-
-### Community 5463 - "test-agentmemory-gate-lib.sh"
-Cohesion: 0.36
-Nodes (7): fail(), pass(), SB_RUNTIME_HOME_ROOT, SB_RUNTIME_STATE_DIR, test-agentmemory-gate-lib.sh script, SILVER_BULLET_TEST_HOOK_ENFORCED, write_cfg()
 
 ### Community 5465 - "outline"
 Cohesion: 0.29
@@ -18282,10 +18102,6 @@ Nodes (7): Contributing, Generated, Historical evidence, Live, generated and his
 Cohesion: 0.29
 Nodes (7): on, pull_request, push, workflow_dispatch, paths, branches, paths
 
-### Community 5512 - "check_state_steps"
-Cohesion: 0.29
-Nodes (4): check_state_steps(), literals(), node_words(), unwrap_shell()
-
 ### Community 5515 - "run-rc-validation-matrix.sh"
 Cohesion: 0.18
 Nodes (12): sb_smoke_cleanup(), sb_release_bypass_audit(), release-bypass-audit.sh script, pre-release-gate.sh script, host_live(), run_cell(), SB_PRE_RELEASE_REPO_ROOT, run-rc-validation-matrix.sh script (+4 more)
@@ -18298,17 +18114,17 @@ Nodes (7): id, name, order, repair_triggers, required_artifacts, vloop_checks, o
 Cohesion: 0.29
 Nodes (7): id, name, order, repair_triggers, required_artifacts, vloop_checks, package
 
-### Community 5521 - "test-orchestrator-worker-templates.sh"
-Cohesion: 0.47
-Nodes (5): assert_queue_matches_catalog(), assert_template(), collect_queue_skills(), test-orchestrator-worker-templates.sh script, SILVER_BULLET_TEST_HOOK_ENFORCED
+### Community 5521 - "[0.37.10] — 2026-06-01"
+Cohesion: 0.50
+Nodes (4): [0.37.10] — 2026-06-01, Bug Fixes, Chores, Tests
 
 ### Community 5522 - "test-session-log-init-sentinel-cleanup.sh"
 Cohesion: 0.47
 Nodes (5): cleanup(), sentinel_children(), test-session-log-init-sentinel-cleanup.sh script, SILVER_BULLET_TEST_HOOK_ENFORCED, stray_sleeps()
 
-### Community 5523 - "test-parallel-scheduling-safety.sh"
-Cohesion: 0.47
-Nodes (5): fail(), pass(), SB_APO_CATALOG_FILE, SB_RUNTIME_STATE_DIR, test-parallel-scheduling-safety.sh script
+### Community 5523 - "[0.37.4] — 2026-05-24"
+Cohesion: 0.50
+Nodes (4): [0.37.4] — 2026-05-24, Bug Fixes, Chores, Docs
 
 ### Community 5524 - "test-run-release-live-matrix-fallbacks.sh"
 Cohesion: 0.67
@@ -18398,10 +18214,6 @@ Nodes (7): Finding, Independent residual re-hunt notes, R5j-F01 APPLY confirmati
 Cohesion: 0.29
 Nodes (7): 1. Freeze SHA + twins, 2. review-rerun-10 authenticity (NOT CLEAN + R5j-F01), 3. Prior reviews not overwritten, 5. KEEP REJECT intact, Summary for parent V-loop, Verdict, verify_1 — Rung 05 Pi Codex GPT-5.6 Sol High — pass 10
 
-### Community 5557 - "Rung 06 — Pi Codex GPT-5.6 Sol Extra High — review pass 12"
-Cohesion: 0.29
-Nodes (7): Finding, Independent residual-hunt notes, Outcome, R6k APPLY landing confirmation, R6l-F01 — MED — Coverage equality is not closed against the live SPEC AC namespace, Review identity and freeze verification, Rung 06 — Pi Codex GPT-5.6 Sol Extra High — review pass 12
-
 ### Community 5558 - "Rung 06 — Pi Codex GPT-5.6 Sol Extra High — Review pass 5"
 Cohesion: 0.29
 Nodes (7): Findings, Fixed-point and pair installation, Independent residual re-hunt, Residual template and index contracts, Rung 06 — Pi Codex GPT-5.6 Sol Extra High — Review pass 5, Scope and freeze integrity, Verdict
@@ -18462,10 +18274,6 @@ Nodes (6): additionalProperties, description, required, $schema, title, type
 Cohesion: 0.33
 Nodes (3): BriefError, render(), render_text()
 
-### Community 5583 - "worm_indicators"
-Cohesion: 0.29
-Nodes (4): autorun_kinds(), decode_json_escapes(), strip_jsonc(), worm_indicators()
-
 ### Community 5587 - "package"
 Cohesion: 0.29
 Nodes (7): id, name, order, repair_triggers, required_artifacts, vloop_checks, package
@@ -18509,10 +18317,6 @@ Nodes (3): test-run-pre-release-host-smoke-exec.sh script, smoke(), STUB_LOG
 ### Community 5597 - "test-run-sb-live-tests-wrappers-exec.sh"
 Cohesion: 0.83
 Nodes (3): run_wrapper(), test-run-sb-live-tests-wrappers-exec.sh script, stage()
-
-### Community 5598 - "test-scheduler-dag-deps.sh"
-Cohesion: 0.83
-Nodes (3): fail(), pass(), test-scheduler-dag-deps.sh script
 
 ### Community 5599 - "synthesize"
 Cohesion: 0.29
@@ -18558,10 +18362,6 @@ Nodes (6): ultradeep, critique_cycles, phases, requires_critique_loopback, skip_
 Cohesion: 0.67
 Nodes (3): [0.37.18] — 2026-06-08, Bug Fixes, Tests
 
-### Community 5621 - "[0.41.1] — 2026-06-15"
-Cohesion: 0.67
-Nodes (3): [0.41.1] — 2026-06-15, Bug Fixes, Chores
-
 ### Community 5626 - "Step 2 — Reconnaissance"
 Cohesion: 0.33
 Nodes (6): Adversarial Hypotheses, Attack Surface Map, Privilege Inventory, Skill Intent, Step 2 — Reconnaissance, Trust Chain
@@ -18594,13 +18394,13 @@ Nodes (6): defaults, runs-on, timeout-minutes, run, build, working-directory
 Cohesion: 0.33
 Nodes (6): permissions, permissions, permissions, contents, id-token, pages
 
-### Community 5635 - "trust_entry"
-Cohesion: 0.33
-Nodes (3): file_digest(), main(), trust_entry()
-
 ### Community 5636 - "_parse_prose_unscoped"
 Cohesion: 0.47
 Nodes (5): _apply_matrix_row(), _parse_checkmark_for_claims(), _parse_matrix_dash_claims(), _parse_prose_feature_support(), _parse_prose_unscoped()
+
+### Community 5640 - "test-enterprise-e2e-fixture-root.sh"
+Cohesion: 0.83
+Nodes (3): changed(), resolve(), test-enterprise-e2e-fixture-root.sh script
 
 ### Community 5642 - "ultradeep"
 Cohesion: 0.33
@@ -18637,10 +18437,6 @@ Nodes (6): Finite ID namespaces — R6f remains complete, Fixed point and recove
 ### Community 5657 - "Rung 07 — Pi Claude Opus 5 High — review pass 6 (residual re-hunt)"
 Cohesion: 0.33
 Nodes (6): Freeze pin (hashed this pass), R7e APPLY spot-check (landed; not re-filed), Rung 07 — Pi Claude Opus 5 High — review pass 6 (residual re-hunt), Scope / charter compliance, Summary table, Verdict
-
-### Community 5658 - "verify_1-apply — Rung 07 Pi Claude Opus 5 High — pass 10 (rerun-10)"
-Cohesion: 0.33
-Nodes (6): Per-ID landed (independent native read), R7b-F17 / KEEP REJECT regression check, Return summary, SHA and twin verification (independent), Verdict, verify_1-apply — Rung 07 Pi Claude Opus 5 High — pass 10 (rerun-10)
 
 ### Community 5659 - "_parse_prose_unscoped"
 Cohesion: 0.47
@@ -18714,6 +18510,10 @@ Nodes (5): commit_repo(), fail(), pass(), SB_RUNTIME_STATE_DIR, test-site-regres
 Cohesion: 0.40
 Nodes (4): Agent defs (inventory), Artifacts, Decision — RFL ladder-4 start instruction filed (not started), User lock (not executed)
 
+### Community 5706 - "[0.15.0] — 2026-04-09"
+Cohesion: 0.67
+Nodes (3): [0.15.0] — 2026-04-09, Added — Granular Artifact Review Rounds (v0.15.0), Fixed — v0.14.0 Critical Bug Fixes
+
 ### Community 5707 - "sources"
 Cohesion: 0.40
 Nodes (4): sources, class, domains, note
@@ -18762,13 +18562,13 @@ Nodes (4): Blocker, Highs, Mediums, RFL Ladder 4 — Opus 5 Extra High — REVIE
 Cohesion: 0.40
 Nodes (4): Action, After cp + commit, Before (independent hashlib), RFL r5 leftover restore — freeze copy identity
 
-### Community 5741 - "RFL — world-class SPEC template + software-kind packs"
-Cohesion: 0.40
-Nodes (5): Charter, Freeze, Product, Review priority (every rung), RFL — world-class SPEC template + software-kind packs
+### Community 5741 - "[0.32.3] — 2026-05-07"
+Cohesion: 0.67
+Nodes (3): [0.32.3] — 2026-05-07, Fixes, Patch
 
-### Community 5742 - "POST-RUNG — parent checklist"
-Cohesion: 0.40
-Nodes (5): Encoder-mandatory user update (paste stdout), Host routing (do not remap), Order (mandatory), POST-RUNG — parent checklist, Sibling artifacts (only when they apply)
+### Community 5742 - "[0.32.4] — 2026-05-08"
+Cohesion: 0.67
+Nodes (3): [0.32.4] — 2026-05-08, Fixes, Patch
 
 ### Community 5745 - "4. R5j-F01 — sustain or falsify against freeze text"
 Cohesion: 0.40
@@ -18781,6 +18581,14 @@ Nodes (5): 4. R5h-F01 — sustain or falsify against freeze text, Counter-argume
 ### Community 5747 - "[0.24.0] — 2026-04-24"
 Cohesion: 0.40
 Nodes (5): [0.24.0] — 2026-04-24, Consistency & Quality (QA), Feature (FEAT), Session Stability (BUG), Skills — doc-scheme gates (#37, #38)
+
+### Community 5748 - "[0.37.16] — 2026-06-08"
+Cohesion: 0.67
+Nodes (3): [0.37.16] — 2026-06-08, Bug Fixes, Documentation
+
+### Community 5754 - "[0.37.20] — 2026-06-08"
+Cohesion: 0.67
+Nodes (3): [0.37.20] — 2026-06-08, Bug Fixes, Tests
 
 ### Community 5755 - "sources"
 Cohesion: 0.40
@@ -18797,6 +18605,10 @@ Nodes (5): description, items, type, minimum, _citation_numbers
 ### Community 5758 - "_support_score"
 Cohesion: 0.40
 Nodes (5): _support_score, description, maximum, minimum, type
+
+### Community 5765 - "[0.43.7] — 2026-06-16"
+Cohesion: 0.67
+Nodes (3): [0.43.7] — 2026-06-16, Bug Fixes, Tests
 
 ### Community 5766 - "interface"
 Cohesion: 0.40
@@ -18822,6 +18634,14 @@ Nodes (4): Angles (the lead gives you one), Brief: discovery sweep for one searc
 Cohesion: 0.40
 Nodes (4): Brief: docs, repository and licence inventory for one product, Output, Produce, Rules
 
+### Community 5772 - "[0.44.4] — 2026-06-18"
+Cohesion: 0.67
+Nodes (3): [0.44.4] — 2026-06-18, Bug Fixes, Tests
+
+### Community 5773 - "[0.44.6] — 2026-06-18"
+Cohesion: 0.67
+Nodes (3): [0.44.6] — 2026-06-18, Bug Fixes, Tests
+
 ### Community 5774 - "Operate and learn"
 Cohesion: 0.40
 Nodes (5): Operate and learn, /sb:benchmark, /sb:forensics, /sb:incident, /sb:retro
@@ -18833,6 +18653,14 @@ Nodes (5): Covert Channel Awareness, Data Exfiltration Prevention, Outbound Chan
 ### Community 5776 - "Prompt Construction"
 Cohesion: 0.40
 Nodes (5): Least-Privilege Prompting, Output Validation, Prompt Construction, Structured Message Formats, System/User Separation
+
+### Community 5777 - "with_apo_pack_run_plain_names"
+Cohesion: 0.14
+Nodes (3): BulkClaimTests, ListParsingTests, SlugScopedProseTests
+
+### Community 5778 - "[0.48.5] — 2026-06-27"
+Cohesion: 0.67
+Nodes (3): [0.48.5] — 2026-06-27, Features, Tests
 
 ### Community 5786 - "sources"
 Cohesion: 0.40
@@ -18849,10 +18677,6 @@ Nodes (5): description, items, type, minimum, _citation_numbers
 ### Community 5789 - "_support_score"
 Cohesion: 0.40
 Nodes (5): _support_score, description, maximum, minimum, type
-
-### Community 5795 - "interface"
-Cohesion: 0.40
-Nodes (4): interface, default_prompt, display_name, short_description
 
 ### Community 5796 - "test-branch-scope.sh"
 Cohesion: 0.40
@@ -19082,17 +18906,9 @@ Nodes (3): format, type, extracted_at
 Cohesion: 0.67
 Nodes (3): started_at, format, type
 
-### Community 5954 - "0.12.1 (2026-04-07)"
-Cohesion: 0.67
-Nodes (3): 0.12.1 (2026-04-07), Added, Fixed
-
 ### Community 5955 - "[0.13.2] — 2026-04-09"
 Cohesion: 0.67
 Nodes (3): [0.13.2] — 2026-04-09, Added, Fixed
-
-### Community 5956 - "[0.20.6] — 2026-04-16"
-Cohesion: 0.67
-Nodes (3): [0.20.6] — 2026-04-16, Fixed, Tests
 
 ### Community 5957 - "[0.20.7] — 2026-04-16"
 Cohesion: 0.67
@@ -19102,10 +18918,6 @@ Nodes (3): [0.20.7] — 2026-04-16, Fixed, Tests
 Cohesion: 0.67
 Nodes (3): [0.23.2] — 2026-04-19, Audit coverage (all passing), Hook lib cleanliness
 
-### Community 5959 - "[0.25.1] — 2026-04-25"
-Cohesion: 0.67
-Nodes (3): [0.25.1] — 2026-04-25, Bug Fixes, Chores
-
 ### Community 5960 - "[0.37.1] — 2026-05-19"
 Cohesion: 0.67
 Nodes (3): [0.37.1] — 2026-05-19, Bug Fixes, Chores
@@ -19113,10 +18925,6 @@ Nodes (3): [0.37.1] — 2026-05-19, Bug Fixes, Chores
 ### Community 5961 - "[0.39.1] — 2026-06-14"
 Cohesion: 0.67
 Nodes (3): [0.39.1] — 2026-06-14, Bug Fixes, Tests
-
-### Community 5962 - "[0.40.0] — 2026-06-14"
-Cohesion: 0.67
-Nodes (3): [0.40.0] — 2026-06-14, Features, Tests
 
 ### Community 5963 - "[0.43.6] — 2026-06-16"
 Cohesion: 0.67
@@ -19135,8 +18943,8 @@ Cohesion: 0.67
 Nodes (3): [0.51.1] — 2026-07-06, Documentation, Fixes
 
 ### Community 5967 - "[Unreleased]"
-Cohesion: 0.67
-Nodes (3): Added, Changed, [Unreleased]
+Cohesion: 0.50
+Nodes (4): Added, Changed, Fixed, [Unreleased]
 
 ### Community 5969 - "extracted_at"
 Cohesion: 0.67
@@ -19159,7 +18967,7 @@ Nodes (3): started_at, format, type
   tests/live/fixtures/review-fix-ladder-smoke/CHARTER.md · relation: calls
 - `Pre-Release Review A` → `v0.26.0 Security Review`  [AMBIGUOUS]
   .planning/archive/pre-release/REVIEW-A.md · relation: references
-- `AST Read Modes` → `Codex`  [AMBIGUOUS]
+- `Codex` → `AST Read Modes`  [AMBIGUOUS]
   .planning/archive/research/2026-07-05/2026-07-05-context-tools-feature-matrix-ultradeep/multi-ai-deep-research-out/followup-glm-5.2.md · relation: references
 - `Forensic Report 2026-04-16` → `v0.16.0 Roadmap`  [AMBIGUOUS]
   .planning/forensics/report-20260416-061401.md · relation: references
@@ -19195,10 +19003,6 @@ Nodes (3): started_at, format, type
   research/2026-07-12-canonical-sdlc-process-architecture/ocg-deepseek-v4-flash/research-plan.md · relation: references
 - `Open Source License` → `Zuvo`  [AMBIGUOUS]
   research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/solutions/zuvo/scr.md · relation: conceptually_related_to
-- `Wire Proxy` → `Codex`  [AMBIGUOUS]
-  .planning/archive/research/2026-07-05/2026-07-05-context-tools-feature-matrix-ultradeep/multi-ai-deep-research-out/followup-deepseek-v4-pro.md · relation: conceptually_related_to
-- `Wire Proxy` → `Cursor`  [AMBIGUOUS]
-  .planning/archive/research/2026-07-05/2026-07-05-context-tools-feature-matrix-ultradeep/multi-ai-deep-research-out/followup-deepseek-v4-pro.md · relation: conceptually_related_to
 - `TopGun Find Compare Secure Install Pipeline` → `Round 6 Resume Wait Checkpoint`  [AMBIGUOUS]
   .agentmemory/memory/round6-resume-wait-2026-06-30T1753Z.md · relation: references
 - `Multi Model Research` → `Silver Deep Research`  [AMBIGUOUS]
@@ -19217,6 +19021,34 @@ Nodes (3): started_at, format, type
   research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/solutions/claude-harness/scr.md · relation: references
 - `Agentic Process Orchestrators` → `Deepwork`  [AMBIGUOUS]
   research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/solutions/deepwork/scr.md · relation: references
+- `Zuvo` → `SDLC Plugin`  [AMBIGUOUS]
+  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/landscape/landscape-report.md · relation: references
+- `cc10x` → `Turboshovel Capability Report`  [AMBIGUOUS]
+  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/solutions/turboshovel/scr.md · relation: references
+- `ATeam` → `Turboshovel Capability Report`  [AMBIGUOUS]
+  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/solutions/turboshovel/scr.md · relation: references
+- `Cavekit v3.1` → `Turboshovel Capability Report`  [AMBIGUOUS]
+  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/solutions/turboshovel/scr.md · relation: references
+- `Director` → `Superpowers`  [AMBIGUOUS]
+  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/landscape/landscape-report.md · relation: references
+- `Multi-phase lifecycle span` → `Devin`  [AMBIGUOUS]
+  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/ocg-deepseek-v4-flash-opencode-go-deepseek-v4-flash.raw.txt · relation: implements
+- `Multi-phase lifecycle span` → `Factory`  [AMBIGUOUS]
+  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/ocg-deepseek-v4-flash-opencode-go-deepseek-v4-flash.raw.txt · relation: implements
+- `Unnumbered VALIDATE Flow` → `SB Orchestrator Worker — VALIDATE`  [AMBIGUOUS]
+  templates/orchestrator-workers/VALIDATE.md · relation: references
+- `Cursor` → `Wire Proxy`  [AMBIGUOUS]
+  .planning/archive/research/2026-07-05/2026-07-05-context-tools-feature-matrix-ultradeep/multi-ai-deep-research-out/followup-deepseek-v4-pro.md · relation: conceptually_related_to
+- `Claude Code` → `Agentic SDLC SaaS and Autonomous Delivery`  [AMBIGUOUS]
+  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/gpt-5-6-luna-medium-attempt-2c5abefe-0016-47b0-bd95-ea4c6b24adf6.txt · relation: conceptually_related_to
+- `Invalid Report Fixture` → `Unresolved Bibliography Citation 99`  [AMBIGUOUS]
+  skills/silver-deep-research/tests/fixtures/invalid_report.md · relation: cites
+- `Wire Proxy` → `Codex`  [AMBIGUOUS]
+  .planning/archive/research/2026-07-05/2026-07-05-context-tools-feature-matrix-ultradeep/multi-ai-deep-research-out/followup-deepseek-v4-pro.md · relation: conceptually_related_to
+- `Cognition Scout` → `Agentic SDLC SaaS and Autonomous Delivery`  [AMBIGUOUS]
+  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/gpt-5-6-luna-medium-attempt-2c5abefe-0016-47b0-bd95-ea4c6b24adf6.txt · relation: conceptually_related_to
+- `GitHub Copilot` → `Agentic SDLC SaaS and Autonomous Delivery`  [AMBIGUOUS]
+  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/gpt-5-6-luna-medium-attempt-2c5abefe-0016-47b0-bd95-ea4c6b24adf6.txt · relation: conceptually_related_to
 - `Claude Code Host Runtime` → `Agentic SDLC SaaS and Autonomous Delivery`  [AMBIGUOUS]
   research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/solutions/claude-code/scr.md · relation: references
 - `Codex CLI Host Runtime` → `Agentic SDLC SaaS and Autonomous Delivery`  [AMBIGUOUS]
@@ -19225,42 +19057,18 @@ Nodes (3): started_at, format, type
   research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/solutions/cursor/scr.md · relation: references
 - `GitHub Copilot Host Runtime` → `Agentic SDLC SaaS and Autonomous Delivery`  [AMBIGUOUS]
   research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/solutions/codex/scr.md · relation: references
-- `Zuvo` → `SDLC Plugin`  [AMBIGUOUS]
-  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/landscape/landscape-report.md · relation: references
-- `cc10x` → `Turboshovel Capability Report`  [AMBIGUOUS]
-  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/solutions/turboshovel/scr.md · relation: references
-- `ATeam` → `Turboshovel Capability Report`  [AMBIGUOUS]
-  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/solutions/turboshovel/scr.md · relation: references
 - `Tembo` → `Agentic SDLC SaaS and Autonomous Delivery`  [AMBIGUOUS]
   research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/solutions/claude-code/scr.md · relation: references
-- `Agentic SDLC SaaS and Autonomous Delivery` → `Claude Code`  [AMBIGUOUS]
-  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/gpt-5-6-luna-medium-attempt-2c5abefe-0016-47b0-bd95-ea4c6b24adf6.txt · relation: conceptually_related_to
 - `Agentic SDLC SaaS and Autonomous Delivery` → `Codex`  [AMBIGUOUS]
-  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/gpt-5-6-luna-medium-attempt-2c5abefe-0016-47b0-bd95-ea4c6b24adf6.txt · relation: conceptually_related_to
-- `Agentic SDLC SaaS and Autonomous Delivery` → `Cognition Scout`  [AMBIGUOUS]
   research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/gpt-5-6-luna-medium-attempt-2c5abefe-0016-47b0-bd95-ea4c6b24adf6.txt · relation: conceptually_related_to
 - `Agentic SDLC SaaS and Autonomous Delivery` → `Cursor`  [AMBIGUOUS]
   research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/gpt-5-6-luna-medium-attempt-2c5abefe-0016-47b0-bd95-ea4c6b24adf6.txt · relation: conceptually_related_to
-- `Agentic SDLC SaaS and Autonomous Delivery` → `GitHub Copilot`  [AMBIGUOUS]
-  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/gpt-5-6-luna-medium-attempt-2c5abefe-0016-47b0-bd95-ea4c6b24adf6.txt · relation: conceptually_related_to
-- `Cavekit v3.1` → `Turboshovel Capability Report`  [AMBIGUOUS]
-  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/solutions/turboshovel/scr.md · relation: references
 - `Deterministic quality gates` → `Factory`  [AMBIGUOUS]
-  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/ocg-deepseek-v4-flash-opencode-go-deepseek-v4-flash.raw.txt · relation: implements
-- `Devin` → `Multi-phase lifecycle span`  [AMBIGUOUS]
   research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/ocg-deepseek-v4-flash-opencode-go-deepseek-v4-flash.raw.txt · relation: implements
 - `Devin` → `Specialist agent orchestration`  [AMBIGUOUS]
   research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/ocg-deepseek-v4-flash-opencode-go-deepseek-v4-flash.raw.txt · relation: implements
-- `Director` → `Superpowers`  [AMBIGUOUS]
-  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/landscape/landscape-report.md · relation: references
-- `Multi-phase lifecycle span` → `Factory`  [AMBIGUOUS]
+- `Factory` → `Specialist agent orchestration`  [AMBIGUOUS]
   research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/ocg-deepseek-v4-flash-opencode-go-deepseek-v4-flash.raw.txt · relation: implements
-- `Specialist agent orchestration` → `Factory`  [AMBIGUOUS]
-  research/2026-07-20-agentic-sdlc-orchestration-landscape-multimarket-final/phases/DR-TRIANGULATE/ocg-deepseek-v4-flash-opencode-go-deepseek-v4-flash.raw.txt · relation: implements
-- `Unnumbered VALIDATE Flow` → `SB Orchestrator Worker — VALIDATE`  [AMBIGUOUS]
-  templates/orchestrator-workers/VALIDATE.md · relation: references
-- `Invalid Report Fixture` → `Unresolved Bibliography Citation 99`  [AMBIGUOUS]
-  skills/silver-deep-research/tests/fixtures/invalid_report.md · relation: cites
 - `Worktree Merge Checkbox Loss Risk` → `Roadmap Checkbox Drift Forensics Report`  [AMBIGUOUS]
   docs/silver-forensics/2026-04-16-roadmap-checkbox-drift.md · relation: references
 - `Completion Verification Gate` → `Review Analytics`  [AMBIGUOUS]
@@ -19270,22 +19078,22 @@ Nodes (3): started_at, format, type
 
 ## Knowledge Gaps
 - **5285 isolated node(s):** `PATH`, `SB_ORCHESTRATOR_WORKER`, `SB_ORCHESTRATOR_PARENT`, `RTK_DISABLED`, `SB_AGENT_CERT_RUN` (+5280 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 34011 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **2836 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 34027 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **2864 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `search-cli` connect `search-cli` to `Checks`, `PRD-silver-doctor-opt-in-coverage.md`, `Provenance Ledger`, `docs/README.md`?**
-  _High betweenness centrality (0.069) - this node is a cross-community bridge._
+- **Why does `search-cli` connect `search-cli` to `PRD-silver-doctor-opt-in-coverage.md`, `docs/README.md`?**
+  _High betweenness centrality (0.070) - this node is a cross-community bridge._
 - **What connects `PATH`, `SB_ORCHESTRATOR_WORKER`, `SB_ORCHESTRATOR_PARENT` to the rest of the system?**
   _5285 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `pathlib` be split into smaller, more focused modules?**
-  _Cohesion score 0.007967701398358333 - nodes in this community are weakly interconnected._
-- **Why does `Silver Bullet README` connect `docs/README.md` to `search-cli`, `01-world-class-spec/PLAN.md`, `Router Hierarchical Execution and Nested Quality Loops Plan`, `Enterprise E2E Effectiveness Plan`?**
+- **Should `sb:deep-research-multi-ai/tests/test_landscape_report_builder.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.047619047619047616 - nodes in this community are weakly interconnected._
+- **Why does `Silver Bullet README` connect `docs/README.md` to `2026-09-01-spec-template-world-class-rfl-rung07-handoff.md`, `Router Hierarchical Execution and Nested Quality Loops Plan`, `Enterprise E2E Effectiveness Plan`?**
   _High betweenness centrality (0.025) - this node is a cross-community bridge._
 - **Should `Changelog` be split into smaller, more focused modules?**
-  _Cohesion score 0.021052631578947368 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.02040816326530612 - nodes in this community are weakly interconnected._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._
