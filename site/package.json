@@ -1,0 +1,20 @@
+{
+  "name": "silver-bullet-site",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build": "alo-site build",
+    "preview": "alo-site preview",
+    "og": "alo-site og",
+    "test:browser": "playwright test",
+    "doctor": "alo-site doctor"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "alo-design": "github:alo-exp/design#v0.3.2"
+  }
+}

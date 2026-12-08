@@ -288,14 +288,16 @@ else
 fi
 teardown
 
-echo "--- chrome regression integration ---"
-if bash "$REPO_ROOT/tests/scripts/test-site-chrome-regression.sh" >/dev/null 2>&1; then
-  echo "  ok: test-site-chrome-regression.sh passes"
-  PASS=$((PASS + 1))
-else
-  echo "  FAIL: test-site-chrome-regression.sh"
-  FAIL=$((FAIL + 1))
-fi
+echo "--- this repository's site regression scripts ---"
+while IFS= read -r regression; do
+  if [[ -f "$REPO_ROOT/$regression" ]] && bash "$REPO_ROOT/$regression" >/dev/null 2>&1; then
+    echo "  ok: $regression passes"
+    PASS=$((PASS + 1))
+  else
+    echo "  FAIL: $regression"
+    FAIL=$((FAIL + 1))
+  fi
+done < <(jq -r '.site_profile.regression_scripts[]' "$REPO_ROOT/.silver-bullet.json")
 
 echo "--- record-site-session ---"
 setup

@@ -61,7 +61,7 @@ while IFS= read -r file_path; do
           if ! grep -q 'SB FONT TOKEN OVERRIDE' <<<"$new_string"; then
             emit_deny "Site tokens guard — tokens.css @font-face / font-family edits require explicit SB FONT TOKEN OVERRIDE marker in the diff.
 
-Prefer design-system/DESIGN.md tokens. For intentional font changes, include the override marker and run apply-site-chrome.py parity checks."
+Use the design system's font tokens. For an intentional font change, include the override marker and re-run the site's regression checks."
           fi
         fi
         ;;
@@ -69,8 +69,7 @@ Prefer design-system/DESIGN.md tokens. For intentional font changes, include the
     if grep -qE '<nav[^>]*class="[^"]*nav-inner|<footer[^>]*class="[^"]*footer-inner' <<<"$new_string"; then
       emit_deny "Site chrome single-source guard — inline <nav>/<footer> fragments are forbidden in site HTML.
 
-Regenerate chrome via: python3 scripts/apply-site-chrome.py
-Canonical fragments: site/_chrome/{nav,footer,help-subnav}.html"
+Change the site's shared layout or partials (or the generator that renders them) and rebuild the pages instead."
     fi
   fi
 done <<<"$paths"

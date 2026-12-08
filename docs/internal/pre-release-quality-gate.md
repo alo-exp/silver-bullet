@@ -142,10 +142,11 @@ bash tests/scripts/test-site-doc-freshness.sh
 ```
 
 **100% site scan:** automated tests do not cover every release claim. You MUST
-also manually review **all** pages under `site/` (homepage, help, changelog,
-reference tables, workflow catalog SDLC order, version strings, feature lists)
-for accuracy against the version being shipped. Log updated pages in the release
-audit artifact when gaps are found.
+also manually review **all** pages under `site/` (the homepage `site/landing.html`,
+every Help page in `site/content/help/`, the Docs pages in `site/content/docs/`, and
+the repository docs they publish in place through `externalDocs`) for accuracy against
+the version being shipped: claims, workflow catalog SDLC order, feature lists. Log
+updated pages in the release audit artifact when gaps are found.
 
 Re-run both after all content edits in this stage (or confirm they still pass).
 
@@ -153,20 +154,20 @@ Re-run both after all content edits in this stage (or confirm they still pass).
 
 Complete every item for the version being shipped:
 
-- [ ] **`package.json` version** — current release version reflected in site/help version
-  strings (`site/index.html`, `site/help/index.html`, `site/help/reference/index.html`,
-  `site/help/search.js`)
-- [ ] **Public changelog page** — [`site/changelog/index.html`](../../site/changelog/index.html)
-  (`https://sb.alolabs.dev/changelog/`) MUST include a new `<article class="release">`
-  section for the version being shipped (summary plus categorized bullets). Root
-  [`CHANGELOG.md`](../../CHANGELOG.md) is the authoritative source; the public page is
-  a user-facing digest (not a raw copy).
-- [ ] **Homepage** — [`site/index.html`](../../site/index.html) updated if user-facing
-  claims, counts, workflow tables, or enforcement layers changed in this release
-- [ ] **Help Center** — update every affected `site/help/**/*.html` page (new skills,
-  hooks, behaviors, workflows)
-- [ ] **Search index** — if pages were added, renamed, or materially retitled, reindex
-  [`site/help/search.js`](../../site/help/search.js) so search entries match live URLs
+- [ ] **`package.json` version** — the site reads it at build time
+  (`version: { file: ../package.json, key: version }` in `site/site.config.yaml`);
+  the content freshness test fails if a page types a release number instead
+- [ ] **Changelog** — root [`CHANGELOG.md`](../../CHANGELOG.md) has the release
+  section; the homepage links to it, so there is no separate public changelog page
+- [ ] **Homepage** — [`site/landing.html`](../../site/landing.html) updated if user-facing
+  claims, workflow tables or enforcement layers changed in this release, with
+  [`docs/testing/claims-registry.json`](../testing/claims-registry.json) kept in step
+- [ ] **Help** — update every affected page in `site/content/help/` (new skills, hooks,
+  behaviours); a new or changed catalog workflow needs its page in
+  `site/content/help/workflows/`, whose composition line the freshness test compares
+  with `docs/apo-catalog.json`
+- [ ] **Build** — in `site/`, `npm test`, `npm run build` and `npm run doctor` pass
+  (the site's search index is rebuilt from the pages by the build)
 
 **Also verify or update when applicable:**
 

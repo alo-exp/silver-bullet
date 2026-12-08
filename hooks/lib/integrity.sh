@@ -256,8 +256,8 @@ _sb_iv_config_within() { # SKILL LIVE-JSON RECORDED-JSON
 # True when the entry TAG is the same in both bodies.
 _sb_iv_line_equal() { # BODY-A BODY-B TAG
   local a b
-  a="$(printf '%s\n' "$1" | awk -F'\t' -v t="$3" '$1 == t { print; exit }')"
-  b="$(printf '%s\n' "$2" | awk -F'\t' -v t="$3" '$1 == t { print; exit }')"
+  a="$(awk -F'\t' -v t="$3" '$1 == t { print; exit }' <<<"$1")"
+  b="$(awk -F'\t' -v t="$3" '$1 == t { print; exit }' <<<"$2")"
   [[ "$a" == "$b" ]]
 }
 
@@ -556,7 +556,7 @@ sb_integrity_baseline() { # ROOT MODE [..]
       for entry in "$@"; do [[ "$entry" != "$tag" ]] || keep=false; done
       if [[ "$skip_config" == true && "$tag" == config ]]; then keep=true; fi
       new_line="$line"
-      if [[ "$keep" != true ]]; then new_line="$(printf '%s\n' "$live_lines" | awk -F'\t' -v t="$tag" '$1 == t { print; exit }')"; fi
+      if [[ "$keep" != true ]]; then new_line="$(awk -F'\t' -v t="$tag" '$1 == t { print; exit }' <<<"$live_lines")"; fi
       if [[ "$tag" == unlock && "$mode" == unlock ]]; then new_line="unlock"$'\t'"$skill"$'\t'"$(date +%s)"; fi
       body="${body:+$body$'\n'}$new_line"
     done <<<"$old"

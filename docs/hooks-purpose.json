@@ -62,7 +62,7 @@
     "semantic-compress.sh": "After phase skills, assembles a ranked context summary for the current phase goal (`semantic_compression` config).",
     "session-log-init.sh": "When the session mode is written, creates the `docs/sessions/` log skeleton; in autonomous mode starts the timeout sentinel.",
     "session-start": "Injects the core rules, resets branch- and worktree-scoped state, clears the trivial marker and stale gate files, and probes prerequisites (warns when `jq` is missing).",
-    "site-chrome-guard.sh": "Blocks inline `<nav>`/`<footer>` in site HTML (canonical fragments live in `site/_chrome/`) and unmarked font edits in `site/tokens.css`; reads Edit, Write, MultiEdit and apply_patch content, not shell writes.",
+    "site-chrome-guard.sh": "Blocks inline `<nav>`/`<footer>` in site HTML (chrome comes from the site's shared layout) and unmarked font edits in `site/tokens.css`; reads Edit, Write, MultiEdit and apply_patch content, not shell writes.",
     "site-preview-preflight.sh": "Before writes under the profile's site directory (file tools and shell), checks that the profile's local preview server is healthy.",
     "site-regression-gate.sh": "Runs the profile's committed site regression scripts at Stop and before a real `git push` when the site was edited in the session.",
     "site-visual-evidence-gate.sh": "At Stop, requires a browser screenshot taken after the latest edit of an active site session.",

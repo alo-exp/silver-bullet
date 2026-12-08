@@ -144,7 +144,7 @@ The enterprise E2E program has delivered real value across three rounds:
 
 ## 3. Website claims inventory
 
-**Primary source:** [`site/index.html`](../../site/index.html) (local homepage, deployed at [sb.alolabs.dev](https://sb.alolabs.dev))  
+**Primary source:** the homepage as it stood when this plan was written (before the 2026-12 move to the site kit; the current source is [`site/landing.html`](../../site/landing.html), deployed at [sb.alolabs.dev](https://sb.alolabs.dev))  
 **Secondary:** [`README.md`](../../README.md), [`docs/pm/research/gaps/SB-PROBLEM-MAP.md`](../pm/research/gaps/SB-PROBLEM-MAP.md)
 
 ### Hero & positioning
@@ -313,7 +313,7 @@ The enterprise E2E program has delivered real value across three rounds:
 
 ### 5.2 Claims verification program (100% website fulfillment)
 
-1. **Extract** — Machine-readable `docs/testing/claims-registry.json` from `site/index.html` + README (owner: docs tooling).
+1. **Extract** — Machine-readable `docs/testing/claims-registry.json` from the homepage (now `site/landing.html`) + README (owner: docs tooling).
 2. **Map** — Each claim → test_id(s) + evidence artifact schema.
 3. **Enforce** — CI job `claims-audit` fails on unmapped new homepage text.
 4. **Soften or prove** — Unprovable stats (7×, 30%, 10x) either get benchmark fixtures or homepage qualifier text.
@@ -387,7 +387,7 @@ Existing tests cover many; **live matrix should include at least one adversarial
 |----|-------------|-------|---------------------|
 | P0-1 | Ledger↔monitor reconciliation | E2E harness | Monitor cannot emit COMPLETE unless ledger shows 22 PASS with required refs |
 | P0-2 | PTY contract tests for row 1 | Harness | `tests/tui-contract/test-bypass-disclaimer.sh` passes on CI without live API |
-| P0-3 | Claims registry + CI audit | Docs/CI | `claims-audit` fails if site/index.html adds unmapped claim |
+| P0-3 | Claims registry + CI audit | Docs/CI | `claims-audit` fails if the homepage (`site/landing.html`) adds an unmapped claim |
 | P0-4 | Environmental failure taxonomy | Operator docs | Ledger `failure_class`: harness \| product \| environmental |
 | P0-5 | Session 0 gate | Matrix | Row 0 checklist: TUI init OR explicit `SB_E2E_SESSION0_SKIP=1` with reason |
 
@@ -530,7 +530,7 @@ Add **Round confidence** footer: `RCS: 87/100`, `ledger_monitor_agree: yes/no`, 
 | TUI protocol | [.planning/enterprise-e2e/CLAUDE-TUI-PROTOCOL.md](../../.planning/enterprise-e2e/CLAUDE-TUI-PROTOCOL.md) |
 | Round ledgers | [.planning/enterprise-e2e/ROUND-N-LEDGER.md](../../.planning/enterprise-e2e/ROUND-N-LEDGER.md) |
 | Round 3 handoff | [.planning/enterprise-e2e/ROUND-3-SESSION-HANDOFF.md](../../.planning/enterprise-e2e/ROUND-3-SESSION-HANDOFF.md) |
-| Homepage | [site/index.html](../../site/index.html) → [sb.alolabs.dev](https://sb.alolabs.dev) |
+| Homepage | [site/landing.html](../../site/landing.html) → [sb.alolabs.dev](https://sb.alolabs.dev) |
 | Problem map | [docs/pm/research/gaps/SB-PROBLEM-MAP.md](../pm/research/gaps/SB-PROBLEM-MAP.md) |
 | APO catalog | [docs/apo-catalog.json](../apo-catalog.json) |
 | Session audit | [docs/instruction-following/SESSION-AUDIT-2026-06-28.md](../instruction-following/SESSION-AUDIT-2026-06-28.md) |

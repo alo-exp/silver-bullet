@@ -47,6 +47,7 @@ data/compose-state/
 data/observability/
 .agentmemory/bridge.log
 site/.preview-server.log
+site/.preview-server.pid
 
 # Enterprise E2E supervisor scratch files (scripts/run-enterprise-e2e-*.sh)
 /.e2e-*

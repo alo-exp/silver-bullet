@@ -1,0 +1,39 @@
+/* Project styles: layout only. Colours, fonts and sizes come from the house tokens (var(--ink),
+   var(--line), var(--surface), ...); a colour value or a redefined house token fails `npm test`. */
+
+/* Hero diagram: a layered stack read top to bottom, with the agent host at the base. */
+.stack { display: flex; flex-direction: column; --tagw: 104px; }
+.layer { display: grid; grid-template-columns: var(--tagw) repeat(3, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+.layer-tag { grid-column: 1; font-size: var(--t-label); font-weight: 500; color: var(--muted); align-self: center; }
+.cell { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-1); padding: 14px; min-width: 0; }
+.cell b { display: block; font-weight: 500; font-size: var(--t-body); line-height: 1.3; }
+.cell span { display: block; font-size: var(--t-label); line-height: 1.45; color: var(--muted); margin-top: 4px; }
+.cell--wide { grid-column: 2 / -1; padding: 18px 16px; }
+.cell--host { background: var(--ink); color: var(--bg); border-color: var(--ink); display: flex; justify-content: center; gap: 14px; font-weight: 500; }
+.cell--host span { color: inherit; font-size: var(--t-body); margin: 0; }
+.core { grid-column: 2 / -1; border: 1px solid var(--accent); background: var(--accent-soft); border-radius: var(--r-2); padding: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.core-head { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 2px 2px 6px; }
+.core-head b { font-weight: 600; font-size: var(--t-h3); }
+.core-head span { font-family: var(--mono); font-size: var(--t-label); color: var(--accent); }
+.core .cell { background: var(--bg); text-align: center; padding: 12px 8px; }
+.conn { display: grid; grid-template-columns: var(--tagw) repeat(3, minmax(0, 1fr)); gap: 8px; height: 28px; }
+.conn i { position: relative; justify-self: center; width: 1px; height: 100%; background: var(--line); }
+.conn i:first-child { visibility: hidden; }
+.conn--one i:nth-child(2), .conn--one i:nth-child(4) { visibility: hidden; }
+
+@media (max-width: 640px) {
+  .stack { --tagw: 0px; }
+  .layer, .conn { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .layer-tag { grid-column: 1 / -1; margin-bottom: -2px; }
+  .cell--wide, .core { grid-column: 1 / -1; }
+  .conn i:first-child { display: none; }
+  .cell { padding: 10px; }
+  .cell span { display: none; }
+  .cell--host span { display: block; }
+}
+
+/* "Run by" footers on the feature cards. */
+.card { display: flex; flex-direction: column; }
+.card .runby { margin-top: auto; padding-top: 24px; }
+.card .runby div { border-top: 1px solid var(--line); padding-top: 16px; font-size: var(--t-small); color: var(--muted); }
+.card .runby b { color: var(--ink); font-weight: 500; }

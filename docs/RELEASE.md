@@ -38,7 +38,7 @@ Update `package.json`, then reconcile every release-identity surface:
 
 `bash tests/scripts/test-release-version-alignment.sh` derives the expected value from `package.json` and fails on drift in any of these surfaces.
 
-Update the root `CHANGELOG.md` with features, fixes, and breaking changes: one `## [X.Y.Z] — YYYY-MM-DD` heading per release with `###` subsections. Also add a matching release section to `site/changelog/index.html` (`https://sb.alolabs.dev/changelog/`) as part of Stage 4a. `docs/CHANGELOG.md` is the task log, not the release notes surface.
+Update the root `CHANGELOG.md` with features, fixes, and breaking changes: one `## [X.Y.Z] — YYYY-MM-DD` heading per release with `###` subsections. The website links to this file for its changelog and reads the version from `package.json` at build time, so the release needs no site edit for either. `docs/CHANGELOG.md` is the task log, not the release notes surface.
 
 ## 2. Local Pre-Release Gate
 
@@ -63,7 +63,7 @@ Four stages must pass in the **current session** (`session-start` clears the qua
 | 1 | ENHANCED adversarial review: two consecutive clean DISCOVERY rounds over the review manifest | `adversarial-review-clean` | `bash scripts/validate-launch-review.sh` |
 | 2 | SENTINEL per-skill audit: one clean pass per `skills/*/SKILL.md` | `sentinel-skills-clean` | `bash scripts/validate-sentinel-skills-manifest.sh` |
 | 3 | Code security: the `security` skill over `hooks/` and `scripts/` | (recorded in the state file; part of `required_deploy`) | — |
-| 4a | Public content refresh: every `site/**` page reviewed for the version, changelog page, search index, freshness tests | `quality-gate-stage-3` | the two site freshness tests |
+| 4a | Public content refresh: the homepage and Help pages under `site/` reviewed against the release, freshness tests | `quality-gate-stage-3` | the two site freshness tests |
 | 4b | Verification bundle: `/verify-tests`, `/sb:verify`, `/sb:completion-audit`, the pre-release overlays and host smoke, one more `bash tests/run-all-tests.sh` | `full-test-suite-rerun` | — |
 
 **Security split (non-substitutable):** SENTINEL audits prose skills; `security` audits executable code. Automated site tests do not replace the manual 100% site scan in Stage 4a.

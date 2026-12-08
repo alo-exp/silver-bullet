@@ -294,7 +294,7 @@ Run `bash scripts/sb-doctor.sh` for an install and activation audit and `bash sc
 
 - Version: `0.54.0`
 - Release: [v0.54.0](https://github.com/alo-exp/silver-bullet/releases/tag/v0.54.0)
-- Changelog: [CHANGELOG.md](CHANGELOG.md) · [site/changelog/](https://sb.alolabs.dev/changelog/)
+- Changelog: [CHANGELOG.md](CHANGELOG.md)
 
 ## License
 

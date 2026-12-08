@@ -576,7 +576,7 @@
     "delegation_timeout_seconds": 1200
   },
   "enterprise_policy": {
-    "_comment": "Advisory profile scaffolding — session-start injects recommended session_mode_default; clarify_auto/deploy/evidence gates are runtime handoff TODO (site/help/concepts/enterprise-policy-profiles.html).",
+    "_comment": "Advisory profile scaffolding — session-start injects recommended session_mode_default; clarify_auto/deploy/evidence gates are runtime handoff TODO (docs/CONFIGURATION.md).",
     "active_profile": "supervised",
     "profiles": {
       "supervised": {

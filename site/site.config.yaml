@@ -1,0 +1,253 @@
+# The configuration of this Ālo Labs site. The kit checks it: an unknown key is an error, and there is
+# no colour or accent setting, because every Ālo Labs project uses the house tokens unchanged.
+# Every key is explained in alo-design's kit/README.md.
+kit: 0.3.2
+name: Silver Bullet
+slug: silver-bullet
+tagline: The process layer of AI-driven development
+description: Silver Bullet runs inside Claude Code and Codex. It picks the right workflow for each task and blocks unsafe commits, pull requests and releases until the evidence is real.
+stage: alpha
+version: { file: ../package.json, key: version }
+repo: https://github.com/alo-exp/silver-bullet
+branch: main
+siteDir: site
+# SB keeps its own AGENTS.md and CLAUDE.md at the repository root, so the kit's brief lives in site/.
+agentBrief: site
+license: BUSL 1.1
+domain: sb.alolabs.dev
+nav:
+  - { label: How it works, href: "#how" }
+  - { label: Features, href: "#features" }
+  - { label: Workflows, href: "#workflows" }
+  - { label: Install, href: "#install" }
+cta: { label: Install Silver Bullet, href: "#install" }
+footer:
+  - { label: Changelog, href: https://github.com/alo-exp/silver-bullet/blob/main/CHANGELOG.md }
+  - { label: Licence, href: https://github.com/alo-exp/silver-bullet/blob/main/LICENSE }
+  - { label: Security, href: https://github.com/alo-exp/silver-bullet/blob/main/SECURITY.md }
+sections:
+  - { id: docs, label: Docs, summary: "How Silver Bullet is built and why, for contributors and technical readers." }
+  - { id: help, label: Help, summary: "How to install Silver Bullet, use it day to day and fix what goes wrong." }
+# Markdown that already lives in the repository is published from where it is, so there is one source.
+externalDocs:
+  # Help: for people who use Silver Bullet in their projects.
+  - file: docs/TROUBLESHOOTING.md
+    section: help
+    slug: troubleshooting
+    title: Troubleshooting
+    group: Fix problems
+    order: 80
+    summary: Common problems with Silver Bullet in a project, and how to fix each one.
+    keywords: [troubleshooting, error, blocked, hooks not firing, jq, ci red, override, fix]
+  - file: docs/CONSENT.md
+    section: help
+    slug: tool-consent
+    title: Consent for optional tools
+    group: Optional tools
+    order: 62
+    summary: How to allow, limit or withdraw Silver Bullet's use of each optional tool.
+    keywords: [consent, opt in, grant, revoke, optional tools, sb-consent, permissions]
+  # Docs: how Silver Bullet works inside.
+  - file: docs/ARCHITECTURE.md
+    section: docs
+    slug: architecture
+    title: Architecture
+    group: How it is built
+    order: 10
+    summary: The high-level architecture and the design principles behind Silver Bullet.
+    keywords: [architecture, design, skills, hooks, config, principles, components]
+  - file: docs/ENFORCEMENT.md
+    section: docs
+    slug: enforcement
+    title: Enforcement
+    group: How it is built
+    order: 12
+    summary: The twelve enforcement layers, the two-tier model and the security model.
+    keywords: [enforcement, layers, gates, two-tier, planning floor, delivery floor, security model]
+  - file: docs/ORCHESTRATOR.md
+    section: docs
+    slug: orchestrator
+    title: Orchestrator contract
+    group: How it is built
+    order: 14
+    summary: How the orchestrator sequences work through directives, workers and hooks.
+    keywords: [orchestrator, directives, workers, parent mode, delegation, queue]
+  - file: docs/HOOKS.md
+    section: docs
+    slug: hooks
+    title: Hook reference
+    group: Reference
+    order: 40
+    summary: Every registered hook with its event, matcher, timeout and purpose.
+    keywords: [hooks, hooks.json, PreToolUse, PostToolUse, Stop, SessionStart, reference]
+  - file: docs/CONFIGURATION.md
+    section: docs
+    slug: configuration
+    title: Configuration reference
+    group: Reference
+    order: 42
+    summary: Every key in .silver-bullet.json, what reads it and what it does.
+    keywords: [configuration, .silver-bullet.json, settings, required skills, src_pattern, config]
+  - file: docs/composable-flows-contracts.md
+    section: docs
+    slug: flow-contracts
+    title: Flow contracts
+    group: Reference
+    order: 44
+    summary: The generated contract of every atomic flow, workflow and flow step in the catalog.
+    keywords: [atomic flows, workflows, flow steps, catalog, contracts, v-loop, apo]
+  - file: docs/workflow-composition-matrix.md
+    section: docs
+    slug: composition-matrix
+    title: Workflow composition matrix
+    group: Reference
+    order: 46
+    summary: How each workflow in the catalog is composed from atomic flows.
+    keywords: [workflows, composition, matrix, catalog, atomic flows]
+  - file: docs/evidence-schema.md
+    section: docs
+    slug: evidence-schema
+    title: Evidence schema
+    group: Reference
+    order: 48
+    summary: The one shape every quality finding takes across audits, reviews and gates.
+    keywords: [evidence, schema, findings, block, warn, info, severity]
+  - file: docs/RUNTIME-COMPATIBILITY.md
+    section: docs
+    slug: runtime-compatibility
+    title: Runtime compatibility
+    group: Hosts
+    order: 20
+    summary: What each host coding agent supports, and the capability tier it gets.
+    keywords: [runtime, hosts, claude code, codex, compatibility, tiers, capability]
+  - file: docs/CODEX-CLOUD.md
+    section: docs
+    slug: codex-cloud
+    title: Codex Cloud
+    group: Hosts
+    order: 22
+    summary: How to run Silver Bullet workflows in Codex Cloud next to the desktop agent.
+    keywords: [codex, codex cloud, container, cloud tasks, desktop agent]
+  - file: docs/PLUGIN-BOUNDARIES.md
+    section: docs
+    slug: plugin-boundaries
+    title: Plugin boundaries
+    group: Hosts
+    order: 24
+    summary: What Silver Bullet owns directly, and where optional plugins may extend it.
+    keywords: [plugins, boundaries, ownership, extensions, devops plugins]
+  - file: docs/KNOWN-LIMITS.md
+    section: docs
+    slug: known-limits
+    title: Known limits
+    group: Safety
+    order: 30
+    summary: The limits of enforcement and the risks that remain, stated plainly.
+    keywords: [limits, risks, residual risk, bypass, threat model, tamper]
+  - file: docs/SECURITY.md
+    section: docs
+    slug: security
+    title: Security posture
+    group: Safety
+    order: 32
+    summary: How Silver Bullet handles security, and the release line it supports.
+    keywords: [security, posture, vulnerabilities, supported versions, disclosure]
+  - file: docs/FIVE-TOOL-STACK.md
+    section: docs
+    slug: five-tool-stack
+    title: Five-tool runtime
+    group: Optional tools
+    order: 60
+    summary: The optional host-neutral layer for Graphify, agentmemory, Context Mode, LeanCTX and RTK.
+    keywords: [five-tool stack, graphify, agentmemory, context mode, leanctx, rtk]
+  - file: docs/GRAPHIFY.md
+    section: docs
+    slug: graphify
+    title: Graphify
+    group: Optional tools
+    order: 61
+    summary: How Silver Bullet uses Graphify for retrieval before planning, editing and review.
+    keywords: [graphify, retrieval, knowledge graph, code intelligence]
+  - file: docs/AGENTMEMORY.md
+    section: docs
+    slug: agentmemory
+    title: agentmemory
+    group: Optional tools
+    order: 62
+    summary: How Silver Bullet uses agentmemory for session capture and memory export.
+    keywords: [agentmemory, memory, session capture, context injection]
+  - file: docs/RTK.md
+    section: docs
+    slug: rtk
+    title: RTK
+    group: Optional tools
+    order: 63
+    summary: How Silver Bullet installs and checks RTK for shell output compression.
+    keywords: [rtk, rust token killer, shell output, compression, tokens]
+  - file: docs/CONTEXT-MODE.md
+    section: docs
+    slug: context-mode
+    title: Context Mode
+    group: Optional tools
+    order: 64
+    summary: How Silver Bullet uses Context Mode for tool result compaction and recovery.
+    keywords: [context mode, mcp, compaction, precompact, tokens]
+  - file: docs/LEANCTX.md
+    section: docs
+    slug: leanctx
+    title: LeanCTX
+    group: Optional tools
+    order: 65
+    summary: How LeanCTX runs as a parallel compression route beside the other tools.
+    keywords: [leanctx, compression, context, tokens, routing]
+  - file: docs/ALUMNIUM.md
+    section: docs
+    slug: alumnium
+    title: Alumnium
+    group: Optional tools
+    order: 66
+    summary: How Silver Bullet uses Alumnium for browser and visual testing.
+    keywords: [alumnium, browser testing, visual testing, ui verification]
+  - file: docs/SEARCH-CLI.md
+    section: docs
+    slug: search-cli
+    title: search-cli
+    group: Optional tools
+    order: 67
+    summary: How the deep research workflow uses search-cli when it is configured.
+    keywords: [search-cli, deep research, search, retrieval, providers]
+  - file: docs/TESTING.md
+    section: docs
+    slug: testing
+    title: Testing
+    group: Contributing
+    order: 80
+    summary: The test layout, how to run the suites, isolation and coverage.
+    keywords: [testing, tests, run-all-tests, coverage, suites, make check]
+  - file: docs/CICD.md
+    section: docs
+    slug: ci-cd
+    title: CI/CD
+    group: Contributing
+    order: 82
+    summary: What each GitHub Actions workflow does and how to reproduce it locally.
+    keywords: [ci, cd, github actions, workflows, pipeline]
+  - file: docs/RELEASE.md
+    section: docs
+    slug: release
+    title: Release process
+    group: Contributing
+    order: 84
+    summary: How a Silver Bullet release is cut, step by step.
+    keywords: [release, versioning, tag, changelog, publish, marketplace]
+  - file: docs/NEW-WORKFLOW.md
+    section: docs
+    slug: new-workflow
+    title: Authoring a workflow
+    group: Contributing
+    order: 86
+    summary: How to create, convert or audit a workflow with full catalog compliance.
+    keywords: [new workflow, authoring, catalog, sb:new-workflow, runbook]
+og:
+  headline: "Make your coding agent ship with *evidence*"
+  subline: Source-available under BUSL 1.1. No telemetry.

@@ -57,10 +57,10 @@ pre_release_overlay_run_feature_checks() {
 
 pre_release_overlay_check_router_help_page() {
   local root="$1"
-  if [[ -f "${root}/site/help/workflows/silver-router.html" ]]; then
-    pre_release_overlay_pass "help page exists: silver-router.html"
+  if [[ -f "${root}/site/content/help/workflows/silver-router.md" ]]; then
+    pre_release_overlay_pass "help page exists: silver-router.md"
   else
-    pre_release_overlay_fail "help page missing: silver-router.html"
+    pre_release_overlay_fail "help page missing: silver-router.md"
   fi
 }
 

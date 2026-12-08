@@ -68,10 +68,9 @@ To dogfood enforcement while you work, install the plugin into your host from th
 | `skills/` | Source skills, one `skills/<name>/SKILL.md` each (some with `scripts/`, `references/` or Python `tests/`). |
 | `templates/` | Files `/sb:init` stamps into projects: `silver-bullet.md.base`, `silver-bullet.config.json.default`, workflow docs, doc-scheme files. |
 | `docs/` | Live documentation, generated catalog views, internal maintainer docs and preserved history. See [docs/README.md](docs/README.md). |
-| `site/` | Public website and help center (`sb.alolabs.dev`), deployed by `.github/workflows/pages.yml`. |
+| `site/` | Public website, Help and Docs (`sb.alolabs.dev`), built with the Ālo Labs site kit and deployed by `.github/workflows/pages.yml`. |
 | `tests/` | Test suites. See [docs/TESTING.md](docs/TESTING.md). |
 | `research/` | Dated research reports (historical; not live guidance). |
-| `design-system/` | Site design tokens and themes (`DESIGN.md`). |
 | `agents/`, `host-bundles/` | **Generated** skill bundles: `agents/claude/` for Claude Code, `host-bundles/codex/` for Codex. Rendered from `skills/` by `scripts/sync-codex-package.sh`; never edit by hand. |
 | `plugins/silver-bullet/` | Codex package surface. `hooks`, `scripts`, `docs` and the root docs are symlinks; `skill-source/` and `templates/` are generated. |
 | `.claude-plugin/`, `.agents/plugins/` | Plugin and marketplace manifests for Claude Code and Codex. |
@@ -110,7 +109,7 @@ Every target wraps a script you can also run directly. `make lint` fails on any 
 3. If enforcement should track the skill, add it to `skills.all_tracked` in `templates/silver-bullet.config.json.default` **and** in `.silver-bullet.json` (CI requires the two to match).
 4. If it owns a workflow or atomic flow, update `docs/apo-catalog.json` and run `python3 scripts/generate-apo-artifacts.py`.
 5. Render the host bundles: `bash scripts/sync-codex-package.sh` (updates `agents/claude/`, `host-bundles/`, `plugins/silver-bullet/skill-source/`), then `bash scripts/validate-plugin-mirror.sh`.
-6. For a user-facing skill, add a help-center entry and a `site/help/search.js` record.
+6. For a user-facing skill, add or update its Help page under `site/content/help/` (a workflow gets its own page in `site/content/help/workflows/`). The site search indexes every page at build time.
 7. Run `bash tests/run-all-tests.sh`.
 
 ### Adding a hook
@@ -132,12 +131,12 @@ Every target wraps a script you can also run directly. `make lint` fails on any 
 - `docs/doc-scheme.json` and `docs/task-doc-checklist.json` govern the live docs inventory. When you add a governed doc, add it to both files. Files in `docs/*.md` stay under 500 lines unless they are generated.
 - The docs tests (`bash tests/run-all-tests.sh --suite docs`) check relative links, stated counts, the hook reference and the doc scheme.
 
-### Help pages (`site/`)
+### Website, Help and Docs (`site/`)
 
-- Pages use the shared stylesheets `site/chrome.css` and `site/tokens.css`. Navigation, footer and the help sub-navigation come from the fragments in `site/_chrome/`; `python3 scripts/apply-site-chrome.py` rewrites every page from them (it edits files in place and takes no options). `hooks/site-chrome-guard.sh` blocks inline `<nav>`/`<footer>` markup.
-- Add new pages to `site/help/search.js`.
-- Preview locally with `bash site/serve.sh start` (serves `http://127.0.0.1:8765`; `stop`, `restart` and `status` also work).
-- Run `bash tests/scripts/test-site-structural-consistency.sh`, `bash tests/scripts/test-site-content-freshness.sh` and `bash tests/scripts/test-site-doc-freshness.sh`. Maintainer publishing rules are in [docs/internal/site-publishing.md](docs/internal/site-publishing.md).
+- The site is built with the [Ālo Labs site kit](https://github.com/alo-exp/design), pinned in `site/package.json`. Read `site/AGENTS.md` first: it is the kit's brief for this site, and `site/content/CONTRACT.md` is the contract every Markdown page follows.
+- `site/landing.html` is the homepage, `site/content/help/` and `site/content/docs/` hold the Help and Docs pages, and `site/site.config.yaml` holds the name, navigation and the list of repository docs published in place (`externalDocs`). Colours, type and the page chrome come from the kit; `site/project.css` holds layout only.
+- Install once with `npm --prefix site ci`. Preview with `bash scripts/site-preview.sh start` (builds and serves `http://127.0.0.1:8765`; `stop`, `restart` and `status` also work), or `npm --prefix site run preview`.
+- Run `npm --prefix site test`, `npm --prefix site run build` and `npm --prefix site run doctor`, then `bash tests/scripts/test-site-content-freshness.sh` and `bash tests/scripts/test-site-doc-freshness.sh`. Maintainer publishing rules are in [docs/internal/site-publishing.md](docs/internal/site-publishing.md).
 
 ## Code Style
 

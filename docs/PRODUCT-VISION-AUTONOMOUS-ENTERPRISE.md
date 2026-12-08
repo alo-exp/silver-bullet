@@ -26,7 +26,7 @@ The product vision is an **inverted collaboration model**:
 | Human prompts → AI writes snippets → human reviews, integrates, ships | Human states outcome / requirements → **SB plans, implements, verifies, reviews, secures, ships, and deploys** → human approves **locked** decisions and inspects final artifacts |
 | User remains orchestrator | **SB is the Agentic Process Orchestrator (APO)** — parent schedules, workers execute, hooks enforce |
 
-This framing is explicit in public docs: the "traditional approach" keeps the user as orchestrator; the "AI-driven approach" makes the AI the executor, with SB preventing drift and skipped steps ([`site/help/getting-started/index.html`](../site/help/getting-started/index.html) §"The Difference From Traditional AI Coding Assistants").
+This framing is explicit in public docs: the "traditional approach" keeps the user as orchestrator; the "AI-driven approach" makes the AI the executor, with SB preventing drift and skipped steps (the homepage section "A good prompt is not a delivery system" in [`site/landing.html`](../site/landing.html)).
 
 ### What "autonomous" means in SB terms
 
@@ -407,4 +407,4 @@ The **gap is operational proof**: durable execution, tri-host strict-clean certi
 | Enterprise E2E ops | [`.planning/enterprise-e2e/OPERATIONAL-ADDENDUM.md`](../.planning/enterprise-e2e/OPERATIONAL-ADDENDUM.md) |
 | Autonomy rubric | [`.planning/enterprise-e2e/OUTCOME-ASSESSMENT-RUBRIC.md`](../.planning/enterprise-e2e/OUTCOME-ASSESSMENT-RUBRIC.md) |
 | E2E honesty assessment | [`docs/testing/ENTERPRISE-E2E-EFFECTIVENESS-PLAN.md`](testing/ENTERPRISE-E2E-EFFECTIVENESS-PLAN.md) |
-| Public inverted-model framing | [`site/help/getting-started/index.html`](../site/help/getting-started/index.html) |
+| Public inverted-model framing | [`site/landing.html`](../site/landing.html) |

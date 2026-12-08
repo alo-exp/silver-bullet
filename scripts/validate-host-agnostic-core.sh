@@ -213,7 +213,6 @@ HOME_FORM_ALLOWLIST = {
     "scripts/lib/recommended-tools/probe-context-mode.sh",
     "scripts/lib/recommended-tools/probe-rtk.sh",
     "scripts/lib/recommended-tools/receipts.sh",
-    "scripts/run-visual-qa-pipeline.sh",
     "scripts/sb-doctor.sh",
     "scripts/sb-tri-criteria-e2e.sh",
     "scripts/silver-bullet",

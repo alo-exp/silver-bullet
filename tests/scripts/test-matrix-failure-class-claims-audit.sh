@@ -66,7 +66,7 @@ assert_eq "missing registry -> 1" 1 "$TL_STATUS"; assert_contains "missing regis
 echo '{"claims":[]}' >"$REG"
 tl_run bash "$S"
 assert_eq "missing site -> 1" 1 "$TL_STATUS"; assert_contains "missing site msg" "$TL_ERR" "missing site"
-: >"$T/site/index.html"
+: >"$T/site/landing.html"
 tl_run env PATH="$(tl_path_without jq)" bash "$S"
 assert_eq "no jq -> 1" 1 "$TL_STATUS"; assert_contains "no jq msg" "$TL_ERR" "jq required for claims-audit"
 
@@ -74,7 +74,7 @@ mk_registry() { # n extra-json-array-items
   jq -n --argjson n "$1" '{claims:[range(0;$n)|{claim_id:("c\(.)"),text:("claim text \(.)")}]}' >"$REG"
 }
 mk_registry 10
-{ for i in 0 1 2 3 4 5 6 7 8 9; do echo "<p data-claim=\"c$i\">claim text $i</p>"; done; } >"$T/site/index.html"
+{ for i in 0 1 2 3 4 5 6 7 8 9; do echo "<p data-claim=\"c$i\">claim text $i</p>"; done; } >"$T/site/landing.html"
 tl_run bash "$S"
 assert_eq "healthy registry passes" 0 "$TL_STATUS"
 assert_contains "claim on site" "$TL_OUT" "PASS: registry claim on site: claim text 3"
@@ -85,15 +85,15 @@ assert_contains "totals" "$TL_OUT" "Results: 21 passed, 0 failed"
 # long claim text is truncated to 60 chars in the pass line; empty text entries are skipped
 long="$(printf 'x%.0s' {1..80})"
 jq --arg l "$long" '.claims += [{claim_id:"long",text:$l},{claim_id:"blank",text:""}]' "$REG" >"$REG.new" && mv "$REG.new" "$REG"
-echo "<p>$long</p>" >>"$T/site/index.html"
+echo "<p>$long</p>" >>"$T/site/landing.html"
 tl_run bash "$S"
 assert_eq "long+blank ok" 0 "$TL_STATUS"
 assert_contains "truncated to 60" "$TL_OUT" "registry claim on site: $(printf 'x%.0s' {1..60})"
 assert_not_contains "not full text" "$TL_OUT" "$(printf 'x%.0s' {1..61})"
 
 # claim missing from the site, unregistered data-claim
-sed -i '/claim text 4/d' "$T/site/index.html"
-echo '<p data-claim="rogue">r</p>' >>"$T/site/index.html"
+sed -i '/claim text 4/d' "$T/site/landing.html"
+echo '<p data-claim="rogue">r</p>' >>"$T/site/landing.html"
 tl_run bash "$S"
 assert_eq "violations -> 1" 1 "$TL_STATUS"
 assert_contains "missing claim reported" "$TL_OUT" "FAIL: registry claim missing from site: claim text 4"
@@ -102,7 +102,7 @@ assert_contains "failure count" "$TL_OUT" "2 failed"
 
 # too-small registry; site with no data-claim attributes at all
 mk_registry 3
-echo '<p>claim text 0 claim text 1 claim text 2</p>' >"$T/site/index.html"
+echo '<p>claim text 0 claim text 1 claim text 2</p>' >"$T/site/landing.html"
 tl_run bash "$S"
 assert_eq "small registry -> 1" 1 "$TL_STATUS"
 assert_contains "small registry msg" "$TL_OUT" "FAIL: registry too small (3 claims; need >= 10)"

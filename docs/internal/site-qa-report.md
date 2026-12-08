@@ -1,5 +1,7 @@
 # Silver Bullet Site QA Report
 
+> **Historical (superseded 2026-12).** This report audited the hand-built site that `site/` held before it moved to the Ālo Labs site kit. Its page paths no longer exist.
+
 **Date:** 2026-04-08  
 **Auditor:** Claude Code (automated content audit)  
 **Scope:** 14 new/updated pages audited against source SKILL.md files and silver-bullet.md

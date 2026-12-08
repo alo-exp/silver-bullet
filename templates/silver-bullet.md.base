@@ -992,7 +992,7 @@ Everything the hooks run, fetch or probe comes from that section: the regression
 - Under the parent orchestrator, site edits are made by Task workers, as every other implementation is. That is the orchestrator's rule (§2h), not a site-specific hook: only `site-preview-preflight.sh` and `site-chrome-guard.sh` act on the edits themselves, and the parent's own edits are not preview-checked.
 
 **Workflow catalog presentation order**
-- Homepage (`site/index.html` tabs) and Help Center workflow listings MUST follow typical SDLC order: entry/router → discovery/planning → primary delivery → fast/specialized → infrastructure → ship/release → post-delivery gates → operations/learning.
+- The site homepage and Help Center workflow listings MUST follow typical SDLC order: entry/router → discovery/planning → primary delivery → fast/specialized → infrastructure → ship/release → post-delivery gates → operations/learning.
 - Atomic flows (`AF-*`) order by capability class: orient/bootstrap → plan/specify → research → execute → verify/test → review → ship/deploy → document/process.
 - This is documentation presentation order, not runtime composition order.
 

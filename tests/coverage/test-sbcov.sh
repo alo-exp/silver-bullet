@@ -162,11 +162,12 @@ python3 "$SBCOV" report --cov-dir "$cov" --only 'hooks/lib/tool-input/tool_comma
 check_eq "report --fail-under exits 2 when coverage is short" "2" "$rc"
 
 # 9. JS/TS LCOV from Node's test runner is merged per line/function/branch.
+# The records name a real in-scope file: the report only counts files that exist in scope.
 cov="$TMP/js"
 mkdir -p "$cov/js"
-printf 'SF:site/chrome.js\nFN:2,setIconState\nFNDA:1,setIconState\nDA:2,1\nDA:3,0\nBRDA:5,0,0,1\nBRDA:5,0,1,-\nend_of_record\n' >"$cov/js/a.info"
-printf 'SF:%s/site/chrome.js\nFN:2,setIconState\nFNDA:0,setIconState\nDA:2,0\nDA:3,4\nBRDA:5,0,0,0\nBRDA:5,0,1,-\nend_of_record\n' "$REPO_ROOT" >"$cov/js/b.info"
-js_line="$(python3 "$SBCOV" report --cov-dir "$cov" --only 'site/chrome.js' | grep '^JS/TS ')"
+printf 'SF:scripts/minimax-openai-proxy.mjs\nFN:2,setIconState\nFNDA:1,setIconState\nDA:2,1\nDA:3,0\nBRDA:5,0,0,1\nBRDA:5,0,1,-\nend_of_record\n' >"$cov/js/a.info"
+printf 'SF:%s/scripts/minimax-openai-proxy.mjs\nFN:2,setIconState\nFNDA:0,setIconState\nDA:2,0\nDA:3,4\nBRDA:5,0,0,0\nBRDA:5,0,1,-\nend_of_record\n' "$REPO_ROOT" >"$cov/js/b.info"
+js_line="$(python3 "$SBCOV" report --cov-dir "$cov" --only 'scripts/minimax-openai-proxy.mjs' | grep '^JS/TS ')"
 check_eq "lcov merged across runs (lines, functions, branches)" \
   "JS/TS      files 1: lines 2/2 (100.00%), functions 1/1 (100.00%), branches 1/2 (50.00%)" "$js_line"
 

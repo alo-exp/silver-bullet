@@ -1,5 +1,7 @@
 # Ālo Labs Help Center Guidelines
 
+> **Superseded (2026-12).** Ālo Labs sites, Silver Bullet's included, are now built with the site kit in [alo-exp/design](https://github.com/alo-exp/design), whose design system, content contract and agent brief replace this guide. The hand-built Help Center it describes was retired when `site/` moved to the kit. Kept as a record of that design.
+
 This guide describes how to build and maintain Help Center sections that are consistent
 across all Ālo Labs open source project sites. It is written for Claude — follow it
 exactly when creating a new Help Center or updating an existing one.

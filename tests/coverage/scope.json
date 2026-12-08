@@ -65,6 +65,14 @@
         "reason": "Generated package mirror."
       },
       {
+        "glob": "site/playwright.config.js",
+        "reason": "Site-kit-managed Playwright configuration, rendered by `alo-site upgrade` and checked unedited by `alo-site doctor`; it holds settings, not application code."
+      },
+      {
+        "glob": "site/e2e/*",
+        "reason": "Browser acceptance tests for the website (test code), run by `npm run test:browser` in .github/workflows/pages.yml."
+      },
+      {
         "glob": "*/tests/*",
         "reason": "Test code is not measured as application code."
       }

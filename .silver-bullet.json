@@ -537,7 +537,7 @@
     "delegation_timeout_seconds": 1200
   },
   "enterprise_policy": {
-    "_comment": "Advisory profile scaffolding — session-start injects recommended session_mode_default; clarify_auto/deploy/evidence gates are runtime handoff TODO (site/help/concepts/enterprise-policy-profiles.html).",
+    "_comment": "Advisory profile scaffolding — session-start injects recommended session_mode_default; clarify_auto/deploy/evidence gates are runtime handoff TODO (docs/CONFIGURATION.md).",
     "active_profile": "supervised",
     "profiles": {
       "supervised": {
@@ -580,16 +580,14 @@
     "enabled": true,
     "dir": "site",
     "regression_scripts": [
-      "tests/scripts/test-site-chrome-regression.sh",
       "tests/scripts/test-site-doc-freshness.sh",
       "tests/scripts/test-site-content-freshness.sh"
     ],
     "live_url": "https://sb.alolabs.dev/",
     "preview_port": 8765,
-    "preview_script": "site/serve.sh",
+    "preview_script": "scripts/site-preview.sh",
     "trusted_helpers": [
-      "scripts/check-apo-invariants.py",
-      "tests/scripts/check-site-help-consistency.py"
+      "scripts/check-apo-invariants.py"
     ]
   }
 }
