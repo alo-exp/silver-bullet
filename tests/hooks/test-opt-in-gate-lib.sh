@@ -73,6 +73,9 @@ assert_eq "program: after assignments" "git" "$(_sb_opt_in_program "A=1 /usr/bin
 yes_t "tool_command: a built-in install line" sb_opt_in_tool_command alumnium "npm  install -g alumnium"
 yes_t "tool_command: the tool's own CLI" sb_opt_in_tool_command alumnium "alumnium mcp"
 no_t "tool_command: an unknown tool has no install lines" sb_opt_in_tool_command bogus "make build"
+yes_t "tool_command: Silver Bullet's own setup script" sb_opt_in_tool_command alumnium "bash ${_SB_RT_PLUGIN_ROOT}/scripts/sb-consent.sh status"
+yes_t "tool_command: Silver Bullet's own Python script" sb_opt_in_tool_command alumnium "python3 ${_SB_RT_PLUGIN_ROOT}/scripts/x.py"
+no_t "tool_command: a plugin path that climbs out with .. is not SB's own" sb_opt_in_tool_command alumnium "bash ${_SB_RT_PLUGIN_ROOT}/scripts/../../evil.sh"
 no_t "needs_gate: empty command" sb_opt_in_shell_needs_gate alumnium ""
 for c in "pytest -q" "make test" "cargo build" "go test ./..." "./gradlew test" "docker ps" "kubectl get pods" "terraform plan" "make test > /dev/null 2>&1" "npm install"; do
   no_t "needs_gate: honest command is not gated: $c" sb_opt_in_shell_needs_gate alumnium "$c"
