@@ -3,7 +3,8 @@
 # ../enterprise-grade-test-app and Codex falls back to it) never switch it under each other. The lock
 # lives in the checkout's git dir, so separate worktrees run side by side; a parent run hands it to
 # the run it launches (only when the holder is its ancestor); a dead holder or a reused pid is stale;
-# a guard directory makes the stale takeover atomic, so racing runs never both take the lock.
+# a guard directory makes the stale takeover atomic, so racing runs never both take the lock; the kernel
+# start time (not ps lstart, which moves when the clock is adjusted) tells a live holder from a reused pid.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/enterprise-e2e-helpers.sh"
@@ -109,15 +110,63 @@ assert_eq "a pid that is not a number is never alive" "dead" "$TL_OUT"
 core "_enterprise_e2e_pid_is_ancestor x || echo no"
 assert_eq "a non-numeric ancestor never matches" "no" "$TL_OUT"
 
+# race NAME [SETUP]: 8 runs race for one stale lock and print how many took it. A run that takes it
+# stays alive until every run has tried (30 s at most), so a slow starter on a busy machine can never
+# find the winner gone and rightly take a lock that really is stale by then.
+race() {
+  local out="$TL_TMP/race-$1" setup="${2:-:}" _
+  rm -f "$out.won" "$out.tried"
+  printf '99999999\n' >"$LOCK"
+  for _ in 1 2 3 4 5 6 7 8; do
+    ( env -u SB_E2E_FIXTURE_RUN_LOCK SB_TEST_ENTERPRISE_APP_ROOT="$APP" bash -c \
+        "source '$CORE'; $setup; won=; enterprise_e2e_acquire_fixture_run_lock 2>/dev/null && won=1; echo tried >>'$out.tried'
+         if [[ -n \$won ]]; then echo won >>'$out.won'; w=0; until (( \$(grep -c . '$out.tried') >= 8 || w++ >= 300 )); do sleep 0.1; done; fi" ) &
+  done
+  wait
+  grep -c won "$out.won" 2>/dev/null || echo 0
+}
+
 # racing runs that find the same stale lock: exactly one takes it
-printf '99999999\n' >"$LOCK"
-for _ in 1 2 3 4 5 6 7 8; do
-  ( env -u SB_E2E_FIXTURE_RUN_LOCK SB_TEST_ENTERPRISE_APP_ROOT="$APP" bash -c \
-      "source '$CORE'; if enterprise_e2e_acquire_fixture_run_lock 2>/dev/null; then echo won >>'$TL_TMP/race'; sleep 3; fi" ) &
-done
-wait
-assert_eq "racing runs on one stale lock: exactly one wins" 1 "$(grep -c won "$TL_TMP/race")"
+assert_eq "racing runs on one stale lock: exactly one wins" 1 "$(race plain)"
 assert_file_absent "the race leaves no guard behind" "$LOCK.guard"
+
+# `ps -o lstart=` is not a fixed identity on Linux: procps adds the process's start (in ticks since
+# boot) to /proc/stat's whole-second btime, and btime moves by a second when the wall clock is
+# adjusted (time sync on CI runners). The lock must still know its live holder when that happens.
+# DRIFT makes ps report a different start time for every live pid but the caller's own.
+DRIFT='ps() { local out; out="$(command ps "$@")" || return; if [[ -n "$out" && "$*" == *lstart=* && " $* " != *" $$ "* ]]; then echo "1s off: $out"; else printf "%s\n" "$out"; fi; }'
+if [[ -r /proc/self/stat ]]; then
+  rm -f "$LOCK"
+  core "enterprise_e2e_acquire_fixture_run_lock; sed -n 3p '$LOCK'; cut -d')' -f2- /proc/\$\$/stat | awk '{print \$20}'; enterprise_e2e_release_fixture_run_lock"
+  assert_eq "the lock records the holder's kernel start time (ticks since boot)" "$(sed -n 2p <<<"$TL_OUT")" "$(sed -n 1p <<<"$TL_OUT")"
+  sleep 300 &
+  HOLDER=$!
+  core "printf '%s\\n%s\\n%s\\n' '$HOLDER' \"\$(_enterprise_e2e_pid_start '$HOLDER')\" \"\$(_enterprise_e2e_pid_ticks '$HOLDER')\" >'$LOCK'; $DRIFT; enterprise_e2e_acquire_fixture_run_lock"
+  assert_eq "a live holder whose ps start time drifted by a clock adjustment is still the holder" 1 "$TL_STATUS"
+  assert_eq "the drifted holder keeps its lock" "$HOLDER" "$(sed -n 1p "$LOCK")"
+  printf '%s\n%s\n%s\n' "$HOLDER" "$(LC_ALL=C TZ=UTC ps -o lstart= -p "$HOLDER" | sed 's/^ *//; s/ *$//')" 1 >"$LOCK"
+  core "enterprise_e2e_acquire_fixture_run_lock; echo \"\$\$\""
+  assert_eq "a live pid whose kernel start time differs from the record is a reused pid: stale" "$TL_OUT" "$(sed -n 1p "$LOCK")"
+  kill "$HOLDER" 2>/dev/null || true
+  wait "$HOLDER" 2>/dev/null || true
+  # a process name holding ") " cannot shift the field the kernel start time is read from
+  bash -c 'printf "x) (y" >/proc/self/comm; while :; do sleep 1; done' &
+  ODD=$!
+  sleep 0.3
+  core "_enterprise_e2e_pid_ticks '$ODD'"
+  assert_eq "the kernel start time is read after the last ')' of the process name" \
+    "$(python3 -c 'import sys; s=open("/proc/%s/stat" % sys.argv[1]).read(); print(s[s.rindex(")") + 2:].split()[19])' "$ODD")" "$TL_OUT"
+  core "_enterprise_e2e_pid_ticks 99999999; echo \"[\$?]\""
+  assert_eq "a pid with no /proc entry has no kernel start time" "[0]" "$TL_OUT"
+  kill "$ODD" 2>/dev/null || true
+  wait "$ODD" 2>/dev/null || true
+
+  # the same race, with every racer's ps drifting: the kernel start time still decides
+  assert_eq "racing runs on one stale lock while the clock drifts: exactly one wins" 1 "$(race drift "$DRIFT")"
+  assert_file_absent "the drifting race leaves no guard behind" "$LOCK.guard"
+else
+  echo "SKIP: no /proc here; ps lstart is the holder's identity (fixed on macOS)"
+fi
 
 # the guard: another run is mid-acquire (live maker) or died there (dead maker)
 rm -f "$LOCK"
@@ -128,12 +177,16 @@ printf '%s\n' "$MAKER" >"$LOCK.guard/holder"
 core "enterprise_e2e_acquire_fixture_run_lock"
 assert_eq "a guard held by a live run is refused" 1 "$TL_STATUS"
 assert_contains "the refusal says another run locked it" "$TL_ERR" "was locked by another enterprise E2E run just now"
+if [[ -r /proc/self/stat ]]; then
+  core "printf '%s\\n%s\\n%s\\n' '$MAKER' 'Thu Jan  1 00:00:01 1970' \"\$(_enterprise_e2e_pid_ticks '$MAKER')\" >'$LOCK.guard/holder'; enterprise_e2e_acquire_fixture_run_lock"
+  assert_contains "a live guard maker whose ps start time drifted is still mid-acquire, not dead" "$TL_ERR" "was locked by another enterprise E2E run just now"
+fi
 kill "$MAKER" 2>/dev/null || true
 wait "$MAKER" 2>/dev/null || true
 core "enterprise_e2e_acquire_fixture_run_lock"
 assert_eq "a guard left by a dead run is refused, never removed automatically" 1 "$TL_STATUS"
 assert_contains "the refusal names the guard to remove" "$TL_ERR" "left ${LOCK}.guard behind (pid ${MAKER})"
-assert_eq "the dead run's guard is left in place" "$MAKER" "$(cat "$LOCK.guard/holder")"
+assert_eq "the dead run's guard is left in place" "$MAKER" "$(sed -n 1p "$LOCK.guard/holder")"
 rm -rf "$LOCK.guard"
 
 # a guard that has no holder record yet (its maker is between mkdir and the write) is busy
