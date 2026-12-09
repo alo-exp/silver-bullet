@@ -117,7 +117,35 @@ Compares agents, models, prompts or approaches on the same tasks. More in [/sb:b
 | `/sb:handoff` | Writes a handoff for the next session |
 | [`/sb:content`](silver-content.md) | Public content and documentation work |
 | [`/sb:new-workflow`](silver-new-workflow.md) | Creates, converts or audits a workflow |
-| [`/sb:agent-claude`, `/sb:agent-codex`](silver-agent-delegate.md) | Hands one task to the other host as a supervised worker |
+| [`/sb:agent-claude`, `/sb:agent-codex`, `/sb:agent-opencode`, `/sb:agent-pi`](silver-agent-delegate.md) | Hands one task to another agent as a supervised worker |
+| `/sb:review-stats` | Summarises past reviews: pass rates, rounds and common findings |
+| `/sb:clear-stack-state` | Clears a stuck context-compression lock when the optional tool stack blocks tool calls |
+
+## Step commands
+
+Every workflow is made of steps that you can also run on their own, for example to redo one step after a fix. You rarely need them, because the workflows above call them in order.
+
+| Command | What it does |
+| --- | --- |
+| `/sb:context` | Captures the context of a phase: decisions, assumptions, constraints and open questions |
+| `/sb:spike` | Runs two to five short feasibility experiments before you commit to an approach |
+| `/sb:plan` | Writes the phase plan, with waves, acceptance criteria and verification steps |
+| `/sb:execute` | Carries out the plan in waves, test first, and records the evidence |
+| `/sb:debug` | Systematic debugging: reproduce, form hypotheses, find the root cause, add a regression guard |
+| `/sb:ui-contract` | Writes the design contract for a screen before it is built |
+| `/sb:ui-review` | Reviews a built screen for visual quality, accessibility, responsiveness and performance |
+| `/sb:blast-radius` | Maps what an infrastructure change touches and how to roll it back |
+| `/sb:review-request` | Packages a review: scope, risks, artifacts and instructions for the reviewer |
+| `/sb:review` | Code review, with the findings recorded and a fix loop |
+| `/sb:review-triage` and `/sb:triage` | Sorts review findings, files the valid ones and routes the fixes |
+| `/sb:verify` | Checks finished work against the plan, the spec, the tests and the acceptance criteria |
+| `/sb:secure` | Checks that the security and threat mitigations are covered |
+| `/sb:domain-audit` | Runs the quality contract packs for a domain, such as API, data, accessibility or CI |
+| `/sb:completion-audit` | Checks a claim that a phase, task, review or release is done, independently |
+| `/sb:ensure-docs` | Brings the documentation up to date with the project's documentation scheme |
+| `/sb:worktree` | Sets up, finishes and cleans up an isolated git worktree for a branch |
+| `/sb:branch-finish` | Finishes a branch before the pull request or merge: status, tests, docs and cleanup |
+| `/sb:create-release` | Writes the release notes and publishes the GitHub release |
 
 Two shared parts of the catalog run inside the delivery workflows: the [review triad](silver-review-triad.md) and [ship readiness](silver-ship-readiness.md). Changes to phases, threads and the backlog go through [planning maintenance](silver-process-maintenance.md), and [/sb:ingest](silver-ingest.md) brings outside context into the spec.
 
