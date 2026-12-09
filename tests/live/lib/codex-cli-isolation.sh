@@ -42,9 +42,10 @@ seed_native_codex_runtime_config() {
   local default_model="${SB_LIVE_CODEX_MODEL:-gpt-5.5}"
   local default_reasoning="${SB_LIVE_CODEX_REASONING_EFFORT:-medium}"
 
-  mkdir -p "$(dirname "$isolated_codex_config")"
+  mkdir -p "$(dirname "$isolated_codex_config")" || return
 
   python3 - "$original_codex_config" "$isolated_codex_config" "${SB_LIVE_ORIGINAL_HOME}" "$CODEX_SB_TEST_HOME" "${SB_LIVE_CODEX_MODEL:-}" "${SB_LIVE_CODEX_MODEL_PROVIDER:-}" "${SB_LIVE_CODEX_REASONING_EFFORT:-}" "$default_model" "$default_reasoning" "${CODEX_HOME}/plugins/installed_plugins.json" <<'PY'
+import json
 import pathlib
 import re
 import sys
@@ -92,15 +93,134 @@ model = override_model or top_level_value("model", default_model)
 reasoning = override_reasoning or top_level_value("model_reasoning_effort", default_reasoning)
 provider = override_provider or top_level_value("model_provider", "")
 
-project_blocks = [
-    block.replace(str(original_codex_home), str(isolated_codex_home))
-    for _, block in collect_blocks('[projects."')
-]
-hook_state_blocks = [
-    block.replace(str(original_codex_home), str(isolated_codex_home))
-    for header, block in collect_blocks('[hooks.state.')
-    if "trusted_hash" in block and "review_required_hash" not in header
-]
+# Projects, trusted hook state and the recommended-tool MCP servers the E2E scenarios opt
+# into follow the host config. With a TOML parser (Python 3.11+ tomllib, or tomli) the host
+# config is parsed and only those tables are written back, so nothing else can ride along.
+# Without one, or with a config that does not parse, projects and hook state fall back to the
+# line collector and no MCP server is copied (stderr says so).
+allowed_mcp_servers = ("agentmemory", "alumnium", "context-mode", "context_mode", "lean-ctx", "leanctx")
+BARE_KEY = re.compile(r"^[A-Za-z0-9_-]+$")
+
+def toml_string(value: str) -> str:
+    if any(0xD800 <= ord(ch) <= 0xDFFF for ch in value):
+        raise ValueError("unpaired surrogate")
+    # json escapes quotes, backslashes and C0 controls; TOML also forbids a raw DEL.
+    return json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")
+
+def toml_key(key: str) -> str:
+    return key if BARE_KEY.match(key) else toml_string(key)
+
+def toml_value(value):
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    if isinstance(value, str):
+        return toml_string(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(toml_value(item) for item in value) + "]"
+    raise ValueError(f"unsupported value type {type(value).__name__}")
+
+def toml_table(path, table):
+    lines = ["[" + ".".join(toml_key(part) for part in path) + "]"]
+    subtables = []
+    for key, value in table.items():
+        if isinstance(value, dict):
+            subtables.append((key, value))
+        else:
+            lines.append(f"{toml_key(key)} = {toml_value(value)}")
+    out = ["\n".join(lines)]
+    for key, value in subtables:
+        out.append(toml_table(path + [key], value))
+    return "\n\n".join(out) + "\n"
+
+# The host Codex home becomes the isolated one only as a whole path prefix (followed by "/",
+# ":" or the end), so a sibling such as <home>/.codex-other is left alone. Keys are rewritten
+# too: hook-state keys name <codex home>/hooks.json.
+HOME_PREFIX = re.compile(re.escape(str(original_codex_home)) + r"(?=[/:]|$)")
+
+def rewrite_text(value: str) -> str:
+    return HOME_PREFIX.sub(lambda _: str(isolated_codex_home), value)
+
+def rewrite_paths(value):
+    if isinstance(value, str):
+        return rewrite_text(value)
+    if isinstance(value, list):
+        return [rewrite_paths(item) for item in value]
+    if isinstance(value, dict):
+        out = {}
+        for key, item in value.items():
+            new_key = rewrite_text(key)
+            if new_key in out:
+                raise ValueError(f"two keys become {new_key!r} after the path rewrite")
+            out[new_key] = rewrite_paths(item)
+        return out
+    return value
+
+def has_key(table, wanted: str) -> bool:
+    return any(key == wanted or (isinstance(value, dict) and has_key(value, wanted))
+               for key, value in table.items())
+
+def warn(message: str) -> None:
+    print(f"codex-cli-isolation: {message}", file=sys.stderr)
+
+try:
+    import tomllib as toml_parser
+except ImportError:
+    try:
+        import tomli as toml_parser
+    except ImportError:
+        toml_parser = None
+
+parsed = None
+if text and toml_parser is None:
+    warn("no TOML parser (Python 3.11+ or tomli): MCP servers not copied; projects and hook state "
+         "copied line by line")
+elif text:
+    try:
+        parsed = toml_parser.loads(text)
+    except Exception as exc:
+        warn(f"host config.toml does not parse ({exc}): MCP servers not copied")
+
+def table_blocks(path, tables, keep, rewrite=True):
+    blocks = []
+    for key, table in (tables.items() if isinstance(tables, dict) else ()):
+        if not isinstance(table, dict) or not keep(key, table):
+            continue
+        try:
+            if rewrite:
+                blocks.append(toml_table(path + [rewrite_text(key)], rewrite_paths(table)))
+            else:
+                blocks.append(toml_table(path + [key], table))
+        except ValueError as exc:
+            warn(f"[{'.'.join(path + [key])}] not copied ({exc})")
+    return blocks
+
+mcp_blocks = []
+if parsed is not None:
+    project_blocks = table_blocks(["projects"], parsed.get("projects"), lambda key, table: True)
+    hook_state = (parsed.get("hooks") or {}).get("state") if isinstance(parsed.get("hooks"), dict) else None
+    hook_state_blocks = table_blocks(
+        ["hooks", "state"], hook_state,
+        lambda key, table: has_key(table, "trusted_hash") and "review_required_hash" not in key,
+    )
+    servers = parsed.get("mcp_servers")
+    mcp_blocks = table_blocks(
+        ["mcp_servers"], {name: servers[name] for name in allowed_mcp_servers
+                          if isinstance(servers, dict) and name in servers},
+        lambda key, table: True,
+        rewrite=False,  # MCP commands point at host programs; they run from there
+    )
+else:
+    project_blocks = [
+        block.replace(str(original_codex_home), str(isolated_codex_home))
+        for _, block in collect_blocks('[projects."')
+    ]
+    hook_state_blocks = [
+        block.replace(str(original_codex_home), str(isolated_codex_home))
+        for header, block in collect_blocks('[hooks.state.')
+        if "trusted_hash" in block and "review_required_hash" not in header
+    ]
 
 allowed_plugins = (
     "silver-bullet@alo-labs-codex",
@@ -149,8 +269,37 @@ for plugin_id in enabled_plugins:
     config_parts.extend(["", f'[plugins."{plugin_id}"]', "enabled = true"])
 for block in project_blocks:
     config_parts.extend(["", block.rstrip()])
+for block in mcp_blocks:
+    config_parts.extend(["", block.rstrip()])
 
-target_path.write_text("\n".join(config_parts).rstrip() + "\n")
+content = "\n".join(config_parts).rstrip() + "\n"
+if toml_parser is not None:
+    try:
+        toml_parser.loads(content)
+    except Exception as exc:
+        warn(f"the isolated config.toml does not parse ({exc})")
+        if mcp_blocks:
+            warn("MCP servers left out")
+            content = "\n".join(config_parts[:len(config_parts) - 2 * len(mcp_blocks)]).rstrip() + "\n"
+        try:
+            toml_parser.loads(content)
+        except Exception as again:
+            warn(f"the isolated config.toml still does not parse ({again}); not written")
+            sys.exit(1)
+
+# The kept MCP sub-tables can carry credentials (.env): owner-only, and the target is
+# replaced by rename, never written through a symlink.
+import os
+import tempfile
+fd, tmp_name = tempfile.mkstemp(prefix=".config.toml.", dir=str(target_path.parent))
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(content)
+    os.chmod(tmp_name, 0o600)
+    os.replace(tmp_name, target_path)
+finally:
+    if os.path.exists(tmp_name):
+        os.unlink(tmp_name)
 PY
 }
 
@@ -160,26 +309,26 @@ sync_native_codex_path() {
 
   [[ -e "$source_path" ]] || return 0
 
-  mkdir -p "$(dirname "$target_path")"
+  mkdir -p "$(dirname "$target_path")" || return
   if [[ -d "$source_path" ]]; then
-    mkdir -p "$target_path"
-    rsync -a --delete "${source_path}/" "${target_path}/"
+    mkdir -p "$target_path" || return
+    rsync -a --delete "${source_path}/" "${target_path}/" || return
   else
-    cp -p "$source_path" "$target_path"
+    cp -p "$source_path" "$target_path" || return
   fi
 }
 
 mirror_native_codex_runtime_surface() {
   local original_codex_home="${SB_LIVE_ORIGINAL_HOME}/.codex"
 
-  mkdir -p "${CODEX_HOME}/plugins" "${CODEX_HOME}/.tmp"
+  mkdir -p "${CODEX_HOME}/plugins" "${CODEX_HOME}/.tmp" || return
 
-  sync_native_codex_path "${original_codex_home}/auth.json" "${CODEX_HOME}/auth.json"
-  sync_native_codex_path "${original_codex_home}/installation_id" "${CODEX_HOME}/installation_id"
-  sync_native_codex_path "${original_codex_home}/skills" "${CODEX_HOME}/skills"
-  sync_native_codex_path "${original_codex_home}/plugins/cache" "${CODEX_HOME}/plugins/cache"
-  sync_native_codex_path "${original_codex_home}/plugins/installed_plugins.json" "${CODEX_HOME}/plugins/installed_plugins.json"
-  sync_native_codex_path "${SB_LIVE_ORIGINAL_HOME}/.agents/skills" "${HOME}/.agents/skills"
+  sync_native_codex_path "${original_codex_home}/auth.json" "${CODEX_HOME}/auth.json" || return
+  sync_native_codex_path "${original_codex_home}/installation_id" "${CODEX_HOME}/installation_id" || return
+  sync_native_codex_path "${original_codex_home}/skills" "${CODEX_HOME}/skills" || return
+  sync_native_codex_path "${original_codex_home}/plugins/cache" "${CODEX_HOME}/plugins/cache" || return
+  sync_native_codex_path "${original_codex_home}/plugins/installed_plugins.json" "${CODEX_HOME}/plugins/installed_plugins.json" || return
+  sync_native_codex_path "${SB_LIVE_ORIGINAL_HOME}/.agents/skills" "${HOME}/.agents/skills" || return
 }
 
 seed_native_codex_dependency_cache() {
@@ -332,9 +481,9 @@ PY
 seed_native_codex_local_marketplaces() {
   if [[ -x "${SB_ROOT}/scripts/sync-codex-package.sh" ]]; then
     (
-      cd "$SB_ROOT"
+      cd "$SB_ROOT" || exit
       "${SB_ROOT}/scripts/sync-codex-package.sh" >/dev/null
-    )
+    ) || return
   fi
 
   python3 - "${CODEX_HOME}/plugins/cache" "${CODEX_HOME}/.tmp/marketplaces" "${SB_ROOT}/plugins/silver-bullet" <<'PY'
@@ -426,8 +575,8 @@ seed_native_codex_cli_shims() {
 
   [[ -f "$target_path" ]] || return 0
 
-  mkdir -p "$bin_dir"
-  cat > "$cli_path" <<EOF
+  mkdir -p "$bin_dir" || return
+  cat > "$cli_path" <<EOF || return
 #!/usr/bin/env bash
 set -euo pipefail
 exec "$target_path" "\$@"
@@ -465,6 +614,13 @@ refresh_native_codex_hook_surface() {
     "${CODEX_HOME}/plugins/installed_plugins.json"
   sb_dedupe_hook_state_blocks "${CODEX_HOME}/config.toml"
   rm -f "$state_blob"
+}
+
+_codex_isolation_add_bin_to_path() {
+  case ":${PATH:-}:" in
+    *":${CODEX_HOME}/bin:"*) ;;
+    *) export PATH="${CODEX_HOME}/bin:${PATH:-}" ;;
+  esac
 }
 
 setup_codex_cli_isolation() {
@@ -526,17 +682,32 @@ PY
   export CODEX_REASONING_EFFORT="${CODEX_REASONING_EFFORT:-${SB_LIVE_CODEX_REASONING_EFFORT:-}}"
   # Transcripts hold the prompt and tool output: keep them in the isolated home (removed with it)
   # unless the operator names a directory, never in the checkout (R14-09).
+  # Remember the caller's value (set, even empty, or unset) so a failed setup can put it back.
+  local transcript_dir_was_set="${CODEX_TRANSCRIPT_DIR+1}" transcript_dir_before="${CODEX_TRANSCRIPT_DIR:-}"
   export CODEX_TRANSCRIPT_DIR="${CODEX_TRANSCRIPT_DIR:-${SB_LIVE_CODEX_ISOLATION_DIR}/.sb-transcripts}"
 
-  mirror_native_codex_runtime_surface
-  seed_native_codex_dependency_cache
-  seed_native_codex_local_marketplaces
-  seed_native_codex_cli_shims
-  case ":${PATH:-}:" in
-    *":${CODEX_HOME}/bin:"*) ;;
-    *) export PATH="${CODEX_HOME}/bin:${PATH:-}" ;;
-  esac
-  seed_native_codex_runtime_config
+  # A failed step undoes the isolation (HOME, CODEX_HOME, the active flag), so a caller that
+  # checks the status and retries starts again instead of finding it "already active".
+  # Each step runs as a plain command, never on the left of || or &&: under a caller's
+  # set -e the first failing command inside a step still stops the run (and the caller's
+  # EXIT trap tears down); without errexit (setup called in a condition) the status is
+  # checked here.
+  local step rc
+  for step in mirror_native_codex_runtime_surface seed_native_codex_dependency_cache \
+    seed_native_codex_local_marketplaces seed_native_codex_cli_shims \
+    _codex_isolation_add_bin_to_path seed_native_codex_runtime_config; do
+    "$step"
+    rc=$?
+    if (( rc != 0 )); then
+      teardown_codex_cli_isolation || true
+      if [[ -n "$transcript_dir_was_set" ]]; then
+        export CODEX_TRANSCRIPT_DIR="$transcript_dir_before"
+      else
+        unset CODEX_TRANSCRIPT_DIR
+      fi
+      return "$rc"
+    fi
+  done
   mkdir -p "$isolated_command_cache_root"
   export SB_LIVE_COMMAND_VERSION_BASE="${SB_LIVE_COMMAND_VERSION_BASE:-$(mktemp -d "${isolated_command_cache_root}/sb-live-version.XXXXXX")}"
   SB_LIVE_COMMAND_VERSION_BASE="$(normalize_codex_path "$SB_LIVE_COMMAND_VERSION_BASE")"

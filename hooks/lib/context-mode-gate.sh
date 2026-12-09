@@ -38,9 +38,11 @@ sb_context_mode_cli_path() {
 }
 
 # A Claude Code plugin install: the marketplace registry or the legacy plugin directories.
+# Claude Code keeps .claude.json and plugins/ in CLAUDE_CONFIG_DIR when that is set.
 sb_context_mode_claude_plugin_present() {
-  local registry="${HOME}/.claude/plugins/installed_plugins.json"
-  [[ -d "${HOME}/.claude/plugins/context-mode" || -d "${HOME}/.claude/plugins/mksglu-context-mode" ]] && return 0
+  local plugins="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins"
+  local registry="${plugins}/installed_plugins.json"
+  [[ -d "${plugins}/context-mode" || -d "${plugins}/mksglu-context-mode" ]] && return 0
   [[ -f "$registry" ]] || return 1
   jq -e '(.plugins // {}) | type == "object" and (keys | any(startswith("context-mode@")))' "$registry" >/dev/null 2>&1
 }
@@ -88,7 +90,7 @@ sb_context_mode_platform_artifact_path() {
     opencode) printf '%s/.config/opencode/opencode.json' "${HOME}" ;;
     pi) printf '%s/extensions/silver-bullet-five-tool-stack/config.json' \
       "${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}" ;;
-    *) printf '%s/.claude.json' "${HOME}" ;;
+    *) printf '%s/.claude.json' "${CLAUDE_CONFIG_DIR:-${HOME}}" ;;
   esac
 }
 
@@ -96,13 +98,13 @@ sb_context_mode_platform_artifact_path() {
 # ~/.claude.json (user scope or this project's entry) or in the project's .mcp.json, or the
 # Claude plugin (marketplace registry or a legacy plugin directory).
 _sb_context_mode_claude_wired() {
-  local project_root="${1:-$PWD}" physical
+  local project_root="${1:-$PWD}" physical claude_json="${CLAUDE_CONFIG_DIR:-${HOME}}/.claude.json"
   local has_cm='def cm: type == "object" and (keys | any(test("context[-_]mode")));'
   physical="$(cd -P -- "$project_root" 2>/dev/null && pwd -P)" || physical="$project_root"
-  if [[ -f "${HOME}/.claude.json" ]] && jq -e --arg a "$project_root" --arg b "$physical" "${has_cm}"'
+  if [[ -f "$claude_json" ]] && jq -e --arg a "$project_root" --arg b "$physical" "${has_cm}"'
       ((.mcpServers // {}) | cm)
       or ((.projects[$a].mcpServers // {}) | cm)
-      or ((.projects[$b].mcpServers // {}) | cm)' "${HOME}/.claude.json" >/dev/null 2>&1; then
+      or ((.projects[$b].mcpServers // {}) | cm)' "$claude_json" >/dev/null 2>&1; then
     return 0
   fi
   if [[ -f "${project_root%/}/.mcp.json" ]] \

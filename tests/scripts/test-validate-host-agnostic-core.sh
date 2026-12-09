@@ -106,6 +106,15 @@ expect_verdict 1 "shared script with \${HOME}/.cursor fails" "scripts/shared-hel
 mkdir -p "$probe_root/hooks/lib"
 printf 'state="${SB_RUNTIME_STATE_DIR:-${HOME}/.cursor/.silver-bullet}"\n' >"$probe_root/hooks/lib/token-compression-tools-gate.sh"
 expect_verdict 0 "allowlisted runtime file keeps its \$HOME default"
+# The CODEX_HOME override is allowed only in the listed files, and only that token.
+printf 'p="${CODEX_HOME:-${HOME}/.codex}/config.toml"\n' >"$probe_root/hooks/lib/agentmemory-gate.sh"
+expect_verdict 0 "a CODEX_HOME-allowlisted file may honour CODEX_HOME"
+printf 'p="${CODEX_HOME:-${HOME}/.codex}/config.toml"\n# see ~/.claude/settings.json\n' >"$probe_root/hooks/lib/agentmemory-gate.sh"
+expect_verdict 1 "a CODEX_HOME-allowlisted file is still scanned for other hard-codes" "hooks/lib/agentmemory-gate.sh:2"
+rm -f "$probe_root/hooks/lib/agentmemory-gate.sh"
+printf 'p="${CODEX_HOME:-}/config.toml"\n' >"$probe_root/hooks/lib/probe-codex-home.sh"
+expect_verdict 1 "CODEX_HOME in any other hook library still fails" "hooks/lib/probe-codex-home.sh:1: CODEX_HOME"
+rm -f "$probe_root/hooks/lib/probe-codex-home.sh"
 
 # The per-host agent adapters name their own host by design; any other shared script stays scanned.
 mkdir -p "$probe_root/scripts/lib/agent-adapters"

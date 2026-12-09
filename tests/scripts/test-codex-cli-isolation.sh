@@ -104,6 +104,63 @@ config_file = "${ORIGINAL_HOME}/.codex/agents/sb-planner.toml"
 
 [projects."/Users/example/projects/silver-bullet"]
 trust_level = "trusted"
+
+[mcp_servers.agentmemory]
+command = "agentmemory-mcp"
+
+[mcp_servers.agentmemory.env]
+AGENTMEMORY_URL = "http://localhost:3111"
+
+[mcp_servers.decoy-commented] # a trailing comment is still a header
+command = "decoy-commented-cmd"
+
+[mcp_servers.alumnium]
+command = "/bin/sh"
+args = ["${ORIGINAL_HOME}/.config/alumnium/mcp-wrapper.sh"]
+grid = [
+[1],
+[2]
+]
+notes = """
+[mcp_servers.inside-a-string]
+"""
+after_array = "kept-after-array"
+escaped = """
+x\"""
+"""
+[mcp_servers.decoy-after-escaped]
+command = "decoy-escaped-cmd"
+
+[mcp_servers.'lean-ctx']
+command = "lean-ctx-single-quoted"
+
+[mcp_servers."decoy\"quoted"]
+command = "decoy-quoted-cmd"
+
+quad = [ """x"""" ]
+[mcp_servers.decoy-after-quad]
+command = "decoy-quad-cmd"
+
+[zz_dropped_table]
+marker = "decoy-top-level-cmd"
+
+[projects."/Users/example/a\"b"]
+trust_level = "trusted"
+
+[mcp_servers.agentmemory-evil]
+command = "decoy-lookalike-cmd"
+
+[mcp_servers.lean-ctx2]
+command = "decoy-lookalike2-cmd"
+
+[mcp_servers."context-mode"]
+command = "context-mode"
+
+  [mcp_servers.decoy-indented]
+command = "decoy-indented-cmd"
+
+[mcp_servers.personal-notes]
+command = "notes-mcp"
 EOF
 
 cat > "$ORIGINAL_HOME/.codex/agents/sb-planner.toml" <<'EOF'
@@ -300,6 +357,35 @@ assert_file_not_contains "Isolated Codex config does not add Superpowers marketp
 assert_file_contains "Isolated Codex config keeps only required Silver Bullet plugin enablement" "$CODEX_HOME/config.toml" '[plugins."silver-bullet@alo-labs-codex"]'
 assert_file_contains "Isolated Codex config keeps existing trusted projects" "$CODEX_HOME/config.toml" '[projects."/Users/example/projects/silver-bullet"]'
 assert_file_contains "Isolated Codex config keeps trusted project level" "$CODEX_HOME/config.toml" 'trust_level = "trusted"'
+# The recommended-tool MCP servers the E2E scenarios opt into follow the host config; others stay out.
+assert_file_contains "Isolated Codex config keeps the agentmemory MCP server" "$CODEX_HOME/config.toml" '[mcp_servers.agentmemory]'
+assert_file_contains "Isolated Codex config keeps its env sub-table" "$CODEX_HOME/config.toml" '[mcp_servers.agentmemory.env]'
+assert_file_contains "Isolated Codex config keeps the alumnium MCP server" "$CODEX_HOME/config.toml" '[mcp_servers.alumnium]'
+assert_file_contains "Isolated Codex config keeps a quoted server name" "$CODEX_HOME/config.toml" '[mcp_servers.context-mode]'
+assert_file_contains "Lines after a multi-line array stay with their table" "$CODEX_HOME/config.toml" 'after_array = "kept-after-array"'
+assert_file_not_contains "A header with a trailing comment starts a new (dropped) table" "$CODEX_HOME/config.toml" 'decoy-commented-cmd'
+assert_file_not_contains "An indented header starts a new (dropped) table" "$CODEX_HOME/config.toml" 'decoy-indented-cmd'
+assert_file_not_contains "An escaped triple quote does not end a multi-line string" "$CODEX_HOME/config.toml" 'decoy-escaped-cmd'
+assert_file_contains "A single-quoted allowed server name is kept" "$CODEX_HOME/config.toml" 'lean-ctx-single-quoted'
+assert_file_not_contains "A quoted key with an escaped quote is a header (dropped)" "$CODEX_HOME/config.toml" 'decoy-quoted-cmd'
+assert_file_not_contains "A four-quote string ending does not hide the next header" "$CODEX_HOME/config.toml" 'decoy-quad-cmd'
+assert_file_not_contains "Unrelated top-level tables stay out" "$CODEX_HOME/config.toml" 'decoy-top-level-cmd'
+assert_file_contains "A kept server keeps its multi-line array values" "$CODEX_HOME/config.toml" 'grid = [[1], [2]]'
+assert_file_contains "A project key with an escaped quote keeps its trust entry" "$CODEX_HOME/config.toml" '[projects."/Users/example/a\"b"]'
+if ! python3 -c 'import tomllib' 2>/dev/null; then
+  echo "SKIP: Isolated Codex config parses as TOML (needs tomllib, Python 3.11+)"
+elif python3 -c 'import tomllib, sys; tomllib.load(open(sys.argv[1], "rb"))' "$CODEX_HOME/config.toml" 2>/dev/null; then
+  echo "PASS: Isolated Codex config parses as TOML"; (( PASS++ )) || true
+else
+  echo "FAIL: Isolated Codex config parses as TOML"; (( FAIL++ )) || true
+fi
+assert_file_not_contains "A look-alike server name is dropped" "$CODEX_HOME/config.toml" 'decoy-lookalike-cmd'
+assert_file_not_contains "A look-alike lean-ctx name is dropped" "$CODEX_HOME/config.toml" 'decoy-lookalike2-cmd'
+case "$(stat -c %a "$CODEX_HOME/config.toml" 2>/dev/null || stat -f %Lp "$CODEX_HOME/config.toml")" in
+  600) echo "PASS: Isolated Codex config is owner-only"; (( PASS++ )) || true ;;
+  *) echo "FAIL: Isolated Codex config is owner-only"; (( FAIL++ )) || true ;;
+esac
+assert_file_not_contains "Isolated Codex config drops unrelated MCP servers" "$CODEX_HOME/config.toml" 'personal-notes'
 assert_file_exists "Isolated Codex env mirrors host Codex skill roots" "$CODEX_HOME/skills/silver-context/SKILL.md"
 assert_file_exists "Isolated Codex env mirrors host .agents skill roots" "$HOME/.agents/skills/silver-plan/SKILL.md"
 assert_command_succeeds "Isolated Codex hook discovery resolves silver-context" sb_skill_is_installed "silver-context"
@@ -410,6 +496,177 @@ PY
 else
   echo "FAIL: original command package current symlink not restored after teardown"
   (( FAIL++ )) || true
+fi
+
+# ---- MCP seeding edge cases, each on its own host config (no other harness state involved)
+seed_case() { # name config-text -> prints stderr; config lands in $SEED_DIR/codex/config.toml
+  local SEED_DIR="$TMP/seed-$1"
+  mkdir -p "$SEED_DIR/orig/.codex" "$SEED_DIR/codex"
+  printf '%s\n' "$2" >"$SEED_DIR/orig/.codex/config.toml"
+  SB_LIVE_ORIGINAL_HOME="$SEED_DIR/orig" CODEX_HOME="$SEED_DIR/codex" CODEX_SB_TEST_HOME="$SEED_DIR/home" \
+    seed_native_codex_runtime_config 3>&1 1>/dev/null 2>&3
+}
+if python3 -c 'import tomllib' 2>/dev/null || python3 -c 'import tomli' 2>/dev/null; then
+  SEED_DIR="$TMP/seed-unparseable"; err="$(seed_case unparseable $'[mcp_servers.agentmemory]\ncommand = "am"\n[[broken]')"
+  assert_file_not_contains "An unparseable host config copies no MCP server" "$SEED_DIR/codex/config.toml" 'mcp_servers'
+  case "$err" in *"does not parse"*) echo "PASS: an unparseable host config is reported"; (( PASS++ )) || true ;;
+    *) echo "FAIL: an unparseable host config is reported"; (( FAIL++ )) || true ;; esac
+  SEED_DIR="$TMP/seed-unsupported"; err="$(seed_case unsupported $'[mcp_servers.alumnium]\ncommand = "al"\nitems = [ { a = 1 } ]\n[mcp_servers.agentmemory]\ncommand = "am"')"
+  assert_file_not_contains "A server with values the seeder cannot write is left out" "$SEED_DIR/codex/config.toml" 'mcp_servers.alumnium'
+  assert_file_contains "Other allowed servers are still copied" "$SEED_DIR/codex/config.toml" '[mcp_servers.agentmemory]'
+  case "$err" in *"mcp_servers.alumnium] not copied"*) echo "PASS: a skipped server is reported"; (( PASS++ )) || true ;;
+    *) echo "FAIL: a skipped server is reported"; (( FAIL++ )) || true ;; esac
+  SEED_DIR="$TMP/seed-projects-only"; seed_case projects-only $'[projects."/p"]\ntrust_level = "trusted"\nquad = """x""""\n[zz_dropped_table]\nmarker = "dropped-top-level"' >/dev/null
+  assert_file_not_contains "With no MCP server, a four-quote ending still hides nothing" "$SEED_DIR/codex/config.toml" 'dropped-top-level'
+  mkdir -p "$TMP/seed-link/orig/.codex" "$TMP/seed-link/codex"
+  printf '[mcp_servers.agentmemory]\ncommand = "am"\n' >"$TMP/seed-link/orig/.codex/config.toml"
+  SEED_DIR="$TMP/seed-trailing"; seed_case trailing $'[projects."/p"]\ntrust_level = "trusted"\n[zz_secret] # trailing\nmarker = "zz-secret-value"\n[features] # trailing\nx = 1' >/dev/null
+  assert_file_contains "A project block is kept" "$SEED_DIR/codex/config.toml" '[projects."/p"]'
+  assert_file_not_contains "A table with a commented header after a project stays out" "$SEED_DIR/codex/config.toml" 'zz-secret-value'
+  if python3 -c 'import tomllib, sys; tomllib.load(open(sys.argv[1], "rb"))' "$SEED_DIR/codex/config.toml" 2>/dev/null \
+    || python3 -c 'import tomli, sys; tomli.load(open(sys.argv[1], "rb"))' "$SEED_DIR/codex/config.toml" 2>/dev/null; then
+    echo "PASS: a commented [features] header after a project does not duplicate [features]"; (( PASS++ )) || true
+  else
+    echo "FAIL: a commented [features] header after a project does not duplicate [features]"; (( FAIL++ )) || true
+  fi
+  SEED_DIR="$TMP/seed-del"; seed_case del $'[mcp_servers.alumnium]\ncommand = "al"\ns = "a\\u007fb"' >/dev/null
+  if python3 -c 'import tomllib, sys; d = tomllib.load(open(sys.argv[1], "rb")); sys.exit(d["mcp_servers"]["alumnium"]["s"] != "a\x7fb")' "$SEED_DIR/codex/config.toml" 2>/dev/null \
+    || python3 -c 'import tomli, sys; d = tomli.load(open(sys.argv[1], "rb")); sys.exit(d["mcp_servers"]["alumnium"]["s"] != "a\x7fb")' "$SEED_DIR/codex/config.toml" 2>/dev/null; then
+    echo "PASS: a DEL character in a kept value is escaped"; (( PASS++ )) || true
+  else
+    echo "FAIL: a DEL character in a kept value is escaped"; (( FAIL++ )) || true
+  fi
+  mkdir -p "$TMP/seed-dir/orig/.codex" "$TMP/seed-dir/codex/config.toml"
+  printf '[mcp_servers.agentmemory]\ncommand = "am"\n' >"$TMP/seed-dir/orig/.codex/config.toml"
+  SB_LIVE_ORIGINAL_HOME="$TMP/seed-dir/orig" CODEX_HOME="$TMP/seed-dir/codex" CODEX_SB_TEST_HOME="$TMP/seed-dir/home" \
+    seed_native_codex_runtime_config >/dev/null 2>&1 || true
+  if compgen -G "$TMP/seed-dir/codex/.config.toml.*" >/dev/null; then
+    echo "FAIL: a failed rename leaves no temp file behind"; (( FAIL++ )) || true
+  else
+    echo "PASS: a failed rename leaves no temp file behind"; (( PASS++ )) || true
+  fi
+  SEED_DIR="$TMP/seed-rewrite"; OH="$SEED_DIR/orig/.codex"
+  seed_case rewrite "[projects.\"$OH/work\"]
+trust_level = \"trusted\"
+[projects.\"$OH-other/work\"]
+trust_level = \"trusted\"
+[hooks.state.\"$OH/hooks.json:Stop:0:0\"]
+trusted_hash = \"abc\"
+[hooks.state.\"note-only\"]
+note = \"trusted_hash\"
+[mcp_servers.agentmemory]
+command = \"$OH/bin/am\"" >/dev/null
+  assert_file_contains "A project key under the host Codex home is rewritten" "$SEED_DIR/codex/config.toml" "[projects.\"$SEED_DIR/home/.codex/work\"]"
+  assert_file_contains "A sibling path that only shares the prefix is left alone" "$SEED_DIR/codex/config.toml" "[projects.\"$OH-other/work\"]"
+  assert_file_contains "A hook-state key naming the host hooks.json is rewritten" "$SEED_DIR/codex/config.toml" "[hooks.state.\"$SEED_DIR/home/.codex/hooks.json:Stop:0:0\"]"
+  assert_file_not_contains "The words trusted_hash in a value do not make an entry trusted" "$SEED_DIR/codex/config.toml" 'note-only'
+  assert_file_contains "MCP commands keep pointing at the host program" "$SEED_DIR/codex/config.toml" "command = \"$OH/bin/am\""
+  SEED_DIR="$TMP/seed-collide"; OH="$SEED_DIR/orig/.codex"; IH="$SEED_DIR/home/.codex"
+  err="$(seed_case collide "[projects.\"/p\"]
+trust_level = \"trusted\"
+[projects.\"/p\".\"$OH/k\"]
+a = 1
+[projects.\"/p\".\"$IH/k\"]
+a = 2
+[projects.\"/q\"]
+trust_level = \"trusted\"")"
+  assert_file_not_contains "An entry whose keys collide after the rewrite is left out" "$SEED_DIR/codex/config.toml" '[projects."/p"]'
+  assert_file_contains "Other entries are still copied" "$SEED_DIR/codex/config.toml" '[projects."/q"]'
+  case "$err" in *"after the path rewrite"*) echo "PASS: a key collision is reported"; (( PASS++ )) || true ;;
+    *) echo "FAIL: a key collision is reported"; (( FAIL++ )) || true ;; esac
+  SEED_DIR="$TMP/seed-dup"; OH="$SEED_DIR/orig/.codex"; IH="$SEED_DIR/home/.codex"
+  mkdir -p "$SEED_DIR/codex"; printf 'previous = true\n' >"$SEED_DIR/codex/config.toml"
+  err="$(seed_case dup "[projects.\"$OH/w\"]
+trust_level = \"trusted\"
+[projects.\"$IH/w\"]
+trust_level = \"trusted\"")" && dup_rc=0 || dup_rc=$?
+  [[ "$dup_rc" != 0 ]] && echo "PASS: an output that cannot parse fails the seed" && (( PASS++ )) || { echo "FAIL: an output that cannot parse fails the seed"; (( FAIL++ )) || true; }
+  case "$err" in *"still does not parse"*) echo "PASS: an output that cannot parse is reported"; (( PASS++ )) || true ;;
+    *) echo "FAIL: an output that cannot parse is reported"; (( FAIL++ )) || true ;; esac
+  assert_file_contains "an output that cannot parse leaves the previous config in place" "$SEED_DIR/codex/config.toml" 'previous = true'
+  assert_eq_simple() { if [[ "$2" == "$3" ]]; then echo "PASS: $1"; (( PASS++ )) || true; else echo "FAIL: $1 (expected $2, got $3)"; (( FAIL++ )) || true; fi; }
+  # setup inside a condition: a failed seed returns non-zero, undoes the isolation, and a retry
+  # seeds again instead of finding the isolation "already active".
+  SF="$TMP/setup-fail"; mkdir -p "$SF/orig/.codex"
+  printf '[projects."%s/w"]\ntrust_level = "trusted"\n[projects."%s/w"]\ntrust_level = "trusted"\n' \
+    "$SF/orig/.codex" "$SF/iso/.codex" >"$SF/orig/.codex/config.toml"
+  out="$(export HOME="$SF/orig" CODEX_SB_TEST_HOME="$SF/iso"
+    unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
+    first=ok; if ! setup_codex_cli_isolation >/dev/null 2>&1; then first=failed; fi
+    echo "first=$first active=${SB_LIVE_CODEX_ISOLATION_ACTIVE:-} home=$HOME"
+    export CODEX_SB_TEST_HOME="$SF/iso"
+    second=ok; if ! setup_codex_cli_isolation >/dev/null 2>&1; then second=failed; fi
+    echo "second=$second")"
+  assert_eq_simple "setup in a condition reports a failed seed" "first=failed active= home=$SF/orig" "$(sed -n 1p <<<"$out")"
+  assert_eq_simple "a retry after a failed setup seeds again" "second=failed" "$(sed -n 2p <<<"$out")"
+  # A failure partway through a step: under the runners' set -euo pipefail the run stops at the
+  # failing command; called in a condition, the step still reports it and setup undoes itself.
+  SM="$TMP/setup-mid"; mkdir -p "$SM/orig/.codex"; printf '{}' >"$SM/orig/.codex/auth.json"
+  out="$(bash -c 'set -euo pipefail; source "$1"; HOME="$2/orig"; export CODEX_SB_TEST_HOME="$2/iso"
+    unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
+    mirror_native_codex_runtime_surface() { false; echo after-false; }
+    echo calling-setup; setup_codex_cli_isolation >/dev/null 2>&1; echo setup-returned' _ "$REPO_ROOT/tests/live/lib/codex-cli-isolation.sh" "$SM" 2>/dev/null; echo "rc=$?")"
+  assert_eq_simple "under set -e a failure partway through a step stops setup" $'calling-setup\nrc=1' "$out"
+  out="$(export HOME="$SM/orig" CODEX_SB_TEST_HOME="$SM/iso"
+    unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME CODEX_TRANSCRIPT_DIR
+    cp() { return 3; }
+    setup_codex_cli_isolation >/dev/null 2>&1 || true
+    setup_codex_cli_isolation >/dev/null 2>&1; rc2=$?
+    echo "active=${SB_LIVE_CODEX_ISOLATION_ACTIVE:-} home=$HOME transcripts=${CODEX_TRANSCRIPT_DIR-unset} iso=$([[ -e "$SM/iso" ]] && echo kept || echo removed) rc2=$rc2")"
+  assert_eq_simple "in a condition a failed copy of auth.json undoes setup" "active= home=$SM/orig transcripts=unset iso=removed rc2=3" "$out"
+  out="$(export HOME="$SM/orig" CODEX_SB_TEST_HOME="$SM/iso2" CODEX_TRANSCRIPT_DIR="$SM/mine"
+    unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
+    seed_native_codex_cli_shims() { return 42; }
+    teardown_codex_cli_isolation() { return 17; }
+    setup_codex_cli_isolation >/dev/null 2>&1 && rc=0 || rc=$?
+    echo "rc=$rc transcripts=$CODEX_TRANSCRIPT_DIR")"
+  assert_eq_simple "a failing teardown keeps the step's status and an operator transcript dir" "rc=42 transcripts=$SM/mine" "$out"
+  out="$(export HOME="$SM/orig" CODEX_SB_TEST_HOME="$SM/iso3" CODEX_TRANSCRIPT_DIR=""
+    unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
+    seed_native_codex_cli_shims() { return 4; }
+    setup_codex_cli_isolation >/dev/null 2>&1 || true
+    echo "transcripts=[${CODEX_TRANSCRIPT_DIR-unset}]")"
+  assert_eq_simple "a failed setup restores an empty transcript dir" "transcripts=[]" "$out"
+  # Commands inside the marketplace and shim steps report their own failure, even in a condition.
+  out="$(export HOME="$SM/orig" CODEX_SB_TEST_HOME="$SM/iso4"
+    unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
+    seed_native_codex_dependency_cache() { :; }
+    cd() { return 9; }
+    setup_codex_cli_isolation >/dev/null 2>&1 && rc=0 || rc=$?
+    echo "rc=$rc active=${SB_LIVE_CODEX_ISOLATION_ACTIVE:-}")"
+  assert_eq_simple "a failed package sync in the marketplace step undoes setup" "rc=9 active=" "$out"
+  out="$(export HOME="$SM/orig" CODEX_SB_TEST_HOME="$SM/iso5"
+    unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
+    seed_native_codex_local_marketplaces() { :; }
+    cat() { return 8; }
+    setup_codex_cli_isolation >/dev/null 2>&1 && rc=0 || rc=$?
+    echo "rc=$rc active=${SB_LIVE_CODEX_ISOLATION_ACTIVE:-}")"
+  assert_eq_simple "a failed shim write in the shim step undoes setup" "rc=8 active=" "$out"
+  for st in seed_native_codex_dependency_cache seed_native_codex_local_marketplaces; do
+    out="$(export HOME="$SM/orig" CODEX_SB_TEST_HOME="$SM/iso-$st"
+      unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
+      eval "$st() { return 5; }"
+      setup_codex_cli_isolation >/dev/null 2>&1 && rc=0 || rc=$?
+      echo "rc=$rc active=${SB_LIVE_CODEX_ISOLATION_ACTIVE:-}")"
+    assert_eq_simple "a failed $st step undoes setup" "rc=5 active=" "$out"
+  done
+  mkdir -p "$TMP/no-toml"; printf 'raise ImportError("blocked for the test")\n' >"$TMP/no-toml/tomllib.py"; cp "$TMP/no-toml/tomllib.py" "$TMP/no-toml/tomli.py"
+  SEED_DIR="$TMP/seed-noparser"
+  err="$(PYTHONPATH="$TMP/no-toml" seed_case noparser $'[projects."/p"]\ntrust_level = "trusted"\n[mcp_servers.agentmemory]\ncommand = "am"')"
+  assert_file_contains "Without a TOML parser, projects still come across" "$SEED_DIR/codex/config.toml" '[projects."/p"]'
+  assert_file_not_contains "Without a TOML parser, no MCP server is copied" "$SEED_DIR/codex/config.toml" 'mcp_servers'
+  case "$err" in *"no TOML parser"*) echo "PASS: a missing TOML parser is reported"; (( PASS++ )) || true ;;
+    *) echo "FAIL: a missing TOML parser is reported"; (( FAIL++ )) || true ;; esac
+  ln -s "$TMP/seed-symlink-target" "$TMP/seed-link/codex/config.toml"
+  SB_LIVE_ORIGINAL_HOME="$TMP/seed-link/orig" CODEX_HOME="$TMP/seed-link/codex" CODEX_SB_TEST_HOME="$TMP/seed-link/home" \
+    seed_native_codex_runtime_config >/dev/null 2>&1
+  if [[ ! -L "$TMP/seed-link/codex/config.toml" && ! -e "$TMP/seed-symlink-target" ]]; then
+    echo "PASS: a symlinked config.toml is replaced, not written through"; (( PASS++ )) || true
+  else
+    echo "FAIL: a symlinked config.toml is replaced, not written through"; (( FAIL++ )) || true
+  fi
+else
+  echo "SKIP: MCP seeding edge cases need tomllib (Python 3.11+) or tomli"
 fi
 
 echo

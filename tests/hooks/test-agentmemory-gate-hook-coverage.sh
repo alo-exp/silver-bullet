@@ -21,7 +21,7 @@ base_cfg() { # extra jq filter applied to the base config
 am_cli() { tl_stub agentmemory 'if [[ "${1:-}" == status ]]; then echo "${AM_STATUS:-}"; fi; exit 0'; hash -r; }
 am_no_cli() { rm -f "$TL_BIN/agentmemory"; hash -r; }
 # The server-health result is cached for a few seconds; scenarios change the probe, so drop it.
-curl_ok() { tl_stub curl 'exit "${CURL_RC:-0}"'; hash -r; rm -f "$SB_RUNTIME_STATE_DIR/agentmemory-health"; }
+curl_ok() { tl_stub curl '[[ "${CURL_RC:-0}" == 0 && "$*" == *http_code* ]] && printf 200; exit "${CURL_RC:-0}"'; hash -r; rm -f "$SB_RUNTIME_STATE_DIR/agentmemory-health"; }
 no_curl() { rm -f "$TL_BIN/curl"; hash -r; rm -f "$SB_RUNTIME_STATE_DIR/agentmemory-health"; }
 
 # blocking baseline: opted in, CLI missing

@@ -242,6 +242,13 @@ FALSE_POSITIVE_WORDS = {
     "cursor": ("recursor", "precursor", "discursor"),
 }
 
+# Files whose host case arms honour the Codex home override (${CODEX_HOME:-${HOME}/.codex}).
+# Only the CODEX_HOME token is allowed in them; every other check still applies.
+CODEX_HOME_ALLOWLIST = {
+    "hooks/lib/agentmemory-gate.sh",
+    "hooks/lib/graphify-am-global.sh",
+}
+
 # Hard violations — never allowed outside installer surfaces.
 HARD_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Claude Code", re.compile(r"Claude Code")),
@@ -440,6 +447,8 @@ def scan_content(
 
         for label, pattern in HARD_PATTERNS:
             if label == HOME_FORM_LABEL and rel(path) in HOME_FORM_ALLOWLIST:
+                continue
+            if label == "CODEX_HOME" and rel(path) in CODEX_HOME_ALLOWLIST:
                 continue
             if pattern.search(line):
                 hits.append((line_no, label, line.strip()[:120]))

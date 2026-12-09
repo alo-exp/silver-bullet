@@ -85,7 +85,7 @@ exit 0
 EOF
   cat >"$MOCK_BIN/curl" <<'EOF'
 #!/usr/bin/env bash
-if grep -q 'agentmemory/health' <<<"$*"; then exit 0; fi
+if grep -q 'agentmemory/health' <<<"$*"; then [[ "$*" == *http_code* ]] && printf 200; exit 0; fi
 exit 0  # every other request succeeds offline; never reach the real network
 EOF
   chmod +x "$MOCK_BIN/agentmemory" "$MOCK_BIN/curl"

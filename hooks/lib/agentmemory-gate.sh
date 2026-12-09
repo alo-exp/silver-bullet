@@ -88,12 +88,29 @@ sb_agentmemory_cli_available() {
 
 # Probe the server without trusting the URL: it is validated above and passed after "--",
 # only http(s) is allowed, redirects are not followed and proxies are bypassed (loopback).
+# Prints the HTTP status (000 when nothing answered).
+_sb_agentmemory_http_code() {
+  curl -s --max-time 2 --proto '=http,https' --max-redirs 0 --noproxy '*' -o /dev/null \
+    -w '%{http_code}' -- "$1" 2>/dev/null || true
+}
+
+# HTTP health only (no CLI fallback): healthy only on a 2xx (a redirect is not health).
+# agentmemory 0.9.x answers /agentmemory/health with 401 unless its bearer secret is sent,
+# and keeps /agentmemory/livez open; so when the default /health URL answers exactly 401,
+# /livez on the same server decides. Any other answer (3xx, 5xx, none) stays unhealthy.
+sb_agentmemory_http_healthy() {
+  local url="$1" code
+  command -v curl >/dev/null 2>&1 || return 1
+  code="$(_sb_agentmemory_http_code "$url")"
+  [[ "$code" == 2[0-9][0-9] ]] && return 0
+  [[ "$code" == 401 && "$url" == */agentmemory/health ]] || return 1
+  code="$(_sb_agentmemory_http_code "${url%/health}/livez")"
+  [[ "$code" == 2[0-9][0-9] ]]
+}
+
 _sb_agentmemory_probe() {
   local url="$1" am_bin status_out
-  if command -v curl >/dev/null 2>&1 \
-    && curl -sf --max-time 2 --proto '=http,https' --max-redirs 0 --noproxy '*' -o /dev/null -- "$url" >/dev/null 2>&1; then
-    return 0
-  fi
+  sb_agentmemory_http_healthy "$url" && return 0
   am_bin="$(sb_agentmemory_cli_path 2>/dev/null || true)"
   if [[ -n "$am_bin" ]]; then
     status_out="$("$am_bin" status 2>/dev/null || true)"
@@ -141,13 +158,13 @@ sb_agentmemory_platform_artifact_path() {
   fi
   host="${host:-$(sb_runtime_host)}"
   case "$host" in
-    codex) printf '%s/.codex/config.toml' "${HOME}" ;;
+    codex) printf '%s/config.toml' "${CODEX_HOME:-${HOME}/.codex}" ;;
     opencode) printf '%s/.config/opencode/opencode.json' "${HOME}" ;;
     goose) printf '%s/.config/goose/config.yaml' "${HOME}" ;;
     hermes) printf '%s/.hermes/config.yaml' "${HOME}" ;;
     pi) printf '%s/extensions/silver-bullet-five-tool-stack/config.json' \
       "${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}" ;;
-    *) printf '%s/.claude.json' "${HOME}" ;;
+    *) printf '%s/.claude.json' "${CLAUDE_CONFIG_DIR:-${HOME}}" ;;
   esac
 }
 
