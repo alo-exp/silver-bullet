@@ -209,7 +209,7 @@ tl_run timeout 60 bash "$SCRIPTS/agent-claude/env.sh"
 assert_eq "claude env summary line" \
   "agent-claude env: lightweight=1 worker=1 interactive=1 ready_timeout=120" "$TL_OUT"
 tl_run timeout 60 bash "$SCRIPTS/agent-codex/env.sh"
-assert_match "codex env summary line" '^agent-codex env: lightweight=1 worker=1 ready_timeout=120$' "$TL_OUT"
+assert_match "codex env summary line" '^agent-codex env: lightweight=1 worker=1 ready_timeout=120 startup_timeout=180$' "$TL_OUT"
 tl_run timeout 60 bash "$SCRIPTS/agent-opencode/env.sh"
 assert_eq "opencode env summary line" \
   "agent-opencode env: model=mimo-v2.5 provider=opencode-go lightweight=1 worker=1" "$TL_OUT"

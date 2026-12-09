@@ -25,7 +25,7 @@ matrix_failure_class_from_snippet() {
     return 0
   fi
   if grep -qiE <<<"$snippet" \
-    'expect|harness|Bypass Permissions|missing close-bracket|accept_bypass|claude-interactive-invoke|ANSI|exp_continue|spawn'; then
+    'expect|harness|Bypass Permissions|missing close-bracket|accept_bypass|claude-interactive-invoke|codex-interactive-invoke|ANSI|exp_continue|spawn|Codex rejected the prompt|never looked ready|never became idle|Unknown (slash )?command: */sb'; then
     printf '%s\n' "harness"
     return 0
   fi

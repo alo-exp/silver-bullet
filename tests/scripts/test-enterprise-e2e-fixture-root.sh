@@ -30,6 +30,16 @@ e2e_script "cd '$TL_TMP'; source '$OA_REL/enterprise-e2e-outcome-assessment.sh';
 assert_eq "outcome library via a relative link: the fixture-root library next to the real file is sourced" "enterprise_e2e_default_fixture_root" "$TL_OUT"
 assert_eq "outcome library via a relative link: sourcing succeeds" 0 "$TL_STATUS"
 
+# The harness loads the scorer through the shipped link scripts/enterprise-e2e/lib/deterministic/: its
+# sibling libraries (planning-clarify-path.sh) and the repo root come from the real file's directory.
+DET="$TL_REPO_ROOT/scripts/enterprise-e2e/lib/deterministic/outcome-assessment.sh"
+CW="$TL_TMP/clarify-work"; mkdir -p "$CW/.planning"; printf 'locked\n' >"$CW/.planning/CLARIFY.md"
+e2e_script "cd '$TL_TMP'; source '$DET'; enterprise_e2e_outcome_find_clarify_doc '$CW'" "${BASE[@]}"
+assert_eq "scorer via the deterministic link: the clarify doc is found" "$CW/.planning/CLARIFY.md" "$TL_OUT"
+assert_not_contains "scorer via the deterministic link: no failed source" "$TL_ERR" "No such file"
+e2e_script "cd '$TL_TMP'; source '$DET'; unset SB_ROOT; enterprise_e2e_outcome_repo_root" "${BASE[@]}"
+assert_eq "scorer via the deterministic link: repo root is the checkout" "$(cd "$TL_REPO_ROOT" && pwd)" "$TL_OUT"
+
 # Layout A (current): <projects>/sb and <projects>/enterprise-grade-test-app
 A="$TL_TMP/a"
 mkdir -p "$A/sb" "$A/enterprise-grade-test-app"

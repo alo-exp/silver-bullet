@@ -69,7 +69,8 @@ def is_silver_bullet_native_mirror_route(dirname: str, skill_name: str) -> bool:
 
 
 def mirror_dirname(skill_dir_name: str, skill_name: str) -> str:
-    """Codex TUI derives slash routes from ~/.codex/skills/<dirname>."""
+    """Codex TUI derives skill mentions ($name) from ~/.codex/skills/<dirname>; a leading /word goes to its
+    built-in command dispatcher instead."""
     if is_silver_bullet_helper_picker_skill(skill_dir_name, skill_name):
         return skill_dir_name
     if skill_name == "sb":
