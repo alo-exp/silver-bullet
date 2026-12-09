@@ -1,4 +1,4 @@
-<!-- Managed by the alo-design site kit, version 0.3.2. `npx alo-site doctor` fails when this file differs from the kit's rendering, and `npx alo-site upgrade <version>` rewrites it. Keep your own notes for coding agents in CLAUDE.md. -->
+<!-- Managed by the alo-design site kit, version 0.4.0. `npx alo-site doctor` fails when this file differs from the kit's rendering, and `npx alo-site upgrade <version>` rewrites it. Keep your own notes for coding agents in CLAUDE.md. -->
 
 ## About this copy
 
@@ -6,7 +6,7 @@ The site is in `site/`, the folder that holds `site.config.yaml`. Run the comman
 
 This file and `CLAUDE.md`, which imports it for Claude Code, are in the site folder (the site says `agentBrief: site`, so the repository keeps its own `AGENTS.md` and `CLAUDE.md` at the root); `.github/workflows/pages.yml`, the Pages deploy, is at the repository root. The kit manages this file and the workflow. `CLAUDE.md` is yours: add your notes below its `@AGENTS.md` line.
 
-In this file `${CLAUDE_PLUGIN_ROOT}` means `node_modules/alo-design`, once `npm install` has run in the site folder. The npm package holds the kit, the layouts, the house CSS and fonts, and the sample site, but not `DESIGN.md`, `DESIGN.dark.md` or `previews/`. Read those on GitHub, at https://github.com/alo-exp/design, at the tag v0.3.2.
+In this file `${CLAUDE_PLUGIN_ROOT}` means `node_modules/alo-design`, once `npm install` has run in the site folder. The npm package holds the kit, the layouts, the house CSS and fonts, and the sample site, but not `DESIGN.md`, `DESIGN.dark.md` or `previews/`. Read those on GitHub, at https://github.com/alo-exp/design, at the tag v0.4.0.
 
 # Prompt: build an Ālo Labs project site with the site kit
 
@@ -40,7 +40,7 @@ Add `--tagline`, `--description` and, for a custom domain, `--domain` when you k
 
 Then, inside the site folder (`site/` by default):
 
-1. `npm install`. The `package.json` pins `alo-design` as `github:alo-exp/design#v0.3.2`; commit the `package-lock.json` it writes, because the workflow runs `npm ci`.
+1. `npm install`. The `package.json` pins `alo-design` as `github:alo-exp/design#v0.4.0`; commit the `package-lock.json` it writes, because the workflow runs `npm ci`.
 2. `npx playwright install chromium`, once, for the browser tests and the social preview.
 
 The rule that keeps every site consistent: **never copy a house file into the site.** The layouts, the header and footer, the house CSS and script, the fonts, the favicon and the search script come from the kit at build time. If the site seems to need a change to one of them, the change belongs in `alo-design`, not in the site: tell the owner.

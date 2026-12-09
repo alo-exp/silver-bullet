@@ -138,6 +138,7 @@ Set explicitly — **fixture vs real project**:
 | `CODEX_INTERACTIVE_TIMEOUT` | 900 | Hard PTY timeout (seconds) |
 | `CODEX_INTERACTIVE_QUIET_TIMEOUT` | 300 | Quiet-after-activity complete |
 | `CODEX_INTERACTIVE_READY_TIMEOUT` | 20 (harness); **120** via delegate | Prompt acceptance |
+| `CODEX_INTERACTIVE_STARTUP_TIMEOUT` | 180 (never below the ready timeout; 0 or less disables) | Interactive-input mode only: fail if the TUI never looks ready for the prompt; restarts after an auto-answered trust, model or hook prompt. The prompt-argument flow is exempt |
 | `SB_AGENT_CODEX_MODEL_READY_TIMEOUT` | 120 | Delegate override for `CODEX_INTERACTIVE_READY_TIMEOUT` when model/MCP boot is slow |
 | `CODEX_INTERACTIVE_IDLE_TIMEOUT` | 1800 (harness); **3600** via delegate | Idle watchdog |
 | `AGENT_CODEX_QUOTA_RETRY_INTERVAL` | 60 | 429 / quota backoff |

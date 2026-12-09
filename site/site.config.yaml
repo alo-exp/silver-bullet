@@ -1,7 +1,7 @@
 # The configuration of this Ālo Labs site. The kit checks it: an unknown key is an error, and there is
 # no colour or accent setting, because every Ālo Labs project uses the house tokens unchanged.
 # Every key is explained in alo-design's kit/README.md.
-kit: 0.3.2
+kit: 0.4.0
 name: Silver Bullet
 slug: silver-bullet
 tagline: The process layer of AI-driven development

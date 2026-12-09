@@ -194,7 +194,7 @@ build_matrix_prompt() {
     fi
     local prompt
     prompt="$(matrix_router_workflow_prompt "silver-router" "$prompt_card" "$evidence_path" "$workflow_route")"
-    prompt="${prompt} $(matrix_row1_evidence_clause)"
+    prompt="${prompt} $(matrix_row1_evidence_clause "$workflow_route")"
     printf '%s' "$prompt"
     return 0
   fi

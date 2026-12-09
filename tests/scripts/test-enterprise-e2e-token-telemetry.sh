@@ -10,7 +10,8 @@ LIB="$TL_REPO_ROOT/scripts/lib/enterprise-e2e-token-telemetry.sh"
 CLEAN=(-u SB_ROOT -u SB_E2E_TELEMETRY_ROOT -u SB_E2E_TELEMETRY_ROW -u SB_E2E_TELEMETRY_ROW_SLUG
   -u SB_E2E_TELEMETRY_ROW_RESULT -u SB_E2E_TELEMETRY_ROW_LOG -u SB_E2E_LEDGER_FILE -u CLAUDE_MODEL
   -u SB_E2E_VALIDATION_OVERLAY_DRY_RUN -u VALIDATION_OVERLAY_PASS
-  -u VALIDATION_OVERLAY_FAIL -u VALIDATION_OVERLAY_SKIP)
+  -u VALIDATION_OVERLAY_FAIL -u VALIDATION_OVERLAY_SKIP -u CODEX_MODEL -u SB_LIVE_CODEX_MODEL
+  -u SB_E2E_LIVE_RUNTIME -u SILVER_BULLET_RUNTIME)
 
 # Frozen clock and no matrix driver unless a test installs one.
 tl_stub date 'echo 2026-01-02T03:04:05Z'
@@ -131,6 +132,14 @@ assert_eq "second call appends to primary" 2 "$(wc -l <"$PRIMARY" | tr -d ' ')"
 assert_eq "second call appends to mirror" 2 "$(wc -l <"$MIRROR" | tr -d ' ')"
 rec="$(tail -1 "$PRIMARY")"
 assert_eq "second: CLAUDE_MODEL wins" "claude-m" "$(jq -r .model <<<"$rec")"
+e2e_call "$LIB" "${CLEAN[@]}" "SB_E2E_TELEMETRY_ROOT=$TR" CLAUDE_MODEL=claude-m SB_E2E_LIVE_RUNTIME=codex CODEX_MODEL=gpt-l \
+  -- enterprise_e2e_telemetry_append "codex-row"
+assert_eq "codex row records the Codex model, not CLAUDE_MODEL" "gpt-l" "$(jq -r .model <<<"$(tail -1 "$PRIMARY")")"
+e2e_call "$LIB" "${CLEAN[@]}" "SB_E2E_TELEMETRY_ROOT=$TR" CLAUDE_MODEL=claude-m SILVER_BULLET_RUNTIME=codex SB_LIVE_CODEX_MODEL=gpt-s \
+  -- enterprise_e2e_telemetry_append "codex-row"
+assert_eq "codex row falls back to SB_LIVE_CODEX_MODEL" "gpt-s" "$(jq -r .model <<<"$(tail -1 "$PRIMARY")")"
+e2e_call "$LIB" "${CLEAN[@]}" "SB_E2E_TELEMETRY_ROOT=$TR" SB_E2E_LIVE_RUNTIME=codex -- enterprise_e2e_telemetry_append "codex-row"
+assert_eq "codex row without a model is unknown" "unknown" "$(jq -r .model <<<"$(tail -1 "$PRIMARY")")"
 assert_eq "second: live overlay mode" "live-overlay" "$(jq -r .overlay.mode <<<"$rec")"
 assert_eq "second: row without number stays null" "null" "$(jq -c .row <<<"$rec")"
 

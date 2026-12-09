@@ -31,9 +31,10 @@ matrix_row3_product_commit_clause() {
 
 # Row 1 routing — workflow evidence + isolated routing state (OUT-WORLD-01).
 matrix_row1_evidence_clause() {
+  local route="${1:-/sb}"
   local branch="${SB_E2E_TEST_APP_BRANCH:-enterprise-e2e/round-9-codex}"
   local state_hint="${SB_RUNTIME_STATE_DIR:-${CLAUDE_CONFIG_DIR:-}/.silver-bullet}"
-  printf '§5b row 1 gate: routing-only — invoke /sb silver-router via parent orchestrator (spawn workers; no inline api/ edits). Create .planning/workflows/router-session.md documenting composed workflow + routing decisions; git-commit on fixture branch %s. Silver Bullet routing state must update under isolated config (%s/state), not ~/.codex/.silver-bullet. Missing router-session.md or zero fixture commits FAIL OUT-WORLD-01 OUT-CLARIFY-01.' "$branch" "$state_hint"
+  printf '§5b row 1 gate: routing-only — invoke %s silver-router via parent orchestrator (spawn workers; no inline api/ edits). Create .planning/workflows/router-session.md documenting composed workflow + routing decisions; git-commit on fixture branch %s. Silver Bullet routing state must update under isolated config (%s/state), not ~/.codex/.silver-bullet. Missing router-session.md or zero fixture commits FAIL OUT-WORLD-01 OUT-CLARIFY-01.' "$route" "$branch" "$state_hint"
 }
 
 # Row 6 fast path — README product fix + workflow evidence.
@@ -108,9 +109,12 @@ matrix_router_workflow_prompt() {
   local slug="$1"
   local prompt_card="$2"
   local evidence_path="$3"
+  # The host's route to the SB router: /sb on Claude, $sb on Codex (0.173+ sends any leading /word to its
+  # built-in command dispatcher, which answers "Unrecognized command '/sb'").
+  local route="${4:-/sb}"
 
-  printf '/sb %s Enterprise E2E matrix validation. Route this through the %s workflow via the Silver Bullet orchestrator; parent must not implement product code inline. Matrix autonomous mode: apply autonomous_default for decision_class blocking clarify — issue SB OVERRIDE when planning-file-guard blocks evidence writes; do not present interactive disposition menus. Create workflow evidence at %s. Stop when the workflow is complete.' \
-    "$prompt_card" "$slug" "$evidence_path"
+  printf '%s %s Enterprise E2E matrix validation. Route this through the %s workflow via the Silver Bullet orchestrator; parent must not implement product code inline. Matrix autonomous mode: apply autonomous_default for decision_class blocking clarify — issue SB OVERRIDE when planning-file-guard blocks evidence writes; do not present interactive disposition menus. Create workflow evidence at %s. Stop when the workflow is complete.' \
+    "$route" "$prompt_card" "$slug" "$evidence_path"
 }
 
 skill_prompt() {
