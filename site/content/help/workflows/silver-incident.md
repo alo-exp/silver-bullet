@@ -1,7 +1,7 @@
 ---
 title: "/sb:incident"
 summary: "Respond to a live failure, then write the postmortem and file the fixes."
-order: 55
+order: 56
 group: "Workflows: operate and learn"
 keywords: [incident, outage, postmortem, rollback, hotfix, corrective action]
 ---

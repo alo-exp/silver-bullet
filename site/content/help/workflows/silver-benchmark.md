@@ -1,7 +1,7 @@
 ---
 title: "/sb:benchmark"
 summary: "Compare agents, models, prompts or approaches on the same task, fairly."
-order: 58
+order: 59
 group: "Workflows: operate and learn"
 keywords: [benchmark, evaluate, models, agents, prompts, comparison]
 ---

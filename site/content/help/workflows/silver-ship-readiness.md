@@ -1,7 +1,7 @@
 ---
 title: "Ship readiness"
 summary: "The last checks that prove a branch is ready for a pull request or a deploy."
-order: 54
+order: 55
 group: "Workflows: shared steps"
 keywords: [ship, pull request, completion audit, branch finish, readiness]
 ---
