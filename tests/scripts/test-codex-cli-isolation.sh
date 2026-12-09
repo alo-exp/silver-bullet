@@ -605,8 +605,8 @@ trust_level = \"trusted\"")" && dup_rc=0 || dup_rc=$?
   out="$(bash -c 'set -euo pipefail; source "$1"; HOME="$2/orig"; export CODEX_SB_TEST_HOME="$2/iso"
     unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
     mirror_native_codex_runtime_surface() { false; echo after-false; }
-    setup_codex_cli_isolation >/dev/null 2>&1; echo setup-returned' _ "$REPO_ROOT/tests/live/lib/codex-cli-isolation.sh" "$SM" 2>/dev/null; echo "rc=$?")"
-  assert_eq_simple "under set -e a failure partway through a step stops setup" "rc=1" "$out"
+    echo calling-setup; setup_codex_cli_isolation >/dev/null 2>&1; echo setup-returned' _ "$REPO_ROOT/tests/live/lib/codex-cli-isolation.sh" "$SM" 2>/dev/null; echo "rc=$?")"
+  assert_eq_simple "under set -e a failure partway through a step stops setup" $'calling-setup\nrc=1' "$out"
   out="$(export HOME="$SM/orig" CODEX_SB_TEST_HOME="$SM/iso"
     unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME CODEX_TRANSCRIPT_DIR
     cp() { return 3; }
@@ -621,6 +621,27 @@ trust_level = \"trusted\"")" && dup_rc=0 || dup_rc=$?
     setup_codex_cli_isolation >/dev/null 2>&1 && rc=0 || rc=$?
     echo "rc=$rc transcripts=$CODEX_TRANSCRIPT_DIR")"
   assert_eq_simple "a failing teardown keeps the step's status and an operator transcript dir" "rc=42 transcripts=$SM/mine" "$out"
+  out="$(export HOME="$SM/orig" CODEX_SB_TEST_HOME="$SM/iso3" CODEX_TRANSCRIPT_DIR=""
+    unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
+    seed_native_codex_cli_shims() { return 4; }
+    setup_codex_cli_isolation >/dev/null 2>&1 || true
+    echo "transcripts=[${CODEX_TRANSCRIPT_DIR-unset}]")"
+  assert_eq_simple "a failed setup restores an empty transcript dir" "transcripts=[]" "$out"
+  # Commands inside the marketplace and shim steps report their own failure, even in a condition.
+  out="$(export HOME="$SM/orig" CODEX_SB_TEST_HOME="$SM/iso4"
+    unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
+    seed_native_codex_dependency_cache() { :; }
+    cd() { return 9; }
+    setup_codex_cli_isolation >/dev/null 2>&1 && rc=0 || rc=$?
+    echo "rc=$rc active=${SB_LIVE_CODEX_ISOLATION_ACTIVE:-}")"
+  assert_eq_simple "a failed package sync in the marketplace step undoes setup" "rc=9 active=" "$out"
+  out="$(export HOME="$SM/orig" CODEX_SB_TEST_HOME="$SM/iso5"
+    unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
+    seed_native_codex_local_marketplaces() { :; }
+    cat() { return 8; }
+    setup_codex_cli_isolation >/dev/null 2>&1 && rc=0 || rc=$?
+    echo "rc=$rc active=${SB_LIVE_CODEX_ISOLATION_ACTIVE:-}")"
+  assert_eq_simple "a failed shim write in the shim step undoes setup" "rc=8 active=" "$out"
   for st in seed_native_codex_dependency_cache seed_native_codex_local_marketplaces; do
     out="$(export HOME="$SM/orig" CODEX_SB_TEST_HOME="$SM/iso-$st"
       unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME

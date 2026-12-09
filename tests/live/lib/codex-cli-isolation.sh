@@ -42,7 +42,7 @@ seed_native_codex_runtime_config() {
   local default_model="${SB_LIVE_CODEX_MODEL:-gpt-5.5}"
   local default_reasoning="${SB_LIVE_CODEX_REASONING_EFFORT:-medium}"
 
-  mkdir -p "$(dirname "$isolated_codex_config")"
+  mkdir -p "$(dirname "$isolated_codex_config")" || return
 
   python3 - "$original_codex_config" "$isolated_codex_config" "${SB_LIVE_ORIGINAL_HOME}" "$CODEX_SB_TEST_HOME" "${SB_LIVE_CODEX_MODEL:-}" "${SB_LIVE_CODEX_MODEL_PROVIDER:-}" "${SB_LIVE_CODEX_REASONING_EFFORT:-}" "$default_model" "$default_reasoning" "${CODEX_HOME}/plugins/installed_plugins.json" <<'PY'
 import json
@@ -481,9 +481,9 @@ PY
 seed_native_codex_local_marketplaces() {
   if [[ -x "${SB_ROOT}/scripts/sync-codex-package.sh" ]]; then
     (
-      cd "$SB_ROOT"
+      cd "$SB_ROOT" || exit
       "${SB_ROOT}/scripts/sync-codex-package.sh" >/dev/null
-    )
+    ) || return
   fi
 
   python3 - "${CODEX_HOME}/plugins/cache" "${CODEX_HOME}/.tmp/marketplaces" "${SB_ROOT}/plugins/silver-bullet" <<'PY'
@@ -575,8 +575,8 @@ seed_native_codex_cli_shims() {
 
   [[ -f "$target_path" ]] || return 0
 
-  mkdir -p "$bin_dir"
-  cat > "$cli_path" <<EOF
+  mkdir -p "$bin_dir" || return
+  cat > "$cli_path" <<EOF || return
 #!/usr/bin/env bash
 set -euo pipefail
 exec "$target_path" "\$@"
@@ -682,7 +682,8 @@ PY
   export CODEX_REASONING_EFFORT="${CODEX_REASONING_EFFORT:-${SB_LIVE_CODEX_REASONING_EFFORT:-}}"
   # Transcripts hold the prompt and tool output: keep them in the isolated home (removed with it)
   # unless the operator names a directory, never in the checkout (R14-09).
-  local transcript_dir_preset="${CODEX_TRANSCRIPT_DIR+1}"
+  # Remember the caller's value (set, even empty, or unset) so a failed setup can put it back.
+  local transcript_dir_was_set="${CODEX_TRANSCRIPT_DIR+1}" transcript_dir_before="${CODEX_TRANSCRIPT_DIR:-}"
   export CODEX_TRANSCRIPT_DIR="${CODEX_TRANSCRIPT_DIR:-${SB_LIVE_CODEX_ISOLATION_DIR}/.sb-transcripts}"
 
   # A failed step undoes the isolation (HOME, CODEX_HOME, the active flag), so a caller that
@@ -699,7 +700,11 @@ PY
     rc=$?
     if (( rc != 0 )); then
       teardown_codex_cli_isolation || true
-      [[ -n "$transcript_dir_preset" ]] || unset CODEX_TRANSCRIPT_DIR
+      if [[ -n "$transcript_dir_was_set" ]]; then
+        export CODEX_TRANSCRIPT_DIR="$transcript_dir_before"
+      else
+        unset CODEX_TRANSCRIPT_DIR
+      fi
       return "$rc"
     fi
   done
