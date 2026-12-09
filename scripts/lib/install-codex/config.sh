@@ -25,6 +25,7 @@ render_agent_bundle() {
 usage() {
   cat <<'USAGE'
 Usage: scripts/install-codex.sh [--purge-legacy-skills] [--public-release]
+                                [--with-optimax | --no-optimax]
 
 Synchronizes the local Codex plugin package and registers the unified
 `alo-labs/agent-plugins` marketplace with Codex.
@@ -32,6 +33,14 @@ Synchronizes the local Codex plugin package and registers the unified
 Options:
   --purge-legacy-skills  Remove SB skill directories already copied into ~/.agents/skills
   --public-release       Refresh from the published Codex marketplace instead of the local checkout
+  --with-optimax         Install (or update) Optimax without asking: Silver Bullet delegates the
+                         context stack (Graphify, agentmemory, LeanCTX) to it
+  --no-optimax           Do not look for or offer Optimax
+
+Optimax is ensured after Silver Bullet is installed. Without a flag the installer asks on a
+terminal; in CI or without a terminal it prints the exact commands and carries on (Optimax never
+fails this install). After installing it, open /hooks in Codex and trust the Optimax hooks.
+SB_OPTIMAX_SKIP_INSTALL=1 always prevents the install.
 USAGE
 }
 

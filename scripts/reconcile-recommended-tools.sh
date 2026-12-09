@@ -21,6 +21,7 @@ RT_MODE="verify"
 RT_SCOPE="all"
 RT_FORMAT="text"
 RT_ENTRY_POINT=""
+RT_EXCLUDE=""
 RT_CONFIG_FILE=""
 RT_AUTH_ERROR=""
 RT_HOST_EVIDENCE_STDIN=false
@@ -37,6 +38,8 @@ Options:
   --host <claude|...>       Target host (default: claude; five-tool hosts: claude|codex)
   --mode verify|plan|apply  verify/plan are read-only; apply mutates (default: verify)
   --scope project|host|packages|all
+  --exclude <c1,c2,...>     Leave these components alone (never probed or repaired), e.g. the ones
+                            Optimax owns: graphify,agentmemory,leanctx,cross_tool
   --format text|json
   --entry-point init|update|installer|doctor-fix  Required for --mode apply
   --host-evidence-stdin  Read one UTF-8 JSON attestation (max 64KiB) from stdin
@@ -50,7 +53,7 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --project-root|--host|--mode|--scope|--format|--entry-point)
+    --project-root|--host|--mode|--scope|--format|--entry-point|--exclude)
       # A trailing option has no value; `shift 2` would abort silently under set -e.
       if [[ $# -lt 2 ]]; then echo "ERROR: $1 requires a value" >&2; usage >&2; exit 2; fi
       case "$1" in
@@ -60,6 +63,7 @@ while [[ $# -gt 0 ]]; do
         --scope) RT_SCOPE="${2:-all}" ;;
         --format) RT_FORMAT="${2:-text}" ;;
         --entry-point) RT_ENTRY_POINT="$2" ;;
+        --exclude) RT_EXCLUDE="$2" ;;
       esac
       shift 2
       ;;
@@ -68,6 +72,27 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if [[ -n "$RT_EXCLUDE" ]]; then
+  # one line of comma-separated names: anything else (a line break, a space, an empty entry) would be
+  # read differently by the check below and by the matching, so it is refused
+  case "$RT_EXCLUDE" in
+    *[!a-z_,]* | ,* | *, | *,,*)
+      echo "ERROR: --exclude takes comma-separated component names without spaces or empty entries" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+  IFS=',' read -r -a _rt_excluded <<<"$RT_EXCLUDE"
+  for _rt_x in "${_rt_excluded[@]}"; do
+    case "$_rt_x" in
+      graphify|agentmemory|rtk|context_mode|leanctx|alumnium|search_cli|cross_tool) ;;
+      *) echo "ERROR: --exclude: unknown component: ${_rt_x}" >&2; usage >&2; exit 2 ;;
+    esac
+  done
+  unset _rt_excluded _rt_x
+fi
+export RT_EXCLUDE
 
 if [[ -z "$RT_PROJECT_ROOT" ]]; then
   RT_PROJECT_ROOT="$(pwd)"

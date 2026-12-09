@@ -12,6 +12,10 @@ source "${REPO_ROOT}/hooks/lib/rtk-compat.sh"
 source "${REPO_ROOT}/scripts/lib/agent-bundle-paths.sh"
 # shellcheck source=scripts/lib/plugin-cache-version.sh
 source "${REPO_ROOT}/scripts/lib/plugin-cache-version.sh"
+# shellcheck source=scripts/lib/optimax.sh
+source "${REPO_ROOT}/scripts/lib/optimax.sh"
+WITH_OPTIMAX=0
+NO_OPTIMAX=0
 PURGE_LEGACY_PLUGINS=0
 PUBLIC_RELEASE_ONLY=0
 # Claude Code keeps its config (settings, plugins) in CLAUDE_CONFIG_DIR when that is set.
@@ -37,6 +41,7 @@ AGENT_RENDERER="${REPO_ROOT}/scripts/render-agent-bundle.py"
 usage() {
   cat <<'USAGE'
 Usage: scripts/install-claude.sh [--purge-legacy-plugins] [--public-release] [--git-https-rewrite]
+                                 [--with-optimax | --no-optimax]
 
 Registers the Silver Bullet Claude marketplace, refreshes the Silver Bullet
 plugin set, and optionally removes legacy alias installs previously used for
@@ -48,6 +53,13 @@ Options:
   --git-https-rewrite     Fetch GitHub over HTTPS instead of SSH for this run only (for
                           machines without a GitHub SSH key); your git config is not changed.
                           Same as CLAUDE_GIT_HTTPS_REWRITE=1.
+  --with-optimax          Install (or update) Optimax without asking: Silver Bullet delegates the
+                          context stack (Graphify, agentmemory, LeanCTX) to it
+  --no-optimax            Do not look for or offer Optimax
+
+Optimax is ensured after Silver Bullet is installed. Without a flag the installer asks on a
+terminal; in CI or without a terminal it prints the exact commands and carries on (Optimax never
+fails this install). SB_OPTIMAX_SKIP_INSTALL=1 always prevents the install.
 USAGE
 }
 
@@ -440,6 +452,8 @@ while [[ $# -gt 0 ]]; do
     --purge-legacy-plugins) PURGE_LEGACY_PLUGINS=1; shift ;;
     --public-release) PUBLIC_RELEASE_ONLY=1; shift ;;
     --git-https-rewrite) CLAUDE_GIT_HTTPS_REWRITE=1; shift ;;
+    --with-optimax) WITH_OPTIMAX=1; shift ;;
+    --no-optimax) NO_OPTIMAX=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *)
       printf 'Unknown argument: %s\n' "$1" >&2
@@ -448,6 +462,11 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ "$WITH_OPTIMAX" -eq 1 && "$NO_OPTIMAX" -eq 1 ]]; then
+  printf 'ERROR: --with-optimax and --no-optimax cannot be combined\n' >&2
+  exit 2
+fi
 
 if [[ -z "$CLAUDE_BIN" ]] || [[ ! -x "$CLAUDE_BIN" ]]; then
   printf 'ERROR: claude CLI not found in PATH\n' >&2
@@ -482,6 +501,14 @@ if [[ "$PUBLIC_RELEASE_ONLY" -eq 0 ]]; then
   sync_silver_bullet_hook_cache
 fi
 sync_silver_bullet_skill_cache
+
+# Optimax owns the context stack. Never fails this install (sb_optimax_ensure always returns 0).
+SB_CLAUDE_BIN="${SB_CLAUDE_BIN:-$CLAUDE_BIN}"
+export SB_CLAUDE_BIN
+OPTIMAX_MODE=ask
+[[ "$WITH_OPTIMAX" -eq 0 ]] || OPTIMAX_MODE=yes
+[[ "$NO_OPTIMAX" -eq 0 ]] || OPTIMAX_MODE=no
+sb_optimax_ensure claude "$OPTIMAX_MODE"
 
 if [[ "$PUBLIC_RELEASE_ONLY" -eq 1 ]]; then
   printf 'Claude marketplace refreshed from public source %s\n' "$CLAUDE_SB_MARKETPLACE_SOURCE"

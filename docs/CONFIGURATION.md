@@ -105,6 +105,10 @@ Tool-specific fields:
 
 A legacy top-level `graphify.required` boolean is migrated into `recommended_tools.graphify.enabled_by_user` by `hooks/lib/recommended-tools.sh`.
 
+### Optimax
+
+Optimax (the context-stack plugin) has no `.silver-bullet.json` key: Silver Bullet reads its state from the host (`claude plugin list --json`, `codex plugin list --json`). Environment switches (`SB_OPTIMAX_NOTICE_DISABLED`, `SB_OPTIMAX_SKIP_INSTALL`, the timeouts) are listed in [OPTIMAX.md](OPTIMAX.md). When Optimax is installed at the minimum version, the `recommended_tools` consent prompts of `/sb:init` and `/sb:update` are skipped and no `enabled_by_user` value is written.
+
 ## `optimization_profiles`
 
 Named settings bundles for the five-tool stack, read by `hooks/lib/stack-optimizer.sh`, `hooks/lib/stack-compression-coordinator.sh` and `scripts/optimize-five-tool-stack.sh`: `synergy_max` (Graphify + agentmemory defaults), `cost_minimized` (marked future, not applied yet) and `five_tool_routed` (extends `synergy_max` and routes each surface — reads, grep, shell, web fetch, memory — to one tool).

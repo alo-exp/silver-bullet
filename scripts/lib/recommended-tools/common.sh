@@ -359,6 +359,7 @@ rt_validate_authorization() {
 rt_scope_includes_component() {
   local component="${1:-}"
   local scope="${RT_SCOPE:-all}"
+  rt_component_excluded "$component" && return 1
   case "$scope" in
     all) return 0 ;;
     project)
@@ -383,13 +384,20 @@ rt_scope_includes_component() {
   esac
 }
 
+# rt_component_excluded COMPONENT: named in --exclude (RT_EXCLUDE, comma-separated), so owned by
+# another plugin (Optimax): never probed, repaired or changed, not even by the shared batches.
+rt_component_excluded() {
+  [[ ",${RT_EXCLUDE:-}," == *",${1:-},"* ]]
+}
+
 # rt_mutation_allowed TOOL [CAPABILITY]: may this run change the machine for TOOL? Only in apply
 # mode with a valid entry point, when the user granted CAPABILITY (install or wire; default:
-# either) and neither the user nor the project file turned the tool off. Package installs pass
-# install, host-configuration writes pass wire.
+# either), the tool is not excluded, and neither the user nor the project file turned the tool off.
+# Package installs pass install, host-configuration writes pass wire.
 rt_mutation_allowed() {
   local tool_id="${1:-}" cap="${2:-}"
   [[ "${RT_MODE:-verify}" == "apply" ]] || return 1
+  rt_component_excluded "$tool_id" && return 1
   rt_validate_authorization || return 1
   [[ "$(rt_consent_for "$tool_id")" == "enabled" ]] || return 1
   rt_is_suspended "$tool_id" && return 1

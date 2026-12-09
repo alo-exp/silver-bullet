@@ -190,7 +190,26 @@ Installed via the active host's package manager / marketplace (silver-bullet@alo
 [View full changelog](https://github.com/alo-exp/silver-bullet/blob/main/CHANGELOG.md)
 ```
 
-### Step 8: Recommended-tools consent and install retry (project-level)
+### Step 8: Ensure Optimax
+
+Run this before the legacy recommended-tools steps below. It never fails the update; see `docs/OPTIMAX.md`.
+
+```bash
+source "${PLUGIN_ROOT}/hooks/lib/runtime-paths.sh"   # detects the host: Codex, OpenCode, Pi, ...
+SB_HOST="$SB_RUNTIME_NAME"
+source "${PLUGIN_ROOT}/scripts/lib/optimax.sh"
+sb_optimax_detect "$SB_HOST"        # JSON; .state is installed|missing|below_floor|unknown|unsupported
+```
+
+- `installed`: run `sb_optimax_stack_verify "$SB_HOST"` (read-only) and report it; on `failed` or `unverified` give its `hint`.
+- `missing` or `below_floor`: ask the user (the questions UI) whether to install or update Optimax. On yes run `sb_optimax_install "$SB_HOST" --yes` (or with `--update`), then tell the user to run `/optimax:context-stack` (Codex: `$context-stack`). On no, print `sb_optimax_command_text "$SB_HOST"` and continue.
+- `unknown`: say so in one line and continue. `unsupported` (Optimax runs only on Claude Code and Codex): say so in one line, install nothing, continue.
+
+Never pass `--yes` to an Optimax stack command and never run a mutating `stack.py` command (`install`, `update`, `wire`, `repair`, `retire`, `migrate`) from Silver Bullet; the only one it runs is the read-only `verify --json`.
+
+**Supersession.** When Optimax is `installed` at or above the minimum (`sb_optimax_floor`), Optimax owns Graphify, agentmemory and LeanCTX: skip Step 8a (Graphify), Step 8b (agentmemory), Step 8d (Graphify + agentmemory stack optimization) and Step 8f (LeanCTX), ask no consent question for those three and record no consent for them. RTK and Context Mode are not part of Optimax: Step 8c and Step 8e still run. Run every step when Optimax is `missing` (declined), `below_floor` (declined), `unknown` or `unsupported`.
+
+### Step 8a: Recommended-tools consent and install retry (project-level)
 
 After the plugin update succeeds, check the **project's** `.silver-bullet.json` (if present)
 for Graphify consent and suspension state. This mirrors Phase 1.1a of `/sb:init`.
@@ -233,7 +252,7 @@ On failure, keep suspension and update `install_failure_reason`. Do not block th
 
 ### Step 8b: agentmemory consent and install retry
 
-After Step 8 (Graphify), check `.silver-bullet.json` for agentmemory consent and suspension:
+After Step 8a (Graphify), check `.silver-bullet.json` for agentmemory consent and suspension:
 
 ```bash
 test -f .silver-bullet.json && jq -r '.recommended_tools.agentmemory.enabled_by_user // "null"' .silver-bullet.json
@@ -340,16 +359,23 @@ On success, clear suspension (same jq pattern as Graphify). On failure, keep sus
 
 ### Step 8g: Host snapshot reconciliation (after plugin update)
 
-Re-run the host installer from the updated plugin checkout (`bash "${PLUGIN_ROOT}/scripts/install-claude.sh"` or `bash "${PLUGIN_ROOT}/scripts/install-codex.sh"`), then reconcile the recommended tools:
+Re-run the host installer from the updated plugin checkout (`bash "${PLUGIN_ROOT}/scripts/install-claude.sh"` or `bash "${PLUGIN_ROOT}/scripts/install-codex.sh"`), then reconcile the recommended tools. When Optimax is installed (Step 8), pass `--exclude graphify,agentmemory,leanctx,cross_tool` so the reconciler never touches the tools Optimax owns, even when an earlier consent for them is still recorded:
 
 ```bash
-bash "${PLUGIN_ROOT}/scripts/reconcile-recommended-tools.sh" --project-root "$(pwd)" --host "${SILVER_BULLET_RUNTIME:-claude}" --mode apply --scope all --entry-point update --format text
+source "${PLUGIN_ROOT}/hooks/lib/runtime-paths.sh"   # detects the host
+SB_HOST="$SB_RUNTIME_NAME"
+source "${PLUGIN_ROOT}/scripts/lib/optimax.sh"
+RT_SCOPE=(--scope all)
+if [[ "$(sb_optimax_detect "$SB_HOST" | jq -r '.state // empty')" == installed ]]; then
+  RT_SCOPE+=(--exclude graphify,agentmemory,leanctx,cross_tool)
+fi
+bash "${PLUGIN_ROOT}/scripts/reconcile-recommended-tools.sh" --project-root "$(pwd)" --host "$SB_HOST" --mode apply "${RT_SCOPE[@]}" --entry-point update --format text
 ```
 
 Then verify (read-only):
 
 ```bash
-bash "${PLUGIN_ROOT}/scripts/reconcile-recommended-tools.sh"   --project-root "$(pwd)" --host "${SILVER_BULLET_RUNTIME:-claude}"   --mode verify --scope all --format text
+bash "${PLUGIN_ROOT}/scripts/reconcile-recommended-tools.sh" --project-root "$(pwd)" --host "$SB_HOST" --mode verify "${RT_SCOPE[@]}" --format text
 ```
 
 Report `reload_required` honestly — plugin update does not prove MCP liveness in the current session.

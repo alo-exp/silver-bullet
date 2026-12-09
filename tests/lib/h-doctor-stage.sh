@@ -34,6 +34,8 @@ hd_stage() {
   ln -s "$TL_REPO_ROOT/hooks/lib" "$HD_ST/hooks/lib"
   ln -s "$TL_REPO_ROOT/scripts/lib/pre-release-host-isolation.sh" "$HD_ST/scripts/lib/pre-release-host-isolation.sh"
   ln -s "$TL_REPO_ROOT/scripts/lib/command-timeout.sh" "$HD_ST/scripts/lib/command-timeout.sh"
+  ln -s "$TL_REPO_ROOT/scripts/lib/optimax.sh" "$HD_ST/scripts/lib/optimax.sh"
+  ln -s "$TL_REPO_ROOT/scripts/lib/optimax_probe.py" "$HD_ST/scripts/lib/optimax_probe.py"
   ln -s "$TL_REPO_ROOT/templates/silver-bullet.md.base" "$HD_ST/templates/silver-bullet.md.base"
   ln -s "$TL_REPO_ROOT/templates/silver-bullet.config.json.default" "$HD_ST/templates/silver-bullet.config.json.default"
   printf '{"version":"1.2.3"}\n' >"$HD_ST/package.json"

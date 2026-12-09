@@ -10,6 +10,10 @@ _LIB="${SCRIPT_DIR}/lib/install-codex"
 AGENT_RENDERER="${SCRIPT_DIR}/render-agent-bundle.py"
 # shellcheck source=scripts/lib/agent-bundle-paths.sh
 source "${REPO_ROOT}/scripts/lib/agent-bundle-paths.sh"
+# shellcheck source=scripts/lib/optimax.sh
+source "${REPO_ROOT}/scripts/lib/optimax.sh"
+WITH_OPTIMAX=0
+NO_OPTIMAX=0
 PURGE_LEGACY_SKILLS=0
 PUBLIC_RELEASE_ONLY=0
 HOOK_TRUST_SEED_ONLY=0
@@ -39,6 +43,8 @@ while [[ $# -gt 0 ]]; do
     --purge-legacy-skills) PURGE_LEGACY_SKILLS=1; shift ;;
     --hook-trust-seed-only) HOOK_TRUST_SEED_ONLY=1; shift ;;
     --public-release) PUBLIC_RELEASE_ONLY=1; shift ;;
+    --with-optimax) WITH_OPTIMAX=1; shift ;;
+    --no-optimax) NO_OPTIMAX=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *)
       printf 'Unknown argument: %s\n' "$1" >&2
@@ -47,6 +53,11 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ "$WITH_OPTIMAX" -eq 1 && "$NO_OPTIMAX" -eq 1 ]]; then
+  printf 'ERROR: --with-optimax and --no-optimax cannot be combined\n' >&2
+  exit 2
+fi
 
 if [[ "$HOOK_TRUST_SEED_ONLY" -eq 1 ]]; then
   # End-user `codex plugin add` installs raw plugin hooks (no adapter wrap).
@@ -138,6 +149,14 @@ if [[ -n "$SB_PROJECT_ROOT" ]]; then
 fi
 
 scrub_legacy_silver_bullet_traces
+
+# Optimax owns the context stack. Never fails this install (sb_optimax_ensure always returns 0).
+SB_CODEX_BIN="${SB_CODEX_BIN:-$CODEX_BIN}"
+export SB_CODEX_BIN
+OPTIMAX_MODE=ask
+[[ "$WITH_OPTIMAX" -eq 0 ]] || OPTIMAX_MODE=yes
+[[ "$NO_OPTIMAX" -eq 0 ]] || OPTIMAX_MODE=no
+sb_optimax_ensure codex "$OPTIMAX_MODE"
 
 if [[ "$PUBLIC_RELEASE_ONLY" -eq 1 ]]; then
   printf 'Codex marketplace refreshed from published source %s\n' "${CODEX_MARKETPLACE_SOURCE}"

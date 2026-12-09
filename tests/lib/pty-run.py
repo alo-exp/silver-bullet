@@ -43,13 +43,23 @@ def main(argv):
     deadline = time.monotonic() + args.timeout
     typed = False
     timed_out = False
+    master_open = True
     while open_fds:
         left = deadline - time.monotonic()
         if left <= 0:
             timed_out = True
             break
-        ready, _, _ = select.select(sorted(open_fds), [], [], min(left, 1.0))
+        # Drain the terminal side too: a command that exits while its echoed input is still unread
+        # can hang in exit on macOS, and then its pipes never close.
+        watched = sorted(open_fds) + ([master] if master_open else [])
+        ready, _, _ = select.select(watched, [], [], min(left, 1.0))
         for fd in ready:
+            if fd == master:
+                try:
+                    os.read(master, 65536)
+                except OSError:
+                    master_open = False
+                continue
             chunk = os.read(fd, 65536)
             if not chunk:
                 open_fds.discard(fd)

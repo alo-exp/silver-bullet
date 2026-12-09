@@ -77,6 +77,8 @@ Hooks observe real tool usage and state transitions — not decorative instructi
 
 Further gates sit beside these layers: spec and UAT floors, phase archive and phase locks, orchestrator parent-mode guards, site-session gates, and the opt-in Graphify, agentmemory, RTK, Context Mode, LeanCTX and Alumnium gates. [docs/HOOKS.md](docs/HOOKS.md) lists every registered hook with its event, matcher and timeout.
 
+Silver Bullet delegates the context stack (Graphify, agentmemory, LeanCTX) to the Optimax plugin on Claude Code and Codex: the installers offer it, `/sb:init` and `/sb:update` ensure it, and `sb-doctor` verifies it. See [docs/OPTIMAX.md](docs/OPTIMAX.md).
+
 Capability tiers per host are documented in [docs/RUNTIME-COMPATIBILITY.md](docs/RUNTIME-COMPATIBILITY.md). Run `bash scripts/sb-diagnostics.sh` for a local tier report.
 
 ## Runtime Support

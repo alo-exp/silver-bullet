@@ -79,6 +79,10 @@ record() {
       line="WARN: ${id} — ${detail}"
       ((WARN++)) || true
       ;;
+    info)
+      # Informational only: counted as neither a pass nor a warning.
+      line="INFO: ${id} — ${detail}"
+      ;;
     fail)
       line="FAIL: ${id} — ${detail}"
       ((FAIL++)) || true
@@ -838,7 +842,56 @@ run_doctor_checks() {
     record warn D20 "stack-compression-coordinator lib missing; skipped"
   fi
 
+  doctor_check_optimax "$runtime"
+
   doctor_apply_fixes "$runtime"
+}
+
+# D23 — Optimax context stack. Read-only: it detects Optimax and runs `stack.py verify --json`,
+# nothing else. --fix never installs or repairs it; the warning names the commands to run.
+doctor_check_optimax() {
+  local runtime="$1" lib="${REPO_ROOT}/scripts/lib/optimax.sh"
+  local detected state version verdict status failing stack_cmd
+  if [[ ! -f "$lib" ]]; then
+    record warn D23 "Optimax adapter scripts/lib/optimax.sh not found; skipped"
+    return 0
+  fi
+  # shellcheck source=scripts/lib/optimax.sh
+  source "$lib"
+  detected="$(sb_optimax_detect "$runtime")"
+  state="$(jq -r '.state // "unknown"' <<<"$detected")"
+  version="$(jq -r '.version // ""' <<<"$detected")"
+  stack_cmd="$(sb_optimax_stack_command "$runtime")"
+  case "$state" in
+    unsupported)
+      record info D23 "Optimax is available only on the claude and codex hosts (host: ${runtime})"
+      ;;
+    missing)
+      record warn D23 "Optimax is not installed — Silver Bullet delegates the context stack to it. Install: $(sb_optimax_command_text "$runtime"); then run ${stack_cmd}"
+      ;;
+    below_floor)
+      record warn D23 "Optimax ${version} is older than the minimum $(sb_optimax_floor) — update: $(sb_optimax_command_text "$runtime" update); then run ${stack_cmd}"
+      ;;
+    installed)
+      verdict="$(sb_optimax_stack_verify "$runtime" "$detected")"
+      status="$(jq -r '.status' <<<"$verdict")"
+      case "$status" in
+        ok)
+          record pass D23 "Optimax ${version} installed (minimum $(sb_optimax_floor)); context stack verify ok"
+          ;;
+        failed)
+          failing="$(jq -r '.failing | join(", ")' <<<"$verdict")"
+          record warn D23 "Optimax ${version} installed, but the context stack verify failed${failing:+ (${failing})} — run ${stack_cmd}"
+          ;;
+        *)
+          record warn D23 "Optimax ${version} installed, but the context stack could not be verified: $(jq -r '.hint' <<<"$verdict")"
+          ;;
+      esac
+      ;;
+    *)
+      record info D23 "Optimax state unknown (the ${runtime} CLI is unavailable or its output was unreadable); not checked"
+      ;;
+  esac
 }
 
 doctor_print_summary() {
