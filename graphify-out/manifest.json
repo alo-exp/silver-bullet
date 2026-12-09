@@ -5388,9 +5388,9 @@
     "semantic_hash": ""
   },
   "tests/live/lib/codex-cli-isolation.sh": {
-    "mtime": 1796785601.2141438,
-    "seen": 1796785734.6050153,
-    "ast_hash": "237c3ef7dda925795a069021a4c19f92",
+    "mtime": 1796789991.1583812,
+    "seen": 1796790120.4851418,
+    "ast_hash": "5f23200c2a543ca4dc7ef79efb841aee",
     "semantic_hash": ""
   },
   "tests/live/lib/codex-cli.sh": {
@@ -5652,9 +5652,9 @@
     "semantic_hash": ""
   },
   "tests/scripts/test-codex-cli-isolation.sh": {
-    "mtime": 1796785616.5795784,
-    "seen": 1796785734.6052854,
-    "ast_hash": "374109ea652ca19efc51d8365db7b02b",
+    "mtime": 1796789921.85208,
+    "seen": 1796790120.4854414,
+    "ast_hash": "542d63c13f7a788acc12f13d5a429db9",
     "semantic_hash": ""
   },
   "tests/scripts/test-codex-hook-adapter-timeout.sh": {
@@ -10632,9 +10632,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1796785616.5813527,
-    "seen": 1796785734.6095378,
-    "ast_hash": "6b1acc85ef00e3185302dd2a196baeec",
+    "mtime": 1796788485.770201,
+    "seen": 1796790120.4896297,
+    "ast_hash": "88897d3181ad06420ac6fccda7e3a23e",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -11880,9 +11880,9 @@
     "semantic_hash": ""
   },
   "plugins/silver-bullet/CHANGELOG.md": {
-    "mtime": 1796785616.5813527,
-    "seen": 1796785734.6102543,
-    "ast_hash": "6b1acc85ef00e3185302dd2a196baeec",
+    "mtime": 1796788485.770201,
+    "seen": 1796790120.4903383,
+    "ast_hash": "88897d3181ad06420ac6fccda7e3a23e",
     "semantic_hash": ""
   },
   "plugins/silver-bullet/CODE_OF_CONDUCT.md": {
