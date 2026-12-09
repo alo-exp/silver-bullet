@@ -69,19 +69,59 @@ def top_level_value(key: str, fallback: str) -> str:
     match = re.search(rf'(?m)^{re.escape(key)} = "(.*)"$', text)
     return match.group(1) if match else fallback
 
+# Table headers as TOML writes them: optional indentation, dotted bare or quoted keys, and an
+# optional trailing comment. Lines inside a multi-line array or string are never headers.
+HEADER_RE = re.compile(
+    r"""^\s*(\[\[?)\s*((?:[A-Za-z0-9_-]+|"[^"\n]*"|'[^'\n]*')"""
+    r"""(?:\s*\.\s*(?:[A-Za-z0-9_-]+|"[^"\n]*"|'[^'\n]*'))*)\s*(\]\]?)\s*(?:#.*)?$"""
+)
+
+def value_state(line: str, depth: int, ml: str):
+    """Track open array brackets and multi-line strings across value lines."""
+    i = 0
+    while i < len(line):
+        if ml:
+            end = line.find(ml, i)
+            if end < 0:
+                return depth, ml
+            i, ml = end + 3, ""
+            continue
+        ch = line[i]
+        if line.startswith('"""', i) or line.startswith("'''", i):
+            ml, i = line[i:i + 3], i + 3
+            continue
+        if ch in "\"'":
+            j = i + 1
+            while j < len(line) and line[j] != ch:
+                j += 2 if ch == '"' and line[j] == "\\" else 1
+            i = j + 1
+            continue
+        if ch == "#":
+            break
+        if ch == "[":
+            depth += 1
+        elif ch == "]":
+            depth = max(depth - 1, 0)
+        i += 1
+    return depth, ml
+
 def collect_blocks(prefix: str):
     blocks = []
     current_header = None
     current_lines = []
     current_allowed = False
+    depth, ml = 0, ""
     for raw_line in text.splitlines():
-        if raw_line.startswith("[") and raw_line.endswith("]"):
+        match = HEADER_RE.match(raw_line) if depth == 0 and not ml else None
+        if match and match.group(1) == "[" * len(match.group(3)):
             if current_allowed and current_header is not None:
                 blocks.append((current_header, "\n".join(current_lines).rstrip() + "\n"))
-            current_header = raw_line
-            current_lines = [raw_line]
-            current_allowed = raw_line.startswith(prefix)
-        elif current_header is not None:
+            current_header = f"{match.group(1)}{match.group(2)}{match.group(3)}"
+            current_lines = [current_header]
+            current_allowed = current_header.startswith(prefix)
+            continue
+        depth, ml = value_state(raw_line, depth, ml)
+        if current_header is not None:
             current_lines.append(raw_line)
     if current_allowed and current_header is not None:
         blocks.append((current_header, "\n".join(current_lines).rstrip() + "\n"))
@@ -165,6 +205,9 @@ for block in project_blocks:
 for block in mcp_blocks:
     config_parts.extend(["", block.rstrip()])
 
+# The kept MCP sub-tables can carry credentials (.env): owner-only.
+target_path.touch(mode=0o600, exist_ok=True)
+target_path.chmod(0o600)
 target_path.write_text("\n".join(config_parts).rstrip() + "\n")
 PY
 }

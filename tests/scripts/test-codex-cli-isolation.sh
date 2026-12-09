@@ -111,12 +111,32 @@ command = "agentmemory-mcp"
 [mcp_servers.agentmemory.env]
 AGENTMEMORY_URL = "http://localhost:3111"
 
+[mcp_servers.decoy-commented] # a trailing comment is still a header
+command = "decoy-commented-cmd"
+
 [mcp_servers.alumnium]
 command = "/bin/sh"
 args = ["${ORIGINAL_HOME}/.config/alumnium/mcp-wrapper.sh"]
+grid = [
+[1],
+[2]
+]
+notes = """
+[mcp_servers.inside-a-string]
+"""
+after_array = "kept-after-array"
+
+[mcp_servers.agentmemory-evil]
+command = "decoy-lookalike-cmd"
+
+[mcp_servers.lean-ctx2]
+command = "decoy-lookalike2-cmd"
 
 [mcp_servers."context-mode"]
 command = "context-mode"
+
+  [mcp_servers.decoy-indented]
+command = "decoy-indented-cmd"
 
 [mcp_servers.personal-notes]
 command = "notes-mcp"
@@ -321,6 +341,15 @@ assert_file_contains "Isolated Codex config keeps the agentmemory MCP server" "$
 assert_file_contains "Isolated Codex config keeps its env sub-table" "$CODEX_HOME/config.toml" '[mcp_servers.agentmemory.env]'
 assert_file_contains "Isolated Codex config keeps the alumnium MCP server" "$CODEX_HOME/config.toml" '[mcp_servers.alumnium]'
 assert_file_contains "Isolated Codex config keeps a quoted server name" "$CODEX_HOME/config.toml" '[mcp_servers."context-mode"]'
+assert_file_contains "Lines after a multi-line array stay with their table" "$CODEX_HOME/config.toml" 'after_array = "kept-after-array"'
+assert_file_not_contains "A header with a trailing comment starts a new (dropped) table" "$CODEX_HOME/config.toml" 'decoy-commented-cmd'
+assert_file_not_contains "An indented header starts a new (dropped) table" "$CODEX_HOME/config.toml" 'decoy-indented-cmd'
+assert_file_not_contains "A look-alike server name is dropped" "$CODEX_HOME/config.toml" 'decoy-lookalike-cmd'
+assert_file_not_contains "A look-alike lean-ctx name is dropped" "$CODEX_HOME/config.toml" 'decoy-lookalike2-cmd'
+case "$(stat -c %a "$CODEX_HOME/config.toml" 2>/dev/null || stat -f %Lp "$CODEX_HOME/config.toml")" in
+  600) echo "PASS: Isolated Codex config is owner-only"; (( PASS++ )) || true ;;
+  *) echo "FAIL: Isolated Codex config is owner-only"; (( FAIL++ )) || true ;;
+esac
 assert_file_not_contains "Isolated Codex config drops unrelated MCP servers" "$CODEX_HOME/config.toml" 'personal-notes'
 assert_file_exists "Isolated Codex env mirrors host Codex skill roots" "$CODEX_HOME/skills/silver-context/SKILL.md"
 assert_file_exists "Isolated Codex env mirrors host .agents skill roots" "$HOME/.agents/skills/silver-plan/SKILL.md"
