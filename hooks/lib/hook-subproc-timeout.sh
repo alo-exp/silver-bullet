@@ -15,7 +15,8 @@ _sb_hooked_now_ms() {
 
 # _sb_hooked_limit_reached started_ms timeout_seconds: the time since started_ms is at least the
 # limit. With only whole seconds to go by, it errs late: it needs one more second, so an early
-# TERM is never counted as reached. A limit of 0 (no timer) or one that is not plain digits with an
+# TERM is never counted as reached (a reading in whole seconds can be up to one second off either
+# way). A limit of 0 (no timer) or one that is not plain digits with an
 # optional fraction (such as 1e-1, which timeout itself accepts) is never reached.
 _sb_hooked_limit_reached() {
   local started="$1" limit="$2" now slack=0 limit_ms frac
@@ -24,7 +25,9 @@ _sb_hooked_limit_reached() {
   [[ "$frac" != "$limit" ]] || frac=""
   frac="${frac}000"
   limit_ms=$(( 10#${limit%%.*} * 1000 + 10#${frac:0:3} ))
-  (( limit_ms > 0 )) || return 1
+  # No timer only when every digit is 0; a positive limit under a millisecond counts as 1 ms.
+  [[ -n "${limit//[0.]/}" ]] || return 1
+  (( limit_ms > 0 )) || limit_ms=1
   now="$(_sb_hooked_now_ms)"
   if [[ "$started" == *s || "$now" == *s ]]; then
     slack=1000

@@ -141,8 +141,12 @@ assert_eq "gnu timeout kills slow command" "124" "$rc"
 # a TERM before the limit, or with no timer (limit 0), is not.
 UU="$TL_TMP/uu-bin"; mkdir -p "$UU"
 printf '#!/usr/bin/env bash\nsleep "${SB_TEST_UU_SLEEP:-0}"; exit "${SB_TEST_UU_RC:-143}"\n' >"$UU/timeout"; chmod +x "$UU/timeout"
-rc=0; SB_TEST_UU_SLEEP=0.4 PATH="$UU:$PATH" sb_run_hooked_command 0.3 "$inp" "$so" "$se" true || rc=$?
+# Bash 3.2 only has whole seconds and errs late (one second past the limit), so wait longer there.
+uu_late=0.4; [[ -n "${EPOCHREALTIME:-}" ]] || uu_late=2.5
+rc=0; SB_TEST_UU_SLEEP="$uu_late" PATH="$UU:$PATH" sb_run_hooked_command 0.3 "$inp" "$so" "$se" true || rc=$?
 assert_eq "a TERM status at the limit is a timeout" "124" "$rc"
+rc=0; SB_TEST_UU_SLEEP="$uu_late" PATH="$UU:$PATH" sb_run_hooked_command 0.0001 "$inp" "$so" "$se" true || rc=$?
+assert_eq "a sub-millisecond limit is still a timer" "124" "$rc"
 rc=0; PATH="$UU:$PATH" sb_run_hooked_command 5 "$inp" "$so" "$se" true || rc=$?
 assert_eq "a TERM status before the limit stays a signal" "143" "$rc"
 rc=0; SB_TEST_UU_SLEEP=0.4 SB_TEST_UU_RC=137 PATH="$UU:$PATH" sb_run_hooked_command 0.3 "$inp" "$so" "$se" true || rc=$?
@@ -151,8 +155,9 @@ rc=0; SB_TEST_UU_SLEEP=0.4 PATH="$UU:$PATH" sb_run_hooked_command 1e-1 "$inp" "$
 assert_eq "a limit that is not plain digits is never reached" "143" "$rc"
 rc=0; PATH="$UU:$PATH" sb_run_hooked_command 0 "$inp" "$so" "$se" true || rc=$?
 assert_eq "a limit of 0 (no timer) is never reached" "143" "$rc"
-now_ms="$(_sb_hooked_now_ms)"; now_ms="${now_ms%s}"
-assert_eq "whole-second limit in milliseconds" "yes" "$(_sb_hooked_limit_reached "$(( now_ms - 2000 ))" 2 && echo yes || echo no)"
+now_ms="$(_sb_hooked_now_ms)"
+if [[ "$now_ms" == *s ]]; then past="$(( ${now_ms%s} - 3000 ))s"; else past="$(( now_ms - 2000 ))"; fi
+assert_eq "whole-second limit in milliseconds" "yes" "$(_sb_hooked_limit_reached "$past" 2 && echo yes || echo no)"
 assert_eq "a limit not yet reached" "no" "$(_sb_hooked_limit_reached "$(_sb_hooked_now_ms)" 2 && echo yes || echo no)"
 # Without EPOCHREALTIME (bash before 5) the clock is SECONDS, with one second of slack.
 assert_eq "seconds clock is marked" "s" "$(unset EPOCHREALTIME; v="$(_sb_hooked_now_ms)"; printf '%s' "${v: -1}")"
