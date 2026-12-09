@@ -125,6 +125,28 @@ agent_invoke() {
       claude_matrix_export_settings_env
       cd "$WORK_DIR" && env "${spawn_env[@]}" expect "$expect_script" 2>&1
     }
+    local -a config_env=()
+    if [[ -n "${CLAUDE_CONFIG_DIR:-}" ]]; then
+      # A dedicated config dir (isolated live runs) never saw this fresh fixture: pre-accept folder
+      # trust there, so the dialog (whose default can be "No, exit") never appears. The user's own
+      # ~/.claude.json is not touched. env -i below must keep the dir, or Claude falls back to ~/.claude.
+      # shellcheck source=scripts/agent-claude/lib.sh
+      source "${sb_root}/scripts/agent-claude/lib.sh"
+      agent_claude_seed_folder_trust "$WORK_DIR" "$CLAUDE_CONFIG_DIR"
+      if [[ "${SB_AM_PERMISSION_MODE:-}" != "strict" && "${SB_AGENT_CLAUDE_SEED_FOLDER_TRUST:-1}" == "1" && -n "${WORK_DIR:-}" ]] \
+        && ! python3 - "${CLAUDE_CONFIG_DIR}/.claude.json" "$WORK_DIR" 2>/dev/null <<'PY'
+import json, os, sys
+projects = json.load(open(sys.argv[1])).get("projects") or {}
+keys = {sys.argv[2], os.path.realpath(sys.argv[2])}
+sys.exit(0 if any(isinstance(projects.get(k), dict) and projects[k].get("hasTrustDialogAccepted") is True
+                  for k in keys) else 1)
+PY
+      then
+        printf '[agent-claude] WARNING: folder trust for %s was not recorded in %s/.claude.json; Claude may show its trust dialog (default "No, exit")\n' \
+          "$WORK_DIR" "$CLAUDE_CONFIG_DIR" >&2
+      fi
+      config_env=("CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR}")
+    fi
     if [[ "${SB_E2E_MATRIX_CLEAN_ENV:-0}" == "1" ]]; then
       # Opt-in env -i + bash -c (not -lc) for OAuth/key-conflict isolation only.
       # Default (SB_E2E_MATRIX_CLEAN_ENV=0) inherits caller auth — env -i strips
@@ -143,6 +165,7 @@ agent_invoke() {
           PATH="${PATH:-/usr/bin:/bin:/usr/sbin:/sbin}" \
           TERM="${TERM:-xterm-256color}" \
           TMPDIR="${TMPDIR:-/tmp}" \
+          ${config_env[@]+"${config_env[@]}"} \
           CLAUDE_BIN="$cli" \
           CLAUDE_WORK_DIR="$WORK_DIR" \
           CLAUDE_PROMPT_FILE="$prompt_file" \
