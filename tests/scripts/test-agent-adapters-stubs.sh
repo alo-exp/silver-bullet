@@ -366,6 +366,38 @@ ad claude 'agent_invoke strict "/silver go"; echo rc=$?' CLAUDE_BIN="$KB/claude"
 assert_contains "claude: a failing expect is tolerated" "$TL_OUT" "expect-failed"
 ad claude 'agent_invoke strict "/silver go"; echo rc=$?' CLAUDE_BIN="$KB/claude" PATH="$TL_TMP/bins/expect-fail:$PATH" SB_ROOT="$TL_REPO_ROOT" SB_E2E_MATRIX_CLEAN_ENV=1
 assert_contains "claude: a failing clean-env expect is tolerated" "$TL_OUT" "expect-failed"
+# an isolated CLAUDE_CONFIG_DIR: folder trust for the fixture is pre-accepted in that dir's .claude.json (both spawn
+# paths), env -i keeps the dir, and the HOME-level ~/.claude.json is never written
+stub_cli expect "$TL_TMP/bins/expect-cfg" "printf 'cfg=%s\n' \"\${CLAUDE_CONFIG_DIR:-unset}\""
+CFG="$TL_TMP/iso-claude"; CFG_HOME="$TL_TMP/cfg-home"; mkdir -p "$CFG_HOME"
+for clean in 0 1; do
+  rm -rf "$CFG"
+  ad claude 'agent_invoke strict "/silver go"' CLAUDE_BIN="$KB/claude" PATH="$TL_TMP/bins/expect-cfg:$PATH" SB_ROOT="$TL_REPO_ROOT" SB_E2E_MATRIX_CLEAN_ENV="$clean" CLAUDE_CONFIG_DIR="$CFG" HOME="$CFG_HOME"
+  assert_contains "claude: config dir reaches the spawn (clean=$clean)" "$TL_OUT" "cfg=$CFG"
+  assert_eq "claude: folder trust seeded in the config dir (clean=$clean)" "True" \
+    "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["projects"][sys.argv[2]]["hasTrustDialogAccepted"])' "$CFG/.claude.json" "$W" 2>&1)"
+  assert_eq "claude: HOME-level .claude.json untouched (clean=$clean)" "absent" "$([[ -e "$CFG_HOME/.claude.json" ]] && echo present || echo absent)"
+done
+rm -rf "$CFG"
+ad claude 'agent_invoke strict "/silver go"' CLAUDE_BIN="$KB/claude" PATH="$TL_TMP/bins/expect-cfg:$PATH" SB_ROOT="$TL_REPO_ROOT" HOME="$CFG_HOME"
+assert_contains "claude: no config dir, none passed" "$TL_OUT" "cfg=unset"
+assert_eq "claude: no config dir, nothing seeded" "absent" "$([[ -e "$CFG/.claude.json" || -e "$CFG_HOME/.claude.json" ]] && echo present || echo absent)"
+ad claude 'agent_invoke strict "/silver go"' CLAUDE_BIN="$KB/claude" PATH="$TL_TMP/bins/expect-cfg:$PATH" SB_ROOT="$TL_REPO_ROOT" CLAUDE_CONFIG_DIR="$CFG" HOME="$CFG_HOME" SB_AM_PERMISSION_MODE=strict
+assert_eq "claude: strict delegation keeps the trust dialog" "absent" "$([[ -e "$CFG/.claude.json" ]] && echo present || echo absent)"
+assert_not_contains "claude: strict delegation: no missing-trust warning" "$TL_ERR" "was not recorded"
+assert_not_contains "claude: seeded trust: no missing-trust warning" "$(rm -rf "$CFG"; ad claude 'agent_invoke strict "/silver go"' CLAUDE_BIN="$KB/claude" PATH="$TL_TMP/bins/expect-cfg:$PATH" SB_ROOT="$TL_REPO_ROOT" CLAUDE_CONFIG_DIR="$CFG" HOME="$CFG_HOME"; printf '%s' "$TL_ERR")" "was not recorded"
+rm -rf "$CFG"; mkdir -p "$TL_TMP/bins/nopy"
+ad claude 'agent_invoke strict "/silver go"' CLAUDE_BIN="$KB/claude" PATH="$TL_TMP/bins/expect-cfg:$(tl_path_without python3)" SB_ROOT="$TL_REPO_ROOT" CLAUDE_CONFIG_DIR="$CFG" HOME="$CFG_HOME"
+assert_contains "claude: trust that could not be seeded is reported" "$TL_ERR" "folder trust for $W was not recorded in $CFG/.claude.json"
+# another folder's trust in the same file does not hide a failure for this one
+rm -rf "$CFG"; mkdir -p "$CFG"; printf '{"projects": {"/elsewhere": {"hasTrustDialogAccepted": true}}}' >"$CFG/.claude.json"
+ad claude 'agent_invoke strict "/silver go"' CLAUDE_BIN="$KB/claude" PATH="$TL_TMP/bins/expect-cfg:$PATH" SB_ROOT="$TL_REPO_ROOT" CLAUDE_CONFIG_DIR="$CFG" HOME="$CFG_HOME" SB_AGENT_CLAUDE_SEED_FOLDER_TRUST=1
+assert_not_contains "claude: other folders trusted, this one seeded: no warning" "$TL_ERR" "was not recorded"
+# a seed that fails (the seeder leaves a non-object "projects" alone) is reported even when the file
+# mentions trust elsewhere
+printf '{"projects": [], "elsewhere": {"hasTrustDialogAccepted": true}}' >"$CFG/.claude.json"
+ad claude 'agent_invoke strict "/silver go"' CLAUDE_BIN="$KB/claude" PATH="$TL_TMP/bins/expect-cfg:$PATH" SB_ROOT="$TL_REPO_ROOT" CLAUDE_CONFIG_DIR="$CFG" HOME="$CFG_HOME"
+assert_contains "claude: a failed seed beside trust text elsewhere is reported" "$TL_ERR" "folder trust for $W was not recorded"
 ad claude 'agent_invoke strict "plain"' CLAUDE_BIN="$KB/claude" CLAUDE_USE_INTERACTIVE=0 CLAUDE_PRINT_SKIP_SETTINGS_EXPORT=1
 assert_contains "claude: SB_ROOT defaults to the plugin root" "$TL_OUT" "claude-out"
 

@@ -126,7 +126,8 @@ assert_eq "unrelated settings key preserved" "yes" "$(jq -r .keep "$CLAUDE_DIR/s
 assert_eq "null values are preserved" '{"theme":null,"env":{"A":null,"B":"x"},"list":[1,null,2],"only":[null]}' "$(jq -c '{theme,env,list,only}' "$CLAUDE_DIR/settings.json")"
 assert_contains "non-ASCII text is written as UTF-8, not escaped" "$(<"$CLAUDE_DIR/settings.json")" '"zeta": "é日本😀"'
 assert_contains "non-ASCII keys are written as UTF-8" "$(<"$CLAUDE_DIR/settings.json")" '"ключ": "значение"'
-assert_eq "top-level key order preserved" "hooks,keep,theme,env,list,only,zeta,alpha" "$(jq -r 'keys_unsorted | join(",")' "$CLAUDE_DIR/settings.json")"
+assert_eq "top-level key order preserved (enabledPlugins appended)" "hooks,keep,theme,env,list,only,zeta,alpha,enabledPlugins" "$(jq -r 'keys_unsorted | join(",")' "$CLAUDE_DIR/settings.json")"
+assert_eq "offline fallback enables the plugin" "true" "$(jq -r '.enabledPlugins["silver-bullet@alo-labs"]' "$CLAUDE_DIR/settings.json")"
 assert_file_absent "commands dir removed from cache" "$CACHE/9.9.9/commands"
 
 # R7-08: an incomplete checkout fails loudly instead of writing a half cache
@@ -313,13 +314,46 @@ assert_contains "and the rewrite is appended after it" "$(<"$TL_TMP/git-seen.log
 REWRITE=1 run_install env GIT_CONFIG_COUNT=junk bash "$ROOT/scripts/install-claude.sh"
 assert_eq "a non-numeric GIT_CONFIG_COUNT is tolerated" 0 "$TL_STATUS"
 
-# ---- a separate settings home without settings.json is skipped
+# ---- a separate settings home without settings.json: the offline fallback creates one that only enables SB
 mkdir -p "$TL_TMP/other-settings"
 touch "$TL_TMP/stubcfg/install-fails"
 CLAUDE_SETTINGS_HOME="$TL_TMP/other-settings" install_claude
-rm -f "$TL_TMP/stubcfg/install-fails"
 assert_eq "missing settings file in settings home tolerated" 0 "$TL_STATUS"
-assert_file_absent "no settings file created" "$TL_TMP/other-settings/settings.json"
+assert_eq "settings file created with only the plugin enabled" '{"enabledPlugins":{"silver-bullet@alo-labs":true}}' "$(jq -c . "$TL_TMP/other-settings/settings.json")"
+# already enabled: the file is not rewritten (no backup appears)
+rm -f "$TL_TMP/other-settings/settings.json".*
+CLAUDE_SETTINGS_HOME="$TL_TMP/other-settings" install_claude
+assert_eq "already enabled: install ok" 0 "$TL_STATUS"
+assert_eq "already enabled: no rewrite, no backup" "settings.json" "$(ls "$TL_TMP/other-settings")"
+# a settings file that does not parse, or a non-object enabledPlugins, fails loudly and is left unchanged
+printf '{not json\n' >"$TL_TMP/other-settings/settings.json"
+CLAUDE_SETTINGS_HOME="$TL_TMP/other-settings" install_claude
+assert_eq "unparseable settings: offline install fails" 1 "$TL_STATUS"
+assert_contains "unparseable settings: says the plugin is not enabled" "$TL_ERR" "silver-bullet@alo-labs not enabled"
+assert_eq "unparseable settings left unchanged" "{not json" "$(<"$TL_TMP/other-settings/settings.json")"
+printf '{"enabledPlugins":["x"]}\n' >"$TL_TMP/other-settings/settings.json"
+CLAUDE_SETTINGS_HOME="$TL_TMP/other-settings" install_claude
+assert_eq "list-typed enabledPlugins: offline install fails" 1 "$TL_STATUS"
+assert_contains "list-typed enabledPlugins reported" "$TL_ERR" "enabledPlugins is not an object"
+assert_eq "list-typed enabledPlugins left unchanged" '{"enabledPlugins":["x"]}' "$(jq -c . "$TL_TMP/other-settings/settings.json")"
+rm -f "$TL_TMP/stubcfg/install-fails"
+
+# ---- CLAUDE_CONFIG_DIR: Claude Code reads plugins and settings from there, so the install goes there too
+CFGDIR="$TL_TMP/claude-config-dir"
+touch "$TL_TMP/stubcfg/install-fails"
+run_install env CLAUDE_CONFIG_DIR="$CFGDIR" bash "$ROOT/scripts/install-claude.sh"
+rm -f "$TL_TMP/stubcfg/install-fails"
+assert_eq "CLAUDE_CONFIG_DIR install exits 0" 0 "$TL_STATUS"
+assert_file_exists "CLAUDE_CONFIG_DIR: plugin cache under the config dir" "$CFGDIR/plugins/cache/alo-labs/silver-bullet/9.9.9/.claude-plugin/plugin.json"
+assert_eq "CLAUDE_CONFIG_DIR: registry under the config dir" "9.9.9" "$(jq -r '.plugins["silver-bullet@alo-labs"][0].version' "$CFGDIR/plugins/installed_plugins.json")"
+assert_eq "CLAUDE_CONFIG_DIR: plugin enabled in the config dir's settings" "true" "$(jq -r '.enabledPlugins["silver-bullet@alo-labs"]' "$CFGDIR/settings.json")"
+
+# ---- `claude plugin install` succeeds: Claude enables the plugin itself, so a config dir
+# without settings.json gets none from the installer (the settings sync skips the missing file)
+FRESH="$TL_TMP/claude-config-fresh"
+run_install env CLAUDE_CONFIG_DIR="$FRESH" bash "$ROOT/scripts/install-claude.sh"
+assert_eq "successful plugin install with no settings.json exits 0" 0 "$TL_STATUS"
+assert_eq "successful plugin install: no settings.json written" 0 "$([[ -e "$FRESH/settings.json" ]] && echo 1 || echo 0)"
 
 # ---- unparseable settings.json is left byte-identical
 printf '{broken' >"$CLAUDE_DIR/settings.json"

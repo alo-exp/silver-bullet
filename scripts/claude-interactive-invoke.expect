@@ -617,7 +617,8 @@ proc maybe_submit_prompt {buffer} {
       confirm_pasted_prompt_submit
     }
     set prompt_submitted 1
-    global prompt_submitted_at
+    global prompt_submitted_at tokens_at_submit peak_token_count
+    set tokens_at_submit $peak_token_count
     if {$prompt_submitted_at == 0} {
       set prompt_submitted_at [clock seconds]
     }
@@ -761,6 +762,8 @@ if {$continue_flag eq "0"} {
 after $post_prompt_delay_ms
 set timeout $ready_timeout
 set prompt_submitted 0
+# The token count when the prompt went in: a status bar can show a count before any model output.
+set tokens_at_submit 0
 set saw_prompt 0
 set final_marker_seen 0
 set require_final_marker 0
@@ -1017,6 +1020,20 @@ expect {
     dismiss_claude_splash
     exp_continue
   }
+  -re {Unknown (slash )?command: */sb(:[a-z0-9-]+)?([^a-z0-9:_-]|$)} {
+    # The plugin is missing or not enabled in the config dir Claude reads: no row can route, so fail
+    # now instead of idling until the quiet timeout. Once the model has produced tokens the words are
+    # its output (a transcript, a doc quoting them), not Claude's answer to the route.
+    # Before the submit there is no model output, so the words are Claude's answer whatever a status bar
+    # shows. After it, model output means more tokens than at the submit, or a non-zero count drawn in the
+    # same read as the words.
+    if {$prompt_submitted && ($peak_token_count > $tokens_at_submit
+        || [regexp {[1-9][0-9.,]*[kKmM]?[^0-9]{0,12}tokens} $expect_out(buffer)])} {
+      exp_continue
+    }
+    puts stderr "ERROR: Claude answered 'Unknown command: /sb': Silver Bullet is not installed or not enabled in this Claude config dir"
+    exit 1
+  }
   -re {Not logged in|Please run /login} {
     if {[token_gateway_configured]} {
       log_harness_keys "\[harness\] ignoring OAuth banner - token gateway env configured"
@@ -1057,6 +1074,7 @@ expect {
     confirm_pasted_prompt_submit
     if {!$prompt_submitted} {
       set prompt_submitted 1
+      set tokens_at_submit $peak_token_count
       global prompt_submitted_at
       if {$prompt_submitted_at == 0} {
         set prompt_submitted_at [clock seconds]
@@ -1202,6 +1220,10 @@ expect {
     exp_continue
   }
   timeout {
+    # A timeout sets no expect_out(buffer): it exists only once some pattern has matched.
+    if {![info exists expect_out(buffer)]} {
+      set expect_out(buffer) ""
+    }
     if {$bypass_disclaimer_menu_open && $bypass_disclaimer_accept_attempts < 6} {
       log_harness_keys "\[harness\] timeout bypass retry"
       accept_bypass_permissions_disclaimer
