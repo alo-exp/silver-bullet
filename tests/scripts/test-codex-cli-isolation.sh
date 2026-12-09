@@ -579,14 +579,26 @@ trust_level = \"trusted\"")"
   err="$(seed_case dup "[projects.\"$OH/w\"]
 trust_level = \"trusted\"
 [projects.\"$IH/w\"]
-trust_level = \"trusted\"")" && rc=0 || rc=$?
+trust_level = \"trusted\"")" && dup_rc=0 || dup_rc=$?
+  [[ "$dup_rc" != 0 ]] && echo "PASS: an output that cannot parse fails the seed" && (( PASS++ )) || { echo "FAIL: an output that cannot parse fails the seed"; (( FAIL++ )) || true; }
   case "$err" in *"still does not parse"*) echo "PASS: an output that cannot parse is reported"; (( PASS++ )) || true ;;
     *) echo "FAIL: an output that cannot parse is reported"; (( FAIL++ )) || true ;; esac
   assert_file_contains "an output that cannot parse leaves the previous config in place" "$SEED_DIR/codex/config.toml" 'previous = true'
-  ( setup_failed=0; if ! SB_LIVE_ORIGINAL_HOME="$SEED_DIR/orig" CODEX_HOME="$SEED_DIR/codex" CODEX_SB_TEST_HOME="$SEED_DIR/home" \
-      seed_native_codex_runtime_config 2>/dev/null; then setup_failed=1; fi; exit "$setup_failed" ) && rc=0 || rc=$?
   assert_eq_simple() { if [[ "$2" == "$3" ]]; then echo "PASS: $1"; (( PASS++ )) || true; else echo "FAIL: $1 (expected $2, got $3)"; (( FAIL++ )) || true; fi; }
-  assert_eq_simple "the seed reports the failure to its caller" 1 "$rc"
+  # setup inside a condition: a failed seed returns non-zero, undoes the isolation, and a retry
+  # seeds again instead of finding the isolation "already active".
+  SF="$TMP/setup-fail"; mkdir -p "$SF/orig/.codex"
+  printf '[projects."%s/w"]\ntrust_level = "trusted"\n[projects."%s/w"]\ntrust_level = "trusted"\n' \
+    "$SF/orig/.codex" "$SF/iso/.codex" >"$SF/orig/.codex/config.toml"
+  out="$(export HOME="$SF/orig" CODEX_SB_TEST_HOME="$SF/iso"
+    unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
+    first=ok; if ! setup_codex_cli_isolation >/dev/null 2>&1; then first=failed; fi
+    echo "first=$first active=${SB_LIVE_CODEX_ISOLATION_ACTIVE:-} home=$HOME"
+    export CODEX_SB_TEST_HOME="$SF/iso"
+    second=ok; if ! setup_codex_cli_isolation >/dev/null 2>&1; then second=failed; fi
+    echo "second=$second")"
+  assert_eq_simple "setup in a condition reports a failed seed" "first=failed active= home=$SF/orig" "$(sed -n 1p <<<"$out")"
+  assert_eq_simple "a retry after a failed setup seeds again" "second=failed" "$(sed -n 2p <<<"$out")"
   mkdir -p "$TMP/no-toml"; printf 'raise ImportError("blocked for the test")\n' >"$TMP/no-toml/tomllib.py"; cp "$TMP/no-toml/tomllib.py" "$TMP/no-toml/tomli.py"
   SEED_DIR="$TMP/seed-noparser"
   err="$(PYTHONPATH="$TMP/no-toml" seed_case noparser $'[projects."/p"]\ntrust_level = "trusted"\n[mcp_servers.agentmemory]\ncommand = "am"')"

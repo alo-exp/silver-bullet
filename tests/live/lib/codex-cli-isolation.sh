@@ -677,15 +677,18 @@ PY
   # unless the operator names a directory, never in the checkout (R14-09).
   export CODEX_TRANSCRIPT_DIR="${CODEX_TRANSCRIPT_DIR:-${SB_LIVE_CODEX_ISOLATION_DIR}/.sb-transcripts}"
 
-  mirror_native_codex_runtime_surface
-  seed_native_codex_dependency_cache
-  seed_native_codex_local_marketplaces
-  seed_native_codex_cli_shims
+  # A failed step undoes the isolation (HOME, CODEX_HOME, the active flag), so a caller that
+  # checks the status and retries starts again instead of finding it "already active".
+  local step
+  for step in mirror_native_codex_runtime_surface seed_native_codex_dependency_cache \
+    seed_native_codex_local_marketplaces seed_native_codex_cli_shims; do
+    "$step" || { local rc=$?; teardown_codex_cli_isolation; return "$rc"; }
+  done
   case ":${PATH:-}:" in
     *":${CODEX_HOME}/bin:"*) ;;
     *) export PATH="${CODEX_HOME}/bin:${PATH:-}" ;;
   esac
-  seed_native_codex_runtime_config || return
+  seed_native_codex_runtime_config || { local rc=$?; teardown_codex_cli_isolation; return "$rc"; }
   mkdir -p "$isolated_command_cache_root"
   export SB_LIVE_COMMAND_VERSION_BASE="${SB_LIVE_COMMAND_VERSION_BASE:-$(mktemp -d "${isolated_command_cache_root}/sb-live-version.XXXXXX")}"
   SB_LIVE_COMMAND_VERSION_BASE="$(normalize_codex_path "$SB_LIVE_COMMAND_VERSION_BASE")"
