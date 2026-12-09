@@ -1536,9 +1536,9 @@
     "semantic_hash": ""
   },
   "hooks/lib/hook-subproc-timeout.sh": {
-    "mtime": 1796797781.5730007,
-    "seen": 1796797939.6854436,
-    "ast_hash": "1a2392b6eb23cc80b075756c407cfc60",
+    "mtime": 1796798555.0714018,
+    "seen": 1796798642.1061203,
+    "ast_hash": "ee19b26d5ece1ec7f0fde60e7a16f0dc",
     "semantic_hash": ""
   },
   "hooks/lib/instruction-ledger.sh": {
@@ -10632,9 +10632,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1796797785.8386729,
-    "seen": 1796797939.6921594,
-    "ast_hash": "3b94900a98580e638cbddb0b6d7c2038",
+    "mtime": 1796798483.5504746,
+    "seen": 1796798642.1129968,
+    "ast_hash": "301af399b4b63ddc10082d9d0514ffa8",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -11880,9 +11880,9 @@
     "semantic_hash": ""
   },
   "plugins/silver-bullet/CHANGELOG.md": {
-    "mtime": 1796797785.8386729,
-    "seen": 1796797939.6928031,
-    "ast_hash": "3b94900a98580e638cbddb0b6d7c2038",
+    "mtime": 1796798483.5504746,
+    "seen": 1796798642.113646,
+    "ast_hash": "301af399b4b63ddc10082d9d0514ffa8",
     "semantic_hash": ""
   },
   "plugins/silver-bullet/CODE_OF_CONDUCT.md": {
@@ -35784,9 +35784,9 @@
     "semantic_hash": ""
   },
   "tests/hooks/test-lib-small-helpers.sh": {
-    "mtime": 1796797592.1788754,
-    "seen": 1796797939.6878154,
-    "ast_hash": "d113230a6304777de2bb426d487f7bdc",
+    "mtime": 1796798483.5485814,
+    "seen": 1796798642.1086006,
+    "ast_hash": "27b887e952f6bbf853565307c680a501",
     "semantic_hash": ""
   },
   "tests/hooks/test-orchestrator-directive-guard-failure-hook.sh": {
