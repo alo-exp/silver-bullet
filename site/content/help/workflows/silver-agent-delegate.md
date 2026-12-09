@@ -1,12 +1,12 @@
 ---
-title: "/sb:agent-claude and /sb:agent-codex"
+title: "Agent delegation"
 summary: "Hand one bounded task to the other agent, under your agent's supervision."
 order: 48
 group: "Workflows: build"
-keywords: [delegate, agent, codex, claude code, subagent, supervision]
+keywords: [delegate, agent, codex, claude code, opencode, pi, subagent, supervision]
 ---
 
-Agent delegation hands one bounded task to another agent while your current agent stays responsible for it. `/sb:agent-codex` runs the task in Codex and `/sb:agent-claude` runs it in Claude Code; either can be the supervisor.
+Agent delegation hands one bounded task to another agent while your current agent stays responsible for it. `/sb:agent-codex` runs the task in Codex and `/sb:agent-claude` runs it in Claude Code; either can be the supervisor. `/sb:agent-opencode` runs it in the OpenCode CLI and `/sb:agent-pi` in the Pi CLI, with Claude Code or Codex supervising.
 
 ## How it works
 
