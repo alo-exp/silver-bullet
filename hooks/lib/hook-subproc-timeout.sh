@@ -1,6 +1,35 @@
 #!/usr/bin/env bash
 # Portable subprocess timeout for Silver Bullet hook bridges (GNU timeout, python3, or direct).
 
+# _sb_hooked_now_ms: wall-clock milliseconds from EPOCHREALTIME (bash 5); on older bash, whole
+# seconds from SECONDS, with "s" appended so the caller allows for the coarser clock.
+_sb_hooked_now_ms() {
+  if [[ -n "${EPOCHREALTIME:-}" ]]; then
+    local t="${EPOCHREALTIME/,/.}"
+    local frac="${t#*.}000"
+    printf '%s\n' "$(( ${t%%.*} * 1000 + 10#${frac:0:3} ))"
+  else
+    printf '%ss\n' "$(( SECONDS * 1000 ))"
+  fi
+}
+
+# _sb_hooked_limit_reached started_ms timeout_seconds: the time since started_ms is at least the
+# limit (within one second when only whole seconds could be measured). A limit that is not plain
+# digits with an optional fraction is never reached.
+_sb_hooked_limit_reached() {
+  local started="$1" limit="$2" now slack=0 limit_ms frac
+  [[ "$limit" =~ ^[0-9]+(\.[0-9]+)?$ ]] || return 1
+  frac="${limit#*.}"
+  [[ "$frac" != "$limit" ]] || frac=""
+  frac="${frac}000"
+  limit_ms=$(( 10#${limit%%.*} * 1000 + 10#${frac:0:3} ))
+  now="$(_sb_hooked_now_ms)"
+  if [[ "$started" == *s || "$now" == *s ]]; then
+    slack=1000
+  fi
+  (( ${now%s} - ${started%s} + slack >= limit_ms ))
+}
+
 # sb_run_hooked_command timeout_seconds stdin_file stdout_file stderr_file command...
 # Returns the command's exit status, 124 when the time ran out, or 128 + N when the
 # command died from signal N (GNU timeout and the python3 fallback agree on this).
@@ -12,8 +41,17 @@ sb_run_hooked_command() {
   shift 4
 
   if command -v timeout >/dev/null 2>&1; then
-    timeout --signal=TERM "${timeout_seconds}s" "$@" <"$stdin_file" >"$stdout_file" 2>"$stderr_file"
-    return $?
+    local started_ms rc=0
+    started_ms="$(_sb_hooked_now_ms)"
+    timeout --signal=TERM "${timeout_seconds}s" "$@" <"$stdin_file" >"$stdout_file" 2>"$stderr_file" || rc=$?
+    # uutils timeout (the coreutils of Ubuntu 26.04 and later) also signals its own process
+    # group when the time runs out, catches that TERM itself and then reports 143 instead of
+    # 124 when the signal lands before the child is reaped. A TERM status once the limit has
+    # passed is the timer's own, so report it as the timeout it is.
+    if [[ "$rc" -eq 143 ]] && _sb_hooked_limit_reached "$started_ms" "$timeout_seconds"; then
+      rc=124
+    fi
+    return "$rc"
   fi
 
   if command -v python3 >/dev/null 2>&1; then
