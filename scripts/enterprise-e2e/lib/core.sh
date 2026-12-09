@@ -689,12 +689,15 @@ enterprise_e2e_release_live_test_lock() {
 # checkout under the first. The lock lives in the checkout's own git dir, so separate worktrees never
 # block each other.
 #
-# The lock file holds the holder's pid on line 1 and its start time (`ps -o lstart=`) on line 2, so a
-# reused pid never passes for the holder; a holder owned by another user still counts as alive (ps
-# sees it even where `kill -0` fails with EPERM). Every change to the lock file happens inside a guard
-# directory (`<lock>.guard`, made with mkdir, which is atomic): two runs that find the same stale lock
-# can never both take it. A guard whose maker died is never removed automatically (that would race);
-# the run refuses and names the directory to remove.
+# The lock file holds the holder's pid on line 1, its start time (`ps -o lstart=`) on line 2 and, where
+# /proc exists, its kernel start time in clock ticks since boot on line 3, so a reused pid never passes
+# for the holder. Line 3 decides when both sides have it: on Linux, lstart is /proc/stat's whole-second
+# btime plus the ticks, and btime moves by a second when the wall clock is adjusted, so lstart alone
+# can turn a live holder into a "reused pid" (two racers then both took a stale lock). A holder owned
+# by another user still counts as alive (ps sees it even where `kill -0` fails with EPERM). Every
+# change to the lock file happens inside a guard directory (`<lock>.guard`, made with mkdir, which is
+# atomic): two runs that find the same stale lock can never both take it. A guard whose maker died is
+# never removed automatically (that would race); the run refuses and names the directory to remove.
 #
 # A run that starts another run (live-test.sh launching matrix.sh) hands the lock down: the child
 # takes it over only when SB_E2E_FIXTURE_RUN_LOCK names this lock AND the holder is the child's parent
@@ -711,11 +714,32 @@ _enterprise_e2e_pid_start() {
   LC_ALL=C TZ=UTC ps -o lstart= -p "${1:?}" 2>/dev/null | sed 's/^ *//; s/ *$//' || true
 }
 
-# _enterprise_e2e_pid_alive PID [START]: the process exists and, when START is known, is the same
-# process (not a reuse of the pid). Without a usable ps, `kill -0` decides; EPERM means it exists.
+# Kernel start time of a pid in clock ticks since boot (/proc/PID/stat field 22): fixed for the life of
+# the process, whatever the wall clock does. Empty where /proc is missing (macOS) or unreadable.
+_enterprise_e2e_pid_ticks() {
+  local stat rest
+  local -a f
+  stat="$(cat "/proc/${1:?}/stat" 2>/dev/null)" || return 0
+  # field 2 (comm) is in parentheses and may hold spaces or ")": split after the last ")"
+  rest="${stat##*) }"
+  read -r -a f <<<"$rest"
+  [[ "${f[19]:-}" =~ ^[0-9]+$ ]] && printf '%s\n' "${f[19]}"
+  return 0
+}
+
+# _enterprise_e2e_pid_alive PID [START [TICKS]]: the process exists and, when its identity is known,
+# is the same process (not a reuse of the pid). TICKS decides when both it and the live value are
+# known; otherwise START (lstart) does. Without a usable ps, `kill -0` decides; EPERM means it exists.
 _enterprise_e2e_pid_alive() {
-  local pid="${1:-}" start="${2:-}" now err
+  local pid="${1:-}" start="${2:-}" ticks="${3:-}" now err
   [[ "$pid" =~ ^[0-9]+$ && "$pid" -gt 0 ]] || return 1
+  if [[ "$ticks" =~ ^[0-9]+$ ]]; then
+    now="$(_enterprise_e2e_pid_ticks "$pid")"
+    if [[ -n "$now" ]]; then
+      [[ "$now" == "$ticks" ]]
+      return
+    fi
+  fi
   now="$(_enterprise_e2e_pid_start "$pid")"
   if [[ -n "$now" ]]; then
     [[ -z "$start" || "$now" == "$start" ]]
@@ -738,19 +762,21 @@ _enterprise_e2e_pid_is_ancestor() {
 }
 
 enterprise_e2e_acquire_fixture_run_lock() {
-  local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}" lock guard pid start me_start tries=0 holder="" holder_start=""
+  local fixture_dir="${1:-$(enterprise_e2e_fixture_dir)}" lock guard pid start ticks me_start me_ticks tries=0 holder="" holder_start="" holder_ticks=""
   # not a git checkout: there is no branch to switch, and the branch gates refuse it anyway
   lock="$(enterprise_e2e_fixture_run_lock_file "$fixture_dir")" || return 0
   guard="${lock}.guard"
   me_start="$(_enterprise_e2e_pid_start "$$")"
+  me_ticks="$(_enterprise_e2e_pid_ticks "$$")"
   until mkdir "$guard" 2>/dev/null; do
     tries=$((tries + 1))
     if (( tries >= 20 )); then
       if [[ -f "$guard/holder" ]]; then
         holder="$(sed -n 1p "$guard/holder")"
         holder_start="$(sed -n 2p "$guard/holder")"
+        holder_ticks="$(sed -n 3p "$guard/holder")"
       fi
-      if [[ -n "$holder" ]] && ! _enterprise_e2e_pid_alive "$holder" "$holder_start"; then
+      if [[ -n "$holder" ]] && ! _enterprise_e2e_pid_alive "$holder" "$holder_start" "$holder_ticks"; then
         echo "ERROR: a run that died while taking the fixture lock left ${guard} behind (pid ${holder})." >&2
         echo "       Check that no enterprise E2E run uses ${fixture_dir}, then remove that directory and retry." >&2
       else
@@ -761,7 +787,7 @@ enterprise_e2e_acquire_fixture_run_lock() {
     fi
     sleep 0.1
   done
-  printf '%s\n%s\n' "$$" "$me_start" >"$guard/holder"
+  printf '%s\n%s\n%s\n' "$$" "$me_start" "$me_ticks" >"$guard/holder"
   if [[ -L "$lock" || ( -e "$lock" && ! -f "$lock" ) ]]; then
     rm -rf "$guard"
     echo "ERROR: the fixture lock ${lock} is not a regular file; remove it and retry." >&2
@@ -770,7 +796,8 @@ enterprise_e2e_acquire_fixture_run_lock() {
   if [[ -f "$lock" ]]; then
     pid="$(sed -n 1p "$lock" | tr -d '[:space:]')"
     start="$(sed -n 2p "$lock")"
-    if [[ -n "$pid" && "$pid" != "$$" ]] && _enterprise_e2e_pid_alive "$pid" "$start" \
+    ticks="$(sed -n 3p "$lock")"
+    if [[ -n "$pid" && "$pid" != "$$" ]] && _enterprise_e2e_pid_alive "$pid" "$start" "$ticks" \
       && ! { [[ "${SB_E2E_FIXTURE_RUN_LOCK:-}" == "$lock" ]] && _enterprise_e2e_pid_is_ancestor "$pid"; }; then
       rm -rf "$guard"
       echo "ERROR: fixture checkout ${fixture_dir} is in use by another enterprise E2E run (pid ${pid}; lock ${lock})." >&2
@@ -778,7 +805,7 @@ enterprise_e2e_acquire_fixture_run_lock() {
       return 1
     fi
   fi
-  if ! { printf '%s\n%s\n' "$$" "$me_start" >"${lock}.$$" && mv -f "${lock}.$$" "$lock"; } 2>/dev/null; then
+  if ! { printf '%s\n%s\n%s\n' "$$" "$me_start" "$me_ticks" >"${lock}.$$" && mv -f "${lock}.$$" "$lock"; } 2>/dev/null; then
     rm -f "${lock}.$$"
     rm -rf "$guard"
     echo "ERROR: could not write the fixture lock ${lock}." >&2
