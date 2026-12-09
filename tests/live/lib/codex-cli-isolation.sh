@@ -134,14 +134,26 @@ def toml_table(path, table):
         out.append(toml_table(path + [key], value))
     return "\n\n".join(out) + "\n"
 
+# The host Codex home becomes the isolated one only as a whole path prefix (followed by "/",
+# ":" or the end), so a sibling such as <home>/.codex-other is left alone. Keys are rewritten
+# too: hook-state keys name <codex home>/hooks.json.
+HOME_PREFIX = re.compile(re.escape(str(original_codex_home)) + r"(?=[/:]|$)")
+
+def rewrite_text(value: str) -> str:
+    return HOME_PREFIX.sub(lambda _: str(isolated_codex_home), value)
+
 def rewrite_paths(value):
     if isinstance(value, str):
-        return value.replace(str(original_codex_home), str(isolated_codex_home))
+        return rewrite_text(value)
     if isinstance(value, list):
         return [rewrite_paths(item) for item in value]
     if isinstance(value, dict):
-        return {key: rewrite_paths(item) for key, item in value.items()}
+        return {rewrite_text(key): rewrite_paths(item) for key, item in value.items()}
     return value
+
+def has_key(table, wanted: str) -> bool:
+    return any(key == wanted or (isinstance(value, dict) and has_key(value, wanted))
+               for key, value in table.items())
 
 def warn(message: str) -> None:
     print(f"codex-cli-isolation: {message}", file=sys.stderr)
@@ -156,20 +168,24 @@ except ImportError:
 
 parsed = None
 if text and toml_parser is None:
-    warn("no TOML parser (Python 3.11+ or tomli): MCP servers not copied")
+    warn("no TOML parser (Python 3.11+ or tomli): MCP servers not copied; projects and hook state "
+         "copied line by line")
 elif text:
     try:
         parsed = toml_parser.loads(text)
     except Exception as exc:
         warn(f"host config.toml does not parse ({exc}): MCP servers not copied")
 
-def table_blocks(path, tables, keep):
+def table_blocks(path, tables, keep, rewrite=True):
     blocks = []
     for key, table in (tables.items() if isinstance(tables, dict) else ()):
         if not isinstance(table, dict) or not keep(key, table):
             continue
         try:
-            blocks.append(toml_table(path + [key], rewrite_paths(table)))
+            if rewrite:
+                blocks.append(toml_table(path + [rewrite_text(key)], rewrite_paths(table)))
+            else:
+                blocks.append(toml_table(path + [key], table))
         except ValueError as exc:
             warn(f"[{'.'.join(path + [key])}] not copied ({exc})")
     return blocks
@@ -180,14 +196,14 @@ if parsed is not None:
     hook_state = (parsed.get("hooks") or {}).get("state") if isinstance(parsed.get("hooks"), dict) else None
     hook_state_blocks = table_blocks(
         ["hooks", "state"], hook_state,
-        lambda key, table: "trusted_hash" in key + json.dumps(table, default=str)
-        and "review_required_hash" not in key,
+        lambda key, table: has_key(table, "trusted_hash") and "review_required_hash" not in key,
     )
     servers = parsed.get("mcp_servers")
     mcp_blocks = table_blocks(
         ["mcp_servers"], {name: servers[name] for name in allowed_mcp_servers
                           if isinstance(servers, dict) and name in servers},
         lambda key, table: True,
+        rewrite=False,  # MCP commands point at host programs; they run from there
     )
 else:
     project_blocks = [
@@ -259,6 +275,11 @@ if toml_parser is not None:
         if mcp_blocks:
             warn("MCP servers left out")
             content = "\n".join(config_parts[:len(config_parts) - 2 * len(mcp_blocks)]).rstrip() + "\n"
+        try:
+            toml_parser.loads(content)
+        except Exception as again:
+            warn(f"the isolated config.toml still does not parse ({again}); not written")
+            sys.exit(1)
 
 # The kept MCP sub-tables can carry credentials (.env): owner-only, and the target is
 # replaced by rename, never written through a symlink.

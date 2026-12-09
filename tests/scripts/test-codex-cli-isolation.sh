@@ -545,6 +545,22 @@ if python3 -c 'import tomllib' 2>/dev/null || python3 -c 'import tomli' 2>/dev/n
   else
     echo "PASS: a failed rename leaves no temp file behind"; (( PASS++ )) || true
   fi
+  SEED_DIR="$TMP/seed-rewrite"; OH="$SEED_DIR/orig/.codex"
+  seed_case rewrite "[projects.\"$OH/work\"]
+trust_level = \"trusted\"
+[projects.\"$OH-other/work\"]
+trust_level = \"trusted\"
+[hooks.state.\"$OH/hooks.json:Stop:0:0\"]
+trusted_hash = \"abc\"
+[hooks.state.\"note-only\"]
+note = \"trusted_hash\"
+[mcp_servers.agentmemory]
+command = \"$OH/bin/am\"" >/dev/null
+  assert_file_contains "A project key under the host Codex home is rewritten" "$SEED_DIR/codex/config.toml" "[projects.\"$SEED_DIR/home/.codex/work\"]"
+  assert_file_contains "A sibling path that only shares the prefix is left alone" "$SEED_DIR/codex/config.toml" "[projects.\"$OH-other/work\"]"
+  assert_file_contains "A hook-state key naming the host hooks.json is rewritten" "$SEED_DIR/codex/config.toml" "[hooks.state.\"$SEED_DIR/home/.codex/hooks.json:Stop:0:0\"]"
+  assert_file_not_contains "The words trusted_hash in a value do not make an entry trusted" "$SEED_DIR/codex/config.toml" 'note-only'
+  assert_file_contains "MCP commands keep pointing at the host program" "$SEED_DIR/codex/config.toml" "command = \"$OH/bin/am\""
   mkdir -p "$TMP/no-toml"; printf 'raise ImportError("blocked for the test")\n' >"$TMP/no-toml/tomllib.py"; cp "$TMP/no-toml/tomllib.py" "$TMP/no-toml/tomli.py"
   SEED_DIR="$TMP/seed-noparser"
   err="$(PYTHONPATH="$TMP/no-toml" seed_case noparser $'[projects."/p"]\ntrust_level = "trusted"\n[mcp_servers.agentmemory]\ncommand = "am"')"
