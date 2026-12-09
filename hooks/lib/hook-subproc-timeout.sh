@@ -14,8 +14,9 @@ _sb_hooked_now_ms() {
 }
 
 # _sb_hooked_limit_reached started_ms timeout_seconds: the time since started_ms is at least the
-# limit (within one second when only whole seconds could be measured). A limit that is not plain
-# digits with an optional fraction is never reached.
+# limit. With only whole seconds to go by, it errs late: it needs one more second, so an early
+# TERM is never counted as reached. A limit of 0 (no timer) or one that is not plain digits with an
+# optional fraction (such as 1e-1, which timeout itself accepts) is never reached.
 _sb_hooked_limit_reached() {
   local started="$1" limit="$2" now slack=0 limit_ms frac
   [[ "$limit" =~ ^[0-9]+(\.[0-9]+)?$ ]] || return 1
@@ -23,11 +24,12 @@ _sb_hooked_limit_reached() {
   [[ "$frac" != "$limit" ]] || frac=""
   frac="${frac}000"
   limit_ms=$(( 10#${limit%%.*} * 1000 + 10#${frac:0:3} ))
+  (( limit_ms > 0 )) || return 1
   now="$(_sb_hooked_now_ms)"
   if [[ "$started" == *s || "$now" == *s ]]; then
     slack=1000
   fi
-  (( ${now%s} - ${started%s} + slack >= limit_ms ))
+  (( ${now%s} - ${started%s} >= limit_ms + slack ))
 }
 
 # sb_run_hooked_command timeout_seconds stdin_file stdout_file stderr_file command...
@@ -44,10 +46,11 @@ sb_run_hooked_command() {
     local started_ms rc=0
     started_ms="$(_sb_hooked_now_ms)"
     timeout --signal=TERM "${timeout_seconds}s" "$@" <"$stdin_file" >"$stdout_file" 2>"$stderr_file" || rc=$?
-    # uutils timeout (the coreutils of Ubuntu 26.04 and later) also signals its own process
-    # group when the time runs out, catches that TERM itself and then reports 143 instead of
-    # 124 when the signal lands before the child is reaped. A TERM status once the limit has
-    # passed is the timer's own, so report it as the timeout it is.
+    # On the ubuntu-26.04 CI image (uutils timeout) an expired limit has been seen to come back
+    # as 143 instead of 124, from a TERM whose origin is not known. A 143 once the limit has
+    # passed is reported as the timeout; that also relabels an outside TERM that lands after
+    # the limit, which only changes the message, since both fail closed. A 143 before the
+    # limit stays a signal.
     if [[ "$rc" -eq 143 ]] && _sb_hooked_limit_reached "$started_ms" "$timeout_seconds"; then
       rc=124
     fi
