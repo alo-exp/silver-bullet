@@ -125,6 +125,23 @@ notes = """
 [mcp_servers.inside-a-string]
 """
 after_array = "kept-after-array"
+escaped = """
+x\"""
+"""
+[mcp_servers.decoy-after-escaped]
+command = "decoy-escaped-cmd"
+
+[mcp_servers.'lean-ctx']
+command = "lean-ctx-single-quoted"
+
+[mcp_servers."decoy\"quoted"]
+command = "decoy-quoted-cmd"
+
+[[mcp_servers.decoy-broken]
+command = "decoy-broken-cmd"
+
+[projects."/Users/example/a\"b"]
+trust_level = "trusted"
 
 [mcp_servers.agentmemory-evil]
 command = "decoy-lookalike-cmd"
@@ -344,6 +361,17 @@ assert_file_contains "Isolated Codex config keeps a quoted server name" "$CODEX_
 assert_file_contains "Lines after a multi-line array stay with their table" "$CODEX_HOME/config.toml" 'after_array = "kept-after-array"'
 assert_file_not_contains "A header with a trailing comment starts a new (dropped) table" "$CODEX_HOME/config.toml" 'decoy-commented-cmd'
 assert_file_not_contains "An indented header starts a new (dropped) table" "$CODEX_HOME/config.toml" 'decoy-indented-cmd'
+assert_file_not_contains "An escaped triple quote does not end a multi-line string" "$CODEX_HOME/config.toml" 'decoy-escaped-cmd'
+assert_file_contains "A single-quoted allowed server name is kept" "$CODEX_HOME/config.toml" 'lean-ctx-single-quoted'
+assert_file_not_contains "A quoted key with an escaped quote is a header (dropped)" "$CODEX_HOME/config.toml" 'decoy-quoted-cmd'
+assert_file_not_contains "A header-shaped line that is not valid TOML ends the table (fail closed)" "$CODEX_HOME/config.toml" 'decoy-broken-cmd'
+assert_file_contains "A project key with an escaped quote keeps its trust entry" "$CODEX_HOME/config.toml" '[projects."/Users/example/a\"b"]'
+if python3 -c 'import tomllib, sys; tomllib.load(open(sys.argv[1], "rb"))' "$CODEX_HOME/config.toml" 2>/dev/null \
+  || ! python3 -c 'import tomllib' 2>/dev/null; then
+  echo "PASS: Isolated Codex config parses as TOML"; (( PASS++ )) || true
+else
+  echo "FAIL: Isolated Codex config parses as TOML"; (( FAIL++ )) || true
+fi
 assert_file_not_contains "A look-alike server name is dropped" "$CODEX_HOME/config.toml" 'decoy-lookalike-cmd'
 assert_file_not_contains "A look-alike lean-ctx name is dropped" "$CODEX_HOME/config.toml" 'decoy-lookalike2-cmd'
 case "$(stat -c %a "$CODEX_HOME/config.toml" 2>/dev/null || stat -f %Lp "$CODEX_HOME/config.toml")" in
