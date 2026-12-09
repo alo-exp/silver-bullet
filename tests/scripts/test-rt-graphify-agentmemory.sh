@@ -367,7 +367,7 @@ printf '{"servers":{"agentmemory":{"enabled":false}}}\n' >"$PI_CFG"
 assert_eq "agentmemory mcp: pi disabled" "1" "$(RT_HOST=pi rc_of rt_probe_agentmemory_mcp_configured)"
 assert_eq "agentmemory mcp: hosts without a fallback" "1" "$(RT_HOST=codex rc_of rt_probe_agentmemory_mcp_configured)"
 
-hr_bin curl 'exit "${HR_CURL_RC:-1}"'
+hr_bin curl '[[ "${HR_CURL_RC:-1}" == 0 ]] && printf 200; exit "${HR_CURL_RC:-1}"'
 RT_HOST=goose; assert_eq "agentmemory: unsupported host" "unsupported|none||false" "$(pa)"; RT_HOST=claude
 hr_consent agentmemory=disabled; assert_eq "agentmemory: disabled" "disabled|none||false" "$(pa)"
 hr_consent; assert_eq "agentmemory: pending" "pending|none||false" "$(pa)"
