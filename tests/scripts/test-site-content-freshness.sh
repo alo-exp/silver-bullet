@@ -176,8 +176,8 @@ SDLC = ["silver-router", "silver-clarify", "silver-ingest", "silver-spec", "silv
         "silver-compare", "silver-deep-research-multi-ai", "silver-multi-ai-task", "silver-new-workflow",
         "silver-feature", "silver-ui", "silver-bugfix", "silver-fast", "silver-refactor", "silver-test",
         "silver-content", "silver-agent-delegate", "silver-devops", "silver-release", "silver-deploy",
-        "silver-canary", "silver-review-triad", "silver-ship-readiness", "silver-incident", "silver-forensics",
-        "silver-retro", "silver-benchmark", "silver-process-maintenance"]
+        "silver-canary", "silver-review-triad", "silver-review-fix-ladder", "silver-ship-readiness", "silver-incident",
+        "silver-forensics", "silver-retro", "silver-benchmark", "silver-process-maintenance"]
 result(sorted(SDLC) == sorted(p.stem for p in pages_dir.glob("silver-*.md")),
        "every workflow page has an SDLC rank", "add the new page to SDLC in this test")
 orders = {}

@@ -1,7 +1,7 @@
 ---
 title: "Planning maintenance"
 summary: "Change phases, threads and the backlog without starting implementation work."
-order: 59
+order: 60
 group: "Workflows: operate and learn"
 keywords: [phase, roadmap, backlog, thread, migration, planning]
 ---

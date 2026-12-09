@@ -147,6 +147,6 @@ Every workflow is made of steps that you can also run on their own, for example 
 | `/sb:branch-finish` | Finishes a branch before the pull request or merge: status, tests, docs and cleanup |
 | `/sb:create-release` | Writes the release notes and publishes the GitHub release |
 
-Two shared parts of the catalog run inside the delivery workflows: the [review triad](silver-review-triad.md) and [ship readiness](silver-ship-readiness.md). Changes to phases, threads and the backlog go through [planning maintenance](silver-process-maintenance.md), and [/sb:ingest](silver-ingest.md) brings outside context into the spec.
+Two shared parts of the catalog run inside the delivery workflows: the [review triad](silver-review-triad.md) and [ship readiness](silver-ship-readiness.md). For launch-critical work, ask for the [review-fix ladder](silver-review-fix-ladder.md), which repeats review and fix with stronger models until the work comes back clean. Changes to phases, threads and the backlog go through [planning maintenance](silver-process-maintenance.md), and [/sb:ingest](silver-ingest.md) brings outside context into the spec.
 
 The full catalog, with every atomic flow and step, is in the [flow contracts](../../docs/flow-contracts.md).
