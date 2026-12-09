@@ -154,13 +154,20 @@ yes_t "healthy via cli when curl missing" env PATH="$(tl_path_without curl)" AM_
 
 # agentmemory 0.9.x guards /agentmemory/health with its bearer secret (401 without it);
 # /agentmemory/livez stays open, so a failed /health probe retries /livez on the same server.
-tl_stub curl 'echo "$@" >>"'"$TL_TMP"'/curl.log"; case "$*" in *"/agentmemory/livez"*) exit "${LIVEZ_RC:-0}" ;; esac; exit 22'
+tl_stub curl 'echo "$@" >>"'"$TL_TMP"'/curl.log"; case "$*" in *http_code*) printf "%s" "${HEALTH_CODE:-401}"; exit 0 ;; *"/agentmemory/livez"*) exit "${LIVEZ_RC:-0}" ;; esac; exit 22'
 hash -r
 : >"$TL_TMP/curl.log"; LIVEZ_RC=0; export LIVEZ_RC
 hc
 yes_t "health 401, livez up: healthy" env PATH="$(tl_path_without agentmemory)" bash -c 'source "$1"; sb_agentmemory_server_healthy "$2"' _ "$LIBF" "$CFG"
 assert_contains "the livez retry goes to the same server" "$(cat "$TL_TMP/curl.log")" "-- http://localhost:3111/agentmemory/livez"
 assert_contains "the livez retry does not follow redirects" "$(grep livez "$TL_TMP/curl.log")" "--max-redirs 0"
+export HEALTH_CODE=503
+: >"$TL_TMP/curl.log"
+hc
+no_t "a 503 from /health is not rescued by livez" env PATH="$(tl_path_without agentmemory)" bash -c 'source "$1"; sb_agentmemory_server_healthy "$2"' _ "$LIBF" "$CFG"
+assert_eq "no livez probe after a 503" "" "$(grep livez "$TL_TMP/curl.log" || true)"
+export HEALTH_CODE=401
+no_t "http health needs curl" env PATH="$(tl_path_without curl)" bash -c 'source "$1"; sb_agentmemory_http_healthy "$2"' _ "$LIBF" "http://localhost:3111/agentmemory/health"
 LIVEZ_RC=22
 hc
 no_t "health and livez both down: unhealthy" env PATH="$(tl_path_without agentmemory)" bash -c 'source "$1"; sb_agentmemory_server_healthy "$2"' _ "$LIBF" "$CFG"
@@ -170,7 +177,7 @@ hc
 no_t "a custom health url gets no livez retry" env PATH="$(tl_path_without agentmemory)" bash -c 'source "$1"; sb_agentmemory_server_healthy "$2"' _ "$LIBF" "$TL_TMP/am-custom.json"
 assert_eq "no livez probe for a custom url" "" "$(grep livez "$TL_TMP/curl.log" || true)"
 rm -f "$TL_BIN/curl"; hash -r
-unset LIVEZ_RC
+unset LIVEZ_RC HEALTH_CODE
 
 # ---------- platform artifact ----------
 export SB_AGENTMEMORY_MCP_ARTIFACT=/ovr

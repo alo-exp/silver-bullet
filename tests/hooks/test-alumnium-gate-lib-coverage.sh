@@ -46,6 +46,11 @@ assert_eq "artifact codex" "/ch/config.toml" "$(CODEX_HOME=/ch sb_alumnium_platf
 assert_eq "artifact codex default home" "$HOME/.codex/config.toml" "$(env -u CODEX_HOME bash -c 'source "$1"; sb_alumnium_platform_artifact_path /x codex' _ "$LIBF")"
 assert_eq "artifact claude" "$HOME/.claude.json" "$(sb_alumnium_platform_artifact_path "$PR" claude)"
 assert_eq "artifact claude follows CLAUDE_CONFIG_DIR" "/cfg/.claude.json" "$(CLAUDE_CONFIG_DIR=/cfg sb_alumnium_platform_artifact_path "$PR" claude)"
+printf '{"mcpServers":{"alumnium":{}}}' >"$HOME/.claude.json"
+no_t "CLAUDE_CONFIG_DIR without .claude.json: ~/.claude.json is not read" env CLAUDE_CONFIG_DIR="$TL_TMP/no-cfg" bash -c 'source "$1"; sb_alumnium_platform_artifact_present "$2" claude' _ "$LIBF" "$PR"
+mkdir -p "$TL_TMP/alcfg"; cp "$HOME/.claude.json" "$TL_TMP/alcfg/.claude.json"
+yes_t "alumnium wired in CLAUDE_CONFIG_DIR" env CLAUDE_CONFIG_DIR="$TL_TMP/alcfg" bash -c 'source "$1"; sb_alumnium_platform_artifact_present "$2" claude' _ "$LIBF" "$PR"
+rm -f "$HOME/.claude.json"; rm -rf "$TL_TMP/alcfg"
 assert_eq "artifact other host" "$HOME/.claude.json" "$(sb_alumnium_platform_artifact_path "$PR" pi)"
 assert_eq "artifact default host" "$HOME/.claude.json" "$(SILVER_BULLET_RUNTIME=claude sb_alumnium_platform_artifact_path "$PR")"
 

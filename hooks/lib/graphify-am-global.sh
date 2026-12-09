@@ -50,7 +50,7 @@ ga_host_config_present() {
   local host="${1:-}"
   case "$host" in
     claude) [[ -f "${CLAUDE_CONFIG_DIR:-${HOME}}/.claude.json" ]] ;;
-    codex) [[ -f "${HOME}/.codex/config.toml" ]] ;;
+    codex) [[ -f "${CODEX_HOME:-${HOME}/.codex}/config.toml" ]] ;;
     opencode) [[ -f "${HOME}/.config/opencode/opencode.json" ]] ;;
     goose) [[ -f "${HOME}/.config/goose/config.yaml" ]] || [[ -d "${HOME}/.pi/agent" ]] ;;
     hermes) [[ -f "${HOME}/.hermes/config.yaml" ]] || [[ -d "${HOME}/.hermes" ]] ;;
@@ -102,8 +102,8 @@ ga_agentmemory_commands() {
 ga_graphify_global_artifact_path() {
   local host="${1:-}"
   case "$host" in
-    claude) printf '%s/.claude/skills/graphify/SKILL.md' "${HOME}" ;;
-    codex) printf '%s/.codex/skills/graphify/SKILL.md' "${HOME}" ;;
+    claude) printf '%s/skills/graphify/SKILL.md' "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}" ;;
+    codex) printf '%s/skills/graphify/SKILL.md' "${CODEX_HOME:-${HOME}/.codex}" ;;
     opencode) printf '%s/.config/opencode/opencode.json' "${HOME}" ;;
     goose) printf '%s/.pi/agent/skills/graphify/SKILL.md' "${HOME}" ;;
     hermes) printf '%s/.hermes/skills/graphify/SKILL.md' "${HOME}" ;;
@@ -114,8 +114,8 @@ ga_graphify_global_artifact_path() {
 ga_agentmemory_global_artifact_path() {
   local host="${1:-}"
   case "$host" in
-    claude) printf '%s/.claude.json' "${HOME}" ;;
-    codex) printf '%s/.codex/config.toml' "${HOME}" ;;
+    claude) printf '%s/.claude.json' "${CLAUDE_CONFIG_DIR:-${HOME}}" ;;
+    codex) printf '%s/config.toml' "${CODEX_HOME:-${HOME}/.codex}" ;;
     opencode) printf '%s/.config/opencode/opencode.json' "${HOME}" ;;
     goose) printf '%s/.config/goose/config.yaml' "${HOME}" ;;
     hermes) printf '%s/.hermes/config.yaml' "${HOME}" ;;
@@ -299,11 +299,25 @@ ga_agentmemory_cli_available() {
   command -v agentmemory >/dev/null 2>&1
 }
 
-# /health needs agentmemory's bearer secret on 0.9.x (401 without it); /livez stays open.
+# Loopback probe: bounded, no redirects, never through a proxy. Prints the HTTP status.
+_ga_agentmemory_http_code() {
+  curl -s --max-time 2 --proto '=http,https' --max-redirs 0 --noproxy '*' -o /dev/null \
+    -w '%{http_code}' -- "$1" 2>/dev/null || true
+}
+
+# agentmemory 0.9.x answers /health with 401 unless its bearer secret is sent, and keeps
+# /livez open: only that 401 hands the decision to /livez. GA_AGENTMEMORY_HEALTH_URL names
+# the URL that answered, for the doctor's report.
 ga_agentmemory_server_healthy() {
+  local base="http://localhost:3111/agentmemory" code
   command -v curl >/dev/null 2>&1 || return 1
-  curl -sf "http://localhost:3111/agentmemory/health" >/dev/null 2>&1 \
-    || curl -sf "http://localhost:3111/agentmemory/livez" >/dev/null 2>&1
+  GA_AGENTMEMORY_HEALTH_URL="${base}/health"
+  code="$(_ga_agentmemory_http_code "${base}/health")"
+  [[ "$code" == 2[0-9][0-9] ]] && return 0
+  [[ "$code" == 401 ]] || return 1
+  GA_AGENTMEMORY_HEALTH_URL="${base}/livez"
+  code="$(_ga_agentmemory_http_code "${base}/livez")"
+  [[ "$code" == 2[0-9][0-9] ]]
 }
 
 ga_gitleaks_path() {
@@ -454,7 +468,7 @@ ga_verify_host() {
   fi
 
   if ga_agentmemory_server_healthy; then
-    _ga_check pass agentmemory-server "http://localhost:3111/agentmemory/health"
+    _ga_check pass agentmemory-server "${GA_AGENTMEMORY_HEALTH_URL}"
   else
     _ga_check fail agentmemory-server "not healthy — launch agentmemory or check launchd"
   fi

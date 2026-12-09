@@ -9,6 +9,8 @@ REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=/dev/null
 [[ -f "$REPO_ROOT/hooks/lib/recommended-tools.sh" ]] && source "$REPO_ROOT/hooks/lib/recommended-tools.sh"
 # shellcheck source=/dev/null
+[[ -f "$REPO_ROOT/hooks/lib/agentmemory-gate.sh" ]] && source "$REPO_ROOT/hooks/lib/agentmemory-gate.sh"
+# shellcheck source=/dev/null
 [[ -f "$REPO_ROOT/hooks/lib/alumnium-gate.sh" ]] && source "$REPO_ROOT/hooks/lib/alumnium-gate.sh"
 # shellcheck source=/dev/null
 [[ -f "$REPO_ROOT/hooks/lib/rtk-gate.sh" ]] && source "$REPO_ROOT/hooks/lib/rtk-gate.sh"
@@ -49,9 +51,10 @@ else
   FAIL=$((FAIL + 1))
 fi
 
-# agentmemory 0.9.x answers /health with 401 unless its bearer secret is sent; /livez stays open.
-if curl -sf --max-time 3 http://localhost:3111/agentmemory/health >/dev/null 2>&1 \
-  || curl -sf --max-time 3 http://localhost:3111/agentmemory/livez >/dev/null 2>&1; then
+# HTTP only (the CLI status fallback says "Connected" even without the secret); a 401 from
+# /health hands the decision to /livez (agentmemory 0.9.x), see sb_agentmemory_http_healthy.
+if declare -f sb_agentmemory_http_healthy >/dev/null 2>&1 \
+  && sb_agentmemory_http_healthy "http://localhost:3111/agentmemory/health"; then
   echo "PASS: agentmemory server healthy"
   PASS=$((PASS + 1))
 else

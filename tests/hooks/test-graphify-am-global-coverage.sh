@@ -46,6 +46,9 @@ printf '{}' >"$HOME/.claude.json"; yes_t "config claude" ga_host_config_present 
 mkdir -p "$TL_TMP/gcfg"; : >"$TL_TMP/gcfg/.claude.json"
 yes_t "config claude under CLAUDE_CONFIG_DIR" env CLAUDE_CONFIG_DIR="$TL_TMP/gcfg" bash -c 'source "$1"; ga_host_config_present claude' _ "$LIBF"
 no_t "CLAUDE_CONFIG_DIR without .claude.json" env CLAUDE_CONFIG_DIR="$TL_TMP/empty-cfg" bash -c 'source "$1"; ga_host_config_present claude' _ "$LIBF"
+mkdir -p "$TL_TMP/cxh"; : >"$TL_TMP/cxh/config.toml"
+yes_t "config codex under CODEX_HOME" env CODEX_HOME="$TL_TMP/cxh" bash -c 'source "$1"; ga_host_config_present codex' _ "$LIBF"
+no_t "CODEX_HOME without config.toml" env CODEX_HOME="$TL_TMP/empty-cxh" bash -c 'source "$1"; ga_host_config_present codex' _ "$LIBF"
 mkdir -p "$HOME/.codex"; : >"$HOME/.codex/config.toml"; yes_t "config codex" ga_host_config_present codex
 mkdir -p "$HOME/.config/opencode"; : >"$HOME/.config/opencode/opencode.json"; yes_t "config opencode" ga_host_config_present opencode
 mkdir -p "$HOME/.config/goose"; : >"$HOME/.config/goose/config.yaml"; yes_t "config goose yaml" ga_host_config_present goose
@@ -85,12 +88,16 @@ assert_eq "gfy artifact opencode" "$HOME/.config/opencode/opencode.json" "$(ga_g
 assert_eq "gfy artifact goose" "$HOME/.pi/agent/skills/graphify/SKILL.md" "$(ga_graphify_global_artifact_path goose)"
 assert_eq "gfy artifact hermes" "$HOME/.hermes/skills/graphify/SKILL.md" "$(ga_graphify_global_artifact_path hermes)"
 no_t "gfy artifact unknown" ga_graphify_global_artifact_path nope
+assert_eq "gfy artifact claude follows CLAUDE_CONFIG_DIR" "/cfg/skills/graphify/SKILL.md" "$(CLAUDE_CONFIG_DIR=/cfg ga_graphify_global_artifact_path claude)"
+assert_eq "gfy artifact codex follows CODEX_HOME" "/ch/skills/graphify/SKILL.md" "$(CODEX_HOME=/ch ga_graphify_global_artifact_path codex)"
 assert_eq "am artifact claude" "$HOME/.claude.json" "$(ga_agentmemory_global_artifact_path claude)"
 assert_eq "am artifact codex" "$HOME/.codex/config.toml" "$(ga_agentmemory_global_artifact_path codex)"
 assert_eq "am artifact opencode" "$HOME/.config/opencode/opencode.json" "$(ga_agentmemory_global_artifact_path opencode)"
 assert_eq "am artifact goose" "$HOME/.config/goose/config.yaml" "$(ga_agentmemory_global_artifact_path goose)"
 assert_eq "am artifact hermes" "$HOME/.hermes/config.yaml" "$(ga_agentmemory_global_artifact_path hermes)"
 no_t "am artifact unknown" ga_agentmemory_global_artifact_path nope
+assert_eq "am artifact claude follows CLAUDE_CONFIG_DIR" "/cfg/.claude.json" "$(CLAUDE_CONFIG_DIR=/cfg ga_agentmemory_global_artifact_path claude)"
+assert_eq "am artifact codex follows CODEX_HOME" "/ch/config.toml" "$(CODEX_HOME=/ch ga_agentmemory_global_artifact_path codex)"
 no_t "gfy present unknown host" ga_graphify_artifact_present nope
 no_t "gfy present missing file" ga_graphify_artifact_present claude
 mkdir -p "$HOME/.claude/skills/graphify"; printf 'nothing' >"$HOME/.claude/skills/graphify/SKILL.md"
@@ -232,9 +239,16 @@ no_t "server unhealthy without curl" env PATH="$PB" bash -c 'source "$1"; ga_age
 stub_log graphify; stub_log agentmemory
 yes_t "graphify cli present" ga_graphify_cli_available
 yes_t "agentmemory cli present" ga_agentmemory_cli_available
-stub_log curl 'exit 0'; yes_t "server healthy" ga_agentmemory_server_healthy
-stub_log curl 'exit 22'; no_t "server unhealthy when curl fails" ga_agentmemory_server_healthy
-stub_log curl 'case "$*" in *agentmemory/livez*) exit 0 ;; esac; exit 22'; yes_t "server healthy via livez when /health needs auth" ga_agentmemory_server_healthy
+stub_log curl 'printf 200'; yes_t "server healthy" ga_agentmemory_server_healthy
+assert_contains "probe is bounded, no redirects, no proxy" "$(grep "^curl " "$LOG" | tail -1)" "--noproxy"
+stub_log curl 'exit 7'; no_t "server unhealthy when curl fails" ga_agentmemory_server_healthy
+stub_log curl 'case "$*" in *agentmemory/livez*) printf 200 ;; *) printf 401 ;; esac'
+yes_t "server healthy via livez when /health answers 401" ga_agentmemory_server_healthy
+ga_agentmemory_server_healthy; assert_eq "the doctor names the URL that answered" "http://localhost:3111/agentmemory/livez" "$GA_AGENTMEMORY_HEALTH_URL"
+stub_log curl 'case "$*" in *agentmemory/livez*) printf 500 ;; *) printf 401 ;; esac'
+no_t "401 then livez down: unhealthy" ga_agentmemory_server_healthy
+stub_log curl 'case "$*" in *agentmemory/livez*) printf 200 ;; *) printf 503 ;; esac'
+no_t "a 503 from /health is not rescued by livez" ga_agentmemory_server_healthy
 assert_eq "gitleaks path empty when missing" "" "$(PATH="$PB" ga_gitleaks_path)"
 tl_stub gitleaks 'exit 0'; hash -r
 assert_eq "gitleaks path" "$TL_BIN/gitleaks" "$(ga_gitleaks_path)"
@@ -408,7 +422,7 @@ mkdir -p "$GA_AGENTMEMORY_HOME"; printf 'AGENTMEMORY_INJECT_CONTEXT=true\n' >"$G
 mkdir -p "$HOME/.claude/skills/graphify"; printf 'graphify' >"$HOME/.claude/skills/graphify/SKILL.md"
 printf 'agentmemory' >"$HOME/.claude.json"
 mkdir -p "$VR/graphify-out"; : >"$VR/graphify-out/graph.json"
-stub_log graphify 'echo "git hooks: installed"'; stub_log agentmemory; stub_log curl 'exit 0'; tl_stub gitleaks 'exit 0'; hash -r
+stub_log graphify 'echo "git hooks: installed"'; stub_log agentmemory; stub_log curl 'printf 200'; tl_stub gitleaks 'exit 0'; hash -r
 out="$(ga_verify_host claude "$VR")" && rc=0 || rc=$?
 assert_eq "verify passes when everything is wired" "0" "$rc"
 assert_contains "verify summary all pass" "$out" "Summary: 9 passed, 0 failed, 0 warnings"

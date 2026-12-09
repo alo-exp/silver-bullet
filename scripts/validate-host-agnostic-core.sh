@@ -115,6 +115,8 @@ HOOKS_ALLOWLIST = {
     "hooks/lib/context-mode-gate.sh",
     "hooks/lib/rtk-gate.sh",
     "hooks/lib/alumnium-gate.sh",
+    "hooks/lib/agentmemory-gate.sh",
+    "hooks/lib/graphify-am-global.sh",
     "hooks/lib/capability-tier.sh",
     "hooks/lib/hook-output.sh",
     "hooks/phase-lock-claim.sh",
