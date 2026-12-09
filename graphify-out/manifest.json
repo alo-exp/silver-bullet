@@ -1380,9 +1380,9 @@
     "semantic_hash": ""
   },
   "hooks/lib/agentmemory-gate.sh": {
-    "mtime": 1796784353.3424354,
-    "seen": 1796784691.2098708,
-    "ast_hash": "e41d1c09d5b2067ac4133cb8000999a4",
+    "mtime": 1796785312.9999888,
+    "seen": 1796785734.6015306,
+    "ast_hash": "95286a9e26c86d5d58467138fd2522a7",
     "semantic_hash": ""
   },
   "hooks/lib/alumnium-gate.sh": {
@@ -3678,9 +3678,9 @@
     "semantic_hash": ""
   },
   "scripts/validate-host-agnostic-core.sh": {
-    "mtime": 1796784353.3458073,
-    "seen": 1796784691.2139802,
-    "ast_hash": "127f3c77fdfc1324cd078f40c0c8904c",
+    "mtime": 1796785312.998766,
+    "seen": 1796785734.6032598,
+    "ast_hash": "88c87940f5431292ac9e1bcecb521a4e",
     "semantic_hash": ""
   },
   "scripts/validate-host-install-surface.sh": {
@@ -4608,9 +4608,9 @@
     "semantic_hash": ""
   },
   "tests/hooks/test-agentmemory-gate.sh": {
-    "mtime": 1796783484.2967644,
-    "seen": 1796783985.173303,
-    "ast_hash": "45775c079fb7b69621ba2a11e203d6da",
+    "mtime": 1796785378.384751,
+    "seen": 1796785734.6044734,
+    "ast_hash": "0937efc219e0f3985e89c1ab46859cfc",
     "semantic_hash": ""
   },
   "tests/hooks/test-agentmemory-graphify-synergy.sh": {
@@ -5388,9 +5388,9 @@
     "semantic_hash": ""
   },
   "tests/live/lib/codex-cli-isolation.sh": {
-    "mtime": 1796783484.3268847,
-    "seen": 1796783985.1741526,
-    "ast_hash": "a1ce886d7691a998462066ed23eb8032",
+    "mtime": 1796785601.2141438,
+    "seen": 1796785734.6050153,
+    "ast_hash": "237c3ef7dda925795a069021a4c19f92",
     "semantic_hash": ""
   },
   "tests/live/lib/codex-cli.sh": {
@@ -5652,9 +5652,9 @@
     "semantic_hash": ""
   },
   "tests/scripts/test-codex-cli-isolation.sh": {
-    "mtime": 1796783484.3404245,
-    "seen": 1796783985.174449,
-    "ast_hash": "3f1b7301ae448cd3c1b5cd655a63888c",
+    "mtime": 1796785616.5795784,
+    "seen": 1796785734.6052854,
+    "ast_hash": "374109ea652ca19efc51d8365db7b02b",
     "semantic_hash": ""
   },
   "tests/scripts/test-codex-hook-adapter-timeout.sh": {
@@ -6300,9 +6300,9 @@
     "semantic_hash": ""
   },
   "tests/scripts/test-validate-host-agnostic-core.sh": {
-    "mtime": 1796783484.360022,
-    "seen": 1796783985.175046,
-    "ast_hash": "124276e48e1dc084df1c8866ab3603db",
+    "mtime": 1796785312.9996946,
+    "seen": 1796785734.605668,
+    "ast_hash": "5c967e0c096f0e6eedc2f8f7b3726365",
     "semantic_hash": ""
   },
   "tests/scripts/test-validate-host-install-surface.sh": {
@@ -10632,9 +10632,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1796784640.1191547,
-    "seen": 1796784691.2281408,
-    "ast_hash": "97d1ef416bb3d56a5506a65e3b2f7450",
+    "mtime": 1796785616.5813527,
+    "seen": 1796785734.6095378,
+    "ast_hash": "6b1acc85ef00e3185302dd2a196baeec",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -11880,9 +11880,9 @@
     "semantic_hash": ""
   },
   "plugins/silver-bullet/CHANGELOG.md": {
-    "mtime": 1796784640.1191547,
-    "seen": 1796784691.2301548,
-    "ast_hash": "97d1ef416bb3d56a5506a65e3b2f7450",
+    "mtime": 1796785616.5813527,
+    "seen": 1796785734.6102543,
+    "ast_hash": "6b1acc85ef00e3185302dd2a196baeec",
     "semantic_hash": ""
   },
   "plugins/silver-bullet/CODE_OF_CONDUCT.md": {
@@ -35448,15 +35448,15 @@
     "semantic_hash": ""
   },
   "tests/hooks/test-agentmemory-gate-hook-coverage.sh": {
-    "mtime": 1796783484.2967644,
-    "seen": 1796783985.1732948,
-    "ast_hash": "391b181aa9b952d745e734d2ac109d59",
+    "mtime": 1796785378.3845363,
+    "seen": 1796785734.6044662,
+    "ast_hash": "efe0fb0a68c798a5234c49d90fb6539b",
     "semantic_hash": ""
   },
   "tests/hooks/test-agentmemory-gate-lib-coverage.sh": {
-    "mtime": 1796784383.051214,
-    "seen": 1796784691.216578,
-    "ast_hash": "a8d0916600d9a3ba09e77f1928e48546",
+    "mtime": 1796785431.8687081,
+    "seen": 1796785734.604469,
+    "ast_hash": "e700bbe6d9a559a5f8b277313544d566",
     "semantic_hash": ""
   },
   "tests/hooks/test-alumnium-gate-hook-coverage.sh": {
@@ -35550,9 +35550,9 @@
     "semantic_hash": ""
   },
   "tests/hooks/test-stack-optimizer-coverage.sh": {
-    "mtime": 1796783484.316022,
-    "seen": 1796783985.173862,
-    "ast_hash": "c902f302ce9fb92aa0bc88be543065fa",
+    "mtime": 1796785378.3836265,
+    "seen": 1796785734.6048195,
+    "ast_hash": "10058ac07230c5921f4e01a713647e95",
     "semantic_hash": ""
   },
   "tests/lib/c-toolgates-1-helpers.sh": {
@@ -40374,9 +40374,9 @@
     "semantic_hash": ""
   },
   "tests/hooks/test-opt-in-gate-lib.sh": {
-    "mtime": 1796783484.304022,
-    "seen": 1796783985.1735322,
-    "ast_hash": "a61a6bcba3de26c0515c64076a586bc5",
+    "mtime": 1796785378.384263,
+    "seen": 1796785734.6046531,
+    "ast_hash": "56327d4cce5f22a3a73dd682225ebbcb",
     "semantic_hash": ""
   },
   "tests/hooks/test-opt-in-gates-hostile-config.sh": {
