@@ -348,6 +348,13 @@ assert_file_exists "CLAUDE_CONFIG_DIR: plugin cache under the config dir" "$CFGD
 assert_eq "CLAUDE_CONFIG_DIR: registry under the config dir" "9.9.9" "$(jq -r '.plugins["silver-bullet@alo-labs"][0].version' "$CFGDIR/plugins/installed_plugins.json")"
 assert_eq "CLAUDE_CONFIG_DIR: plugin enabled in the config dir's settings" "true" "$(jq -r '.enabledPlugins["silver-bullet@alo-labs"]' "$CFGDIR/settings.json")"
 
+# ---- `claude plugin install` succeeds: Claude enables the plugin itself, so a config dir
+# without settings.json gets none from the installer (the settings sync skips the missing file)
+FRESH="$TL_TMP/claude-config-fresh"
+run_install env CLAUDE_CONFIG_DIR="$FRESH" bash "$ROOT/scripts/install-claude.sh"
+assert_eq "successful plugin install with no settings.json exits 0" 0 "$TL_STATUS"
+assert_eq "successful plugin install: no settings.json written" 0 "$([[ -e "$FRESH/settings.json" ]] && echo 1 || echo 0)"
+
 # ---- unparseable settings.json is left byte-identical
 printf '{broken' >"$CLAUDE_DIR/settings.json"
 install_claude
