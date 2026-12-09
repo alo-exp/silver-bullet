@@ -504,7 +504,7 @@ seed_case() { # name config-text -> prints stderr; config lands in $SEED_DIR/cod
   mkdir -p "$SEED_DIR/orig/.codex" "$SEED_DIR/codex"
   printf '%s\n' "$2" >"$SEED_DIR/orig/.codex/config.toml"
   SB_LIVE_ORIGINAL_HOME="$SEED_DIR/orig" CODEX_HOME="$SEED_DIR/codex" CODEX_SB_TEST_HOME="$SEED_DIR/home" \
-    seed_native_codex_runtime_config 2>&1 >/dev/null
+    seed_native_codex_runtime_config 3>&1 1>/dev/null 2>&3
 }
 if python3 -c 'import tomllib' 2>/dev/null || python3 -c 'import tomli' 2>/dev/null; then
   SEED_DIR="$TMP/seed-unparseable"; err="$(seed_case unparseable $'[mcp_servers.agentmemory]\ncommand = "am"\n[[broken]')"
