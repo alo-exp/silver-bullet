@@ -599,6 +599,36 @@ trust_level = \"trusted\"")" && dup_rc=0 || dup_rc=$?
     echo "second=$second")"
   assert_eq_simple "setup in a condition reports a failed seed" "first=failed active= home=$SF/orig" "$(sed -n 1p <<<"$out")"
   assert_eq_simple "a retry after a failed setup seeds again" "second=failed" "$(sed -n 2p <<<"$out")"
+  # A failure partway through a step: under the runners' set -euo pipefail the run stops at the
+  # failing command; called in a condition, the step still reports it and setup undoes itself.
+  SM="$TMP/setup-mid"; mkdir -p "$SM/orig/.codex"; printf '{}' >"$SM/orig/.codex/auth.json"
+  out="$(bash -c 'set -euo pipefail; source "$1"; HOME="$2/orig"; export CODEX_SB_TEST_HOME="$2/iso"
+    unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
+    mirror_native_codex_runtime_surface() { false; echo after-false; }
+    setup_codex_cli_isolation >/dev/null 2>&1; echo setup-returned' _ "$REPO_ROOT/tests/live/lib/codex-cli-isolation.sh" "$SM" 2>/dev/null; echo "rc=$?")"
+  assert_eq_simple "under set -e a failure partway through a step stops setup" "rc=1" "$out"
+  out="$(export HOME="$SM/orig" CODEX_SB_TEST_HOME="$SM/iso"
+    unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME CODEX_TRANSCRIPT_DIR
+    cp() { return 3; }
+    setup_codex_cli_isolation >/dev/null 2>&1 || true
+    setup_codex_cli_isolation >/dev/null 2>&1; rc2=$?
+    echo "active=${SB_LIVE_CODEX_ISOLATION_ACTIVE:-} home=$HOME transcripts=${CODEX_TRANSCRIPT_DIR-unset} iso=$([[ -e "$SM/iso" ]] && echo kept || echo removed) rc2=$rc2")"
+  assert_eq_simple "in a condition a failed copy of auth.json undoes setup" "active= home=$SM/orig transcripts=unset iso=removed rc2=3" "$out"
+  out="$(export HOME="$SM/orig" CODEX_SB_TEST_HOME="$SM/iso2" CODEX_TRANSCRIPT_DIR="$SM/mine"
+    unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
+    seed_native_codex_cli_shims() { return 42; }
+    teardown_codex_cli_isolation() { return 17; }
+    setup_codex_cli_isolation >/dev/null 2>&1 && rc=0 || rc=$?
+    echo "rc=$rc transcripts=$CODEX_TRANSCRIPT_DIR")"
+  assert_eq_simple "a failing teardown keeps the step's status and an operator transcript dir" "rc=42 transcripts=$SM/mine" "$out"
+  for st in seed_native_codex_dependency_cache seed_native_codex_local_marketplaces; do
+    out="$(export HOME="$SM/orig" CODEX_SB_TEST_HOME="$SM/iso-$st"
+      unset CODEX_HOME SB_LIVE_CODEX_ISOLATION_ACTIVE SB_LIVE_CODEX_ISOLATION_DIR SB_LIVE_ORIGINAL_HOME SB_LIVE_ORIGINAL_PATH SB_LIVE_ORIGINAL_CODEX_HOME
+      eval "$st() { return 5; }"
+      setup_codex_cli_isolation >/dev/null 2>&1 && rc=0 || rc=$?
+      echo "rc=$rc active=${SB_LIVE_CODEX_ISOLATION_ACTIVE:-}")"
+    assert_eq_simple "a failed $st step undoes setup" "rc=5 active=" "$out"
+  done
   mkdir -p "$TMP/no-toml"; printf 'raise ImportError("blocked for the test")\n' >"$TMP/no-toml/tomllib.py"; cp "$TMP/no-toml/tomllib.py" "$TMP/no-toml/tomli.py"
   SEED_DIR="$TMP/seed-noparser"
   err="$(PYTHONPATH="$TMP/no-toml" seed_case noparser $'[projects."/p"]\ntrust_level = "trusted"\n[mcp_servers.agentmemory]\ncommand = "am"')"

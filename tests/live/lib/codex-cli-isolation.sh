@@ -309,26 +309,26 @@ sync_native_codex_path() {
 
   [[ -e "$source_path" ]] || return 0
 
-  mkdir -p "$(dirname "$target_path")"
+  mkdir -p "$(dirname "$target_path")" || return
   if [[ -d "$source_path" ]]; then
-    mkdir -p "$target_path"
-    rsync -a --delete "${source_path}/" "${target_path}/"
+    mkdir -p "$target_path" || return
+    rsync -a --delete "${source_path}/" "${target_path}/" || return
   else
-    cp -p "$source_path" "$target_path"
+    cp -p "$source_path" "$target_path" || return
   fi
 }
 
 mirror_native_codex_runtime_surface() {
   local original_codex_home="${SB_LIVE_ORIGINAL_HOME}/.codex"
 
-  mkdir -p "${CODEX_HOME}/plugins" "${CODEX_HOME}/.tmp"
+  mkdir -p "${CODEX_HOME}/plugins" "${CODEX_HOME}/.tmp" || return
 
-  sync_native_codex_path "${original_codex_home}/auth.json" "${CODEX_HOME}/auth.json"
-  sync_native_codex_path "${original_codex_home}/installation_id" "${CODEX_HOME}/installation_id"
-  sync_native_codex_path "${original_codex_home}/skills" "${CODEX_HOME}/skills"
-  sync_native_codex_path "${original_codex_home}/plugins/cache" "${CODEX_HOME}/plugins/cache"
-  sync_native_codex_path "${original_codex_home}/plugins/installed_plugins.json" "${CODEX_HOME}/plugins/installed_plugins.json"
-  sync_native_codex_path "${SB_LIVE_ORIGINAL_HOME}/.agents/skills" "${HOME}/.agents/skills"
+  sync_native_codex_path "${original_codex_home}/auth.json" "${CODEX_HOME}/auth.json" || return
+  sync_native_codex_path "${original_codex_home}/installation_id" "${CODEX_HOME}/installation_id" || return
+  sync_native_codex_path "${original_codex_home}/skills" "${CODEX_HOME}/skills" || return
+  sync_native_codex_path "${original_codex_home}/plugins/cache" "${CODEX_HOME}/plugins/cache" || return
+  sync_native_codex_path "${original_codex_home}/plugins/installed_plugins.json" "${CODEX_HOME}/plugins/installed_plugins.json" || return
+  sync_native_codex_path "${SB_LIVE_ORIGINAL_HOME}/.agents/skills" "${HOME}/.agents/skills" || return
 }
 
 seed_native_codex_dependency_cache() {
@@ -616,6 +616,13 @@ refresh_native_codex_hook_surface() {
   rm -f "$state_blob"
 }
 
+_codex_isolation_add_bin_to_path() {
+  case ":${PATH:-}:" in
+    *":${CODEX_HOME}/bin:"*) ;;
+    *) export PATH="${CODEX_HOME}/bin:${PATH:-}" ;;
+  esac
+}
+
 setup_codex_cli_isolation() {
   if [[ "${SB_LIVE_CODEX_ISOLATED:-1}" != "1" ]]; then
     return 0
@@ -675,20 +682,27 @@ PY
   export CODEX_REASONING_EFFORT="${CODEX_REASONING_EFFORT:-${SB_LIVE_CODEX_REASONING_EFFORT:-}}"
   # Transcripts hold the prompt and tool output: keep them in the isolated home (removed with it)
   # unless the operator names a directory, never in the checkout (R14-09).
+  local transcript_dir_preset="${CODEX_TRANSCRIPT_DIR+1}"
   export CODEX_TRANSCRIPT_DIR="${CODEX_TRANSCRIPT_DIR:-${SB_LIVE_CODEX_ISOLATION_DIR}/.sb-transcripts}"
 
   # A failed step undoes the isolation (HOME, CODEX_HOME, the active flag), so a caller that
   # checks the status and retries starts again instead of finding it "already active".
-  local step
+  # Each step runs as a plain command, never on the left of || or &&: under a caller's
+  # set -e the first failing command inside a step still stops the run (and the caller's
+  # EXIT trap tears down); without errexit (setup called in a condition) the status is
+  # checked here.
+  local step rc
   for step in mirror_native_codex_runtime_surface seed_native_codex_dependency_cache \
-    seed_native_codex_local_marketplaces seed_native_codex_cli_shims; do
-    "$step" || { local rc=$?; teardown_codex_cli_isolation; return "$rc"; }
+    seed_native_codex_local_marketplaces seed_native_codex_cli_shims \
+    _codex_isolation_add_bin_to_path seed_native_codex_runtime_config; do
+    "$step"
+    rc=$?
+    if (( rc != 0 )); then
+      teardown_codex_cli_isolation || true
+      [[ -n "$transcript_dir_preset" ]] || unset CODEX_TRANSCRIPT_DIR
+      return "$rc"
+    fi
   done
-  case ":${PATH:-}:" in
-    *":${CODEX_HOME}/bin:"*) ;;
-    *) export PATH="${CODEX_HOME}/bin:${PATH:-}" ;;
-  esac
-  seed_native_codex_runtime_config || { local rc=$?; teardown_codex_cli_isolation; return "$rc"; }
   mkdir -p "$isolated_command_cache_root"
   export SB_LIVE_COMMAND_VERSION_BASE="${SB_LIVE_COMMAND_VERSION_BASE:-$(mktemp -d "${isolated_command_cache_root}/sb-live-version.XXXXXX")}"
   SB_LIVE_COMMAND_VERSION_BASE="$(normalize_codex_path "$SB_LIVE_COMMAND_VERSION_BASE")"
