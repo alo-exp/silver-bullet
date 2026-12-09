@@ -42,7 +42,7 @@ sb_alumnium_platform_artifact_path() {
   host="${host:-$(sb_runtime_host)}"
   case "$host" in
     codex) printf '%s/config.toml' "${CODEX_HOME:-${HOME}/.codex}" ;;
-    *) printf '%s/.claude.json' "${HOME}" ;;
+    *) printf '%s/.claude.json' "${CLAUDE_CONFIG_DIR:-${HOME}}" ;;
   esac
 }
 

@@ -45,6 +45,7 @@ unset SB_ALUMNIUM_MCP_ARTIFACT
 assert_eq "artifact codex" "/ch/config.toml" "$(CODEX_HOME=/ch sb_alumnium_platform_artifact_path "$PR" codex)"
 assert_eq "artifact codex default home" "$HOME/.codex/config.toml" "$(env -u CODEX_HOME bash -c 'source "$1"; sb_alumnium_platform_artifact_path /x codex' _ "$LIBF")"
 assert_eq "artifact claude" "$HOME/.claude.json" "$(sb_alumnium_platform_artifact_path "$PR" claude)"
+assert_eq "artifact claude follows CLAUDE_CONFIG_DIR" "/cfg/.claude.json" "$(CLAUDE_CONFIG_DIR=/cfg sb_alumnium_platform_artifact_path "$PR" claude)"
 assert_eq "artifact other host" "$HOME/.claude.json" "$(sb_alumnium_platform_artifact_path "$PR" pi)"
 assert_eq "artifact default host" "$HOME/.claude.json" "$(SILVER_BULLET_RUNTIME=claude sb_alumnium_platform_artifact_path "$PR")"
 

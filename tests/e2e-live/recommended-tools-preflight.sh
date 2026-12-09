@@ -49,7 +49,9 @@ else
   FAIL=$((FAIL + 1))
 fi
 
-if curl -sf --max-time 3 http://localhost:3111/agentmemory/health >/dev/null 2>&1; then
+# agentmemory 0.9.x answers /health with 401 unless its bearer secret is sent; /livez stays open.
+if curl -sf --max-time 3 http://localhost:3111/agentmemory/health >/dev/null 2>&1 \
+  || curl -sf --max-time 3 http://localhost:3111/agentmemory/livez >/dev/null 2>&1; then
   echo "PASS: agentmemory server healthy"
   PASS=$((PASS + 1))
 else

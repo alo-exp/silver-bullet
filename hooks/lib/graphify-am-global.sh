@@ -49,7 +49,7 @@ ga_abs_export_path() {
 ga_host_config_present() {
   local host="${1:-}"
   case "$host" in
-    claude) [[ -f "${HOME}/.claude.json" ]] ;;
+    claude) [[ -f "${CLAUDE_CONFIG_DIR:-${HOME}}/.claude.json" ]] ;;
     codex) [[ -f "${HOME}/.codex/config.toml" ]] ;;
     opencode) [[ -f "${HOME}/.config/opencode/opencode.json" ]] ;;
     goose) [[ -f "${HOME}/.config/goose/config.yaml" ]] || [[ -d "${HOME}/.pi/agent" ]] ;;
@@ -299,9 +299,11 @@ ga_agentmemory_cli_available() {
   command -v agentmemory >/dev/null 2>&1
 }
 
+# /health needs agentmemory's bearer secret on 0.9.x (401 without it); /livez stays open.
 ga_agentmemory_server_healthy() {
-  command -v curl >/dev/null 2>&1 \
-    && curl -sf "http://localhost:3111/agentmemory/health" >/dev/null 2>&1
+  command -v curl >/dev/null 2>&1 || return 1
+  curl -sf "http://localhost:3111/agentmemory/health" >/dev/null 2>&1 \
+    || curl -sf "http://localhost:3111/agentmemory/livez" >/dev/null 2>&1
 }
 
 ga_gitleaks_path() {

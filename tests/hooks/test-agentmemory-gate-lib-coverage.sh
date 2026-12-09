@@ -152,11 +152,33 @@ export AM_STATUS="Connected"
 hc
 yes_t "healthy via cli when curl missing" env PATH="$(tl_path_without curl)" AM_STATUS=Connected bash -c 'source "$1"; sb_agentmemory_server_healthy' _ "$LIBF"
 
+# agentmemory 0.9.x guards /agentmemory/health with its bearer secret (401 without it);
+# /agentmemory/livez stays open, so a failed /health probe retries /livez on the same server.
+tl_stub curl 'echo "$@" >>"'"$TL_TMP"'/curl.log"; case "$*" in *"/agentmemory/livez"*) exit "${LIVEZ_RC:-0}" ;; esac; exit 22'
+hash -r
+: >"$TL_TMP/curl.log"; LIVEZ_RC=0; export LIVEZ_RC
+hc
+yes_t "health 401, livez up: healthy" env PATH="$(tl_path_without agentmemory)" bash -c 'source "$1"; sb_agentmemory_server_healthy "$2"' _ "$LIBF" "$CFG"
+assert_contains "the livez retry goes to the same server" "$(cat "$TL_TMP/curl.log")" "-- http://localhost:3111/agentmemory/livez"
+assert_contains "the livez retry does not follow redirects" "$(grep livez "$TL_TMP/curl.log")" "--max-redirs 0"
+LIVEZ_RC=22
+hc
+no_t "health and livez both down: unhealthy" env PATH="$(tl_path_without agentmemory)" bash -c 'source "$1"; sb_agentmemory_server_healthy "$2"' _ "$LIBF" "$CFG"
+jq -n '{recommended_tools:{agentmemory:{enabled_by_user:true,health_url:"http://127.0.0.1:4000/custom"}}}' >"$TL_TMP/am-custom.json"
+: >"$TL_TMP/curl.log"; LIVEZ_RC=0
+hc
+no_t "a custom health url gets no livez retry" env PATH="$(tl_path_without agentmemory)" bash -c 'source "$1"; sb_agentmemory_server_healthy "$2"' _ "$LIBF" "$TL_TMP/am-custom.json"
+assert_eq "no livez probe for a custom url" "" "$(grep livez "$TL_TMP/curl.log" || true)"
+rm -f "$TL_BIN/curl"; hash -r
+unset LIVEZ_RC
+
 # ---------- platform artifact ----------
 export SB_AGENTMEMORY_MCP_ARTIFACT=/ovr
 assert_eq "artifact override" "/ovr" "$(sb_agentmemory_platform_artifact_path "$PR" claude)"
 unset SB_AGENTMEMORY_MCP_ARTIFACT
-assert_eq "artifact codex" "$HOME/.codex/config.toml" "$(sb_agentmemory_platform_artifact_path "$PR" codex)"
+assert_eq "artifact codex" "$HOME/.codex/config.toml" "$(env -u CODEX_HOME bash -c 'source "$1"; sb_agentmemory_platform_artifact_path /x codex' _ "$LIBF")"
+assert_eq "artifact codex follows CODEX_HOME" "/ch/config.toml" "$(CODEX_HOME=/ch sb_agentmemory_platform_artifact_path "$PR" codex)"
+assert_eq "artifact claude follows CLAUDE_CONFIG_DIR" "/cfg/.claude.json" "$(CLAUDE_CONFIG_DIR=/cfg sb_agentmemory_platform_artifact_path "$PR" claude)"
 assert_eq "artifact opencode" "$HOME/.config/opencode/opencode.json" "$(sb_agentmemory_platform_artifact_path "$PR" opencode)"
 assert_eq "artifact goose" "$HOME/.config/goose/config.yaml" "$(sb_agentmemory_platform_artifact_path "$PR" goose)"
 assert_eq "artifact hermes" "$HOME/.hermes/config.yaml" "$(sb_agentmemory_platform_artifact_path "$PR" hermes)"

@@ -88,11 +88,17 @@ sb_agentmemory_cli_available() {
 
 # Probe the server without trusting the URL: it is validated above and passed after "--",
 # only http(s) is allowed, redirects are not followed and proxies are bypassed (loopback).
+# agentmemory 0.9.x answers /agentmemory/health with 401 unless the bearer secret is sent, and
+# keeps /agentmemory/livez open, so a failed /health probe retries /livez on the same server.
+_sb_agentmemory_curl_ok() {
+  curl -sf --max-time 2 --proto '=http,https' --max-redirs 0 --noproxy '*' -o /dev/null -- "$1" >/dev/null 2>&1
+}
+
 _sb_agentmemory_probe() {
   local url="$1" am_bin status_out
-  if command -v curl >/dev/null 2>&1 \
-    && curl -sf --max-time 2 --proto '=http,https' --max-redirs 0 --noproxy '*' -o /dev/null -- "$url" >/dev/null 2>&1; then
-    return 0
+  if command -v curl >/dev/null 2>&1; then
+    _sb_agentmemory_curl_ok "$url" && return 0
+    [[ "$url" == */agentmemory/health ]] && _sb_agentmemory_curl_ok "${url%/health}/livez" && return 0
   fi
   am_bin="$(sb_agentmemory_cli_path 2>/dev/null || true)"
   if [[ -n "$am_bin" ]]; then
@@ -141,13 +147,13 @@ sb_agentmemory_platform_artifact_path() {
   fi
   host="${host:-$(sb_runtime_host)}"
   case "$host" in
-    codex) printf '%s/.codex/config.toml' "${HOME}" ;;
+    codex) printf '%s/config.toml' "$(sb_runtime_codex_home 2>/dev/null || printf '%s/.codex' "$HOME")" ;;
     opencode) printf '%s/.config/opencode/opencode.json' "${HOME}" ;;
     goose) printf '%s/.config/goose/config.yaml' "${HOME}" ;;
     hermes) printf '%s/.hermes/config.yaml' "${HOME}" ;;
     pi) printf '%s/extensions/silver-bullet-five-tool-stack/config.json' \
       "${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}" ;;
-    *) printf '%s/.claude.json' "${HOME}" ;;
+    *) printf '%s/.claude.json' "${CLAUDE_CONFIG_DIR:-${HOME}}" ;;
   esac
 }
 

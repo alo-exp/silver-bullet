@@ -43,6 +43,9 @@ assert_eq "abs export fallback" "$HOME/.agentmemory/default-export" "$(ga_abs_ex
 # ---------- host config present ----------
 for h in claude codex opencode goose hermes bogus; do no_t "no config $h" ga_host_config_present "$h"; done
 printf '{}' >"$HOME/.claude.json"; yes_t "config claude" ga_host_config_present claude
+mkdir -p "$TL_TMP/gcfg"; : >"$TL_TMP/gcfg/.claude.json"
+yes_t "config claude under CLAUDE_CONFIG_DIR" env CLAUDE_CONFIG_DIR="$TL_TMP/gcfg" bash -c 'source "$1"; ga_host_config_present claude' _ "$LIBF"
+no_t "CLAUDE_CONFIG_DIR without .claude.json" env CLAUDE_CONFIG_DIR="$TL_TMP/empty-cfg" bash -c 'source "$1"; ga_host_config_present claude' _ "$LIBF"
 mkdir -p "$HOME/.codex"; : >"$HOME/.codex/config.toml"; yes_t "config codex" ga_host_config_present codex
 mkdir -p "$HOME/.config/opencode"; : >"$HOME/.config/opencode/opencode.json"; yes_t "config opencode" ga_host_config_present opencode
 mkdir -p "$HOME/.config/goose"; : >"$HOME/.config/goose/config.yaml"; yes_t "config goose yaml" ga_host_config_present goose
@@ -231,6 +234,7 @@ yes_t "graphify cli present" ga_graphify_cli_available
 yes_t "agentmemory cli present" ga_agentmemory_cli_available
 stub_log curl 'exit 0'; yes_t "server healthy" ga_agentmemory_server_healthy
 stub_log curl 'exit 22'; no_t "server unhealthy when curl fails" ga_agentmemory_server_healthy
+stub_log curl 'case "$*" in *agentmemory/livez*) exit 0 ;; esac; exit 22'; yes_t "server healthy via livez when /health needs auth" ga_agentmemory_server_healthy
 assert_eq "gitleaks path empty when missing" "" "$(PATH="$PB" ga_gitleaks_path)"
 tl_stub gitleaks 'exit 0'; hash -r
 assert_eq "gitleaks path" "$TL_BIN/gitleaks" "$(ga_gitleaks_path)"

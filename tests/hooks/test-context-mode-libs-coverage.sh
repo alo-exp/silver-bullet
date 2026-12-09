@@ -118,6 +118,18 @@ no_t "another project's MCP entry is not wiring" present claude
 printf 'garbage' >"$HOME/.claude.json"
 no_t "unparsable ~/.claude.json is not wiring" present claude
 rm -f "$HOME/.claude.json"
+# With CLAUDE_CONFIG_DIR set, Claude Code keeps .claude.json and plugins in that directory.
+CFGD="$TL_TMP/claude-cfg"; mkdir -p "$CFGD"
+printf '{"mcpServers":{"context-mode":{}}}' >"$CFGD/.claude.json"
+yes_t "present claude via CLAUDE_CONFIG_DIR/.claude.json" env CLAUDE_CONFIG_DIR="$CFGD" bash -c 'source "$1"; sb_context_mode_platform_artifact_present "$2" claude' _ "$TL_REPO_ROOT/hooks/lib/context-mode-gate.sh" "$PR"
+printf '{"mcpServers":{"context-mode":{}}}' >"$HOME/.claude.json"
+rm -f "$CFGD/.claude.json"
+no_t "with CLAUDE_CONFIG_DIR set, ~/.claude.json is not read" env CLAUDE_CONFIG_DIR="$CFGD" bash -c 'source "$1"; sb_context_mode_platform_artifact_present "$2" claude' _ "$TL_REPO_ROOT/hooks/lib/context-mode-gate.sh" "$PR"
+rm -f "$HOME/.claude.json"
+mkdir -p "$CFGD/plugins/context-mode"
+yes_t "plugin present under CLAUDE_CONFIG_DIR/plugins" env CLAUDE_CONFIG_DIR="$CFGD" bash -c 'source "$1"; sb_context_mode_claude_plugin_present' _ "$TL_REPO_ROOT/hooks/lib/context-mode-gate.sh"
+assert_eq "artifact claude follows CLAUDE_CONFIG_DIR" "$CFGD/.claude.json" "$(CLAUDE_CONFIG_DIR="$CFGD" sb_context_mode_platform_artifact_path "$PR" claude)"
+rm -rf "$CFGD"
 printf '{"mcpServers":{"context_mode":{}}}' >"$PR/.mcp.json"
 yes_t "present claude via the project .mcp.json" present claude
 printf '{"mcpServers":{}}' >"$PR/.mcp.json"
