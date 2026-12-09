@@ -514,12 +514,44 @@ if python3 -c 'import tomllib' 2>/dev/null || python3 -c 'import tomli' 2>/dev/n
   SEED_DIR="$TMP/seed-unsupported"; err="$(seed_case unsupported $'[mcp_servers.alumnium]\ncommand = "al"\nitems = [ { a = 1 } ]\n[mcp_servers.agentmemory]\ncommand = "am"')"
   assert_file_not_contains "A server with values the seeder cannot write is left out" "$SEED_DIR/codex/config.toml" 'mcp_servers.alumnium'
   assert_file_contains "Other allowed servers are still copied" "$SEED_DIR/codex/config.toml" '[mcp_servers.agentmemory]'
-  case "$err" in *"alumnium not copied"*) echo "PASS: a skipped server is reported"; (( PASS++ )) || true ;;
+  case "$err" in *"mcp_servers.alumnium] not copied"*) echo "PASS: a skipped server is reported"; (( PASS++ )) || true ;;
     *) echo "FAIL: a skipped server is reported"; (( FAIL++ )) || true ;; esac
   SEED_DIR="$TMP/seed-projects-only"; seed_case projects-only $'[projects."/p"]\ntrust_level = "trusted"\nquad = """x""""\n[zz_dropped_table]\nmarker = "dropped-top-level"' >/dev/null
   assert_file_not_contains "With no MCP server, a four-quote ending still hides nothing" "$SEED_DIR/codex/config.toml" 'dropped-top-level'
   mkdir -p "$TMP/seed-link/orig/.codex" "$TMP/seed-link/codex"
   printf '[mcp_servers.agentmemory]\ncommand = "am"\n' >"$TMP/seed-link/orig/.codex/config.toml"
+  SEED_DIR="$TMP/seed-trailing"; seed_case trailing $'[projects."/p"]\ntrust_level = "trusted"\n[zz_secret] # trailing\nmarker = "zz-secret-value"\n[features] # trailing\nx = 1' >/dev/null
+  assert_file_contains "A project block is kept" "$SEED_DIR/codex/config.toml" '[projects."/p"]'
+  assert_file_not_contains "A table with a commented header after a project stays out" "$SEED_DIR/codex/config.toml" 'zz-secret-value'
+  if python3 -c 'import tomllib, sys; tomllib.load(open(sys.argv[1], "rb"))' "$SEED_DIR/codex/config.toml" 2>/dev/null \
+    || python3 -c 'import tomli, sys; tomli.load(open(sys.argv[1], "rb"))' "$SEED_DIR/codex/config.toml" 2>/dev/null; then
+    echo "PASS: a commented [features] header after a project does not duplicate [features]"; (( PASS++ )) || true
+  else
+    echo "FAIL: a commented [features] header after a project does not duplicate [features]"; (( FAIL++ )) || true
+  fi
+  SEED_DIR="$TMP/seed-del"; seed_case del $'[mcp_servers.alumnium]\ncommand = "al"\ns = "a\\u007fb"' >/dev/null
+  if python3 -c 'import tomllib, sys; d = tomllib.load(open(sys.argv[1], "rb")); sys.exit(d["mcp_servers"]["alumnium"]["s"] != "a\x7fb")' "$SEED_DIR/codex/config.toml" 2>/dev/null \
+    || python3 -c 'import tomli, sys; d = tomli.load(open(sys.argv[1], "rb")); sys.exit(d["mcp_servers"]["alumnium"]["s"] != "a\x7fb")' "$SEED_DIR/codex/config.toml" 2>/dev/null; then
+    echo "PASS: a DEL character in a kept value is escaped"; (( PASS++ )) || true
+  else
+    echo "FAIL: a DEL character in a kept value is escaped"; (( FAIL++ )) || true
+  fi
+  mkdir -p "$TMP/seed-dir/orig/.codex" "$TMP/seed-dir/codex/config.toml"
+  printf '[mcp_servers.agentmemory]\ncommand = "am"\n' >"$TMP/seed-dir/orig/.codex/config.toml"
+  SB_LIVE_ORIGINAL_HOME="$TMP/seed-dir/orig" CODEX_HOME="$TMP/seed-dir/codex" CODEX_SB_TEST_HOME="$TMP/seed-dir/home" \
+    seed_native_codex_runtime_config >/dev/null 2>&1 || true
+  if compgen -G "$TMP/seed-dir/codex/.config.toml.*" >/dev/null; then
+    echo "FAIL: a failed rename leaves no temp file behind"; (( FAIL++ )) || true
+  else
+    echo "PASS: a failed rename leaves no temp file behind"; (( PASS++ )) || true
+  fi
+  mkdir -p "$TMP/no-toml"; printf 'raise ImportError("blocked for the test")\n' >"$TMP/no-toml/tomllib.py"; cp "$TMP/no-toml/tomllib.py" "$TMP/no-toml/tomli.py"
+  SEED_DIR="$TMP/seed-noparser"
+  err="$(PYTHONPATH="$TMP/no-toml" seed_case noparser $'[projects."/p"]\ntrust_level = "trusted"\n[mcp_servers.agentmemory]\ncommand = "am"')"
+  assert_file_contains "Without a TOML parser, projects still come across" "$SEED_DIR/codex/config.toml" '[projects."/p"]'
+  assert_file_not_contains "Without a TOML parser, no MCP server is copied" "$SEED_DIR/codex/config.toml" 'mcp_servers'
+  case "$err" in *"no TOML parser"*) echo "PASS: a missing TOML parser is reported"; (( PASS++ )) || true ;;
+    *) echo "FAIL: a missing TOML parser is reported"; (( FAIL++ )) || true ;; esac
   ln -s "$TMP/seed-symlink-target" "$TMP/seed-link/codex/config.toml"
   SB_LIVE_ORIGINAL_HOME="$TMP/seed-link/orig" CODEX_HOME="$TMP/seed-link/codex" CODEX_SB_TEST_HOME="$TMP/seed-link/home" \
     seed_native_codex_runtime_config >/dev/null 2>&1

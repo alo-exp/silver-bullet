@@ -93,20 +93,22 @@ model = override_model or top_level_value("model", default_model)
 reasoning = override_reasoning or top_level_value("model_reasoning_effort", default_reasoning)
 provider = override_provider or top_level_value("model_provider", "")
 
-project_blocks = [
-    block.replace(str(original_codex_home), str(isolated_codex_home))
-    for _, block in collect_blocks('[projects."')
-]
-# The recommended-tool MCP servers the E2E scenarios opt into follow the host config; any
-# other MCP server stays out. The host config is read with a real TOML parser and only the
-# allowed servers are written back, so no other table can ride along. Without a parser, or
-# with a config it cannot read or values it cannot write, no MCP server is copied (stderr
-# says so).
+# Projects, trusted hook state and the recommended-tool MCP servers the E2E scenarios opt
+# into follow the host config. With a TOML parser (Python 3.11+ tomllib, or tomli) the host
+# config is parsed and only those tables are written back, so nothing else can ride along.
+# Without one, or with a config that does not parse, projects and hook state fall back to the
+# line collector and no MCP server is copied (stderr says so).
 allowed_mcp_servers = ("agentmemory", "alumnium", "context-mode", "context_mode", "lean-ctx", "leanctx")
 BARE_KEY = re.compile(r"^[A-Za-z0-9_-]+$")
 
+def toml_string(value: str) -> str:
+    if any(0xD800 <= ord(ch) <= 0xDFFF for ch in value):
+        raise ValueError("unpaired surrogate")
+    # json escapes quotes, backslashes and C0 controls; TOML also forbids a raw DEL.
+    return json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")
+
 def toml_key(key: str) -> str:
-    return key if BARE_KEY.match(key) else json.dumps(key, ensure_ascii=False)
+    return key if BARE_KEY.match(key) else toml_string(key)
 
 def toml_value(value):
     if isinstance(value, bool):
@@ -114,9 +116,7 @@ def toml_value(value):
     if isinstance(value, (int, float)):
         return repr(value)
     if isinstance(value, str):
-        if any(0xD800 <= ord(ch) <= 0xDFFF for ch in value):
-            raise ValueError("unpaired surrogate")
-        return json.dumps(value, ensure_ascii=False)
+        return toml_string(value)
     if isinstance(value, list):
         return "[" + ", ".join(toml_value(item) for item in value) + "]"
     raise ValueError(f"unsupported value type {type(value).__name__}")
@@ -132,43 +132,73 @@ def toml_table(path, table):
     out = ["\n".join(lines)]
     for key, value in subtables:
         out.append(toml_table(path + [key], value))
-    return "\n\n".join(out)
+    return "\n\n".join(out) + "\n"
 
-def mcp_server_blocks():
+def rewrite_paths(value):
+    if isinstance(value, str):
+        return value.replace(str(original_codex_home), str(isolated_codex_home))
+    if isinstance(value, list):
+        return [rewrite_paths(item) for item in value]
+    if isinstance(value, dict):
+        return {key: rewrite_paths(item) for key, item in value.items()}
+    return value
+
+def warn(message: str) -> None:
+    print(f"codex-cli-isolation: {message}", file=sys.stderr)
+
+try:
+    import tomllib as toml_parser
+except ImportError:
     try:
-        import tomllib
+        import tomli as toml_parser
     except ImportError:
-        try:
-            import tomli as tomllib
-        except ImportError:
-            tomllib = None
-    if not text:
-        return []
-    if tomllib is None:
-        print("codex-cli-isolation: no TOML parser (Python 3.11+ or tomli): MCP servers not copied", file=sys.stderr)
-        return []
+        toml_parser = None
+
+parsed = None
+if text and toml_parser is None:
+    warn("no TOML parser (Python 3.11+ or tomli): MCP servers not copied")
+elif text:
     try:
-        servers = tomllib.loads(text).get("mcp_servers") or {}
+        parsed = toml_parser.loads(text)
     except Exception as exc:
-        print(f"codex-cli-isolation: host config.toml does not parse ({exc}): MCP servers not copied", file=sys.stderr)
-        return []
+        warn(f"host config.toml does not parse ({exc}): MCP servers not copied")
+
+def table_blocks(path, tables, keep):
     blocks = []
-    for name in allowed_mcp_servers:
-        table = servers.get(name) if isinstance(servers, dict) else None
-        if not isinstance(table, dict):
+    for key, table in (tables.items() if isinstance(tables, dict) else ()):
+        if not isinstance(table, dict) or not keep(key, table):
             continue
         try:
-            blocks.append(toml_table(["mcp_servers", name], table) + "\n")
+            blocks.append(toml_table(path + [key], rewrite_paths(table)))
         except ValueError as exc:
-            print(f"codex-cli-isolation: MCP server {name} not copied ({exc})", file=sys.stderr)
+            warn(f"[{'.'.join(path + [key])}] not copied ({exc})")
     return blocks
 
-mcp_blocks = mcp_server_blocks()
-hook_state_blocks = [
-    block.replace(str(original_codex_home), str(isolated_codex_home))
-    for header, block in collect_blocks('[hooks.state.')
-    if "trusted_hash" in block and "review_required_hash" not in header
-]
+mcp_blocks = []
+if parsed is not None:
+    project_blocks = table_blocks(["projects"], parsed.get("projects"), lambda key, table: True)
+    hook_state = (parsed.get("hooks") or {}).get("state") if isinstance(parsed.get("hooks"), dict) else None
+    hook_state_blocks = table_blocks(
+        ["hooks", "state"], hook_state,
+        lambda key, table: "trusted_hash" in key + json.dumps(table, default=str)
+        and "review_required_hash" not in key,
+    )
+    servers = parsed.get("mcp_servers")
+    mcp_blocks = table_blocks(
+        ["mcp_servers"], {name: servers[name] for name in allowed_mcp_servers
+                          if isinstance(servers, dict) and name in servers},
+        lambda key, table: True,
+    )
+else:
+    project_blocks = [
+        block.replace(str(original_codex_home), str(isolated_codex_home))
+        for _, block in collect_blocks('[projects."')
+    ]
+    hook_state_blocks = [
+        block.replace(str(original_codex_home), str(isolated_codex_home))
+        for header, block in collect_blocks('[hooks.state.')
+        if "trusted_hash" in block and "review_required_hash" not in header
+    ]
 
 allowed_plugins = (
     "silver-bullet@alo-labs-codex",
@@ -220,14 +250,29 @@ for block in project_blocks:
 for block in mcp_blocks:
     config_parts.extend(["", block.rstrip()])
 
-# The kept MCP sub-tables can carry credentials (.env): owner-only.
+content = "\n".join(config_parts).rstrip() + "\n"
+if toml_parser is not None:
+    try:
+        toml_parser.loads(content)
+    except Exception as exc:
+        warn(f"the isolated config.toml does not parse ({exc})")
+        if mcp_blocks:
+            warn("MCP servers left out")
+            content = "\n".join(config_parts[:len(config_parts) - 2 * len(mcp_blocks)]).rstrip() + "\n"
+
+# The kept MCP sub-tables can carry credentials (.env): owner-only, and the target is
+# replaced by rename, never written through a symlink.
 import os
 import tempfile
 fd, tmp_name = tempfile.mkstemp(prefix=".config.toml.", dir=str(target_path.parent))
-with os.fdopen(fd, "w", encoding="utf-8") as handle:
-    handle.write("\n".join(config_parts).rstrip() + "\n")
-os.chmod(tmp_name, 0o600)
-os.replace(tmp_name, target_path)
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(content)
+    os.chmod(tmp_name, 0o600)
+    os.replace(tmp_name, target_path)
+finally:
+    if os.path.exists(tmp_name):
+        os.unlink(tmp_name)
 PY
 }
 
