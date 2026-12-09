@@ -561,6 +561,32 @@ command = \"$OH/bin/am\"" >/dev/null
   assert_file_contains "A hook-state key naming the host hooks.json is rewritten" "$SEED_DIR/codex/config.toml" "[hooks.state.\"$SEED_DIR/home/.codex/hooks.json:Stop:0:0\"]"
   assert_file_not_contains "The words trusted_hash in a value do not make an entry trusted" "$SEED_DIR/codex/config.toml" 'note-only'
   assert_file_contains "MCP commands keep pointing at the host program" "$SEED_DIR/codex/config.toml" "command = \"$OH/bin/am\""
+  SEED_DIR="$TMP/seed-collide"; OH="$SEED_DIR/orig/.codex"; IH="$SEED_DIR/home/.codex"
+  err="$(seed_case collide "[projects.\"/p\"]
+trust_level = \"trusted\"
+[projects.\"/p\".\"$OH/k\"]
+a = 1
+[projects.\"/p\".\"$IH/k\"]
+a = 2
+[projects.\"/q\"]
+trust_level = \"trusted\"")"
+  assert_file_not_contains "An entry whose keys collide after the rewrite is left out" "$SEED_DIR/codex/config.toml" '[projects."/p"]'
+  assert_file_contains "Other entries are still copied" "$SEED_DIR/codex/config.toml" '[projects."/q"]'
+  case "$err" in *"after the path rewrite"*) echo "PASS: a key collision is reported"; (( PASS++ )) || true ;;
+    *) echo "FAIL: a key collision is reported"; (( FAIL++ )) || true ;; esac
+  SEED_DIR="$TMP/seed-dup"; OH="$SEED_DIR/orig/.codex"; IH="$SEED_DIR/home/.codex"
+  mkdir -p "$SEED_DIR/codex"; printf 'previous = true\n' >"$SEED_DIR/codex/config.toml"
+  err="$(seed_case dup "[projects.\"$OH/w\"]
+trust_level = \"trusted\"
+[projects.\"$IH/w\"]
+trust_level = \"trusted\"")" && rc=0 || rc=$?
+  case "$err" in *"still does not parse"*) echo "PASS: an output that cannot parse is reported"; (( PASS++ )) || true ;;
+    *) echo "FAIL: an output that cannot parse is reported"; (( FAIL++ )) || true ;; esac
+  assert_file_contains "an output that cannot parse leaves the previous config in place" "$SEED_DIR/codex/config.toml" 'previous = true'
+  ( setup_failed=0; if ! SB_LIVE_ORIGINAL_HOME="$SEED_DIR/orig" CODEX_HOME="$SEED_DIR/codex" CODEX_SB_TEST_HOME="$SEED_DIR/home" \
+      seed_native_codex_runtime_config 2>/dev/null; then setup_failed=1; fi; exit "$setup_failed" ) && rc=0 || rc=$?
+  assert_eq_simple() { if [[ "$2" == "$3" ]]; then echo "PASS: $1"; (( PASS++ )) || true; else echo "FAIL: $1 (expected $2, got $3)"; (( FAIL++ )) || true; fi; }
+  assert_eq_simple "the seed reports the failure to its caller" 1 "$rc"
   mkdir -p "$TMP/no-toml"; printf 'raise ImportError("blocked for the test")\n' >"$TMP/no-toml/tomllib.py"; cp "$TMP/no-toml/tomllib.py" "$TMP/no-toml/tomli.py"
   SEED_DIR="$TMP/seed-noparser"
   err="$(PYTHONPATH="$TMP/no-toml" seed_case noparser $'[projects."/p"]\ntrust_level = "trusted"\n[mcp_servers.agentmemory]\ncommand = "am"')"

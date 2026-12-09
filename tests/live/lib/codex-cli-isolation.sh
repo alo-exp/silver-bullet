@@ -148,7 +148,13 @@ def rewrite_paths(value):
     if isinstance(value, list):
         return [rewrite_paths(item) for item in value]
     if isinstance(value, dict):
-        return {rewrite_text(key): rewrite_paths(item) for key, item in value.items()}
+        out = {}
+        for key, item in value.items():
+            new_key = rewrite_text(key)
+            if new_key in out:
+                raise ValueError(f"two keys become {new_key!r} after the path rewrite")
+            out[new_key] = rewrite_paths(item)
+        return out
     return value
 
 def has_key(table, wanted: str) -> bool:
@@ -679,7 +685,7 @@ PY
     *":${CODEX_HOME}/bin:"*) ;;
     *) export PATH="${CODEX_HOME}/bin:${PATH:-}" ;;
   esac
-  seed_native_codex_runtime_config
+  seed_native_codex_runtime_config || return
   mkdir -p "$isolated_command_cache_root"
   export SB_LIVE_COMMAND_VERSION_BASE="${SB_LIVE_COMMAND_VERSION_BASE:-$(mktemp -d "${isolated_command_cache_root}/sb-live-version.XXXXXX")}"
   SB_LIVE_COMMAND_VERSION_BASE="$(normalize_codex_path "$SB_LIVE_COMMAND_VERSION_BASE")"
