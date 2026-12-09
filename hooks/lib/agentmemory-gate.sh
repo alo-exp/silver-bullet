@@ -88,22 +88,24 @@ sb_agentmemory_cli_available() {
 
 # Probe the server without trusting the URL: it is validated above and passed after "--",
 # only http(s) is allowed, redirects are not followed and proxies are bypassed (loopback).
-_sb_agentmemory_curl_ok() {
-  curl -sf --max-time 2 --proto '=http,https' --max-redirs 0 --noproxy '*' -o /dev/null -- "$1" >/dev/null 2>&1
+# Prints the HTTP status (000 when nothing answered).
+_sb_agentmemory_http_code() {
+  curl -s --max-time 2 --proto '=http,https' --max-redirs 0 --noproxy '*' -o /dev/null \
+    -w '%{http_code}' -- "$1" 2>/dev/null || true
 }
 
-# HTTP health only (no CLI fallback). agentmemory 0.9.x answers /agentmemory/health with 401
-# unless its bearer secret is sent, and keeps /agentmemory/livez open; so when the default
-# /health URL answers exactly 401, /livez on the same server decides. Any other failure
-# (a 5xx from a degraded backend, no answer) stays unhealthy.
+# HTTP health only (no CLI fallback): healthy only on a 2xx (a redirect is not health).
+# agentmemory 0.9.x answers /agentmemory/health with 401 unless its bearer secret is sent,
+# and keeps /agentmemory/livez open; so when the default /health URL answers exactly 401,
+# /livez on the same server decides. Any other answer (3xx, 5xx, none) stays unhealthy.
 sb_agentmemory_http_healthy() {
   local url="$1" code
   command -v curl >/dev/null 2>&1 || return 1
-  _sb_agentmemory_curl_ok "$url" && return 0
-  [[ "$url" == */agentmemory/health ]] || return 1
-  code="$(curl -s --max-time 2 --proto '=http,https' --max-redirs 0 --noproxy '*' -o /dev/null \
-    -w '%{http_code}' -- "$url" 2>/dev/null)" || true
-  [[ "$code" == 401 ]] && _sb_agentmemory_curl_ok "${url%/health}/livez"
+  code="$(_sb_agentmemory_http_code "$url")"
+  [[ "$code" == 2[0-9][0-9] ]] && return 0
+  [[ "$code" == 401 && "$url" == */agentmemory/health ]] || return 1
+  code="$(_sb_agentmemory_http_code "${url%/health}/livez")"
+  [[ "$code" == 2[0-9][0-9] ]]
 }
 
 _sb_agentmemory_probe() {

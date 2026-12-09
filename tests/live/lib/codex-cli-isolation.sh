@@ -96,6 +96,19 @@ project_blocks = [
     block.replace(str(original_codex_home), str(isolated_codex_home))
     for _, block in collect_blocks('[projects."')
 ]
+# The recommended-tool MCP servers the E2E scenarios opt into (and their sub-tables, such as
+# .env) follow the host config; any other MCP server stays out of the isolated config.
+allowed_mcp_servers = {"agentmemory", "alumnium", "context-mode", "context_mode", "lean-ctx", "leanctx"}
+
+def mcp_server_name(header: str) -> str:
+    match = re.match(r'^\[mcp_servers\.(?:"([^"]+)"|([A-Za-z0-9_-]+))', header)
+    return (match.group(1) or match.group(2)) if match else ""
+
+mcp_blocks = [
+    block
+    for header, block in collect_blocks('[mcp_servers.')
+    if mcp_server_name(header) in allowed_mcp_servers
+]
 hook_state_blocks = [
     block.replace(str(original_codex_home), str(isolated_codex_home))
     for header, block in collect_blocks('[hooks.state.')
@@ -148,6 +161,8 @@ for block in hook_state_blocks:
 for plugin_id in enabled_plugins:
     config_parts.extend(["", f'[plugins."{plugin_id}"]', "enabled = true"])
 for block in project_blocks:
+    config_parts.extend(["", block.rstrip()])
+for block in mcp_blocks:
     config_parts.extend(["", block.rstrip()])
 
 target_path.write_text("\n".join(config_parts).rstrip() + "\n")

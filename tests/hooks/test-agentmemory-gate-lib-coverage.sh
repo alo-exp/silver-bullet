@@ -108,7 +108,7 @@ unset SB_GLOBAL_TOOLSTACK_MANIFEST
 
 hc() { rm -f "$SB_RUNTIME_STATE_DIR/agentmemory-health"; }
 # server health: curl success, curl failure + CLI status, neither
-tl_stub curl 'echo "$@" >>"'"$TL_TMP"'/curl.log"; exit "${CURL_RC:-0}"'
+tl_stub curl 'echo "$@" >>"'"$TL_TMP"'/curl.log"; [[ "${CURL_RC:-0}" == 0 ]] && printf 200; exit "${CURL_RC:-0}"'
 hash -r
 export CURL_RC=0
 hc
@@ -154,9 +154,9 @@ yes_t "healthy via cli when curl missing" env PATH="$(tl_path_without curl)" AM_
 
 # agentmemory 0.9.x guards /agentmemory/health with its bearer secret (401 without it);
 # /agentmemory/livez stays open, so a failed /health probe retries /livez on the same server.
-tl_stub curl 'echo "$@" >>"'"$TL_TMP"'/curl.log"; case "$*" in *http_code*) printf "%s" "${HEALTH_CODE:-401}"; exit 0 ;; *"/agentmemory/livez"*) exit "${LIVEZ_RC:-0}" ;; esac; exit 22'
+tl_stub curl 'echo "$@" >>"'"$TL_TMP"'/curl.log"; case "$*" in *"/agentmemory/livez"*) printf "%s" "${LIVEZ_CODE:-200}" ;; *) printf "%s" "${HEALTH_CODE:-401}" ;; esac; exit 0'
 hash -r
-: >"$TL_TMP/curl.log"; LIVEZ_RC=0; export LIVEZ_RC
+: >"$TL_TMP/curl.log"; LIVEZ_CODE=200; export LIVEZ_CODE
 hc
 yes_t "health 401, livez up: healthy" env PATH="$(tl_path_without agentmemory)" bash -c 'source "$1"; sb_agentmemory_server_healthy "$2"' _ "$LIBF" "$CFG"
 assert_contains "the livez retry goes to the same server" "$(cat "$TL_TMP/curl.log")" "-- http://localhost:3111/agentmemory/livez"
@@ -166,18 +166,24 @@ export HEALTH_CODE=503
 hc
 no_t "a 503 from /health is not rescued by livez" env PATH="$(tl_path_without agentmemory)" bash -c 'source "$1"; sb_agentmemory_server_healthy "$2"' _ "$LIBF" "$CFG"
 assert_eq "no livez probe after a 503" "" "$(grep livez "$TL_TMP/curl.log" || true)"
-export HEALTH_CODE=401
+export HEALTH_CODE=302
+hc
+no_t "a redirect from /health is not health" env PATH="$(tl_path_without agentmemory)" bash -c 'source "$1"; sb_agentmemory_server_healthy "$2"' _ "$LIBF" "$CFG"
+export HEALTH_CODE=401 LIVEZ_CODE=301
+hc
+no_t "a redirect from /livez is not health" env PATH="$(tl_path_without agentmemory)" bash -c 'source "$1"; sb_agentmemory_server_healthy "$2"' _ "$LIBF" "$CFG"
+export LIVEZ_CODE=200
 no_t "http health needs curl" env PATH="$(tl_path_without curl)" bash -c 'source "$1"; sb_agentmemory_http_healthy "$2"' _ "$LIBF" "http://localhost:3111/agentmemory/health"
-LIVEZ_RC=22
+LIVEZ_CODE=000
 hc
 no_t "health and livez both down: unhealthy" env PATH="$(tl_path_without agentmemory)" bash -c 'source "$1"; sb_agentmemory_server_healthy "$2"' _ "$LIBF" "$CFG"
 jq -n '{recommended_tools:{agentmemory:{enabled_by_user:true,health_url:"http://127.0.0.1:4000/custom"}}}' >"$TL_TMP/am-custom.json"
-: >"$TL_TMP/curl.log"; LIVEZ_RC=0
+: >"$TL_TMP/curl.log"; LIVEZ_CODE=200
 hc
 no_t "a custom health url gets no livez retry" env PATH="$(tl_path_without agentmemory)" bash -c 'source "$1"; sb_agentmemory_server_healthy "$2"' _ "$LIBF" "$TL_TMP/am-custom.json"
 assert_eq "no livez probe for a custom url" "" "$(grep livez "$TL_TMP/curl.log" || true)"
 rm -f "$TL_BIN/curl"; hash -r
-unset LIVEZ_RC HEALTH_CODE
+unset LIVEZ_CODE HEALTH_CODE
 
 # ---------- platform artifact ----------
 export SB_AGENTMEMORY_MCP_ARTIFACT=/ovr
@@ -382,7 +388,7 @@ assert_contains "reminder cli missing" "$(PATH="$PATH_NO_AM" reminder)" "CLI mis
 mkdir -p "$PR/mem/memory"; hc
 tl_stub agentmemory 'exit 0'; tl_stub curl 'exit 22'; hash -r
 assert_contains "reminder server down" "$(reminder)" "the server is down"
-tl_stub curl 'exit 0'; hash -r; hc
+tl_stub curl 'printf 200'; hash -r; hc
 export SB_AGENTMEMORY_MCP_ARTIFACT="$AF"
 assert_contains "reminder healthy server asks for usage" "$(reminder)" "recall via MCP or smart-search"
 printf 'agentmemory' >"$AF"

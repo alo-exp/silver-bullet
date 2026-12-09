@@ -115,8 +115,6 @@ HOOKS_ALLOWLIST = {
     "hooks/lib/context-mode-gate.sh",
     "hooks/lib/rtk-gate.sh",
     "hooks/lib/alumnium-gate.sh",
-    "hooks/lib/agentmemory-gate.sh",
-    "hooks/lib/graphify-am-global.sh",
     "hooks/lib/capability-tier.sh",
     "hooks/lib/hook-output.sh",
     "hooks/phase-lock-claim.sh",
@@ -242,6 +240,13 @@ INSTALLER_ONLY_SCRIPT_GLOBS = (
 # False positives — substring must not match when surrounded by these prefixes/suffixes.
 FALSE_POSITIVE_WORDS = {
     "cursor": ("recursor", "precursor", "discursor"),
+}
+
+# Files whose host case arms honour the Codex home override (${CODEX_HOME:-${HOME}/.codex}).
+# Only the CODEX_HOME token is allowed in them; every other check still applies.
+CODEX_HOME_ALLOWLIST = {
+    "hooks/lib/agentmemory-gate.sh",
+    "hooks/lib/graphify-am-global.sh",
 }
 
 # Hard violations — never allowed outside installer surfaces.
@@ -442,6 +447,8 @@ def scan_content(
 
         for label, pattern in HARD_PATTERNS:
             if label == HOME_FORM_LABEL and rel(path) in HOME_FORM_ALLOWLIST:
+                continue
+            if label == "CODEX_HOME" and rel(path) in CODEX_HOME_ALLOWLIST:
                 continue
             if pattern.search(line):
                 hits.append((line_no, label, line.strip()[:120]))

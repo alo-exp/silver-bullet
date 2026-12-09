@@ -234,7 +234,7 @@ echo "=== failure paths of the gate libraries ==="
 printf '%s up http://localhost:3111/agentmemory/health' "$(date +%s)" >"$STATE/agentmemory-health"
 yes_t "agentmemory health: a cache without a newline is still read" sb_agentmemory_server_healthy "$CFG"
 rm -f "$STATE/agentmemory-health"
-tl_stub curl 'exit 0'; hash -r
+tl_stub curl 'case "$*" in *http_code*) printf 200 ;; esac; exit 0'; hash -r
 yes_t "agentmemory health: an unwritable state dir does not break the probe" env SB_RUNTIME_STATE_DIR="$BADSTATE" bash -c 'source "$1"; sb_agentmemory_server_healthy' _ "$LIBDIR/agentmemory-gate.sh"
 tl_stub mv 'exit 1'; hash -r
 yes_t "agentmemory health: a failing rename is cleaned up" sb_agentmemory_server_healthy "$CFG"
@@ -356,7 +356,7 @@ out="$(CI=1 sb_optimize_agentmemory "$EREPO" "$TL_TMP/am-on.json" claude 2>&1)" 
 [[ -z "$(find "$OUT" -mindepth 1 2>/dev/null)" ]] && tl_pass "optimize agentmemory: nothing is created through an escaping export-root symlink" || tl_fail "optimize agentmemory: nothing is created through an escaping export-root symlink"
 assert_file_absent "optimize agentmemory: ~/.agentmemory/.env is not written for an escaping export root" "$SB_AGENTMEMORY_HOME/.env"
 printf '{"recommended_tools":{"graphify":{"enabled_by_user":true},"agentmemory":{"enabled_by_user":true}}}' >"$TL_TMP/both-on.json"
-tl_stub curl 'exit 0'; tl_stub graphify 'exit 0'; hash -r
+tl_stub curl 'case "$*" in *http_code*) printf 200 ;; esac; exit 0'; tl_stub graphify 'exit 0'; hash -r
 rm -f "$STATE/agentmemory-health"
 sb_optimize_synergy "$EREPO" "$TL_TMP/both-on.json" >/dev/null 2>&1 || true
 rm -f "$TL_BIN/curl" "$TL_BIN/graphify" "$STATE/agentmemory-health"; hash -r

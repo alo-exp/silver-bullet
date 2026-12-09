@@ -104,6 +104,22 @@ config_file = "${ORIGINAL_HOME}/.codex/agents/sb-planner.toml"
 
 [projects."/Users/example/projects/silver-bullet"]
 trust_level = "trusted"
+
+[mcp_servers.agentmemory]
+command = "agentmemory-mcp"
+
+[mcp_servers.agentmemory.env]
+AGENTMEMORY_URL = "http://localhost:3111"
+
+[mcp_servers.alumnium]
+command = "/bin/sh"
+args = ["${ORIGINAL_HOME}/.config/alumnium/mcp-wrapper.sh"]
+
+[mcp_servers."context-mode"]
+command = "context-mode"
+
+[mcp_servers.personal-notes]
+command = "notes-mcp"
 EOF
 
 cat > "$ORIGINAL_HOME/.codex/agents/sb-planner.toml" <<'EOF'
@@ -300,6 +316,12 @@ assert_file_not_contains "Isolated Codex config does not add Superpowers marketp
 assert_file_contains "Isolated Codex config keeps only required Silver Bullet plugin enablement" "$CODEX_HOME/config.toml" '[plugins."silver-bullet@alo-labs-codex"]'
 assert_file_contains "Isolated Codex config keeps existing trusted projects" "$CODEX_HOME/config.toml" '[projects."/Users/example/projects/silver-bullet"]'
 assert_file_contains "Isolated Codex config keeps trusted project level" "$CODEX_HOME/config.toml" 'trust_level = "trusted"'
+# The recommended-tool MCP servers the E2E scenarios opt into follow the host config; others stay out.
+assert_file_contains "Isolated Codex config keeps the agentmemory MCP server" "$CODEX_HOME/config.toml" '[mcp_servers.agentmemory]'
+assert_file_contains "Isolated Codex config keeps its env sub-table" "$CODEX_HOME/config.toml" '[mcp_servers.agentmemory.env]'
+assert_file_contains "Isolated Codex config keeps the alumnium MCP server" "$CODEX_HOME/config.toml" '[mcp_servers.alumnium]'
+assert_file_contains "Isolated Codex config keeps a quoted server name" "$CODEX_HOME/config.toml" '[mcp_servers."context-mode"]'
+assert_file_not_contains "Isolated Codex config drops unrelated MCP servers" "$CODEX_HOME/config.toml" 'personal-notes'
 assert_file_exists "Isolated Codex env mirrors host Codex skill roots" "$CODEX_HOME/skills/silver-context/SKILL.md"
 assert_file_exists "Isolated Codex env mirrors host .agents skill roots" "$HOME/.agents/skills/silver-plan/SKILL.md"
 assert_command_succeeds "Isolated Codex hook discovery resolves silver-context" sb_skill_is_installed "silver-context"

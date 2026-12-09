@@ -282,7 +282,7 @@ stub_log pgrep 'exit 1'
 no_t "bridge pgrep finds nothing" env PATH="$TL_BIN:$PB" bash -c 'source "$1"; sb_stack_bridge_running' _ "$LIBF"
 unstub pgrep
 
-stub_log curl 'exit "${CURL_RC:-0}"'
+stub_log curl '[[ "${CURL_RC:-0}" == 0 && "$*" == *http_code* ]] && printf 200; exit "${CURL_RC:-0}"'
 stub_log launchctl 'echo "1 0 com.agentmemory.server"'
 yes_t "persistence via launchctl" sb_stack_server_persistence_ok "$CFG"
 stub_log launchctl 'echo "nothing"'
@@ -471,7 +471,7 @@ rm -rf "$LA"
 S="$TL_TMP/scfg.json"
 printf '{"recommended_tools":{"graphify":{"enabled_by_user":true},"agentmemory":{"enabled_by_user":true}}}' >"$S"
 SR="$TL_TMP/srepo"; tl_git_repo "$SR"
-reset_calls; stub_log graphify; stub_log agentmemory 'echo Connected'; stub_log curl 'exit "${CURL_RC:-0}"'
+reset_calls; stub_log graphify; stub_log agentmemory 'echo Connected'; stub_log curl '[[ "${CURL_RC:-0}" == 0 && "$*" == *http_code* ]] && printf 200; exit "${CURL_RC:-0}"'
 hc
 XDG_CONFIG_HOME="$NC" sb_optimize_synergy "$SR" "$S"
 assert_eq "synergy: no consent no-op" "" "$(calls)"
@@ -515,7 +515,7 @@ stub_log agentmemory 'echo Connected'; unstub curl
 reset_calls; hc
 PATH="$TL_BIN:$PB" sb_optimize_synergy "$SR" "$S"
 assert_not_contains "synergy: without curl nothing posted" "$(calls)" "obsidian"
-stub_log curl 'exit 0'
+stub_log curl 'case "$*" in *http_code*) printf 200 ;; esac; exit 0'
 stub_log agentmemory 'echo Connected'
 reset_calls; hc
 (cd "$SR" && sb_optimize_synergy "" "$S")
@@ -523,7 +523,7 @@ assert_contains "synergy defaults repo to PWD" "$(calls)" "obsidian/export"
 assert_contains "synergy PWD vault dir" "$(calls)" "$SR/.agentmemory/memory"
 stub_log curl 'exit 22; # export POST fails but synergy continues'
 sb_optimize_synergy "$SR" "$S" && tl_pass "failing export POST tolerated" || tl_fail "failing export POST tolerated"
-stub_log curl 'exit 0'
+stub_log curl 'case "$*" in *http_code*) printf 200 ;; esac; exit 0'
 tl_stub graphify 'exit 1'; hash -r
 sb_optimize_synergy "$SR" "$S" && tl_pass "failing post-export update tolerated" || tl_fail "failing post-export update tolerated"
 stub_log graphify
@@ -550,7 +550,7 @@ printf '{"recommended_tools":{"graphify":{"enabled_by_user":true},"agentmemory":
 mkdir -p "$SR/.git/hooks"; printf 'graphify' >"$SR/.git/hooks/post-commit"
 mkdir -p "$SR/.claude"; printf 'graphify' >"$SR/.claude/settings.json"
 rm -rf "$SB_AGENTMEMORY_HOME"; mkdir -p "$SB_AGENTMEMORY_HOME"; printf 'AGENTMEMORY_INJECT_CONTEXT=true\n' >"$SB_AGENTMEMORY_HOME/.env"
-stub_log pgrep 'exit 0'; stub_log curl 'exit 0'; tl_stub gitleaks 'exit 0'; hash -r
+stub_log pgrep 'exit 0'; stub_log curl 'case "$*" in *http_code*) printf 200 ;; esac; exit 0'; tl_stub gitleaks 'exit 0'; hash -r
 export SB_AGENTMEMORY_MCP_ARTIFACT="$TL_TMP/amart"; printf 'agentmemory' >"$SB_AGENTMEMORY_MCP_ARTIFACT"
 hc
 score="$(SILVER_BULLET_RUNTIME=claude sb_optimization_score "$SR" "$H")"
