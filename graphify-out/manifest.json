@@ -1380,9 +1380,9 @@
     "semantic_hash": ""
   },
   "hooks/lib/agentmemory-gate.sh": {
-    "mtime": 1796783784.4221082,
-    "seen": 1796783985.169651,
-    "ast_hash": "01823330e40da2b4fe41321abd7fd541",
+    "mtime": 1796784353.3424354,
+    "seen": 1796784691.2098708,
+    "ast_hash": "e41d1c09d5b2067ac4133cb8000999a4",
     "semantic_hash": ""
   },
   "hooks/lib/alumnium-gate.sh": {
@@ -1506,9 +1506,9 @@
     "semantic_hash": ""
   },
   "hooks/lib/graphify-am-global.sh": {
-    "mtime": 1796783762.6922348,
-    "seen": 1796783985.1697202,
-    "ast_hash": "dd57789b65c956bcab8fd31fc71af525",
+    "mtime": 1796784353.345354,
+    "seen": 1796784691.209953,
+    "ast_hash": "b34307d9eb074b22f49a4e88b1b1d3fa",
     "semantic_hash": ""
   },
   "hooks/lib/graphify-gate.sh": {
@@ -3678,9 +3678,9 @@
     "semantic_hash": ""
   },
   "scripts/validate-host-agnostic-core.sh": {
-    "mtime": 1796783484.264022,
-    "seen": 1796783985.1716025,
-    "ast_hash": "0a896a1fa1d26f818005cc3835072d81",
+    "mtime": 1796784353.3458073,
+    "seen": 1796784691.2139802,
+    "ast_hash": "127f3c77fdfc1324cd078f40c0c8904c",
     "semantic_hash": ""
   },
   "scripts/validate-host-install-surface.sh": {
@@ -4524,9 +4524,9 @@
     "semantic_hash": "09315fb83c68f75a79221d6dabd22863"
   },
   "tests/e2e-live/recommended-tools-preflight.sh": {
-    "mtime": 1796783663.2913191,
-    "seen": 1796783985.1732404,
-    "ast_hash": "1731e2971de0d2923c7463a3e4cae774",
+    "mtime": 1796784353.3486657,
+    "seen": 1796784691.2164304,
+    "ast_hash": "05f88bde49e1f66129d4aa3a3b8a5b48",
     "semantic_hash": ""
   },
   "tests/e2e-live/run-e2e-live-tests.sh": {
@@ -10632,9 +10632,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1796783762.695681,
-    "seen": 1796783985.1808982,
-    "ast_hash": "7b12eaf5e1aa02b521bbb67f6512f2ad",
+    "mtime": 1796784640.1191547,
+    "seen": 1796784691.2281408,
+    "ast_hash": "97d1ef416bb3d56a5506a65e3b2f7450",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -11880,9 +11880,9 @@
     "semantic_hash": ""
   },
   "plugins/silver-bullet/CHANGELOG.md": {
-    "mtime": 1796783762.695681,
-    "seen": 1796783985.1827273,
-    "ast_hash": "7b12eaf5e1aa02b521bbb67f6512f2ad",
+    "mtime": 1796784640.1191547,
+    "seen": 1796784691.2301548,
+    "ast_hash": "97d1ef416bb3d56a5506a65e3b2f7450",
     "semantic_hash": ""
   },
   "plugins/silver-bullet/CODE_OF_CONDUCT.md": {
@@ -35454,9 +35454,9 @@
     "semantic_hash": ""
   },
   "tests/hooks/test-agentmemory-gate-lib-coverage.sh": {
-    "mtime": 1796783509.2388818,
-    "seen": 1796783985.1732981,
-    "ast_hash": "ceb25e9c45a47750ee3c11ab2d89e19b",
+    "mtime": 1796784383.051214,
+    "seen": 1796784691.216578,
+    "ast_hash": "a8d0916600d9a3ba09e77f1928e48546",
     "semantic_hash": ""
   },
   "tests/hooks/test-alumnium-gate-hook-coverage.sh": {
@@ -35466,9 +35466,9 @@
     "semantic_hash": ""
   },
   "tests/hooks/test-alumnium-gate-lib-coverage.sh": {
-    "mtime": 1796783509.2413762,
-    "seen": 1796783985.1733112,
-    "ast_hash": "01b0a30d52f93f9778a623f1094b389d",
+    "mtime": 1796784383.051937,
+    "seen": 1796784691.2165985,
+    "ast_hash": "e7d8c7604d4e49481ee4fe609ecf565f",
     "semantic_hash": ""
   },
   "tests/hooks/test-compression-marker-guard-coverage.sh": {
@@ -35502,9 +35502,9 @@
     "semantic_hash": ""
   },
   "tests/hooks/test-graphify-am-global-coverage.sh": {
-    "mtime": 1796783762.693467,
-    "seen": 1796783985.1734538,
-    "ast_hash": "d454f02b4d55c40a6ccd442cc40c73df",
+    "mtime": 1796784386.5802724,
+    "seen": 1796784691.2168295,
+    "ast_hash": "a63c3f05a3f409a5efc35c7388727f86",
     "semantic_hash": ""
   },
   "tests/hooks/test-graphify-gate-hook-coverage.sh": {
