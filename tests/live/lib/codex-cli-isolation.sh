@@ -45,6 +45,7 @@ seed_native_codex_runtime_config() {
   mkdir -p "$(dirname "$isolated_codex_config")"
 
   python3 - "$original_codex_config" "$isolated_codex_config" "${SB_LIVE_ORIGINAL_HOME}" "$CODEX_SB_TEST_HOME" "${SB_LIVE_CODEX_MODEL:-}" "${SB_LIVE_CODEX_MODEL_PROVIDER:-}" "${SB_LIVE_CODEX_REASONING_EFFORT:-}" "$default_model" "$default_reasoning" "${CODEX_HOME}/plugins/installed_plugins.json" <<'PY'
+import json
 import pathlib
 import re
 import sys
@@ -69,69 +70,19 @@ def top_level_value(key: str, fallback: str) -> str:
     match = re.search(rf'(?m)^{re.escape(key)} = "(.*)"$', text)
     return match.group(1) if match else fallback
 
-# Table headers as TOML writes them: optional indentation, dotted bare or quoted keys, and an
-# optional trailing comment. Lines inside a multi-line array or string are never headers.
-HEADER_RE = re.compile(
-    r"""^\s*(\[\[?)\s*((?:[A-Za-z0-9_-]+|"(?:[^"\\\n]|\\.)*"|'[^'\n]*')"""
-    r"""(?:\s*\.\s*(?:[A-Za-z0-9_-]+|"(?:[^"\\\n]|\\.)*"|'[^'\n]*'))*)\s*(\]\]?)\s*(?:#.*)?$"""
-)
-
-def value_state(line: str, depth: int, ml: str):
-    """Track open array brackets and multi-line strings across value lines."""
-    i = 0
-    while i < len(line):
-        if ml:
-            end = line.find(ml, i)
-            # In a basic string, a """ after an odd number of backslashes is escaped.
-            while end >= 0 and ml == '"""' and (end - len(line[:end].rstrip("\\"))) % 2 == 1:
-                end = line.find(ml, end + 1)
-            if end < 0:
-                return depth, ml
-            i, ml = end + 3, ""
-            continue
-        ch = line[i]
-        if line.startswith('"""', i) or line.startswith("'''", i):
-            ml, i = line[i:i + 3], i + 3
-            continue
-        if ch in "\"'":
-            j = i + 1
-            while j < len(line) and line[j] != ch:
-                j += 2 if ch == '"' and line[j] == "\\" else 1
-            i = j + 1
-            continue
-        if ch == "#":
-            break
-        if ch == "[":
-            depth += 1
-        elif ch == "]":
-            depth = max(depth - 1, 0)
-        i += 1
-    return depth, ml
-
 def collect_blocks(prefix: str):
     blocks = []
     current_header = None
     current_lines = []
     current_allowed = False
-    depth, ml = 0, ""
     for raw_line in text.splitlines():
-        at_top = depth == 0 and not ml
-        match = HEADER_RE.match(raw_line) if at_top else None
-        if match and match.group(1) == "[" * len(match.group(3)):
+        if raw_line.startswith("[") and raw_line.endswith("]"):
             if current_allowed and current_header is not None:
                 blocks.append((current_header, "\n".join(current_lines).rstrip() + "\n"))
-            current_header = f"{match.group(1)}{match.group(2)}{match.group(3)}"
-            current_lines = [current_header]
-            current_allowed = current_header.startswith(prefix)
-            continue
-        if at_top and raw_line.lstrip().startswith("["):
-            # Header-shaped but not understood: end the current table and keep nothing (fail closed).
-            if current_allowed and current_header is not None:
-                blocks.append((current_header, "\n".join(current_lines).rstrip() + "\n"))
-            current_header, current_lines, current_allowed = "[?]", [], False
-            continue
-        depth, ml = value_state(raw_line, depth, ml)
-        if current_header is not None:
+            current_header = raw_line
+            current_lines = [raw_line]
+            current_allowed = raw_line.startswith(prefix)
+        elif current_header is not None:
             current_lines.append(raw_line)
     if current_allowed and current_header is not None:
         blocks.append((current_header, "\n".join(current_lines).rstrip() + "\n"))
@@ -146,19 +97,73 @@ project_blocks = [
     block.replace(str(original_codex_home), str(isolated_codex_home))
     for _, block in collect_blocks('[projects."')
 ]
-# The recommended-tool MCP servers the E2E scenarios opt into (and their sub-tables, such as
-# .env) follow the host config; any other MCP server stays out of the isolated config.
-allowed_mcp_servers = {"agentmemory", "alumnium", "context-mode", "context_mode", "lean-ctx", "leanctx"}
+# The recommended-tool MCP servers the E2E scenarios opt into follow the host config; any
+# other MCP server stays out. The host config is read with a real TOML parser and only the
+# allowed servers are written back, so no other table can ride along. Without a parser, or
+# with a config it cannot read or values it cannot write, no MCP server is copied (stderr
+# says so).
+allowed_mcp_servers = ("agentmemory", "alumnium", "context-mode", "context_mode", "lean-ctx", "leanctx")
+BARE_KEY = re.compile(r"^[A-Za-z0-9_-]+$")
 
-def mcp_server_name(header: str) -> str:
-    match = re.match(r"""^\[mcp_servers\.(?:"([^"\\]+)"|'([^']+)'|([A-Za-z0-9_-]+))(?:\.|\]$)""", header)
-    return next((g for g in match.groups() if g), "") if match else ""
+def toml_key(key: str) -> str:
+    return key if BARE_KEY.match(key) else json.dumps(key, ensure_ascii=False)
 
-mcp_blocks = [
-    block
-    for header, block in collect_blocks('[mcp_servers.')
-    if mcp_server_name(header) in allowed_mcp_servers
-]
+def toml_value(value):
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    if isinstance(value, str):
+        if any(0xD800 <= ord(ch) <= 0xDFFF for ch in value):
+            raise ValueError("unpaired surrogate")
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, list):
+        return "[" + ", ".join(toml_value(item) for item in value) + "]"
+    raise ValueError(f"unsupported value type {type(value).__name__}")
+
+def toml_table(path, table):
+    lines = ["[" + ".".join(toml_key(part) for part in path) + "]"]
+    subtables = []
+    for key, value in table.items():
+        if isinstance(value, dict):
+            subtables.append((key, value))
+        else:
+            lines.append(f"{toml_key(key)} = {toml_value(value)}")
+    out = ["\n".join(lines)]
+    for key, value in subtables:
+        out.append(toml_table(path + [key], value))
+    return "\n\n".join(out)
+
+def mcp_server_blocks():
+    try:
+        import tomllib
+    except ImportError:
+        try:
+            import tomli as tomllib
+        except ImportError:
+            tomllib = None
+    if not text:
+        return []
+    if tomllib is None:
+        print("codex-cli-isolation: no TOML parser (Python 3.11+ or tomli): MCP servers not copied", file=sys.stderr)
+        return []
+    try:
+        servers = tomllib.loads(text).get("mcp_servers") or {}
+    except Exception as exc:
+        print(f"codex-cli-isolation: host config.toml does not parse ({exc}): MCP servers not copied", file=sys.stderr)
+        return []
+    blocks = []
+    for name in allowed_mcp_servers:
+        table = servers.get(name) if isinstance(servers, dict) else None
+        if not isinstance(table, dict):
+            continue
+        try:
+            blocks.append(toml_table(["mcp_servers", name], table) + "\n")
+        except ValueError as exc:
+            print(f"codex-cli-isolation: MCP server {name} not copied ({exc})", file=sys.stderr)
+    return blocks
+
+mcp_blocks = mcp_server_blocks()
 hook_state_blocks = [
     block.replace(str(original_codex_home), str(isolated_codex_home))
     for header, block in collect_blocks('[hooks.state.')
@@ -215,29 +220,14 @@ for block in project_blocks:
 for block in mcp_blocks:
     config_parts.extend(["", block.rstrip()])
 
-# Backstop: where tomllib exists, the result must parse and name only allowed MCP servers;
-# otherwise every MCP table is left out (fail closed) and the run says so.
-def render(parts):
-    return "\n".join(parts).rstrip() + "\n"
-
-try:
-    import tomllib
-except ImportError:
-    tomllib = None
-if tomllib is not None and mcp_blocks:
-    try:
-        servers = set((tomllib.loads(render(config_parts)).get("mcp_servers") or {}).keys())
-    except Exception:
-        servers = None
-    if servers is None or not servers <= allowed_mcp_servers:
-        print("codex-cli-isolation: MCP tables left out: the seeded config did not parse as "
-              "expected (allowed: " + ", ".join(sorted(allowed_mcp_servers)) + ")", file=sys.stderr)
-        config_parts = config_parts[:len(config_parts) - 2 * len(mcp_blocks)]
-
 # The kept MCP sub-tables can carry credentials (.env): owner-only.
-target_path.touch(mode=0o600, exist_ok=True)
-target_path.chmod(0o600)
-target_path.write_text("\n".join(config_parts).rstrip() + "\n")
+import os
+import tempfile
+fd, tmp_name = tempfile.mkstemp(prefix=".config.toml.", dir=str(target_path.parent))
+with os.fdopen(fd, "w", encoding="utf-8") as handle:
+    handle.write("\n".join(config_parts).rstrip() + "\n")
+os.chmod(tmp_name, 0o600)
+os.replace(tmp_name, target_path)
 PY
 }
 

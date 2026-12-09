@@ -137,8 +137,12 @@ command = "lean-ctx-single-quoted"
 [mcp_servers."decoy\"quoted"]
 command = "decoy-quoted-cmd"
 
-[[mcp_servers.decoy-broken]
-command = "decoy-broken-cmd"
+quad = [ """x"""" ]
+[mcp_servers.decoy-after-quad]
+command = "decoy-quad-cmd"
+
+[zz_dropped_table]
+marker = "decoy-top-level-cmd"
 
 [projects."/Users/example/a\"b"]
 trust_level = "trusted"
@@ -357,17 +361,20 @@ assert_file_contains "Isolated Codex config keeps trusted project level" "$CODEX
 assert_file_contains "Isolated Codex config keeps the agentmemory MCP server" "$CODEX_HOME/config.toml" '[mcp_servers.agentmemory]'
 assert_file_contains "Isolated Codex config keeps its env sub-table" "$CODEX_HOME/config.toml" '[mcp_servers.agentmemory.env]'
 assert_file_contains "Isolated Codex config keeps the alumnium MCP server" "$CODEX_HOME/config.toml" '[mcp_servers.alumnium]'
-assert_file_contains "Isolated Codex config keeps a quoted server name" "$CODEX_HOME/config.toml" '[mcp_servers."context-mode"]'
+assert_file_contains "Isolated Codex config keeps a quoted server name" "$CODEX_HOME/config.toml" '[mcp_servers.context-mode]'
 assert_file_contains "Lines after a multi-line array stay with their table" "$CODEX_HOME/config.toml" 'after_array = "kept-after-array"'
 assert_file_not_contains "A header with a trailing comment starts a new (dropped) table" "$CODEX_HOME/config.toml" 'decoy-commented-cmd'
 assert_file_not_contains "An indented header starts a new (dropped) table" "$CODEX_HOME/config.toml" 'decoy-indented-cmd'
 assert_file_not_contains "An escaped triple quote does not end a multi-line string" "$CODEX_HOME/config.toml" 'decoy-escaped-cmd'
 assert_file_contains "A single-quoted allowed server name is kept" "$CODEX_HOME/config.toml" 'lean-ctx-single-quoted'
 assert_file_not_contains "A quoted key with an escaped quote is a header (dropped)" "$CODEX_HOME/config.toml" 'decoy-quoted-cmd'
-assert_file_not_contains "A header-shaped line that is not valid TOML ends the table (fail closed)" "$CODEX_HOME/config.toml" 'decoy-broken-cmd'
+assert_file_not_contains "A four-quote string ending does not hide the next header" "$CODEX_HOME/config.toml" 'decoy-quad-cmd'
+assert_file_not_contains "Unrelated top-level tables stay out" "$CODEX_HOME/config.toml" 'decoy-top-level-cmd'
+assert_file_contains "A kept server keeps its multi-line array values" "$CODEX_HOME/config.toml" 'grid = [[1], [2]]'
 assert_file_contains "A project key with an escaped quote keeps its trust entry" "$CODEX_HOME/config.toml" '[projects."/Users/example/a\"b"]'
-if python3 -c 'import tomllib, sys; tomllib.load(open(sys.argv[1], "rb"))' "$CODEX_HOME/config.toml" 2>/dev/null \
-  || ! python3 -c 'import tomllib' 2>/dev/null; then
+if ! python3 -c 'import tomllib' 2>/dev/null; then
+  echo "SKIP: Isolated Codex config parses as TOML (needs tomllib, Python 3.11+)"
+elif python3 -c 'import tomllib, sys; tomllib.load(open(sys.argv[1], "rb"))' "$CODEX_HOME/config.toml" 2>/dev/null; then
   echo "PASS: Isolated Codex config parses as TOML"; (( PASS++ )) || true
 else
   echo "FAIL: Isolated Codex config parses as TOML"; (( FAIL++ )) || true
@@ -489,6 +496,40 @@ PY
 else
   echo "FAIL: original command package current symlink not restored after teardown"
   (( FAIL++ )) || true
+fi
+
+# ---- MCP seeding edge cases, each on its own host config (no other harness state involved)
+seed_case() { # name config-text -> prints stderr; config lands in $SEED_DIR/codex/config.toml
+  local SEED_DIR="$TMP/seed-$1"
+  mkdir -p "$SEED_DIR/orig/.codex" "$SEED_DIR/codex"
+  printf '%s\n' "$2" >"$SEED_DIR/orig/.codex/config.toml"
+  SB_LIVE_ORIGINAL_HOME="$SEED_DIR/orig" CODEX_HOME="$SEED_DIR/codex" CODEX_SB_TEST_HOME="$SEED_DIR/home" \
+    seed_native_codex_runtime_config 2>&1 >/dev/null
+}
+if python3 -c 'import tomllib' 2>/dev/null || python3 -c 'import tomli' 2>/dev/null; then
+  SEED_DIR="$TMP/seed-unparseable"; err="$(seed_case unparseable $'[mcp_servers.agentmemory]\ncommand = "am"\n[[broken]')"
+  assert_file_not_contains "An unparseable host config copies no MCP server" "$SEED_DIR/codex/config.toml" 'mcp_servers'
+  case "$err" in *"does not parse"*) echo "PASS: an unparseable host config is reported"; (( PASS++ )) || true ;;
+    *) echo "FAIL: an unparseable host config is reported"; (( FAIL++ )) || true ;; esac
+  SEED_DIR="$TMP/seed-unsupported"; err="$(seed_case unsupported $'[mcp_servers.alumnium]\ncommand = "al"\nitems = [ { a = 1 } ]\n[mcp_servers.agentmemory]\ncommand = "am"')"
+  assert_file_not_contains "A server with values the seeder cannot write is left out" "$SEED_DIR/codex/config.toml" 'mcp_servers.alumnium'
+  assert_file_contains "Other allowed servers are still copied" "$SEED_DIR/codex/config.toml" '[mcp_servers.agentmemory]'
+  case "$err" in *"alumnium not copied"*) echo "PASS: a skipped server is reported"; (( PASS++ )) || true ;;
+    *) echo "FAIL: a skipped server is reported"; (( FAIL++ )) || true ;; esac
+  SEED_DIR="$TMP/seed-projects-only"; seed_case projects-only $'[projects."/p"]\ntrust_level = "trusted"\nquad = """x""""\n[zz_dropped_table]\nmarker = "dropped-top-level"' >/dev/null
+  assert_file_not_contains "With no MCP server, a four-quote ending still hides nothing" "$SEED_DIR/codex/config.toml" 'dropped-top-level'
+  mkdir -p "$TMP/seed-link/orig/.codex" "$TMP/seed-link/codex"
+  printf '[mcp_servers.agentmemory]\ncommand = "am"\n' >"$TMP/seed-link/orig/.codex/config.toml"
+  ln -s "$TMP/seed-symlink-target" "$TMP/seed-link/codex/config.toml"
+  SB_LIVE_ORIGINAL_HOME="$TMP/seed-link/orig" CODEX_HOME="$TMP/seed-link/codex" CODEX_SB_TEST_HOME="$TMP/seed-link/home" \
+    seed_native_codex_runtime_config >/dev/null 2>&1
+  if [[ ! -L "$TMP/seed-link/codex/config.toml" && ! -e "$TMP/seed-symlink-target" ]]; then
+    echo "PASS: a symlinked config.toml is replaced, not written through"; (( PASS++ )) || true
+  else
+    echo "FAIL: a symlinked config.toml is replaced, not written through"; (( FAIL++ )) || true
+  fi
+else
+  echo "SKIP: MCP seeding edge cases need tomllib (Python 3.11+) or tomli"
 fi
 
 echo
