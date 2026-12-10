@@ -106,7 +106,12 @@ assert_contains "the error names the escaped root" "$TL_OUT" "escaped-kay/.codex
 # the same scrub applies to tl_init for a test file run directly
 tl_run env KAY_HOME="$real/kay" PI_CODING_AGENT_DIR="$real/pi" SILVER_BULLET_RUNTIME=codex \
   bash -c 'source "$1/tests/lib/testlib.sh"; tl_init; echo "ROOT=$SB_RUNTIME_HOME_ROOT HOME=$HOME"' _ "$TL_REPO_ROOT"
-assert_match "tl_init scrubs KAY_HOME so the runtime root is inside the sandbox" 'ROOT=(/[^ ]*)/\.codex HOME=\1$' "$TL_OUT"
+# No backreference: bash's =~ on macOS (BSD regex) does not support \1, so compare exactly.
+tl_init_line="${TL_OUT##*$'\n'}"
+tl_init_home="${tl_init_line##* HOME=}"
+assert_match "tl_init prints an absolute runtime root and HOME" '^ROOT=/[^ ]*/\.codex HOME=/[^ ]*$' "$tl_init_line"
+assert_eq "tl_init scrubs KAY_HOME so the runtime root is inside the sandbox" \
+  "ROOT=$tl_init_home/.codex HOME=$tl_init_home" "$tl_init_line"
 
 # ... but it never clobbers what a test set deliberately before calling it: the consent store that
 # consent-helpers.sh puts in XDG_CONFIG_HOME, and the git identity
