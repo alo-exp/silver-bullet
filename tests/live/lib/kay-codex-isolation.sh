@@ -604,15 +604,24 @@ try:
 except Exception:
     raise SystemExit(0)
 
-original_prefix = str(original_home)
-isolated_prefix = str(isolated_home)
+original_prefix = original_home.resolve()
+isolated_prefix = isolated_home
 changed = False
 
 for entries in data.get("plugins", {}).values():
     for entry in entries:
         install_path = entry.get("installPath")
-        if isinstance(install_path, str) and install_path.startswith(original_prefix):
-            rewritten = install_path.replace(original_prefix, isolated_prefix, 1)
+        if isinstance(install_path, str):
+            raw = pathlib.Path(install_path)
+            # Resolve ancestors, not the leaf: current may itself be a version symlink.
+            relative = None
+            for ancestor in (raw, *raw.parents):
+                if ancestor.resolve() == original_prefix:
+                    relative = raw.relative_to(ancestor)
+                    break
+            if relative is None:
+                continue
+            rewritten = str(isolated_prefix / relative)
             if rewritten != install_path:
                 entry["installPath"] = rewritten
                 changed = True

@@ -98,6 +98,7 @@ assert_eq "re-lock after release restores the true original" "644" "$(tl_stat %a
 printf 'x' >"$WORK/d/g.txt"; chmod 640 "$WORK/d/g.txt"
 deny_file "$WORK/d/g.txt" st1
 assert_eq "first denial locks" "440" "$(tl_stat %a "$WORK/d/g.txt")"
+if command -v chflags >/dev/null 2>&1; then chflags nouchg "$WORK/d/g.txt"; fi
 chmod u+w "$WORK/d/g.txt"
 deny_file "$WORK/d/g.txt" st2
 assert_eq "a re-enabled path is locked again by the next denial" "440" "$(tl_stat %a "$WORK/d/g.txt")"
