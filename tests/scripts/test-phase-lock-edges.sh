@@ -118,7 +118,7 @@ in_dir "$CFG_REPO" tl_run env SB_PHASE_LOCK_FILE="$CFGLOCK" SB_DEFAULT_CONFIG="$
 assert_eq "tag outside default config rejected" "3" "$TL_STATUS"
 assert_contains "allowed tags listed from default config" "$TL_ERR" "allowed: alpha beta"
 # ttl 5s from the default config: a 10-second-old heartbeat reads as expired.
-old_ts="$(date -u -d '10 seconds ago' +%Y-%m-%dT%H:%M:%SZ)"
+old_ts="$(tl_date '10 seconds ago' +%Y-%m-%dT%H:%M:%SZ)"
 jq --arg ts "$old_ts" '."001".last_heartbeat_at = $ts' "$CFG_REPO/.planning/locks.json" >"$CFG_REPO/.planning/l2" \
   && mv "$CFG_REPO/.planning/l2" "$CFG_REPO/.planning/locks.json"
 in_dir "$CFG_REPO" tl_run env SB_PHASE_LOCK_FILE="$CFGLOCK" SB_DEFAULT_CONFIG="$CUSTOM_DEF" bash "$SCRIPT" peek 1
@@ -161,7 +161,7 @@ reset
 
 # Hard-fallback TTL is exactly 1800s: with the clock pinned, age 1800 is live and 1801 is expired.
 HB_TS="2026-01-01T00:00:00Z"
-HB_EPOCH="$(date -u -d "$HB_TS" +%s)"
+HB_EPOCH="$(tl_date "$HB_TS" +%s)"
 printf '{"001":{"owner_id":"codex-o-1","agent_runtime":"codex","host":"o","last_heartbeat_at":"%s","intent":"x"}}\n' "$HB_TS" >"$SB_PHASE_LOCK_FILE"
 CLOCK_RUN="$TL_TMP/clock-run.sh"
 cat >"$CLOCK_RUN" <<'INNER'

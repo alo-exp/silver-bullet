@@ -302,7 +302,7 @@ assert_contains "symlinked workflow file is rejected" "$TL_OUT" "No active workf
 # ── gates.sh: mtime helper and doc-key resolution ────────────────────────────
 mt="$TL_TMP/mt.txt"; echo x >"$mt"; tl_touch_d '2026-01-02 03:04:05 UTC' "$mt"
 drive gates.sh "_mtime_epoch '$mt'"
-assert_eq "linux mtime via stat --format" "$(date -u -d '2026-01-02 03:04:05' +%s)" "$TL_OUT"
+assert_eq "linux mtime via stat --format" "$(tl_date '2026-01-02 03:04:05 UTC' +%s)" "$TL_OUT"
 drive gates.sh "_mtime_epoch '$TL_TMP/does-not-exist'"
 assert_eq "missing file mtime is 0" "0" "$TL_OUT"
 tl_stub uname 'echo Darwin'
@@ -324,15 +324,15 @@ echo c >"$docroot/docs/CHANGELOG.md"; tl_touch_d '2026-03-06 00:00:00 UTC' "$doc
 ln -s "$docroot/docs/CHANGELOG.md" "$docroot/docs/LINK.md"
 resolve() { drive gates.sh "resolve_doc_key_state '$docroot' 2026-03 '$1'; echo \"\$DOC_KEY_LABEL|\$DOC_KEY_EXISTS|\$DOC_KEY_MTIME\""; }
 resolve docs/knowledge/YYYY-MM.md
-assert_eq "knowledge key: newest monthly file" "docs/knowledge/2026-03*.md|1|$(date -u -d 2026-03-02 +%s)" "$TL_OUT"
+assert_eq "knowledge key: newest monthly file" "docs/knowledge/2026-03*.md|1|$(tl_date '2026-03-02 UTC' +%s)" "$TL_OUT"
 resolve docs/learnings/YYYY-MM.md
-assert_eq "learnings key: monthly file" "docs/learnings/2026-03*.md|1|$(date -u -d 2026-03-05 +%s)" "$TL_OUT"
+assert_eq "learnings key: monthly file" "docs/learnings/2026-03*.md|1|$(tl_date '2026-03-05 UTC' +%s)" "$TL_OUT"
 drive gates.sh "resolve_doc_key_state '$docroot' 2026-09 docs/knowledge/YYYY-MM.md; echo \"\$DOC_KEY_EXISTS|\$DOC_KEY_MTIME\""
 assert_eq "knowledge key: no file for month" "0|0" "$TL_OUT"
 drive gates.sh "resolve_doc_key_state '$docroot' 2026-09 docs/learnings/YYYY-MM.md; echo \"\$DOC_KEY_EXISTS|\$DOC_KEY_MTIME\""
 assert_eq "learnings key: no file for month" "0|0" "$TL_OUT"
 resolve docs/CHANGELOG.md
-assert_eq "plain key: file exists" "docs/CHANGELOG.md|1|$(date -u -d 2026-03-06 +%s)" "$TL_OUT"
+assert_eq "plain key: file exists" "docs/CHANGELOG.md|1|$(tl_date '2026-03-06 UTC' +%s)" "$TL_OUT"
 resolve docs/LINK.md
 assert_eq "plain key: symlink does not count" "docs/LINK.md|0|0" "$TL_OUT"
 resolve docs/missing.md

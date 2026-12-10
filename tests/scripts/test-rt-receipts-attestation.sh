@@ -60,7 +60,7 @@ done
 assert_contains "attestation: missing receipt" "$(val "$(att)" "" | jq -c .errors)" '"missing_receipt"'
 assert_contains "attestation: consumed receipt" "$(val "$(att)" "$(jq -c '.consumed_at="2026-01-01T00:00:00Z"' <<<"$RECEIPT")" | jq -c .errors)" '"receipt_consumed_or_superseded"'
 assert_contains "attestation: stale" "$(val "$(att '.observed_at="2020-01-01T00:00:00Z"')" | jq -c .errors)" '"stale_attestation"'
-FUT="$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)"
+FUT="$(tl_date '+1 hour' +%Y-%m-%dT%H:%M:%SZ)"
 assert_contains "attestation: future skew" "$(val "$(att ".observed_at=\"$FUT\"")" | jq -c .errors)" '"future_skew"'
 assert_contains "attestation: invalid observed_at" "$(val "$(att '.observed_at="nope"')" | jq -c .errors)" '"invalid_observed_at"'
 assert_contains "attestation: mcp hash mismatch" "$(val "$(att '.config_hashes.mcp="X"')" | jq -c .errors)" '"attestation_mcp_hash_mismatch"'

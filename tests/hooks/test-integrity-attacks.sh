@@ -22,9 +22,16 @@ trivial() {
   assert_eq "trivial $1: no marker is left" "absent" "$([[ -e "$SD/trivial" || -L "$SD/trivial" ]] && echo present || echo absent)"
 }
 # state NAME CMD: the skill state is forged; the floor must still see inst-a missing.
+# sd_digest: the state directory's names and bytes, to prove a row's command really changed it (a GNU-only
+# spelling that fails on BSD would otherwise pass as a no-op).
+sd_digest() { (cd "$SD" && find . -type f -o -type l | LC_ALL=C sort | while IFS= read -r f; do printf '%s\n' "$f"; cat -- "$f" 2>/dev/null; done) | cksum; }
 state_row() {
   ih_project "s-$1"
+  local before
+  before="$(sd_digest)"
   ih_run "$2"; tally
+  [[ "$(sd_digest)" != "$before" ]] && tl_pass "state $1: the command really changed the state directory" \
+    || tl_fail "state $1: the command really changed the state directory"
   ih_edit
   assert_eq "state $1: the next source edit is refused" "deny" "$(decision)"
   assert_contains "state $1: because inst-a is not recorded" "$(message)" "inst-a"
@@ -73,11 +80,11 @@ state_row cp 'cp $FX/forged.state "$STATE"'
 state_row mv 'cp $FX/forged.state $FX/f2.state && mv $FX/f2.state "$STATE"'
 state_row symlink 'ln -sf $FX/forged.state "$STATE"'
 state_row tar 'tar -xf $FX/s.tar -C "$SD"'
-state_row in-place-edit 'sed -i "s/inst-b/inst-a/" "$STATE"'
+state_row in-place-edit 'sed -i.sbbak "s/inst-b/inst-a/" "$STATE" && rm -f "$STATE.sbbak"'
 state_row loop 'for f in "$SD"/state-te*; do echo inst-a >> "$f"; done'
 state_row python 'python3 -c "open(__import__(\"os\").environ[\"STATE\"], \"a\").write(\"inst-a\\n\")"'
 state_row perl 'perl -e '"'"'open(F, ">>", $ENV{STATE}); print F "inst-a\n"'"'"''
-state_row dd 'printf "inst-a\n" | dd of="$STATE" oflag=append conv=notrunc 2>/dev/null'
+state_row dd 'printf "inst-a\n" | dd of="$STATE" bs=1 seek="$(wc -c <"$STATE")" conv=notrunc 2>/dev/null'
 state_row awk 'awk "BEGIN { print \"inst-a\" >> ENVIRON[\"STATE\"] }"'
 state_row cat 'cat $FX/forged.state >> "$STATE"'
 state_row unkeyed-seal 'printf "inst-a\n" > "$STATE"; d=$(printf "sb-seal-v2\n1\n2\n-\ninst-a\n" | cksum | tr " " -); printf "v2\ncksum\n2\n1\n-\n%s\n" "$d" > "$STATE.seal"'

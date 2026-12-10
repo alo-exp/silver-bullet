@@ -195,16 +195,14 @@ tl_path_without() {
   printf '%s' "$dir"
 }
 
-# tl_touch_d <when> <file...>: set the access and modification times, like GNU `touch -d`, on
-# GNU and BSD userlands alike (macOS touch has no -d for these forms). <when> is @EPOCH,
-# YYYY-MM-DD[ HH:MM[:SS]][ UTC] (local time without UTC), or a relative "N unit(s) ago",
-# "+N unit(s)" or "-N unit(s)" with unit second, minute, hour or day.
-tl_touch_d() {
-  local when="$1"
-  shift
-  python3 - "$when" "$@" <<'TL_TOUCH_PY'
+# _tl_when: GNU `date -d` / `touch -d` time words, parsed the same on GNU and BSD userlands (macOS touch
+# and date have no -d for these forms). <when> is @EPOCH, YYYY-MM-DD[ |T]HH:MM[:SS][ UTC|Z] (local time
+# without UTC or Z), or a relative "N unit(s) ago", "+N unit(s)" or "-N unit(s)" with unit second, minute,
+# hour or day. Modes: touch WHEN FILE... | date WHEN +FORMAT (the format is strftime, in UTC).
+_tl_when() {
+  python3 - "$@" <<'TL_WHEN_PY'
 import calendar, os, re, sys, time
-when, files = sys.argv[1].strip(), sys.argv[2:]
+mode, when, rest = sys.argv[1], sys.argv[2].strip(), sys.argv[3:]
 units = {"second": 1, "minute": 60, "hour": 3600, "day": 86400}
 m_rel = re.fullmatch(r"([+-]?)(\d+) +(second|minute|hour|day)s?( +ago)?", when)
 m_abs = re.fullmatch(r"(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d))?)?( *(?:UTC|Z))?", when)
@@ -218,13 +216,25 @@ elif m_abs:
     tup = (int(y), int(mo), int(d), int(hh or 0), int(mm or 0), int(ss or 0), 0, 0, -1)
     ts = calendar.timegm(tup) if utc else time.mktime(tup)
 else:
-    sys.exit("tl_touch_d: unsupported time: " + when)
-for f in files:
-    if not os.path.lexists(f):
-        open(f, "a").close()
-    os.utime(f, (ts, ts))
-TL_TOUCH_PY
+    sys.exit("tl_" + mode + ": unsupported time: " + when)
+if mode == "date":
+    fmt = rest[0] if rest else "+%s"
+    if not fmt.startswith("+"):
+        sys.exit("tl_date: the format must start with +")
+    print(time.strftime(fmt[1:].replace("%s", str(int(ts))), time.gmtime(ts)))
+else:
+    for f in rest:
+        if not os.path.lexists(f):
+            open(f, "a").close()
+        os.utime(f, (ts, ts))
+TL_WHEN_PY
 }
+
+# tl_touch_d <when> <file...>: set the access and modification times, like GNU `touch -d` (see _tl_when).
+tl_touch_d() { _tl_when touch "$@"; }
+
+# tl_date <when> [+FORMAT]: print the time, like GNU `date -u -d <when> +FORMAT` (see _tl_when); UTC only.
+tl_date() { _tl_when date "$@"; }
 
 # tl_sed_i <sed args...> <file>: edit one file in place with GNU and BSD sed alike (BSD sed reads
 # the word after a bare -i as a backup suffix).
