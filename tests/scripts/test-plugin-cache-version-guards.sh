@@ -102,6 +102,11 @@ assert_file_exists "ensure: session-start copied" "$CR/0.5.0/hooks/session-start
 assert_eq "ensure: nested hook copied" lib "$(cat "$CR/0.5.0/hooks/lib/x.sh")"
 assert_eq "ensure: current alias points at latest" "$(cd "$CR/0.5.0" && pwd -P)" "$(readlink "$CR/current")"
 assert_eq "ensure: copied files get the Fu=rx,Fgo=rx mode" "555" "$(tl_stat %a "$CR/0.5.0/hooks/session-start")"
+assert_eq "ensure: nested files get mode 555" "555" "$(tl_stat %a "$CR/0.5.0/hooks/lib/x.sh")"
+assert_eq "ensure: nested directories get mode 755" "755" "$(tl_stat %a "$CR/0.5.0/hooks/lib")"
+chmod 644 "$CR/0.5.0/hooks/session-start"
+assert_eq "ensure: repeat sync succeeds" 0 "$(rc_of sb_claude_ensure_plugin_cache_ready "$REPO")"
+assert_eq "ensure: repeat sync repairs existing file mode" "555" "$(tl_stat %a "$CR/0.5.0/hooks/session-start")"
 
 # a directory that only has a hooks/ folder is not a Silver Bullet checkout: nothing is copied (R2-12)
 HOSTILE="$TL_TMP/hostile"; mkdir -p "$HOSTILE/hooks"; echo evil >"$HOSTILE/hooks/evil.sh"
