@@ -211,7 +211,7 @@ sb_pf_state_violation() {
   if [[ "$target" == "$sd" && "$via" == mkdir ]]; then return 1; fi
   # STATE_DIR comes resolved; TARGET may spell it through a symlink (macOS /var -> /private/var, a symlinked HOME).
   if sb_pf_state_sentinel "${target##*/}" \
-    && { [[ "${target%/*}" == "$sd" ]] || [[ "$(sb_canonical_path "${target%/*}" 2>/dev/null)" == "$sd" ]]; }; then
+    && { [[ "${target%/*}" == "$sd" ]] || [[ "${target%/*}" -ef "$sd" ]]; }; then
     case "$via" in
       redirect | tee | touch | mkdir | rm | rmdir | unlink | truncate | edit) ;;
       *) return 0 ;;

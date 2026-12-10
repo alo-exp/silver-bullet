@@ -123,8 +123,8 @@ RUN_TMP="$(mktemp -d "${TMPDIR:-/tmp}/sb-run-all.XXXXXX")"
 rm_tree() {
   rm -rf "$1" 2>/dev/null && return 0
   if command -v chflags >/dev/null 2>&1; then chflags -R nouchg "$1" 2>/dev/null || true; fi
-  chmod -R u+w "$1" 2>/dev/null || true
-  rm -rf "$1" || true
+  find "$1" -type d -exec chmod u+rwx {} + 2>/dev/null || true
+  rm -rf "$1" 2>/dev/null || printf 'warning: could not remove %s\n' "$1" >&2
 }
 cleanup_run() { rm_tree "$RUN_TMP"; }
 trap cleanup_run EXIT
