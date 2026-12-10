@@ -375,6 +375,7 @@ class Script:
         self.write_steps = []  # index of the step each write happened in
         self.terminated = []
         self.closed = []
+        self.sleeps = []
 
     def monotonic(self):
         n = self.calls
@@ -454,6 +455,7 @@ class MainBase(unittest.TestCase):
                 mock.patch.object(m.fcntl, "ioctl", side_effect=ioctl_exc), \
                 mock.patch.object(m.fcntl, "fcntl", side_effect=fcntl_exc, return_value=0), \
                 mock.patch.object(m.time, "monotonic", s.monotonic), \
+                mock.patch.object(m.time, "sleep", s.sleeps.append), \
                 mock.patch.object(m.select, "select", s.select), \
                 mock.patch.object(m.os, "read", s.read), \
                 mock.patch.object(m.os, "write", s.write), \
@@ -573,11 +575,25 @@ class MainLoopTest(MainBase):
 
     def test_eof_returns_child_status(self):
         rc, s = self.run_main([step(1, b""), ], )
-        self.assertEqual(rc, 0)  # child not yet reaped -> 0
+        self.assertEqual(rc, 0)  # child never reapable within the grace period -> 0
+        self.assertEqual(len(s.sleeps), 40)
+        self.assertEqual(s.closed, [FAKE_FD])  # closed once, before the reap wait
+        rc, s = self.run_main([step(1, b"", rc=(True, 6))], close_exc=OSError("closed"))
+        self.assertEqual(rc, 6)  # a failing close is ignored and not retried
+        self.assertEqual(s.closed, [FAKE_FD])
         rc, s = self.run_main([step(1, b"", rc=(True, 5))])
         self.assertEqual(rc, 5)
         rc, s = self.run_main([step(1, b"", rc=(True, None))])
         self.assertEqual(rc, 0)
+
+    def test_eof_waits_for_child_to_become_reapable(self):
+        # macOS reports EOF (not EIO) and the child may be reapable only after the master closes.
+        outcomes = iter([(False, None), (False, None), (True, 3)])
+        with mock.patch.object(Script, "rc", lambda self, pid: next(outcomes)):
+            rc, s2 = self.run_main([step(1, b"")])
+        self.assertEqual(rc, 3)
+        self.assertEqual(s2.sleeps, [0.05, 0.05])
+        self.assertEqual(s2.closed, [FAKE_FD])
 
     def test_pty_eio_when_child_exits_is_treated_as_eof(self):
         # Linux reports EIO (not EOF) on the master once the child side is closed.
