@@ -610,7 +610,7 @@ for n in $(seq 1 12); do
 done
 if [[ -z "$REUSED" ]]; then
   REUSED="$TL_TMP/h50a-new1"
-  forged="$(stat -c '%d:%i' "$REUSED")"
+  forged="$(tl_stat '%d:%i' "$REUSED")"
   printf '%s\t%s\n' "$OLDP" "$forged" >>"$SD/baselined-roots"
 fi
 mkdir -p "$REUSED/oss/src"; git -C "$REUSED/oss" init -q >/dev/null 2>&1

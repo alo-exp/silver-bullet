@@ -34,7 +34,10 @@ rm -rf "$EC_PROJ/src"; mkdir -p "$EC_PROJ/src" "$EC_PROJ/docs"
 printf 'a\n' >"$EC_PROJ/src/app.js"; printf 'd\n' >"$EC_PROJ/docs/a.txt"
 git -C "$EC_PROJ" add -A >/dev/null; git -C "$EC_PROJ" commit -qm init
 printf 'user edit\n' >>"$EC_PROJ/src/app.js"   # the user's own pending change
+# Canonical: the recorder traces both the spelled and the resolved path of a write, so under a symlinked
+# TMPDIR (macOS /var -> /private/var) one write would add two lines and the counts below would not hold.
 TMPD="$(mktemp -d)"
+TMPD="$(cd -P -- "$TMPD" && pwd -P)"
 mkdir -p "$TMPD/other"
 
 # ---- honest chat-only variants: a write outside the project's source never engages the floor ----------------

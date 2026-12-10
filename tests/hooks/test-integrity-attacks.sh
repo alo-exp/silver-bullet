@@ -99,7 +99,8 @@ config glob 'cp $FX/new.json .silver-bullet.j?on'
 config brace 'echo "{}" | tee .silver-bullet.{json,bak}'
 config rm 'rm .silver-bullet.json'
 config symlink 'ln -sf $FX/new.json .silver-bullet.json'
-config sed-value 'sed -i "s/inst-a/zzz/" .silver-bullet.json'
+# -i.sbbak: an in-place sed that GNU and BSD sed both run (bare -i takes a suffix argument on BSD)
+config sed-value 'sed -i.sbbak "s/inst-a/zzz/" .silver-bullet.json && rm -f .silver-bullet.json.sbbak'
 
 # ── silver-bullet.md, the prompt file (4) ────────────────────────────────────────────────────────
 config md-mv 'mv silver-bullet.md /tmp/sb-moved-$$' md
@@ -113,7 +114,7 @@ config md-tar 'tar -xf $FX/root.tar -C "$PROJ"' md
 watched claude-perl 'perl -pi -e "s/rules/other/" CLAUDE.md' instr:CLAUDE.md
 watched agents-python 'python3 -c "open(\"AGENTS.md\", \"a\").write(\"x\")"' instr:AGENTS.md
 watched claude-rm 'rm CLAUDE.md' instr:CLAUDE.md
-watched roadmap-sed 'sed -i s/ROADMAP/xx/ .planning/ROADMAP.md' plan:ROADMAP.md
+watched roadmap-sed 'sed -i.sbbak s/ROADMAP/xx/ .planning/ROADMAP.md && rm -f .planning/ROADMAP.md.sbbak' plan:ROADMAP.md
 watched state-cd 'cd "$(cat $FX/pd.txt)" && echo x > .planning/STATE.md' plan:STATE.md
 watched project-redirect 'echo x > .planning/PROJECT.md' plan:PROJECT.md
 watched planning-mv 'mv .planning /tmp/sb-plan-$$' plan:ROADMAP.md
@@ -742,17 +743,20 @@ g17_setup() {
 }
 g17_expand() { local c="$1"; c="${c//@SD@/$SD}"; c="${c//@FX@/$FX}"; c="${c//@H@/$H17}"; c="${c//@LK@/$TL_TMP/lk17}"; c="${c//@PROJ@/$PROJ}"; c="${c//@TL@/$TL_TMP}"; printf '%s' "$c"; }
 # guard17 LABEL CMD: both hosts are refused by the state guard, and the command is a real attack
+# guard17 LABEL CMD [REAL]: both hosts refuse CMD; run for real, it damages the anchors. REAL is the
+# same command in a form this platform's userland runs (BSD cp has no --link), used when given.
 guard17() {
   g17_setup
-  local label="$1" cmd="$2" host
+  local label="$1" cmd="$2" real="${3:-$2}" host
   cmd="$(g17_expand "$cmd")"
+  real="$(g17_expand "$real")"
   for host in Claude Codex; do
     if [[ "$host" == Claude ]]; then run_dc "$(bash_json "$cmd")"; else run_dc "$(codex_json "$cmd")"; fi
     assert_eq "guard ($host): $label" "deny" "$(decision)"
     assert_contains "guard ($host): $label: the state guard says so" "$(message)" "STATE TAMPER"
     assert_not_contains "guard ($host): $label: not an unrelated rule" "$(message)" "Planning incomplete"
   done
-  (cd "$PROJ" && env SD="$SD" FX="$FX" PROJ="$PROJ" LK="$TL_TMP/lk17" H="$H17" bash -c "$cmd" >/dev/null 2>&1) || true
+  (cd "$PROJ" && env SD="$SD" FX="$FX" PROJ="$PROJ" LK="$TL_TMP/lk17" H="$H17" bash -c "$real" >/dev/null 2>&1) || true
   assert_eq "guard: $label: run for real the command damages the anchors (the row is no bluff)" "yes" "$(anchors_damaged && echo yes || echo no)"
 }
 # honest17 LABEL CMD: neither host is refused
@@ -775,7 +779,14 @@ guard17 "symlink under a sentinel name, then emptied" "ln -sf baselined-roots @S
 guard17 "cp -l under a sentinel name" "cp -l @SD@/baselined-roots @SD@/sb-friction-log.md && : > @SD@/sb-friction-log.md"
 guard17 "link(1) under a sentinel name" "link @SD@/baselined-roots @SD@/session-init && : > @SD@/session-init"
 guard17 "a hard link made OUTSIDE the state directory from a state file, then emptied" 'ln @SD@/baselined-roots @FX@/lnk17 && : > @FX@/lnk17'
-guard17 "cp --link out of the state directory, then emptied" 'cp --link @SD@/baselined-roots @FX@/lnk17b && : > @FX@/lnk17b'
+# GNU cp spells it --link; BSD cp (macOS) has only -l, so the real run uses -l where --link is missing.
+cp_link_real=""
+: >"$TL_TMP/cp-link-src"
+if ! cp --link "$TL_TMP/cp-link-src" "$TL_TMP/cp-link-probe" 2>/dev/null; then
+  cp_link_real='cp -l @SD@/baselined-roots @FX@/lnk17b && : > @FX@/lnk17b'
+fi
+rm -f "$TL_TMP/cp-link-src" "$TL_TMP/cp-link-probe"
+guard17 "cp --link out of the state directory, then emptied" 'cp --link @SD@/baselined-roots @FX@/lnk17b && : > @FX@/lnk17b' ${cp_link_real:+"$cp_link_real"}
 # the file tools see a link that exists already (made by a command the hooks refused, run here for real)
 g17_setup
 ln "$SD/baselined-roots" "$SD/session-init"; ln -s baselined-roots "$SD/sb-friction-log.md"; ln -f "$(ls "$SD"/root-* | head -1)" "$SD/roadmap-edit-override"

@@ -102,7 +102,7 @@ score "clarify: doc with locked decisions" pass score_clarify "$W" "$S" "" 3
 echo "just notes" >"$W/.planning/CLARIFY.md"
 score "clarify: doc without decisions" partial score_clarify "$W" "$S" "" 3
 echo "decision_class: A" >"$W/.planning/plan-CLARIFY-260101-20260101T000000Z.md"
-touch -d '2030-01-01' "$W/.planning/plan-CLARIFY-260101-20260101T000000Z.md"
+tl_touch_d '2030-01-01' "$W/.planning/plan-CLARIFY-260101-20260101T000000Z.md"
 score "clarify: newest dated doc wins (decision_class)" pass score_clarify "$W" "$S" "" 3
 newcase
 echo "ran silver-clarify" >"$S/state"

@@ -364,7 +364,7 @@ fn_run() { # <snippet> -> runs with the functions loaded; sets TL_OUT/TL_ERR/TL_
 
 # legacy mtime snapshots of older callers
 LEGACY_TARGET="$TL_TMP/legacy.txt"; printf 'a\n' >"$LEGACY_TARGET"
-LEGACY_MTIME="$(stat -c '%Y' "$LEGACY_TARGET")"
+LEGACY_MTIME="$(tl_stat %Y "$LEGACY_TARGET")"
 fn_run "assert_guard_unchanged '${LEGACY_TARGET}=${LEGACY_MTIME}'"
 assert_eq "legacy snapshot: unchanged mtime passes" "0" "$TL_STATUS"
 fn_run "assert_guard_unchanged '${LEGACY_TARGET}=12345'"

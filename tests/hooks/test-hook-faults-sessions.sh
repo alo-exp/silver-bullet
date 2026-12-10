@@ -189,7 +189,7 @@ assert_eq "timeout: unreadable mode file means not autonomous" "" "$TL_OUT"
 assert_file_absent "timeout: unreadable mode file: no counters" "$SD/call-count"
 tc_reset
 printf '5' >"$SD/call-count"; printf '3' >"$SD/last-progress-call"; printf '1' >"$SD/last-state-mtime"; printf 'TIMEOUT' >"$SD/timeout"; printf '4' >"$SD/timeout-warn-count"
-for f in call-count last-progress-call last-state-mtime timeout-warn-count; do touch -d @5000 "$SD/$f"; done
+for f in call-count last-progress-call last-state-mtime timeout-warn-count; do tl_touch_d @5000 "$SD/$f"; done
 ec_fail cat '*"call-count"*'
 hook timeout-check.sh "$EC_PROJ" '{}'
 ec_unfail cat
@@ -202,8 +202,8 @@ hook timeout-check.sh "$EC_PROJ" '{}'
 ec_unfail cat
 assert_eq "timeout: unreadable progress counter: baseline mtime recorded" "$STATE_MTIME" "$(cat "$SD/last-state-mtime")"
 assert_eq "timeout: unreadable progress counter restarts from zero" "$(cat "$SD/call-count")" "$(cat "$SD/last-progress-call")"
-printf '1' >"$SD/last-state-mtime"; touch -d @5000 "$SD/last-state-mtime"
-printf '3' >"$SD/last-progress-call"; touch -d @5000 "$SD/last-progress-call"
+printf '1' >"$SD/last-state-mtime"; tl_touch_d @5000 "$SD/last-state-mtime"
+printf '3' >"$SD/last-progress-call"; tl_touch_d @5000 "$SD/last-progress-call"
 ec_fail cat '*"last-state-mtime"*'
 hook timeout-check.sh "$EC_PROJ" '{}'
 ec_unfail cat

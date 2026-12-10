@@ -52,11 +52,11 @@ assert_file_absent "no state file: no baseline written" "$SD/last-state-mtime"
 printf 'silver-plan\n' >"$SD/state"
 run_tc
 assert_eq "state change resets the progress baseline" "3" "$(cat "$SD/last-progress-call")"
-assert_eq "state mtime recorded" "$(stat -c %Y "$SD/state")" "$(cat "$SD/last-state-mtime")"
+assert_eq "state mtime recorded" "$(tl_stat %Y "$SD/state")" "$(cat "$SD/last-state-mtime")"
 # progress baseline is read back on later calls and the call count keeps growing
 printf '49' >"$SD/call-count"
 printf '10' >"$SD/last-progress-call"
-touch -d @2000 "$SD/state"
+tl_touch_d @2000 "$SD/state"
 printf '2000' >"$SD/last-state-mtime"
 run_tc
 assert_contains "40 calls since progress: check-in" "$(msg)" "Check-in: 40 tool calls"
@@ -74,11 +74,11 @@ assert_eq "stall flag records the count" "100" "$(tr -d '[:space:]' <"$SD/stall-
 # stale per-session files (older than the session start) are ignored
 reset
 printf '99' >"$SD/call-count"
-touch -d @500 "$SD/call-count"
+tl_touch_d @500 "$SD/call-count"
 printf '99' >"$SD/last-progress-call"
-touch -d @500 "$SD/last-progress-call"
+tl_touch_d @500 "$SD/last-progress-call"
 printf '99' >"$SD/last-state-mtime"
-touch -d @500 "$SD/last-state-mtime"
+tl_touch_d @500 "$SD/last-state-mtime"
 run_tc
 assert_eq "stale call count restarts from zero" "1" "$(cat "$SD/call-count")"
 
@@ -93,14 +93,14 @@ assert_eq "rate limited on the second call" "" "$TL_OUT"
 printf '5' >"$SD/timeout-warn-count"
 run_tc
 assert_contains "warns again on the 6th" "$(msg)" "running 10+ min"
-touch -d @500 "$SD/timeout-warn-count"
+tl_touch_d @500 "$SD/timeout-warn-count"
 printf '5' >"$SD/timeout-warn-count"
-touch -d @500 "$SD/timeout-warn-count"
+tl_touch_d @500 "$SD/timeout-warn-count"
 run_tc
 assert_eq "stale warn counter restarts" "1" "$(cat "$SD/timeout-warn-count")"
 reset
 printf 'TIMEOUT' >"$SD/timeout"
-touch -d @500 "$SD/timeout"
+tl_touch_d @500 "$SD/timeout"
 run_tc
 assert_eq "flag older than the session is ignored" "" "$TL_OUT"
 printf 'x' >"$TL_TMP/flag"

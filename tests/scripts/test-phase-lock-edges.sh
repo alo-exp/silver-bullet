@@ -224,7 +224,7 @@ assert_eq "release without flock drops entry" "{}" "$(jq -c . "$SB_PHASE_LOCK_FI
 
 # A mutex directory older than 60s is cleared as stale.
 mkdir -p "$SB_PHASE_LOCK_FILE.lock.d"
-touch -d '5 minutes ago' "$SB_PHASE_LOCK_FILE.lock.d"
+tl_touch_d '5 minutes ago' "$SB_PHASE_LOCK_FILE.lock.d"
 PATH="$NOFLOCK_PATH" tl_run bash "$SCRIPT" claim 4 claude stale-mutex
 assert_eq "stale mutex dir is cleared" "0" "$TL_STATUS"
 assert_eq "claim after stale mutex clear writes lock" "stale-mutex" "$(jq -r '."004".intent' "$SB_PHASE_LOCK_FILE")"
@@ -269,7 +269,7 @@ assert_eq "statless claim wrote the lock" "statless" "$(jq -r '."007".intent' "$
 
 # A stale mutex that cannot be removed (rm fails) is retried, not fatal.
 mkdir -p "$SB_PHASE_LOCK_FILE.lock.d"
-touch -d '5 minutes ago' "$SB_PHASE_LOCK_FILE.lock.d"
+tl_touch_d '5 minutes ago' "$SB_PHASE_LOCK_FILE.lock.d"
 RMFAIL_RUN="$TL_TMP/rmfail-run.sh"
 cat >"$RMFAIL_RUN" <<'INNER'
 rm() { command rm "$@"; return 1; }   # removes the dir but reports failure

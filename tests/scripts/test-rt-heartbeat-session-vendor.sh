@@ -182,18 +182,18 @@ assert_eq "expiry is re-read separately" "1" "$(jq() { if [[ "${1:-}" == "-r" ]]
 # ----------------------------------------------------------------- cleanup
 HBR="$TL_TMP/hb-root"; mkdir -p "$HBR/a/b"
 printf '{}' >"$HBR/a/b/old.json"; printf '{}' >"$HBR/a/b/new.json"; printf 'x' >"$HBR/a/b/keep.txt"
-touch -d '3 days ago' "$HBR/a/b/old.json" "$HBR/a/b/keep.txt"
+tl_touch_d '3 days ago' "$HBR/a/b/old.json" "$HBR/a/b/keep.txt"
 rt_heartbeat_cleanup_expired "$HBR"
 assert_file_absent "expired heartbeat removed (GNU stat mtime)" "$HBR/a/b/old.json"
 assert_file_exists "recent heartbeat kept" "$HBR/a/b/new.json"
 assert_file_exists "non-json file untouched" "$HBR/a/b/keep.txt"
 assert_eq "cleanup of a missing root is a no-op" "0" "$(rc_of rt_heartbeat_cleanup_expired "$TL_TMP/no-such-root")"
 SB_RUNTIME_STATE_DIR="$TL_TMP/state-default"
-mkdir -p "$(rt_heartbeat_root)/p/w"; printf '{}' >"$(rt_heartbeat_root)/p/w/old.json"; touch -d '2 days ago' "$(rt_heartbeat_root)/p/w/old.json"
+mkdir -p "$(rt_heartbeat_root)/p/w"; printf '{}' >"$(rt_heartbeat_root)/p/w/old.json"; tl_touch_d '2 days ago' "$(rt_heartbeat_root)/p/w/old.json"
 rt_heartbeat_cleanup_expired
 assert_file_absent "cleanup defaults to the heartbeat root" "$(rt_heartbeat_root)/p/w/old.json"
 # BSD-style stat is used when -c is unavailable
-mkdir -p "$HBR/c"; printf '{}' >"$HBR/c/old.json"; touch -d '3 days ago' "$HBR/c/old.json"
+mkdir -p "$HBR/c"; printf '{}' >"$HBR/c/old.json"; tl_touch_d '3 days ago' "$HBR/c/old.json"
 tl_stub stat 'if [[ "$1" == "-c" ]]; then exit 1; fi; if [[ "$1" == "-f" ]]; then echo 1; exit 0; fi; exit 1'
 rt_heartbeat_cleanup_expired "$HBR"
 assert_file_absent "BSD stat fallback used when -c fails" "$HBR/c/old.json"
@@ -203,7 +203,7 @@ rt_heartbeat_cleanup_expired "$HBR"
 assert_file_absent "unreadable mtime counts as epoch 0 (expired)" "$HBR/c/unreadable.json"
 rm -f "$TL_BIN/stat"
 # a file that cannot be removed does not abort the sweep
-printf '{}' >"$HBR/c/stuck.json"; touch -d '3 days ago' "$HBR/c/stuck.json"
+printf '{}' >"$HBR/c/stuck.json"; tl_touch_d '3 days ago' "$HBR/c/stuck.json"
 tl_stub rm 'exit 1'
 hash -r
 assert_eq "failed removal is tolerated" "0" "$(rc_of rt_heartbeat_cleanup_expired "$HBR")"

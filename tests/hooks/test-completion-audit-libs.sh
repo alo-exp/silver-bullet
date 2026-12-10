@@ -300,7 +300,7 @@ gate SB_WORKFLOW_ID=20260101T000000Z-lnk123-symlinked
 assert_contains "symlinked workflow file is rejected" "$TL_OUT" "No active workflow file matches"
 
 # ── gates.sh: mtime helper and doc-key resolution ────────────────────────────
-mt="$TL_TMP/mt.txt"; echo x >"$mt"; touch -d '2026-01-02 03:04:05 UTC' "$mt"
+mt="$TL_TMP/mt.txt"; echo x >"$mt"; tl_touch_d '2026-01-02 03:04:05 UTC' "$mt"
 drive gates.sh "_mtime_epoch '$mt'"
 assert_eq "linux mtime via stat --format" "$(date -u -d '2026-01-02 03:04:05' +%s)" "$TL_OUT"
 drive gates.sh "_mtime_epoch '$TL_TMP/does-not-exist'"
@@ -315,12 +315,12 @@ assert_eq "non-numeric stat output becomes 0" "0" "$TL_OUT"
 rm -f "$TL_BIN/uname" "$TL_BIN/stat"
 
 docroot="$TL_TMP/docs-repo"; mkdir -p "$docroot/docs/knowledge" "$docroot/docs/learnings"
-echo k >"$docroot/docs/knowledge/2026-03.md"; touch -d '2026-03-01 00:00:00 UTC' "$docroot/docs/knowledge/2026-03.md"
-echo k >"$docroot/docs/knowledge/2026-03-extra.md"; touch -d '2026-03-02 00:00:00 UTC' "$docroot/docs/knowledge/2026-03-extra.md"
+echo k >"$docroot/docs/knowledge/2026-03.md"; tl_touch_d '2026-03-01 00:00:00 UTC' "$docroot/docs/knowledge/2026-03.md"
+echo k >"$docroot/docs/knowledge/2026-03-extra.md"; tl_touch_d '2026-03-02 00:00:00 UTC' "$docroot/docs/knowledge/2026-03-extra.md"
 echo k >"$docroot/docs/knowledge/2026-04.md"
 ln -s "$docroot/docs/knowledge/2026-03.md" "$docroot/docs/knowledge/2026-03-link.md"
-echo l >"$docroot/docs/learnings/2026-03.md"; touch -d '2026-03-05 00:00:00 UTC' "$docroot/docs/learnings/2026-03.md"
-echo c >"$docroot/docs/CHANGELOG.md"; touch -d '2026-03-06 00:00:00 UTC' "$docroot/docs/CHANGELOG.md"
+echo l >"$docroot/docs/learnings/2026-03.md"; tl_touch_d '2026-03-05 00:00:00 UTC' "$docroot/docs/learnings/2026-03.md"
+echo c >"$docroot/docs/CHANGELOG.md"; tl_touch_d '2026-03-06 00:00:00 UTC' "$docroot/docs/CHANGELOG.md"
 ln -s "$docroot/docs/CHANGELOG.md" "$docroot/docs/LINK.md"
 resolve() { drive gates.sh "resolve_doc_key_state '$docroot' 2026-03 '$1'; echo \"\$DOC_KEY_LABEL|\$DOC_KEY_EXISTS|\$DOC_KEY_MTIME\""; }
 resolve docs/knowledge/YYYY-MM.md

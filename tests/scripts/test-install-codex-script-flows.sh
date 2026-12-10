@@ -156,7 +156,7 @@ cp "$CFG" "$TL_TMP/original.toml"
 # the run start is observable: with `date +%s` reporting 1000 s ago, a backup made 500 s ago belongs to
 # this run and is kept; without the installer's export the library would take its own start (now)
 printf 'STALE-BUT-THIS-RUN\n' >"$CFG.sb-backup"
-touch -d '500 seconds ago' "$CFG.sb-backup" 2>/dev/null || touch -t "$(date -v-500S +%Y%m%d%H%M.%S)" "$CFG.sb-backup"
+tl_touch_d '500 seconds ago' "$CFG.sb-backup" 2>/dev/null || touch -t "$(date -v-500S +%Y%m%d%H%M.%S)" "$CFG.sb-backup"
 tl_stub date 'if [[ "${1:-}" == "+%s" ]]; then echo $(( $(/bin/date +%s) - 1000 )); else exec /bin/date "$@"; fi'
 run_install "$PROJ" HOME="$CH" -- --public-release
 assert_eq "a config with SB's duplicated trust tables installs" 0 "$TL_STATUS"

@@ -262,15 +262,18 @@ yes_t "ensure_gitleaks already installed" ga_ensure_gitleaks
 rm -f "$TL_BIN/gitleaks"; hash -r
 NOG="$PB"
 assert_eq "ensure dry-run no brew" "DRY-RUN: install gitleaks — brew install gitleaks (macOS) or apt install gitleaks (Linux)" "$(PATH="$NOG" GA_GLOBAL_DRY_RUN=1 ga_ensure_gitleaks)"
+# The stubs first, and no gitleaks of the machine's own (a Mac with Homebrew gitleaks would answer every
+# "is it installed" before the brew stub is reached).
+NOGL="$TL_BIN:$(tl_path_without gitleaks)"
 stub_log brew; hash -r
-assert_eq "ensure dry-run with brew" "DRY-RUN: brew install gitleaks" "$(GA_GLOBAL_DRY_RUN=1 ga_ensure_gitleaks)"
+assert_eq "ensure dry-run with brew" "DRY-RUN: brew install gitleaks" "$(PATH="$NOGL" GA_GLOBAL_DRY_RUN=1 ga_ensure_gitleaks)"
 reset_calls
 stub_log brew 'printf "#!/bin/sh\nexit 0\n" >"'"$TL_BIN"'/gitleaks"; chmod +x "'"$TL_BIN"'/gitleaks"; exit 0'
-yes_t "ensure via brew succeeds" ga_ensure_gitleaks
+PATH="$NOGL" yes_t "ensure via brew succeeds" ga_ensure_gitleaks
 assert_contains "brew install called" "$(calls)" "brew install gitleaks"
 rm -f "$TL_BIN/gitleaks"; hash -r
 stub_log brew 'exit 1'
-out="$(ga_ensure_gitleaks)" && tl_fail "ensure brew failure returns non-zero" || tl_pass "ensure brew failure returns non-zero"
+out="$(PATH="$NOGL" ga_ensure_gitleaks)" && tl_fail "ensure brew failure returns non-zero" || tl_pass "ensure brew failure returns non-zero"
 assert_contains "brew failure warning" "$out" "WARN: gitleaks brew install failed"
 rm -f "$TL_BIN/brew"; hash -r
 tl_stub apt-get 'exit 0'; hash -r

@@ -258,8 +258,8 @@ TT="$TL_TMP/tmp"; mkdir -p "$TT"
 DEAD_PID="$(bash -c 'echo $$')"
 sleep 120 & LIVE_PID=$!
 D_DEAD="$TT/agent-codex-codex-home-dead1";  mkdir -p "$D_DEAD";  printf '%s' "$DEAD_PID" >"$D_DEAD/.sb-owner-pid"
-D_LIVE="$TT/agent-codex-codex-home-live1";  mkdir -p "$D_LIVE";  printf '%s' "$LIVE_PID" >"$D_LIVE/.sb-owner-pid"; touch -d '5 hours ago' "$D_LIVE"
-D_OLD="$TT/agent-codex-codex-home-old1";    mkdir -p "$D_OLD";   touch -d '3 hours ago' "$D_OLD"
+D_LIVE="$TT/agent-codex-codex-home-live1";  mkdir -p "$D_LIVE";  printf '%s' "$LIVE_PID" >"$D_LIVE/.sb-owner-pid"; tl_touch_d '5 hours ago' "$D_LIVE"
+D_OLD="$TT/agent-codex-codex-home-old1";    mkdir -p "$D_OLD";   tl_touch_d '3 hours ago' "$D_OLD"
 D_NEW="$TT/agent-codex-codex-home-new1";    mkdir -p "$D_NEW"
 ln -s "$D_NEW" "$TT/agent-codex-codex-home-link1"
 ENVX=(TMPDIR="$TT")

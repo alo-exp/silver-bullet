@@ -16,7 +16,7 @@ NEW=2000000000   # 2033: always "this session"
 SESSION=1000
 
 # --- mtime / status helpers ---------------------------------------------------
-mkdir -p "$TL_TMP/m"; echo x >"$TL_TMP/m/f"; touch -d "@$NEW" "$TL_TMP/m/f"
+mkdir -p "$TL_TMP/m"; echo x >"$TL_TMP/m/f"; tl_touch_d "@$NEW" "$TL_TMP/m/f"
 assert_eq "mtime: regular file" "$NEW" "$(sb_doc_scheme__mtime_epoch "$TL_TMP/m/f")"
 assert_eq "mtime: missing file => 0" 0 "$(sb_doc_scheme__mtime_epoch "$TL_TMP/m/none")"
 tl_stub uname 'echo Darwin'
@@ -41,17 +41,17 @@ rm -rf "$R"; mkdir -p "$R/docs/knowledge" "$R/docs/learnings"
 sb_doc_scheme__key_state "$R" 2026-03 "docs/knowledge/YYYY-MM.md"
 assert_eq "key_state: knowledge label" "docs/knowledge/2026-03*.md" "$SB_DOC_KEY_LABEL"; assert_eq "key_state: knowledge missing" 0 "$SB_DOC_KEY_EXISTS"
 echo a >"$R/docs/knowledge/2026-03.md"; echo b >"$R/docs/knowledge/2026-03-extra.md"; echo c >"$R/docs/knowledge/2026-04.md"
-touch -d "@1500000000" "$R/docs/knowledge/2026-03.md"; touch -d "@$NEW" "$R/docs/knowledge/2026-03-extra.md"
+tl_touch_d "@1500000000" "$R/docs/knowledge/2026-03.md"; tl_touch_d "@$NEW" "$R/docs/knowledge/2026-03-extra.md"
 ln -s "$R/docs/knowledge/2026-04.md" "$R/docs/knowledge/2026-03-link.md"
 sb_doc_scheme__key_state "$R" 2026-03 "docs/knowledge/YYYY-MM.md"
 assert_eq "key_state: knowledge newest matching file wins" "1 $NEW" "$SB_DOC_KEY_EXISTS $SB_DOC_KEY_MTIME"
 sb_doc_scheme__key_state "$R" 2026-03 "docs/learnings/YYYY-MM.md"
 assert_eq "key_state: learnings label" "docs/learnings/2026-03*.md" "$SB_DOC_KEY_LABEL"; assert_eq "key_state: learnings missing" 0 "$SB_DOC_KEY_EXISTS"
-echo l >"$R/docs/learnings/2026-03.md"; touch -d "@1600000000" "$R/docs/learnings/2026-03.md"
+echo l >"$R/docs/learnings/2026-03.md"; tl_touch_d "@1600000000" "$R/docs/learnings/2026-03.md"
 ln -s "$R/docs/learnings/2026-03.md" "$R/docs/learnings/2026-03-link.md"
 sb_doc_scheme__key_state "$R" 2026-03 "docs/learnings/YYYY-MM.md"
 assert_eq "key_state: learnings found (symlink ignored)" "1 1600000000" "$SB_DOC_KEY_EXISTS $SB_DOC_KEY_MTIME"
-echo p >"$R/README.md"; touch -d "@$NEW" "$R/README.md"
+echo p >"$R/README.md"; tl_touch_d "@$NEW" "$R/README.md"
 sb_doc_scheme__key_state "$R" 2026-03 README.md
 assert_eq "key_state: plain file" "1 $NEW README.md" "$SB_DOC_KEY_EXISTS $SB_DOC_KEY_MTIME $SB_DOC_KEY_LABEL"
 sb_doc_scheme__key_state "$R" 2026-03 MISSING.md
@@ -105,11 +105,11 @@ setup_repo() {
  "required_docs":[{"key":"docs/CHANGELOG.md","required_sections":["Added"]},{"key":"docs/ARCH.md","mandatory_updated":false,"required_sections":[]}]}
 JSON
   echo "log" >"$R/docs/CHANGELOG.md"; echo "arch" >"$R/docs/ARCH.md"
-  touch -d "@$NEW" "$R/docs/CHANGELOG.md" "$R/docs/ARCH.md"
+  tl_touch_d "@$NEW" "$R/docs/CHANGELOG.md" "$R/docs/ARCH.md"
   cat >"$R/docs/task-doc-checklist.json" <<'JSON'
 {"task_id":"T-1","task_granularity":2,"docs":{"docs/CHANGELOG.md":"updated","docs/ARCH.md":"not-needed:unchanged"},"sections":{"docs/CHANGELOG.md":{"Added":"updated"}}}
 JSON
-  touch -d "@$NEW" "$R/docs/task-doc-checklist.json"
+  tl_touch_d "@$NEW" "$R/docs/task-doc-checklist.json"
   echo "$SESSION" >"$ST/session-start-time"
 }
 run_enforce() { # mode
@@ -145,14 +145,14 @@ assert_contains "enforce: malformed contract" "$(cat "$EMITTED")" "is malformed"
 setup_repo; jq '.enforcement.enabled=false' "$R/docs/doc-scheme.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/doc-scheme.json"; rm -f "$R/docs/task-doc-checklist.json"; run_enforce
 assert_file_absent "enforce: disabled in the contract" "$EMITTED"
 
-setup_repo; jq 'del(.task_granularity)' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; touch -d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
+setup_repo; jq 'del(.task_granularity)' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; tl_touch_d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
 assert_contains "enforce: missing granularity" "$(cat "$EMITTED")" "Missing numeric task granularity"
 assert_contains "enforce: lists enforced levels" "$(cat "$EMITTED")" "Contract enforces these levels: 2 3."
 # R9-09: the granularity is written by the agent, so it cannot switch the gate off by itself: an out-of-scope value
 # is honoured only when the recorded state shows the session ran the sanctioned small-change flow (silver-fast).
 low_gran_empty() { # a granularity-1 checklist with no doc coverage at all
   jq '.task_granularity=1 | .docs={}' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"
-  touch -d "@$NEW" "$R/docs/task-doc-checklist.json"
+  tl_touch_d "@$NEW" "$R/docs/task-doc-checklist.json"
 }
 setup_repo; low_gran_empty; rm -f "$ST/state"; run_enforce
 assert_contains "enforce: an agent-set out-of-scope granularity does not skip the gate (R9-09)" "$(cat "$EMITTED")" "Missing checklist entry: docs/CHANGELOG.md"
@@ -165,7 +165,7 @@ assert_contains "enforce: a state file outside the state directory is ignored" "
 setup_repo; low_gran_empty; printf 'silver-fast\n' >"$ST/state-x"; ER=0; (SILVER_BULLET_STATE_FILE="$ST/state-x" sb_doc_scheme_gate_enforce task "$R" "$ST" emit) || ER=$?
 assert_file_absent "enforce: SILVER_BULLET_STATE_FILE inside the state directory is read" "$EMITTED"
 rm -f "$ST/state" "$ST/state-x"
-setup_repo; jq '.task_granularity=1' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; touch -d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
+setup_repo; jq '.task_granularity=1' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; tl_touch_d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
 assert_file_absent "enforce: a complete checklist at an out-of-scope granularity still passes" "$EMITTED"
 setup_repo; low_gran_empty; printf 'silver-fast\n' >"$ST/state"
 (unset -f sb_integrity_state_contents; ER=0; sb_doc_scheme_gate_enforce task "$R" "$ST" emit) || true
@@ -197,34 +197,34 @@ setup_repo; rm -f "$R/docs/task-doc-checklist.json"; run_enforce
 assert_contains "enforce: missing checklist" "$(cat "$EMITTED")" "Missing numeric task granularity"
 setup_repo; rm -f "$R/docs/task-doc-checklist.json"; ln -s "$TL_TMP/nowhere" "$R/docs/task-doc-checklist.json"; run_enforce
 assert_contains "enforce: symlinked checklist rejected" "$(cat "$EMITTED")" "Missing checklist"
-setup_repo; touch -d "@500" "$R/docs/task-doc-checklist.json"; run_enforce
+setup_repo; tl_touch_d "@500" "$R/docs/task-doc-checklist.json"; run_enforce
 assert_contains "enforce: stale checklist" "$(cat "$EMITTED")" "Stale checklist"
-setup_repo; echo '{"task_id":"T","task_granularity":2,"docs":[]}' >"$R/docs/task-doc-checklist.json"; touch -d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
+setup_repo; echo '{"task_id":"T","task_granularity":2,"docs":[]}' >"$R/docs/task-doc-checklist.json"; tl_touch_d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
 assert_contains "enforce: docs must be an object" "$(cat "$EMITTED")" "Invalid checklist: .docs object missing"
 setup_repo; jq '.required_docs=[]|.mandatory_updated_docs=[]' "$R/docs/doc-scheme.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/doc-scheme.json"; run_enforce
 assert_contains "enforce: empty required_docs" "$(cat "$EMITTED")" "required_docs[] is empty"
-setup_repo; jq 'del(.docs["docs/ARCH.md"])' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; touch -d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
+setup_repo; jq 'del(.docs["docs/ARCH.md"])' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; tl_touch_d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
 assert_contains "enforce: missing checklist entry" "$(cat "$EMITTED")" "Missing checklist entry: docs/ARCH.md"
-setup_repo; jq '.docs["docs/ARCH.md"]="whenever"' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; touch -d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
+setup_repo; jq '.docs["docs/ARCH.md"]="whenever"' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; tl_touch_d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
 assert_contains "enforce: invalid status" "$(cat "$EMITTED")" "Invalid checklist status: docs/ARCH.md -> whenever"
-setup_repo; jq '.docs["docs/CHANGELOG.md"]="not-needed:skip"' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; touch -d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
+setup_repo; jq '.docs["docs/CHANGELOG.md"]="not-needed:skip"' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; tl_touch_d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
 assert_contains "enforce: mandatory doc must be 'updated'" "$(cat "$EMITTED")" "Required status 'updated': docs/CHANGELOG.md"
 setup_repo; jq '.mandatory_updated_docs=[]|.required_docs[1].mandatory_updated=true' "$R/docs/doc-scheme.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/doc-scheme.json"; run_enforce
 assert_contains "enforce: per-doc mandatory_updated flag honoured" "$(cat "$EMITTED")" "Required status 'updated': docs/ARCH.md"
 setup_repo; rm -f "$R/docs/CHANGELOG.md"; run_enforce
 assert_contains "enforce: updated but missing" "$(cat "$EMITTED")" "Missing file marked updated: docs/CHANGELOG.md"
-setup_repo; touch -d "@500" "$R/docs/CHANGELOG.md"; run_enforce
+setup_repo; tl_touch_d "@500" "$R/docs/CHANGELOG.md"; run_enforce
 assert_contains "enforce: updated but stale" "$(cat "$EMITTED")" "Stale file marked updated: docs/CHANGELOG.md"
-setup_repo; jq 'del(.sections)' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; touch -d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
+setup_repo; jq 'del(.sections)' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; tl_touch_d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
 assert_contains "enforce: missing section entry" "$(cat "$EMITTED")" "Missing section checklist entry: docs/CHANGELOG.md :: Added"
-setup_repo; jq '.sections["docs/CHANGELOG.md"].Added="maybe"' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; touch -d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
+setup_repo; jq '.sections["docs/CHANGELOG.md"].Added="maybe"' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; tl_touch_d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
 assert_contains "enforce: invalid section status" "$(cat "$EMITTED")" "Invalid section status: docs/CHANGELOG.md :: Added -> maybe"
 assert_contains "enforce: remediation command names the task" "$(cat "$EMITTED")" "--task T-1 --gaps"
 
 # R9-09: removing or weakening the scheme files is detected against what git has at HEAD
-reset_docs() { rm -f "$EMITTED"; git -C "$R" checkout -q -- docs; echo more >>"$R/docs/CHANGELOG.md"; touch -d "@$NEW" "$R/docs/CHANGELOG.md" "$R/docs/task-doc-checklist.json"; }
+reset_docs() { rm -f "$EMITTED"; git -C "$R" checkout -q -- docs; echo more >>"$R/docs/CHANGELOG.md"; tl_touch_d "@$NEW" "$R/docs/CHANGELOG.md" "$R/docs/task-doc-checklist.json"; }
 setup_repo; git -C "$R" init -q; git -C "$R" add -A; git -C "$R" -c user.email=a@b -c user.name=n commit -q -m base
-echo more >>"$R/docs/CHANGELOG.md"; touch -d "@$NEW" "$R/docs/CHANGELOG.md"
+echo more >>"$R/docs/CHANGELOG.md"; tl_touch_d "@$NEW" "$R/docs/CHANGELOG.md"
 rm -f "$R/docs/doc-scheme.md" "$R/docs/doc-scheme.json"; run_enforce
 assert_contains "enforce: deleting both scheme files does not switch the gate off (R9-09)" "$(cat "$EMITTED")" "Missing required policy file: docs/doc-scheme.md"
 reset_docs
@@ -250,7 +250,7 @@ jq '.mandatory_updated_docs=[]' "$R/docs/doc-scheme.json" >"$R/c.t" && mv "$R/c.
 assert_contains "enforce: dropping a mandatory doc against HEAD is a gap (R9-09)" "$(cat "$EMITTED")" "weakens the contract on the default branch"
 reset_docs
 jq '.required_docs += [{"key":"docs/NEW.md","mandatory_updated":false,"required_sections":[]}]' "$R/docs/doc-scheme.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/doc-scheme.json"
-jq '.docs["docs/NEW.md"]="not-needed:x"' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; touch -d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
+jq '.docs["docs/NEW.md"]="not-needed:x"' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; tl_touch_d "@$NEW" "$R/docs/task-doc-checklist.json"; run_enforce
 assert_file_absent "enforce: adding a governed doc is not weakening" "$EMITTED"
 reset_docs
 echo '{ not json' >"$R/docs/doc-scheme.json"; run_enforce
@@ -271,7 +271,7 @@ assert_file_absent "enforce: a repo whose scheme git does not track is not gover
 
 # R9-09 (review r1): the baseline is the default branch, so a commit on this branch cannot redefine the contract
 gitq() { git -C "$R" -c user.email=a@b -c user.name=n "$@"; }
-dirty_log() { echo more >>"$R/docs/CHANGELOG.md"; touch -d "@$NEW" "$R/docs/CHANGELOG.md" "$R/docs/task-doc-checklist.json"; }
+dirty_log() { echo more >>"$R/docs/CHANGELOG.md"; tl_touch_d "@$NEW" "$R/docs/CHANGELOG.md" "$R/docs/task-doc-checklist.json"; }
 fresh_branch_repo() { # a repo whose default branch (origin/main) holds the scheme, with a work branch on top
   setup_repo; git -C "$R" init -q -b main; git -C "$R" add -A; gitq commit -q -m base
   git -C "$R" update-ref refs/remotes/origin/main HEAD
@@ -368,14 +368,14 @@ setup_repo
 git -C "$R" init -q; git -C "$R" add -A; git -C "$R" -c user.email=a@b -c user.name=n commit -q -m base
 FUT=$(( $(date +%s) + 3600 ))
 echo "$FUT" >"$ST/session-start-time"
-touch -d "@$((FUT + 3600))" "$R/docs/CHANGELOG.md" "$R/docs/ARCH.md" "$R/docs/task-doc-checklist.json"
+tl_touch_d "@$((FUT + 3600))" "$R/docs/CHANGELOG.md" "$R/docs/ARCH.md" "$R/docs/task-doc-checklist.json"
 run_enforce
 assert_contains "enforce: a touched doc with no git change is not an update" "$(cat "$EMITTED")" "File marked updated has no change in git since the session started: docs/CHANGELOG.md"
-rm -f "$EMITTED"; echo more >>"$R/docs/CHANGELOG.md"; touch -d "@$((FUT + 3600))" "$R/docs/CHANGELOG.md"; run_enforce
+rm -f "$EMITTED"; echo more >>"$R/docs/CHANGELOG.md"; tl_touch_d "@$((FUT + 3600))" "$R/docs/CHANGELOG.md"; run_enforce
 assert_file_absent "enforce: an uncommitted change counts as an update" "$EMITTED"
 git -C "$R" add -A; git -C "$R" -c user.email=a@b -c user.name=n commit -q -m "update changelog"
 echo "$(( $(date +%s) - 60 ))" >"$ST/session-start-time"
-touch -d "@$(date +%s)" "$R/docs/CHANGELOG.md" "$R/docs/ARCH.md" "$R/docs/task-doc-checklist.json"
+tl_touch_d "@$(date +%s)" "$R/docs/CHANGELOG.md" "$R/docs/ARCH.md" "$R/docs/task-doc-checklist.json"
 run_enforce
 assert_file_absent "enforce: a commit made since the session started counts as an update" "$EMITTED"
 setup_repo; run_enforce
@@ -387,10 +387,10 @@ real_date="$(command -v date)"
 tl_stub date "if [[ \"\$1\" == '+%Y-%m' ]]; then echo $MONTH; else exec $real_date \"\$@\"; fi"; hash -r
 setup_repo
 jq '.required_docs += [{"key":"docs/knowledge/YYYY-MM.md","required_sections":[]},{"key":"docs/learnings/YYYY-MM.md","required_sections":[]}]' "$R/docs/doc-scheme.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/doc-scheme.json"
-jq '.docs["docs/knowledge/YYYY-MM.md"]="updated"|.docs["docs/learnings/YYYY-MM.md"]="n/a:none"' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; touch -d "@$NEW" "$R/docs/task-doc-checklist.json"
+jq '.docs["docs/knowledge/YYYY-MM.md"]="updated"|.docs["docs/learnings/YYYY-MM.md"]="n/a:none"' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; tl_touch_d "@$NEW" "$R/docs/task-doc-checklist.json"
 run_enforce
 assert_contains "enforce: monthly doc marked updated but absent" "$(cat "$EMITTED")" "Missing file marked updated: docs/knowledge/$MONTH*.md"
-rm -f "$EMITTED"; echo k >"$R/docs/knowledge/$MONTH.md"; touch -d "@$NEW" "$R/docs/knowledge/$MONTH.md"; run_enforce
+rm -f "$EMITTED"; echo k >"$R/docs/knowledge/$MONTH.md"; tl_touch_d "@$NEW" "$R/docs/knowledge/$MONTH.md"; run_enforce
 assert_file_absent "enforce: monthly doc satisfied" "$EMITTED"
 
 rm -f "$TL_BIN/date"; hash -r
@@ -443,11 +443,11 @@ jqunstub() { rm -f "$TL_BIN/jq"; hash -r; }
 setup_repo; jqfail 'required_docs[]?.key'; run_enforce; jqunstub
 assert_contains "enforce: unreadable required_docs => empty-contract issue" "$(cat "$EMITTED")" "required_docs[] is empty"
 setup_repo
-jq '.docs["docs/CHANGELOG.md"]="not-needed:skip"' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; touch -d "@$NEW" "$R/docs/task-doc-checklist.json"
+jq '.docs["docs/CHANGELOG.md"]="not-needed:skip"' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; tl_touch_d "@$NEW" "$R/docs/task-doc-checklist.json"
 jqfail 'mandatory_updated_docs'; run_enforce; jqunstub
 assert_file_absent "enforce: unreadable mandatory list enforces nothing mandatory" "$EMITTED"
 setup_repo
-jq 'del(.sections)' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; touch -d "@$NEW" "$R/docs/task-doc-checklist.json"
+jq 'del(.sections)' "$R/docs/task-doc-checklist.json" >"$R/c.t" && mv "$R/c.t" "$R/docs/task-doc-checklist.json"; tl_touch_d "@$NEW" "$R/docs/task-doc-checklist.json"
 jqfail 'required_sections'; run_enforce; jqunstub
 assert_file_absent "enforce: unreadable section list checks no sections" "$EMITTED"
 

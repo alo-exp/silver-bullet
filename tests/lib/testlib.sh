@@ -190,6 +190,56 @@ tl_path_without() {
   printf '%s' "$dir"
 }
 
+# tl_touch_d <when> <file...>: set the access and modification times, like GNU `touch -d`, on
+# GNU and BSD userlands alike (macOS touch has no -d for these forms). <when> is @EPOCH,
+# YYYY-MM-DD[ HH:MM[:SS]][ UTC] (local time without UTC), or a relative "N unit(s) ago",
+# "+N unit(s)" or "-N unit(s)" with unit second, minute, hour or day.
+tl_touch_d() {
+  local when="$1"
+  shift
+  python3 - "$when" "$@" <<'TL_TOUCH_PY'
+import calendar, os, re, sys, time
+when, files = sys.argv[1].strip(), sys.argv[2:]
+units = {"second": 1, "minute": 60, "hour": 3600, "day": 86400}
+m_rel = re.fullmatch(r"([+-]?)(\d+) +(second|minute|hour|day)s?( +ago)?", when)
+m_abs = re.fullmatch(r"(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d))?)?( *(?:UTC|Z))?", when)
+if when.startswith("@") and re.fullmatch(r"-?\d+", when[1:]):
+    ts = int(when[1:])
+elif m_rel:
+    delta = int(m_rel.group(2)) * units[m_rel.group(3)]
+    ts = time.time() + (-delta if (m_rel.group(1) == "-") != bool(m_rel.group(4)) else delta)
+elif m_abs:
+    y, mo, d, hh, mm, ss, utc = m_abs.groups()
+    tup = (int(y), int(mo), int(d), int(hh or 0), int(mm or 0), int(ss or 0), 0, 0, -1)
+    ts = calendar.timegm(tup) if utc else time.mktime(tup)
+else:
+    sys.exit("tl_touch_d: unsupported time: " + when)
+for f in files:
+    if not os.path.lexists(f):
+        open(f, "a").close()
+    os.utime(f, (ts, ts))
+TL_TOUCH_PY
+}
+
+# tl_sed_i <sed args...> <file>: edit one file in place with GNU and BSD sed alike (BSD sed reads
+# the word after a bare -i as a backup suffix).
+tl_sed_i() {
+  local file="${*: -1}"
+  sed -i.tl-sed-bak "$@" && rm -f -- "$file.tl-sed-bak"
+}
+
+# tl_stat <format> <file>: GNU `stat -c <format>` for %a (octal mode), %Y (mtime), %s (size),
+# %d (device) and %i (inode), on GNU and BSD userlands alike (BSD stat has no -c).
+tl_stat() {
+  python3 - "$1" "$2" <<'TL_STAT_PY'
+import os, re, sys
+st = os.stat(sys.argv[2])
+vals = {"a": format(st.st_mode & 0o7777, "o"), "Y": str(int(st.st_mtime)), "s": str(st.st_size),
+        "d": str(st.st_dev), "i": str(st.st_ino), "%": "%"}
+print(re.sub(r"%(.)", lambda m: vals[m.group(1)], sys.argv[1]))
+TL_STAT_PY
+}
+
 # tl_git_repo <dir>: initialise a git repo with one commit on branch feature/test.
 tl_git_repo() {
   local dir="$1"
