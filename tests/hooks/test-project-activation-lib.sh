@@ -354,11 +354,15 @@ sleep 30 &
 LIVE=$!
 mkdir "$REG.lock"; printf '%s %s\n' "$LIVE" "$(date +%s)" >"$REG.lock/pid"
 printf '%s\t%s\n' "$CC/stale-a" "8:8:8" >>"$REG"
-SECONDS=0
+# Count the retry delays instead of measuring wall time, which includes scheduler and process startup overhead.
+WAIT_LOG="$CC/held-lock-waits"; : >"$WAIT_LOG"
+sleep() { printf '%s\n' "$1" >>"$WAIT_LOG"; }
 sb_integrity_prune_registry
 sb_integrity_unregister_root "$CC/after-pidless-lock"
 sb_integrity_register_root "$CC/under-live-lock"
-assert_eq "a held lock is bounded: three writers returned within the wait" "ok" "$([[ $SECONDS -le 20 ]] && echo ok || echo slow)"
+unset -f sleep
+assert_eq "a held lock is bounded: three writers each wait at most 60 times" "180" "$(grep -c '^0[.]05$' "$WAIT_LOG")"
+assert_eq "and no other delays are requested" "180" "$(wc -l <"$WAIT_LOG" | tr -d ' ')"
 assert_eq "a live owner's lock is not taken over" "yes" "$([[ -d "$REG.lock" ]] && echo yes || echo no)"
 assert_eq "its rewrites (unregister) were skipped" "yes" "$([[ "$(<"$REG")" == *after-pidless-lock* ]] && echo yes || echo no)"
 assert_eq "but the registration was appended without the lock" "yes" "$([[ "$(<"$REG")" == *under-live-lock* ]] && echo yes || echo no)"

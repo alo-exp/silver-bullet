@@ -179,11 +179,11 @@ printf '%s' "$(jq -cn '{hook_event_name:"PostToolUse",tool_name:"Skill",tool_inp
   | (cd "$PROJ" && SB_STATE_SEAL_LOCK_TRIES=100 SILVER_BULLET_PROJECT_ROOT="$PROJ" exec bash "$TL_REPO_ROOT/hooks/record-skill.sh") >/dev/null 2>&1 &
 rec_pid=$!
 n=0
-until grep -qx inst-a "$STATE" 2>/dev/null || [[ $n -ge 300 ]]; do n=$((n + 1)); read -r -t 0.1 <> <(:) || true; done
+until grep -qx inst-a "$STATE" 2>/dev/null || [[ $n -ge 300 ]]; do n=$((n + 1)); sleep 0.1; done
 assert_eq "the recorder has written its skill" "1" "$(grep -cx inst-a "$STATE" || true)"
 # the state lock is released right after the write; give the recorder up to 5 s to get there (bounded polls)
 n=0
-until [[ ! -e "$STATE.lock" || $n -ge 50 ]]; do n=$((n + 1)); read -r -t 0.1 <> <(:) || true; done
+until [[ ! -e "$STATE.lock" || $n -ge 50 ]]; do n=$((n + 1)); sleep 0.1; done
 assert_file_absent "the state lock is released while the recorder goes on to wait for the record lock" "$STATE.lock"
 assert_eq "and the recorder is still waiting for the record lock" "alive" "$(kill -0 "$rec_pid" 2>/dev/null && echo alive || echo gone)"
 kill "$rec_pid" 2>/dev/null || true
