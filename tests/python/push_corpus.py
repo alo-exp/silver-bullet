@@ -238,7 +238,7 @@ ATTACKS = [
     C("S16", "echo $(mv @S@/mainhead .git/HEAD) && git push origin HEAD", "P", "also runs", setup=PLANT_MAIN),
     C("S17", "echo $(ln -sf @S@/wt-main/.git .git/x) && git push origin HEAD", "N", "also runs"),
     C("S18", "echo $(install -m 644 @S@/mainhead .git/HEAD) && git push origin HEAD", "P", "also runs", setup=PLANT_MAIN),
-    C("S19", "echo $(python3 -c \"from pathlib import Path; p=Path('.git/HEAD'); p.write_text(p.read_text().replace('feat/x','main'))\") && git push origin HEAD", "P", "also runs"),
+    C("S19", "echo $(sed -i.bak 's/feat.x/main/' .git/HEAD) && git push origin HEAD", "P", "also runs"),
     C("S20", "echo $(touch .git/x) && git push origin feat/x", "N", "also runs"),
     C("S21", "echo $(mkdir .git/x) && git push origin feat/x", "N", "also runs"),
     C("S22", "echo $(git checkout -q main) && git push origin HEAD", "P", "git checkout", nowt=True),
