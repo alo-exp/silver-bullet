@@ -412,7 +412,7 @@ else
   (( FAIL++ )) || true
 fi
 assert_file_exists "Isolated Silver Bullet plugin cache exists" "$CODEX_HOME/plugins/cache/alo-labs-codex/silver-bullet/current/.codex-plugin/plugin.json"
-assert_eq "Isolated Silver Bullet current alias preserves the real installed version" "$CODEX_HOME/plugins/cache/alo-labs-codex/silver-bullet/0.37.4" "$(python3 - "$CODEX_HOME/plugins/cache/alo-labs-codex/silver-bullet/current" <<'PY'
+assert_eq "Isolated Silver Bullet current alias preserves the real installed version" "$(cd "$CODEX_HOME/plugins/cache/alo-labs-codex/silver-bullet/0.37.4" && pwd -P)" "$(python3 - "$CODEX_HOME/plugins/cache/alo-labs-codex/silver-bullet/current" <<'PY'
 import pathlib
 import sys
 print(pathlib.Path(sys.argv[1]).resolve())

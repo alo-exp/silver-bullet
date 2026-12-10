@@ -63,7 +63,7 @@ class CorpusEnvMixin:
         if rel.startswith("~/"):
             return str(self.home / rel[2:])
         if rel.startswith("/"):
-            return rel
+            return os.path.realpath(rel)
         return str(self.base / rel)
 
 

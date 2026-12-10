@@ -262,12 +262,12 @@ class WalkerTest(Base):
             with self.subTest(cmd=cmd):
                 self.assertEqual(self.actions(cmd), ["push"])
         self.assertEqual(self.writes("/usr/bin/time -o t.txt ls"), [self.p("t.txt")])
-        self.assertEqual(self.writes("sudo -e /etc/hosts"), ["/etc/hosts"])
+        self.assertEqual(self.writes("sudo -e /etc/hosts"), [os.path.realpath("/etc/hosts")])
         self.assertEqual(self.ro("nohup"), (False, False))
         self.assertEqual(self.ro("env A=1"), (True, True))
         self.assertEqual(self.ro("rtk --version"), (False, False))
         self.assertEqual(self.ro("rtk"), (False, False))
-        self.assertEqual(self.writes("env -C /tmp touch x"), ["/tmp/x"])
+        self.assertEqual(self.writes("env -C /tmp touch x"), [os.path.realpath("/tmp/x")])
 
     def test_xargs(self):
         self.assertEqual(self.actions("echo push | xargs git"), ["push"])

@@ -82,18 +82,29 @@ fi
 # ---- case-insensitive filesystems ----------------------------------------------
 # Linux test filesystems are case-sensitive; a case-swapped symlink to the same inode is
 # exactly what a case-insensitive filesystem presents, so it exercises the detection.
-mkdir -p "$T/ci/Proj/.planning" "$T/cs/Proj" "$T/123/456"
-ln -s Proj "$T/ci/pROJ"
-ln -s .planning "$T/ci/Proj/.PLANNING"
+# Exercise the sensitive branch on a genuinely case-sensitive volume when the host
+# temp filesystem is case-insensitive. The image and mount belong to this run.
+CS="$T/cs"
+mkdir -p "$T/ci/Proj/.planning" "$CS/Proj" "$T/123/456"
+if [[ -e "$CS/pROJ" ]]; then
+  hdiutil create -size 16m -fs 'Case-sensitive APFS' -volname SBCase "$TL_TMP/case.dmg" >/dev/null
+  hdiutil attach -nobrowse -mountpoint "$TL_TMP/case-mount" "$TL_TMP/case.dmg" >/dev/null
+  trap 'hdiutil detach "$TL_TMP/case-mount" >/dev/null; tl_cleanup' EXIT
+  CS="$TL_TMP/case-mount"
+  mkdir -p "$CS/Proj" "$CS/123/456"
+fi
+[[ -e "$T/ci/pROJ" ]] || ln -s Proj "$T/ci/pROJ"
+[[ -e "$T/ci/Proj/.PLANNING" ]] || ln -s .planning "$T/ci/Proj/.PLANNING"
 if sb_path_case_insensitive "$T/ci/Proj/not/there"; then tl_pass "case: detected through the deepest existing ancestor"; else tl_fail "case: detected through the deepest existing ancestor"; fi
-if sb_path_case_insensitive "$T/cs/Proj/x"; then tl_fail "case: sensitive filesystem detected"; else tl_pass "case: sensitive filesystem detected"; fi
-if sb_path_case_insensitive "$T/123/456"; then tl_fail "case: digits-only components walk up"; else tl_pass "case: digits-only components walk up"; fi
+if sb_path_case_insensitive "$CS/Proj/x"; then tl_fail "case: sensitive filesystem detected"; else tl_pass "case: sensitive filesystem detected"; fi
+mkdir -p "$CS/Proj/123/456"
+if sb_path_case_insensitive "$CS/Proj/123/456"; then tl_fail "case: digits-only components walk up"; else tl_pass "case: digits-only components walk up"; fi
 if sb_path_case_insensitive "/"; then tl_fail "case: root is undecidable"; else tl_pass "case: root is undecidable"; fi
 if sb_path_case_insensitive ""; then tl_fail "case: empty path"; else tl_pass "case: empty path"; fi
 if sb_path_case_insensitive "$T/proj/loop"; then tl_fail "case: loop is undecidable"; else tl_pass "case: loop is undecidable"; fi
 assert_eq "fold: ASCII lower-case" "abc/déf-x" "$(sb_path_fold "ABC/déf-X")"
 assert_eq "compare key: folded on case-insensitive" "$(sb_path_fold "$T/ci/Proj/.planning/x.md")" "$(sb_path_compare_key "$T/ci/Proj/.planning/X.md")"
-assert_eq "compare key: exact on case-sensitive" "$T/cs/Proj/X.md" "$(sb_path_compare_key "$T/cs/Proj/X.md")"
+assert_eq "compare key: exact on case-sensitive" "$CS/Proj/X.md" "$(sb_path_compare_key "$CS/Proj/X.md")"
 if sb_path_compare_key "" >/dev/null; then tl_fail "compare key: empty"; else tl_pass "compare key: empty"; fi
 if sb_path_compare_key "$T/proj/loop" >/dev/null; then tl_fail "compare key: loop"; else tl_pass "compare key: loop"; fi
 
@@ -122,7 +133,7 @@ within "Windows target and cwd" 0 '.planning\ROADMAP.md' "/c/proj/.planning" 'C:
 within "Windows absolute target" 0 'C:\proj\.planning\ROADMAP.md' "/c/proj/.planning"
 within "case variant on a case-insensitive filesystem" 0 "$T/ci/pROJ/.PLANNING/ROADMAP.md" "$T/ci/Proj/.planning"
 within "case variant of a missing name, insensitive" 0 "$T/ci/Proj/.Planning/new.md" "$T/ci/Proj/.planning"
-within "case variant on a case-sensitive filesystem" 1 "$T/cs/PROJ/x" "$T/cs/Proj"
+within "case variant on a case-sensitive filesystem" 1 "$CS/PROJ/x" "$CS/Proj"
 within "everything is below /" 0 "$T/anything" "/"
 within "empty target" 1 "" "$T/proj"
 within "empty root" 1 "$T/proj" ""
