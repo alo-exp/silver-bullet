@@ -248,18 +248,41 @@ else
   tl_pass "an interrupted runner leaves no test process behind"
 fi
 
-# --- a test that leaves a locked tree in its sandbox does not end the run -----------------------------
-# The kay bridge sets the BSD immutable flag (chflags uchg) on macOS; a read-only directory blocks rm for a
-# non-root user. Under set -e a failing sandbox removal used to end the whole run, silently, mid-suite.
-lockdir="$TL_TMP/lockrun"; mkdir -p "$lockdir"
+# Force the first removal of each sandbox to fail, even as root, and record every attempt.
+lockdir="$TL_TMP/lockrun"; mkdir -p "$lockdir" "$TL_TMP/rm-stub"
+real_rm="$(command -v rm)"
+rm_log="$TL_TMP/rm-calls"; export rm_log real_rm
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >>"$rm_log"\nif [[ "$(grep -Fxc -- "$*" "$rm_log")" == 1 ]]; then exit 1; fi\nexec "$real_rm" "$@"\n' >"$TL_TMP/rm-stub/rm"
+chmod +x "$TL_TMP/rm-stub/rm"
+external="$TL_TMP/external-file"; : >"$external"; chmod 444 "$external"
+sandbox_path_file="$TL_TMP/locker-sandbox"
+export external sandbox_path_file
 locker="$lockdir/test-a-locker.sh"
-printf '#!/usr/bin/env bash\nmkdir -p "$TMPDIR/locked/d"; : >"$TMPDIR/locked/d/f"\nif command -v chflags >/dev/null 2>&1; then chflags uchg "$TMPDIR/locked/d/f" 2>/dev/null || true; fi\nchmod 555 "$TMPDIR/locked/d"\necho "Results: 1 passed, 0 failed"\n' >"$locker"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$TMPDIR" >"$sandbox_path_file"; mkdir -p "$TMPDIR/locked/d"; ln "$external" "$TMPDIR/locked/d/f"\nchmod 555 "$TMPDIR/locked/d"\necho "Results: 1 passed, 0 failed"\n' >"$locker"
 after="$lockdir/test-b-after.sh"
 printf '#!/usr/bin/env bash\necho "Results: 1 passed, 0 failed"\n' >"$after"
 lock_tmp="$TL_TMP/lock-tmp"; mkdir -p "$lock_tmp"
-tl_run env -u SB_TEST_NO_SKIP -u SB_TEST_FILE_TIMEOUT TMPDIR="$lock_tmp" bash "$RUNNER" "$locker" "$after"
+tl_run env -u SB_TEST_NO_SKIP -u SB_TEST_FILE_TIMEOUT PATH="$TL_TMP/rm-stub:$PATH" TMPDIR="$lock_tmp" bash "$RUNNER" "$locker" "$after"
 assert_eq "a locked sandbox: the run still ends normally" "0" "$TL_STATUS"
 assert_contains "a locked sandbox: the file after it still runs and is counted" "$TL_OUT" "TOTAL: 2 passed, 0 failed"
 assert_eq "a locked sandbox: the runner removes its own temp tree" "" "$(ls -A "$lock_tmp")"
+assert_eq "the locked sandbox removal was retried" "2" "$(grep -Fxc -- "-rf $(dirname "$(<"$sandbox_path_file")")" "$rm_log" || true)"
+assert_eq "runner cleanup leaves hard-linked file permissions alone" "444" "$(tl_stat %a "$external")"
+
+# Exercise testlib cleanup with the same deterministic failure and an external hard link.
+chmod 444 "$external"
+cleanup_dir="$TL_TMP/cleanup-case"; mkdir -p "$cleanup_dir/d"
+ln "$external" "$cleanup_dir/d/f"; chmod 555 "$cleanup_dir/d"
+( TL_TMP="$cleanup_dir"; PATH="$TL_TMP/../rm-stub:$PATH"; tl_cleanup )
+assert_file_absent "testlib cleanup removes the tree after retry" "$cleanup_dir"
+assert_eq "testlib cleanup leaves hard-linked file permissions alone" "444" "$(tl_stat %a "$external")"
+
+# A permanently failing rm reports the leftover once but never fails the caller.
+mkdir -p "$TL_TMP/rm-fail" "$TL_TMP/leftover"
+printf '#!/usr/bin/env bash\nexit 1\n' >"$TL_TMP/rm-fail/rm"; chmod +x "$TL_TMP/rm-fail/rm"
+leftover="$TL_TMP/leftover"
+tl_run env PATH="$TL_TMP/rm-fail:$PATH" bash -c 'source "$1"; TL_TMP="$2"; tl_cleanup' _ "$TL_REPO_ROOT/tests/lib/testlib.sh" "$leftover"
+assert_eq "testlib cleanup ignores a persistent removal failure" "0" "$TL_STATUS"
+assert_eq "testlib cleanup warns once naming the leftover" "1" "$(printf '%s\n' "$TL_ERR" | grep -Fc "$leftover" || true)"
 
 tl_results

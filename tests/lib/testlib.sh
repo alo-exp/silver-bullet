@@ -59,8 +59,8 @@ tl_cleanup() {
   rm -rf "$TL_TMP" 2>/dev/null && return 0
   # A test can leave a lock behind: the BSD immutable flag (chflags uchg, macOS) or a read-only directory.
   if command -v chflags >/dev/null 2>&1; then chflags -R nouchg "$TL_TMP" 2>/dev/null || true; fi
-  chmod -R u+w "$TL_TMP" 2>/dev/null || true
-  rm -rf "$TL_TMP" 2>/dev/null || true
+  find "$TL_TMP" -type d -exec chmod u+rwx {} + 2>/dev/null || true
+  rm -rf "$TL_TMP" 2>/dev/null || printf 'warning: could not remove %s\n' "$TL_TMP" >&2
   return 0
 }
 
