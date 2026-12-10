@@ -288,27 +288,51 @@ def ocg_model_for(logical_id: str) -> str:
     raise ValueError(f"unknown OCG logical model: {logical_id}")
 
 
+def _bounded_json_loads(text: str) -> Any:
+    """Reject excessively nested untrusted JSON independently of Python's decoder limits."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for char in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+        elif char == '"':
+            in_string = True
+        elif char in "[{":
+            depth += 1
+            if depth > 512:
+                raise ValueError("JSON nesting exceeds limit")
+        elif char in "]}":
+            depth -= 1
+    return json.loads(text)
+
+
 def extract_json_payload(text: str) -> dict[str, Any]:
     text = text.strip()
     if not text:
         return {}
     try:
-        parsed = json.loads(text)
+        parsed = _bounded_json_loads(text)
         if isinstance(parsed, dict):
             return parsed
-    except (json.JSONDecodeError, RecursionError):
+    except (ValueError, RecursionError):
         pass
     fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
     if fence:
         try:
-            return json.loads(fence.group(1))
-        except (json.JSONDecodeError, RecursionError):
+            return _bounded_json_loads(fence.group(1))
+        except (ValueError, RecursionError):
             pass
     brace = re.search(r"(\{.*\})", text, re.DOTALL)
     if brace:
         try:
-            return json.loads(brace.group(1))
-        except (json.JSONDecodeError, RecursionError):
+            return _bounded_json_loads(brace.group(1))
+        except (ValueError, RecursionError):
             pass
     return {"raw_text": text[:8000]}
 
@@ -702,24 +726,24 @@ def _parse_ocg_cohort_output(raw: str) -> dict[str, Any] | None:
     if not text:
         return None
     try:
-        parsed = json.loads(text)
+        parsed = _bounded_json_loads(text)
         if isinstance(parsed, dict) and parsed.get("schema_id") == "ocg-pool-cohort-result-v1":
             return parsed
-    except (json.JSONDecodeError, RecursionError):
+    except (ValueError, RecursionError):
         pass
     fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
     if fence:
         try:
-            parsed = json.loads(fence.group(1))
+            parsed = _bounded_json_loads(fence.group(1))
             if isinstance(parsed, dict) and parsed.get("schema_id") == "ocg-pool-cohort-result-v1":
                 return parsed
-        except (json.JSONDecodeError, RecursionError):
+        except (ValueError, RecursionError):
             pass
     brace = re.search(r"(\{[^{}]*\"schema_id\"\s*:\s*\"ocg-pool-cohort-result-v1\".*\})", text, re.DOTALL)
     if brace:
         try:
-            return json.loads(brace.group(1))
-        except (json.JSONDecodeError, RecursionError):
+            return _bounded_json_loads(brace.group(1))
+        except (ValueError, RecursionError):
             pass
     return None
 
@@ -807,8 +831,8 @@ def run_ocg_pool_cohort(
     cohort_payload: dict[str, Any] | None = None
     if result_path.is_file():
         try:
-            cohort_payload = json.loads(result_path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, RecursionError):
+            cohort_payload = _bounded_json_loads(result_path.read_text(encoding="utf-8"))
+        except (ValueError, RecursionError):
             cohort_payload = None
     if cohort_payload is None:
         cohort_payload = _parse_ocg_cohort_output(raw)

@@ -54,7 +54,7 @@ class SkillPathsTests(unittest.TestCase):
             fake_file = skill / "skill_paths.py"
             with mock.patch.object(skill_paths, "__file__", str(fake_file)):
                 # "silver-other" is not present, but its "sb:other" alias is.
-                self.assertEqual(skill_paths.resolve_skill_scripts("silver-other", marker="marker.py"), sib)
+                self.assertEqual(skill_paths.resolve_skill_scripts("silver-other", marker="marker.py"), sib.resolve())
 
     def test_resolve_prefers_exact_sibling_name(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -64,7 +64,7 @@ class SkillPathsTests(unittest.TestCase):
             sib.mkdir(parents=True)
             (sib / "m.py").write_text("", encoding="utf-8")
             with mock.patch.object(skill_paths, "__file__", str(skill / "skill_paths.py")):
-                self.assertEqual(skill_paths.resolve_skill_scripts("silver-x", marker="m.py"), sib)
+                self.assertEqual(skill_paths.resolve_skill_scripts("silver-x", marker="m.py"), sib.resolve())
 
     def test_resolve_non_silver_name_has_no_alias(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1198,7 +1198,7 @@ class DrMultiAiCliTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertEqual(out, {"ok": True})
             live = calls["live"]
-            self.assertEqual((live["query"], live["output_root"], live["max_phases"], live["timeout_sec"]), ("q", Path(tmp), 2, 9))
+            self.assertEqual((live["query"], live["output_root"], live["max_phases"], live["timeout_sec"]), ("q", Path(tmp).resolve(), 2, 9))
             self.assertEqual(live["parallel_phases"], ["DR-RETRIEVE", "DR-TRIANGULATE", "DR-CRITIQUE"])
             self.assertNotIn("pkg", calls)
             # The CLI never invents a host: the live runner reports the one detected from the real environment.
@@ -1263,7 +1263,7 @@ class DrMultiAiCliTests(unittest.TestCase):
             rc, out, calls = self._live(argv, run_result={"ok": True}, pkg_result={"status": "ok"})
             self.assertEqual(rc, 0)
             self.assertEqual(out["packaging"], {"status": "ok"})
-            self.assertEqual(calls["pkg"], Path(tmp))
+            self.assertEqual(calls["pkg"], Path(tmp).resolve())
             rc, out, _ = self._live(argv, run_result={"ok": True}, pkg_exc=ValueError("pack fail"))
             self.assertEqual(rc, 0)
             self.assertEqual(out["packaging_error"], "pack fail")
