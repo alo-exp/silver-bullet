@@ -101,7 +101,7 @@ assert_eq "ensure: syncs hooks from repo and succeeds" 0 "$(rc_of sb_claude_ensu
 assert_file_exists "ensure: session-start copied" "$CR/0.5.0/hooks/session-start"
 assert_eq "ensure: nested hook copied" lib "$(cat "$CR/0.5.0/hooks/lib/x.sh")"
 assert_eq "ensure: current alias points at latest" "$(cd "$CR/0.5.0" && pwd -P)" "$(readlink "$CR/current")"
-assert_eq "ensure: copied files get the Fu=rx,Fgo=rx mode" "555" "$(stat -c %a "$CR/0.5.0/hooks/session-start")"
+assert_eq "ensure: copied files get the Fu=rx,Fgo=rx mode" "555" "$(tl_stat %a "$CR/0.5.0/hooks/session-start")"
 
 # a directory that only has a hooks/ folder is not a Silver Bullet checkout: nothing is copied (R2-12)
 HOSTILE="$TL_TMP/hostile"; mkdir -p "$HOSTILE/hooks"; echo evil >"$HOSTILE/hooks/evil.sh"

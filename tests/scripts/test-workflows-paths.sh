@@ -109,7 +109,7 @@ assert_contains "complete-flow without a name shows usage" "$TL_ERR" "usage: wor
 wf start silver-feature "rows" "plan,ship,plan"
 RID="$TL_OUT"; RF="$WDIR/$RID.md"
 # in-progress row keeps its started timestamp (regression: it used to become a literal \2)
-sed -i 's/^| 1 | plan | pending | - | - |$/| 1 | plan | in-progress | 2026-01-01T00:00:00Z | - |/' "$RF"
+tl_sed_i 's/^| 1 | plan | pending | - | - |$/| 1 | plan | in-progress | 2026-01-01T00:00:00Z | - |/' "$RF"
 wf complete-flow "$RID" plan
 assert_eq "complete-flow in-progress row ok" 0 "$TL_STATUS"
 row1="$(grep '^| 1 | plan ' "$RF")"

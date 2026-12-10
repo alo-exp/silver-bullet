@@ -129,7 +129,7 @@ printf 'v1\nsilver-spec\n99\n-\nforged\n' >"$STATE.last"
 denied_case "a forged .last without the key digest is refused"
 rec silver-plan; rec silver-spec
 printf 'silver-plan\nsilver-spec\n' >"$STATE"
-sed -i 's/silver-spec/silver-plan/' "$STATE.last"
+tl_sed_i 's/silver-spec/silver-plan/' "$STATE.last"
 denied_case "an edited .last (skill changed under the digest) is refused"
 reset; printf 'silver-plan\nsilver-spec\n' >"$STATE"
 denied_case "an old state with no .last record gives no allowance"

@@ -544,7 +544,7 @@ assert_eq "an empty skill is refused" "" "$(sb_state_last_read "$S")"
 printf 'v1\nsilver-spec\nnine\n-\nx\n' >"$S.last"
 assert_eq "a non-numeric counter is refused" "" "$(sb_state_last_read "$S")"
 sb_state_last_write "$S" silver-spec
-sed -i 's/silver-spec/silver-ingest/' "$S.last"
+tl_sed_i 's/silver-spec/silver-ingest/' "$S.last"
 assert_eq "an edited skill breaks the digest" "" "$(sb_state_last_read "$S")"
 rm -f "$S.last"; ln -s "$TL_TMP/elsewhere" "$S.last"
 sb_state_last_write "$S" silver-spec

@@ -213,7 +213,7 @@ ec_fail cat '*"timeout-warn-count"*'
 hook timeout-check.sh "$EC_PROJ" '{}'
 ec_unfail cat
 assert_eq "timeout: unreadable warn counter restarts" "1" "$(cat "$SD/timeout-warn-count")"
-ec_fail stat '*"--format"*'
+tl_stub stat 'exit 1'
 hook timeout-check.sh "$EC_PROJ" '{}'
 ec_unfail stat
 assert_eq "timeout: stat failing: exit 0" "0" "$TL_STATUS"

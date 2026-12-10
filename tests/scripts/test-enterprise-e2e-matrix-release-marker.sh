@@ -33,7 +33,7 @@ if [[ "$TL_STATUS" == 0 ]]; then
   assert_eq "marker is bound to the SB commit" "commit=$HEAD_SHA" "$(sed -n 2p "$MARKER")"
   assert_match "marker carries a timestamp" '^written_at=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$' "$(sed -n 3p "$MARKER")"
   assert_eq "marker names its writer" "source=claude-supervised-matrix" "$(sed -n 4p "$MARKER")"
-  assert_eq "marker is mode 0600" 600 "$(stat -c %a "$MARKER")"
+  assert_eq "marker is mode 0600" 600 "$(tl_stat %a "$MARKER")"
 else
   tl_fail "full stubbed run passes (status $TL_STATUS): $(tail -5 <<<"$TL_OUT")"
 fi

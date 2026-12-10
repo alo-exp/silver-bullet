@@ -104,12 +104,12 @@ assert_eq "restore: lost backup resets state" 0 "$_claude_matrix_auth_prepared"
 put "$ORIG"; chmod 600 "$SETTINGS"
 before_sum="$(cksum <"$SETTINGS")"
 CLAUDE_BIN="$TL_TMP/claude-conflict" claude_matrix_auth_prepare
-assert_eq "mode: stripped copy keeps the 0600 mode" 600 "$(stat -c %a "$SETTINGS")"
+assert_eq "mode: stripped copy keeps the 0600 mode" 600 "$(tl_stat %a "$SETTINGS")"
 assert_eq "mode: stripped settings really lack the keys" '{"env":{"CUSTOM":"keep"},"theme":"dark"}' "$(jq -c . "$SETTINGS")"
 leftovers=("$HOME/.claude"/settings.json.matrix-auth.*)
 assert_eq "mode: no temp file left beside the settings" 0 "$([[ -e "${leftovers[0]}" ]] && echo "${#leftovers[@]}" || echo 0)"
 claude_matrix_auth_restore
-assert_eq "mode: restore keeps the 0600 mode" 600 "$(stat -c %a "$SETTINGS")"
+assert_eq "mode: restore keeps the 0600 mode" 600 "$(tl_stat %a "$SETTINGS")"
 assert_eq "mode: restore is byte-identical" "$before_sum" "$(cksum <"$SETTINGS")"
 assert_file_absent "mode: backup consumed by the restore" "$SETTINGS.sb-matrix-backup"
 
@@ -131,7 +131,7 @@ for sig in TERM INT; do
     sleep 5
   ) >/dev/null 2>&1
   assert_eq "signal $sig: settings restored" "$(jq -c . <<<"$ORIG")" "$(jq -c . "$SETTINGS")"
-  assert_eq "signal $sig: mode restored" 600 "$(stat -c %a "$SETTINGS")"
+  assert_eq "signal $sig: mode restored" 600 "$(tl_stat %a "$SETTINGS")"
 done
 
 # BSD stat fallback and the 600 default when no stat answers
