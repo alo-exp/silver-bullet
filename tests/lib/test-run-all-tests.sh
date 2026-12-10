@@ -248,4 +248,18 @@ else
   tl_pass "an interrupted runner leaves no test process behind"
 fi
 
+# --- a test that leaves a locked tree in its sandbox does not end the run -----------------------------
+# The kay bridge sets the BSD immutable flag (chflags uchg) on macOS; a read-only directory blocks rm for a
+# non-root user. Under set -e a failing sandbox removal used to end the whole run, silently, mid-suite.
+lockdir="$TL_TMP/lockrun"; mkdir -p "$lockdir"
+locker="$lockdir/test-a-locker.sh"
+printf '#!/usr/bin/env bash\nmkdir -p "$TMPDIR/locked/d"; : >"$TMPDIR/locked/d/f"\nif command -v chflags >/dev/null 2>&1; then chflags uchg "$TMPDIR/locked/d/f" 2>/dev/null || true; fi\nchmod 555 "$TMPDIR/locked/d"\necho "Results: 1 passed, 0 failed"\n' >"$locker"
+after="$lockdir/test-b-after.sh"
+printf '#!/usr/bin/env bash\necho "Results: 1 passed, 0 failed"\n' >"$after"
+lock_tmp="$TL_TMP/lock-tmp"; mkdir -p "$lock_tmp"
+tl_run env -u SB_TEST_NO_SKIP -u SB_TEST_FILE_TIMEOUT TMPDIR="$lock_tmp" bash "$RUNNER" "$locker" "$after"
+assert_eq "a locked sandbox: the run still ends normally" "0" "$TL_STATUS"
+assert_contains "a locked sandbox: the file after it still runs and is counted" "$TL_OUT" "TOTAL: 2 passed, 0 failed"
+assert_eq "a locked sandbox: the runner removes its own temp tree" "" "$(ls -A "$lock_tmp")"
+
 tl_results

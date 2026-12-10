@@ -55,7 +55,12 @@ tl_init() {
 }
 
 tl_cleanup() {
-  [[ -n "${TL_TMP:-}" && -d "$TL_TMP" ]] && rm -rf "$TL_TMP"
+  [[ -n "${TL_TMP:-}" && -d "$TL_TMP" ]] || return 0
+  rm -rf "$TL_TMP" 2>/dev/null && return 0
+  # A test can leave a lock behind: the BSD immutable flag (chflags uchg, macOS) or a read-only directory.
+  if command -v chflags >/dev/null 2>&1; then chflags -R nouchg "$TL_TMP" 2>/dev/null || true; fi
+  chmod -R u+w "$TL_TMP" 2>/dev/null || true
+  rm -rf "$TL_TMP" 2>/dev/null || true
   return 0
 }
 
