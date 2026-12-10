@@ -65,7 +65,7 @@ def main(argv):
     if timed_out:
         try:
             os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):  # Darwin: EPERM for an all-zombie group
             pass
     # Release the terminal before waiting, including on timeout. Darwin can
     # defer a tty-reading child's final exit until the master is closed.
