@@ -187,7 +187,7 @@ _sb_orch_raw_queue_for_composer() {
       printf '%s' 'silver-clarify,silver-deep-research,silver-ensure-docs,silver-validate'
       ;;
     silver-new-workflow)
-      printf '%s' 'silver-clarify,silver-scan,silver-deep-research,silver-plan,silver-review-fix-ladder,silver-execute,silver-verify,silver-validate,silver-ensure-docs'
+      printf '%s' 'silver-clarify,silver-scan,silver-deep-research,silver-plan,silver-execute,silver-verify,silver-validate,silver-ensure-docs'
       ;;
     silver-fast)
       printf '%s' 'FLOW-QUALITY-GATE,silver-plan,silver-validate,silver-execute,silver-verify'

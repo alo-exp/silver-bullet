@@ -1,7 +1,7 @@
 ---
 name: sb:new-workflow
 description: >
-  This skill should be used to create, convert, or audit Silver Bullet workflows and atomic flows — analyzes reusable catalog AFs/workflows, plans with review-fix-ladder, implements in a selected repo, validates catalog compliance, and registers locally; Audit mode is read-only compliance for existing workflows
+  This skill should be used to create, convert, or audit Silver Bullet workflows and atomic flows — analyzes reusable catalog AFs/workflows, plans, implements in a selected repo, validates catalog compliance, and registers locally; Audit mode is read-only compliance for existing workflows
 argument-hint: "<workflow intent | --audit <target> | path to existing skill/workflow to convert>"
 version: 0.2.0
 ---
@@ -21,7 +21,7 @@ mode.
 |------|------|-----------------|
 | **Create** | User describes a new workflow intent | New composer skill + `WF-*` catalog entry + hooks/tests |
 | **Convert** | User names an existing skill or workflow path (no audit intent) | Gap review → compliant SB workflow/AF + catalog registration |
-| **Audit** | User names an existing workflow id (`WF-*`), composer slug (`silver-feature`), or path to `SKILL.md` with audit intent | Read-only compliance report; no create/convert/plan/RFL/implement |
+| **Audit** | User names an existing workflow id (`WF-*`), composer slug (`silver-feature`), or path to `SKILL.md` with audit intent | Read-only compliance report; no create/convert/plan/implement |
 
 ### Mode detection (`$ARGUMENTS`)
 
@@ -35,7 +35,7 @@ mode.
 
 ## Audit mode (read-only)
 
-Audit mode runs **inline** — no orchestrator queue, no plan/RFL/execute. Orient → validate → document.
+Audit mode runs **inline** — no orchestrator queue, no plan/execute. Orient → validate → document.
 
 ### Audit Step 1 — Resolve target
 
@@ -122,15 +122,11 @@ Write reuse memo: `.planning/new-workflow-reuse-analysis.md`.
 
 Create `.planning/NEW-WORKFLOW-<slug>-PLAN.md` with slug, composition tree, enforcement queue, files checklist, test plan. Invoke **`sb:plan`** when the target repo uses SB planning.
 
-## Step 3 — Review-fix ladder on plan (HARD)
-
-Run **`sb:review-fix-ladder`** on plan artifact(s). Two consecutive clean verify passes per rung. Do not implement until plan RFL passes.
-
-## Step 4 — Implement
+## Step 3 — Implement
 
 Update SB source: skill, `scripts/generate-apo-catalog.py`, hooks, router, tests. Regenerate catalog and sync bundles per `docs/NEW-WORKFLOW.md`.
 
-## Step 5 — Validate
+## Step 4 — Validate
 
 ```bash
 bash scripts/validate-workflow-authoring.sh --slug <slug>
@@ -140,23 +136,21 @@ bash tests/scripts/test-silver-new-workflow.sh
 bash tests/scripts/test-silver-new-workflow-audit.sh
 ```
 
-## Step 6 — Convert mode
+## Step 5 — Convert mode
 
-Gap matrix in `.planning/new-workflow-convert-gap-<slug>.md`; map steps to catalog AFs; same plan → RFL → implement → validate path.
+Gap matrix in `.planning/new-workflow-convert-gap-<slug>.md`; map steps to catalog AFs; same plan → implement → validate path.
 
 ## Standard composition chain
 
 ```
 FLOW 3 (CLARIFY) → FLOW 2 (ORIENT) → FLOW 4 (DECIDE) → FLOW 6 (PLAN)
-→ REVIEW TRIAGE (review-fix-ladder) → FLOW 8 (EXECUTE) → FLOW 12 (VERIFY)
-→ VALIDATE → DOCUMENT
+→ FLOW 8 (EXECUTE) → FLOW 12 (VERIFY) → VALIDATE → DOCUMENT
 ```
 
 ## Enforcement queue
 
 Full chain: `sb:clarify` → `sb:scan` → `sb:deep-research` → `sb:plan`
-→ `sb:review-fix-ladder` → `sb:execute` → `sb:verify`
-→ `sb:validate` → `sb:ensure-docs`
+→ `sb:execute` → `sb:verify` → `sb:validate` → `sb:ensure-docs`
 
 **Pre-execution** (blocks implementation execute atom until recorded):
 
@@ -173,10 +167,10 @@ Full chain: `sb:clarify` → `sb:scan` → `sb:deep-research` → `sb:plan`
 
 ## Non-skippable
 
-- **Create/Convert:** target repo confirmation, plan RFL, `run-apo-authoring-compliance.sh` before handoff.
+- **Create/Convert:** target repo confirmation, `run-apo-authoring-compliance.sh` before handoff.
 - **Audit:** compliance suite execution and documented verdict.
 
 ## Output contract
 
-- **Create/Convert:** plan path + RFL status, catalog workflow id, files changed, tests, ready route, blockers.
+- **Create/Convert:** plan path, catalog workflow id, files changed, tests, ready route, blockers.
 - **Audit:** compliance report path, per-category PASS/FAIL, overall VERDICT, remediation links.

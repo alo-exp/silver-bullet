@@ -68,6 +68,6 @@ The ladder is enforced by a hook, not left to the agent's discipline. Each revie
 
 This command is the atomic flow `AF-REVIEW-TRIAGE`, whose work product is: triaged findings, applied fixes, and dismissed-risk rationale.
 
-It is a step in `WF-POST-EXEC-GATES`, `WF-REVIEW-TRIAD`, `WF-SILVER-NEW-WORKFLOW`, `WF-SILVER-RELEASE`.
+It is a step in `WF-POST-EXEC-GATES`, `WF-REVIEW-TRIAD`, `WF-SILVER-RELEASE`.
 
 The ladder is the strictest way to run that triage step of the [review triad](silver-review-triad.md): instead of one review and one round of fixes, it repeats review, fix and verify on every rung. A release or a new workflow can run it in place of a single review round.

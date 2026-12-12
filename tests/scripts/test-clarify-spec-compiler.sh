@@ -139,5 +139,8 @@ assert_contains "contracts FEATURE/UI require AF-SPECIFY when SPEC absent" "AF-S
 assert_contains "runtime SPECIFY worker restamped as compiler" "Spec is a compiler" "$RUNTIME_SPECIFY"
 assert_contains "runtime CLARIFY worker restamped with next=spec" "sb:clarify --spec" "$RUNTIME_CLARIFY"
 
+assert_not_contains "clarify --auto runs no model ladder" "ladder" "$CLARIFY"
+assert_not_contains "clarify launches no Pi or OpenCode rungs" "rung" "$CLARIFY"
+
 printf '\nResults: %d passed, %d failed\n' "$PASS" "$FAIL"
 exit "$FAIL"

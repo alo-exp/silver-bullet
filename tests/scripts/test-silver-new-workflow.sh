@@ -13,5 +13,9 @@ grep -q 'sb:new-workflow' skills/silver/SKILL.md && pass "router" || fail "route
 grep -q 'Default target repo' skills/silver-new-workflow/SKILL.md && pass "default repo" || fail "default repo"
 jq -e '.workflows[] | select(.id == "WF-SILVER-NEW-WORKFLOW")' docs/apo-catalog.json >/dev/null && pass "catalog WF" || fail "catalog WF"
 bash scripts/validate-workflow-authoring.sh --slug new-workflow && pass "validate helper" || fail "validate helper"
+# /sb:new-workflow has no review-fix ladder step: not in the skill, the catalog or the queue.
+grep -Eqi 'review-fix-ladder|\bRFL\b|ladder' skills/silver-new-workflow/SKILL.md && fail "skill still mentions a ladder" || pass "skill has no ladder step"
+jq -e '.workflows[] | select(.id == "WF-SILVER-NEW-WORKFLOW") | .enforcement_queue | index("silver-review-fix-ladder") == null' docs/apo-catalog.json >/dev/null && pass "catalog queue has no ladder" || fail "catalog queue still has silver-review-fix-ladder"
+jq -e '[.workflows[] | select(.id == "WF-SILVER-NEW-WORKFLOW") | .composition_tree[] | select(.ref == "AF-REVIEW-TRIAGE")] | length == 0' docs/apo-catalog.json >/dev/null && pass "catalog flows have no review triage" || fail "catalog flows still include AF-REVIEW-TRIAGE"
 echo "Results: PASS=$PASS FAIL=$FAIL"
 [[ "$FAIL" -eq 0 ]]
