@@ -185,6 +185,23 @@ assert_eq "identity mismatch: the process with another start time was not killed
 kill -KILL "$LEFT" 2>/dev/null || true
 assert_eq "identity mismatch: leftover removed" "" "$(sleep 0.3; fixture_alive "$LEFT")"
 
+# A process that is already gone from the listing leaves nothing to signal: the empty
+# snapshot is skipped quietly and the overall timeout verdict still stands.
+build_tree
+REAL_PS="$(command -v ps)"
+tl_stub ps 'if [[ "$*" == *ppid=* && "$*" == *lstart=* ]]; then exit 0; fi; exec "'"$REAL_PS"'" "$@"'
+smoke PATH="$TL_BIN:$NOCLAUDE" CODEX_HANG=7.35 SB_TRIHOST_CMD_TIMEOUT=300 SB_TRIHOST_OVERALL_TIMEOUT=1
+rm -f "$TL_BIN/ps"
+assert_eq "empty snapshot: overall timeout exits 124" 124 "$TL_STATUS"
+assert_not_contains "empty snapshot: no kill usage error" "$TL_ERR" "kill:"
+# Nothing was signalled, so reap the fixture's tree here: installer, wrapper, smoke, watchdog.
+LEFT="$(fixture_pid)"; WRAP="$(fixture_wrapper)"
+SMOKE_LEFT="$("$REAL_PS" -o ppid= -p "$WRAP" 2>/dev/null | tr -d ' ' || true)"
+for p in $(pgrep -P "$SMOKE_LEFT" 2>/dev/null || true) "$SMOKE_LEFT" "$WRAP" "$LEFT"; do
+  [[ -n "$p" ]] && kill -KILL "$p" 2>/dev/null || true
+done
+assert_eq "empty snapshot: leftover removed" "" "$(sleep 0.3; fixture_alive "$LEFT")"
+
 # A supervisor that is SIGKILLed cannot clean up: the smoke notices that its parent is gone
 # and takes its own tree down within 5 seconds (the hung installer would run for 7.4).
 build_tree

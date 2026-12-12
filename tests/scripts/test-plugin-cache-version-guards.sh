@@ -123,6 +123,21 @@ assert_eq "ensure: no repo root and no session-start -> 1" 1 "$(rc_of sb_claude_
 assert_eq "ensure: no repo root, cache has session-start -> 0" 0 "$(rc_of sb_claude_ensure_plugin_cache_ready)"
 assert_eq "ensure: repo without hooks dir is skipped" 0 "$(rc_of sb_claude_ensure_plugin_cache_ready "$TL_TMP/empty-root")"
 
+# A failed copy or mode repair is reported, never taken for a ready cache with stale or
+# writable hooks.
+REAL_FIND="$(command -v find)"
+tl_stub rsync 'exit 23'; hash -r
+assert_eq "ensure: hook copy failure -> 1" 1 "$(rc_of sb_claude_ensure_plugin_cache_ready "$REPO")"
+rm -f "$TL_BIN/rsync"
+tl_stub find 'exit 1'; hash -r
+assert_eq "ensure: directory mode repair failure -> 1" 1 "$(rc_of sb_claude_ensure_plugin_cache_ready "$REPO")"
+tl_stub find '[[ " $* " == *" -type f "* ]] && exit 1; exec "'"$REAL_FIND"'" "$@"'; hash -r
+chmod 644 "$CR/0.5.0/hooks/session-start"
+assert_eq "ensure: file mode repair failure -> 1" 1 "$(rc_of sb_claude_ensure_plugin_cache_ready "$REPO")"
+rm -f "$TL_BIN/find"; hash -r
+assert_eq "ensure: succeeds again once the tools work" 0 "$(rc_of sb_claude_ensure_plugin_cache_ready "$REPO")"
+assert_eq "ensure: file mode repaired on the next run" "555" "$(tl_stat %a "$CR/0.5.0/hooks/session-start")"
+
 # alias creation silently failing (3rd python3 call is the alias writer): current missing -> 1
 rm -f "$CR/current"
 cat >"$TL_BIN/python3" <<EOS
