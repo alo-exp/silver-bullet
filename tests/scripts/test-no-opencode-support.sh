@@ -2,7 +2,8 @@
 # Silver Bullet does not support OpenCode in any form (v0.55): no runtime detection, no agent
 # delegation, no OpenCode-Go (OCG) multi-AI pool, no toolstack installer target, and no
 # mention in the product. Historical records are exempt: .planning/, research/, .agentmemory/,
-# graphify-out/ (regenerated, not hand-edited) and CHANGELOG.md (released entries).
+# graphify-out/ (regenerated, not hand-edited), CHANGELOG.md (released entries) and
+# .gitleaks-baseline.json (fingerprints of past commits, whose messages cannot change).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -21,7 +22,7 @@ PATTERN='opencode|(^|[^a-z0-9])ocg([^a-z0-9]|$)'
 # exempt PATH: 0 when PATH is a historical record or this test.
 exempt() {
   case "$1" in
-    .planning/* | research/* | .agentmemory/* | graphify-out/* | CHANGELOG.md | "$SELF") return 0 ;;
+    .planning/* | research/* | .agentmemory/* | graphify-out/* | CHANGELOG.md | .gitleaks-baseline.json | "$SELF") return 0 ;;
   esac
   return 1
 }
@@ -53,11 +54,12 @@ printf 'run OpenCode here\n' >"$canary/scripts/a.sh"
 printf 'pool = "ocg-lite"\n' >"$canary/scripts/b.py"
 printf 'clean\n' >"$canary/scripts/opencode-x.sh"
 printf 'opencode history\n' >"$canary/.planning/old.md"
+printf '{"Message": "OpenCode fix"}\n' >"$canary/.gitleaks-baseline.json"
 printf 'rocgold is fine\n' >"$canary/scripts/c.sh"
 git -C "$canary" add -A
 canary_hits="$(scan "$canary" || true)"
 if [[ "$canary_hits" == *"content: scripts/a.sh"* && "$canary_hits" == *"content: scripts/b.py"* \
-  && "$canary_hits" == *"name: scripts/opencode-x.sh"* && "$canary_hits" != *".planning/old.md"* \
+  && "$canary_hits" == *"name: scripts/opencode-x.sh"* && "$canary_hits" != *".planning/old.md"* && "$canary_hits" != *".gitleaks-baseline.json"* \
   && "$canary_hits" != *"scripts/c.sh"* ]]; then
   pass "scanner finds planted references and skips exempt history"
 else
