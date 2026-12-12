@@ -268,6 +268,19 @@ assert_eq "a sentinel that is a symlink is guarded" "violation" "$(v redirect "$
 mkdir "$SD17/roadmap-edit-override"
 assert_eq "a sentinel that is a directory is open" "ok" "$(v mkdir "$SD17/roadmap-edit-override")"
 assert_eq "a sentinel under a subdirectory of the state dir is guarded by name" "violation" "$(v redirect "$SD17/dir.d/session-init")"
+# The guard gets the state dir resolved; the command may spell it through a symlink (macOS /var -> /private/var,
+# a symlinked HOME). A sentinel there is still the state dir's own sentinel; other entries are still guarded.
+ln -s "$SD17" "$TL_TMP/sd17-link"
+assert_eq "a sentinel spelled through a symlinked state dir is open" "ok" "$(v touch "$TL_TMP/sd17-link/roadmap-edit-override")"
+# Preserve an alternate case through the symlink on case-insensitive filesystems.
+case_sd="$TL_TMP/SD17"
+if [[ "$case_sd" -ef "$SD17" ]]; then
+  ln -s "$case_sd" "$TL_TMP/sd17-case-link"
+  assert_eq "a sentinel through a differently cased symlink and dot is open" "ok" "$(v touch "$TL_TMP/sd17-case-link/./roadmap-edit-override")"
+fi
+assert_eq "a sentinel through a symlink and dot is open" "ok" "$(v touch "$TL_TMP/sd17-link/./roadmap-edit-override")"
+assert_eq "an ordinary file spelled through a symlinked state dir is guarded" "violation" "$(v redirect "$TL_TMP/sd17-link/baselined-roots")"
+assert_eq "a sentinel under a symlinked subdirectory is guarded by name" "violation" "$(v redirect "$TL_TMP/sd17-link/dir.d/session-init")"
 # the link count: GNU stat, then BSD stat, then "shared" when neither answers
 assert_eq "sb_pf_nlink of a plain file" "1" "$(sb_pf_nlink "$SD17/dir.d/../seal.key")"
 assert_eq "sb_pf_nlink of a linked file" "2" "$(sb_pf_nlink "$SD17/baselined-roots")"

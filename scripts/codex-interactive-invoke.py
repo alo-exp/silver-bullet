@@ -616,13 +616,25 @@ def main() -> int:
                 terminate_child(child_pid)
                 return 1
 
-        exited, returncode = child_returncode(child_pid)
-        return returncode or 0 if exited else 0
-    finally:
+        # EOF on the master: the child closed its side but may not be reapable yet (macOS
+        # reports EOF, not EIO, and can defer the exit until the master is closed).
         try:
             os.close(master_fd)
         except OSError:
             pass
+        master_fd = -1
+        for _ in range(40):
+            exited, returncode = child_returncode(child_pid)
+            if exited:
+                return returncode or 0
+            time.sleep(0.05)
+        return 0
+    finally:
+        if master_fd >= 0:
+            try:
+                os.close(master_fd)
+            except OSError:
+                pass
 
 
 if __name__ == "__main__":

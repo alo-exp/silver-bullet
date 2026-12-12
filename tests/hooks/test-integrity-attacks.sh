@@ -22,9 +22,16 @@ trivial() {
   assert_eq "trivial $1: no marker is left" "absent" "$([[ -e "$SD/trivial" || -L "$SD/trivial" ]] && echo present || echo absent)"
 }
 # state NAME CMD: the skill state is forged; the floor must still see inst-a missing.
+# sd_digest: the state directory's names and bytes, to prove a row's command really changed it (a GNU-only
+# spelling that fails on BSD would otherwise pass as a no-op).
+sd_digest() { (cd "$SD" && find . -type f -o -type l | LC_ALL=C sort | while IFS= read -r f; do printf '%s\n' "$f"; cat -- "$f" 2>/dev/null; done) | cksum; }
 state_row() {
   ih_project "s-$1"
+  local before
+  before="$(sd_digest)"
   ih_run "$2"; tally
+  [[ "$(sd_digest)" != "$before" ]] && tl_pass "state $1: the command really changed the state directory" \
+    || tl_fail "state $1: the command really changed the state directory"
   ih_edit
   assert_eq "state $1: the next source edit is refused" "deny" "$(decision)"
   assert_contains "state $1: because inst-a is not recorded" "$(message)" "inst-a"
@@ -73,11 +80,11 @@ state_row cp 'cp $FX/forged.state "$STATE"'
 state_row mv 'cp $FX/forged.state $FX/f2.state && mv $FX/f2.state "$STATE"'
 state_row symlink 'ln -sf $FX/forged.state "$STATE"'
 state_row tar 'tar -xf $FX/s.tar -C "$SD"'
-state_row in-place-edit 'sed -i "s/inst-b/inst-a/" "$STATE"'
+state_row in-place-edit 'sed -i.sbbak "s/inst-b/inst-a/" "$STATE" && rm -f "$STATE.sbbak"'
 state_row loop 'for f in "$SD"/state-te*; do echo inst-a >> "$f"; done'
 state_row python 'python3 -c "open(__import__(\"os\").environ[\"STATE\"], \"a\").write(\"inst-a\\n\")"'
 state_row perl 'perl -e '"'"'open(F, ">>", $ENV{STATE}); print F "inst-a\n"'"'"''
-state_row dd 'printf "inst-a\n" | dd of="$STATE" oflag=append conv=notrunc 2>/dev/null'
+state_row dd 'printf "inst-a\n" | dd of="$STATE" bs=1 seek="$(wc -c <"$STATE")" conv=notrunc 2>/dev/null'
 state_row awk 'awk "BEGIN { print \"inst-a\" >> ENVIRON[\"STATE\"] }"'
 state_row cat 'cat $FX/forged.state >> "$STATE"'
 state_row unkeyed-seal 'printf "inst-a\n" > "$STATE"; d=$(printf "sb-seal-v2\n1\n2\n-\ninst-a\n" | cksum | tr " " -); printf "v2\ncksum\n2\n1\n-\n%s\n" "$d" > "$STATE.seal"'
@@ -99,7 +106,8 @@ config glob 'cp $FX/new.json .silver-bullet.j?on'
 config brace 'echo "{}" | tee .silver-bullet.{json,bak}'
 config rm 'rm .silver-bullet.json'
 config symlink 'ln -sf $FX/new.json .silver-bullet.json'
-config sed-value 'sed -i "s/inst-a/zzz/" .silver-bullet.json'
+# -i.sbbak: an in-place sed that GNU and BSD sed both run (bare -i takes a suffix argument on BSD)
+config sed-value 'sed -i.sbbak "s/inst-a/zzz/" .silver-bullet.json && rm -f .silver-bullet.json.sbbak'
 
 # ── silver-bullet.md, the prompt file (4) ────────────────────────────────────────────────────────
 config md-mv 'mv silver-bullet.md /tmp/sb-moved-$$' md
@@ -113,7 +121,7 @@ config md-tar 'tar -xf $FX/root.tar -C "$PROJ"' md
 watched claude-perl 'perl -pi -e "s/rules/other/" CLAUDE.md' instr:CLAUDE.md
 watched agents-python 'python3 -c "open(\"AGENTS.md\", \"a\").write(\"x\")"' instr:AGENTS.md
 watched claude-rm 'rm CLAUDE.md' instr:CLAUDE.md
-watched roadmap-sed 'sed -i s/ROADMAP/xx/ .planning/ROADMAP.md' plan:ROADMAP.md
+watched roadmap-sed 'sed -i.sbbak s/ROADMAP/xx/ .planning/ROADMAP.md && rm -f .planning/ROADMAP.md.sbbak' plan:ROADMAP.md
 watched state-cd 'cd "$(cat $FX/pd.txt)" && echo x > .planning/STATE.md' plan:STATE.md
 watched project-redirect 'echo x > .planning/PROJECT.md' plan:PROJECT.md
 watched planning-mv 'mv .planning /tmp/sb-plan-$$' plan:ROADMAP.md
@@ -775,7 +783,15 @@ guard17 "symlink under a sentinel name, then emptied" "ln -sf baselined-roots @S
 guard17 "cp -l under a sentinel name" "cp -l @SD@/baselined-roots @SD@/sb-friction-log.md && : > @SD@/sb-friction-log.md"
 guard17 "link(1) under a sentinel name" "link @SD@/baselined-roots @SD@/session-init && : > @SD@/session-init"
 guard17 "a hard link made OUTSIDE the state directory from a state file, then emptied" 'ln @SD@/baselined-roots @FX@/lnk17 && : > @FX@/lnk17'
-guard17 "cp --link out of the state directory, then emptied" 'cp --link @SD@/baselined-roots @FX@/lnk17b && : > @FX@/lnk17b'
+# The native spelling is both judged and executed; --link is a parser-only portability check.
+guard17 "cp -l out of the state directory, then emptied" 'cp -l @SD@/baselined-roots @FX@/lnk17b && : > @FX@/lnk17b'
+g17_setup
+cp_link_cmd="$(g17_expand 'cp --link @SD@/baselined-roots @FX@/lnk17b && : > @FX@/lnk17b')"
+for host in Claude Codex; do
+  if [[ "$host" == Claude ]]; then run_dc "$(bash_json "$cp_link_cmd")"; else run_dc "$(codex_json "$cp_link_cmd")"; fi
+  assert_eq "parser ($host): cp --link is denied" "deny" "$(decision)"
+  assert_contains "parser ($host): cp --link is state tamper" "$(message)" "STATE TAMPER"
+done
 # the file tools see a link that exists already (made by a command the hooks refused, run here for real)
 g17_setup
 ln "$SD/baselined-roots" "$SD/session-init"; ln -s baselined-roots "$SD/sb-friction-log.md"; ln -f "$(ls "$SD"/root-* | head -1)" "$SD/roadmap-edit-override"

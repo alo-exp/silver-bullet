@@ -225,7 +225,7 @@ assert_file_exists "heartbeat: throttle file created" "$ST/heartbeat-099"
 : >"$LOG"
 dg_run "$P" "$H" "$(hb_json h2)"
 assert_eq "heartbeat: throttled within 300s" "" "$(cat "$LOG")"
-touch -d '2001-01-01' "$ST/heartbeat-099"
+tl_touch_d '2001-01-01' "$ST/heartbeat-099"
 dg_run "$P" "$H" "$(hb_json h2)"
 assert_eq "heartbeat: stale throttle beats again" "heartbeat 099 $SB_RUNTIME_NAME" "$(cat "$LOG")"
 

@@ -102,7 +102,7 @@ roster 1:PASS 5:none
 live_batch 7000
 idle_state 3000
 printf 'abc' >"$R/.e2e-row5-attempt.log"
-touch -d "@$((NOW - 4000))" "$R/.e2e-row5-attempt.log"
+tl_touch_d "@$((NOW - 4000))" "$R/.e2e-row5-attempt.log"
 f4_bsd_stat
 f4_mon_run
 assert_contains "BSD stat: epoch read through -f %m" "$(cat "$POLL")" "STALL: row=5 idle=3000s"

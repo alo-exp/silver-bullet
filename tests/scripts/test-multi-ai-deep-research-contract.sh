@@ -30,7 +30,7 @@ for step in FS-MULTI-AI-RESOLVE FS-MULTI-AI-CAPABILITY-PROBE FS-MULTI-AI-RESERVE
   jq -e --arg s "$step" '.flow_steps[] | select(.id == $s)' docs/apo-catalog.json >/dev/null && pass "$step registered" || fail "$step missing"
 done
 
-CONTRACT_TMP="$(mktemp -d)"
+CONTRACT_TMP="$(mktemp -d "${TMPDIR:-/tmp}/sb-multi-ai-contract.XXXXXX")"
 trap 'rm -rf "$CONTRACT_TMP"' EXIT
 # Hosts: Claude Code and Codex are supported; Cursor is only a backend and is refused as a host.
 host_env() { env -u CLAUDECODE -u CLAUDE_CODE -u CODEX_SANDBOX -u SB_AGENT_CODEX_DELEGATE -u CODEX_CI -u CODEX_THREAD_ID -u CODEX_INTERNAL_ORIGINATOR_OVERRIDE -u CURSOR_AGENT -u CURSOR_TRACE_ID "SB_HOST=$1" "${@:2}"; }

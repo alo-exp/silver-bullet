@@ -72,7 +72,7 @@ live_batch 7000
 roster 1:PASS
 printf 'abc' >"$R/.e2e-row5-attempt.log"
 printf 'abcdef' >"$R/.e2e-row12-attempt.log"
-touch -d '@1700000000' "$R/.e2e-row5-attempt.log" "$R/.e2e-row12-attempt.log"
+tl_touch_d '@1700000000' "$R/.e2e-row5-attempt.log" "$R/.e2e-row12-attempt.log"
 f4_mon_run TZ=UTC
 assert_contains "row 5 attempt log listed with its mtime" "$(cat "$STATUS")" "  row5-attempt.log: 3 bytes (2023-11-14 22:13)"
 assert_contains "row 12 attempt log listed with its mtime" "$(cat "$STATUS")" "  row12-attempt.log: 6 bytes (2023-11-14 22:13)"
@@ -156,7 +156,7 @@ STALL_SETUP() { # idle for $1 seconds, log unchanged, row 5 running with an atte
   printf '1234 claude-interactive-invoke.expect\n' >"$P/pgrep.claude-interactive"
   printf 'LAST_GROWTH_EPOCH=%s\nLAST_GROWTH_BYTES=%s\n' "$((NOW - $1))" "$(wc -c <"$MLOG" | tr -d ' ')" >"$STATE"
   printf 'abc' >"$R/.e2e-row5-attempt.log"
-  touch -d "@$((NOW - $2))" "$R/.e2e-row5-attempt.log"
+  tl_touch_d "@$((NOW - $2))" "$R/.e2e-row5-attempt.log"
   echo "LAST_ROW_BYTES=3" >>"$STATE"
 }
 STALL_SETUP 3000 4000

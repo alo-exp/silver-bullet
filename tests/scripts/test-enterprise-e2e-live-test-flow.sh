@@ -249,16 +249,40 @@ assert_eq "matrix failure propagates" "7" "$TL_STATUS"
 
 # an existing monitor/watch instance this driver started is replaced by exact PID/process group,
 # never by pattern: a look-alike process that is not in the driver's pid file survives (R14-10)
-decoy() { # decoy NAME: a real process whose argv looks like NAME, in its own session (pgid == pid)
-  setsid bash -c 'exec -a "$1" /bin/sleep 300' _ "$1" >/dev/null 2>&1 &
-  echo $!
+# Start direct children so their real PIDs can be checked and reaped. Python's setsid
+# is available on both platforms and supplies the desired process command line.
+decoy() { # decoy VARIABLE NAME [nonleader]
+  local variable="$1" name="$2" mode="${3:-leader}" pid pgid
+  if [[ "$mode" == leader ]]; then
+    python3 -c 'import os, sys; os.setsid(); os.execv("/bin/sleep", [sys.argv[1], "300"])' "$name" >/dev/null 2>&1 &
+  else
+    bash -c 'exec -a "$1" /bin/sleep 300' _ "$name" >/dev/null 2>&1 &
+  fi
+  pid=$!
+  DECOY_PIDS+=("$pid")
+  /bin/sleep 0.3
+  alive "$pid" || { echo "fixture $name ($pid) is not alive" >&2; exit 1; }
+  pgid="$(command ps -o pgid= -p "$pid" | tr -d ' ')"
+  if [[ "$mode" == leader ]]; then
+    [[ "$pgid" == "$pid" ]] || { echo "fixture $pid is not a group leader (pgid $pgid)" >&2; exit 1; }
+  else
+    [[ -n "$pgid" && "$pgid" != "$pid" ]] || { echo "fixture $pid is not a nonleader" >&2; exit 1; }
+  fi
+  printf -v "$variable" '%s' "$pid"
 }
 # alive PID: running (a zombie that nothing reaped counts as gone)
 alive() { kill -0 "$1" 2>/dev/null && [[ "$(command ps -o stat= -p "$1" 2>/dev/null | tr -d ' ')" != Z* ]]; }
-OLD_MON="$(decoy 'bash scripts/monitor-enterprise-e2e-matrix.sh')"
-OLD_WATCH="$(decoy 'bash scripts/watch-enterprise-e2e-tui.sh')"
-FOREIGN="$(decoy 'bash /elsewhere/scripts/monitor-enterprise-e2e-matrix.sh')"
-/bin/sleep 0.3
+DECOY_PIDS=()
+cleanup_decoys() {
+  local pid
+  while read -r pid; do [[ -z "$pid" ]] || kill "$pid" 2>/dev/null || true; done < <(jobs -pr)
+  for pid in "${DECOY_PIDS[@]}"; do wait "$pid" 2>/dev/null || true; done
+  tl_cleanup
+}
+trap cleanup_decoys EXIT
+decoy OLD_MON 'bash scripts/monitor-enterprise-e2e-matrix.sh'
+decoy OLD_WATCH 'bash scripts/watch-enterprise-e2e-tui.sh'
+decoy FOREIGN 'bash /elsewhere/scripts/monitor-enterprise-e2e-matrix.sh'
 echo "$OLD_MON" >"$TL_TMP/monitor.pid"
 echo "$OLD_WATCH" >"$TL_TMP/watch.pid"
 run env F2_PGREP_HIT=1 bash "$LIVE" 2
@@ -272,16 +296,14 @@ if alive "$OLD_WATCH"; then tl_fail "the driver's old watch was terminated"; kil
 /bin/sleep 0.5
 if alive "$FOREIGN"; then tl_pass "a look-alike process outside the pid file survives"; kill -TERM "$FOREIGN"; else tl_fail "a look-alike process outside the pid file survives"; fi
 # a pid file naming a live process that is NOT a monitor is left alone; a non-numeric one is ignored
-OTHER="$(decoy 'something-else')"
-/bin/sleep 0.3
+decoy OTHER 'something-else'
 echo "$OTHER" >"$TL_TMP/monitor.pid"; echo "not-a-pid" >"$TL_TMP/watch.pid"
 run env F2_PGREP_HIT=1 bash "$LIVE" 2
 assert_not_contains "unrelated pid in the pid file is not replaced" "$TL_OUT" "matrix-monitor: replacing existing instance"
 /bin/sleep 0.5
 if alive "$OTHER"; then tl_pass "an unrelated live process named in the pid file survives"; kill -TERM "$OTHER"; else tl_fail "an unrelated live process named in the pid file survives"; fi
 # fault injection: ps failing for the command lookup, the pgid lookup, and kill failing, never aborts the driver
-LEAD="$(decoy 'bash scripts/monitor-enterprise-e2e-matrix.sh')"
-/bin/sleep 0.3
+decoy LEAD 'bash scripts/monitor-enterprise-e2e-matrix.sh'
 echo "$LEAD" >"$TL_TMP/monitor.pid"
 run env F2_PGREP_HIT=1 F2_PS_FAIL=1 bash "$LIVE" 2
 assert_not_contains "ps failing: nothing is replaced" "$TL_OUT" "matrix-monitor: replacing existing instance"
@@ -299,8 +321,7 @@ assert_eq "pgid lookup and single kill failing do not abort the driver" "0" "$TL
 kill -KILL -- "-$LEAD" 2>/dev/null || kill -KILL "$LEAD" 2>/dev/null || true
 
 # a matching process that is not its own group leader gets a single TERM (no group signal)
-NONLEADER="$(bash -c 'exec -a "bash scripts/monitor-enterprise-e2e-matrix.sh" /bin/sleep 300 >/dev/null 2>&1 & echo $!')"
-/bin/sleep 0.3
+decoy NONLEADER 'bash scripts/monitor-enterprise-e2e-matrix.sh' nonleader
 echo "$NONLEADER" >"$TL_TMP/monitor.pid"
 run env F2_PGREP_HIT=1 bash "$LIVE" 2
 assert_contains "non-leader instance replaced" "$TL_OUT" "matrix-monitor: replacing existing instance"

@@ -155,7 +155,7 @@ fresh
 mkdir -p "$EC_PROJ/.planning/workflows"
 printf 'old' >"$EC_PROJ/.planning/workflows/old.md"
 printf 'new' >"$EC_PROJ/.planning/workflows/new.md"
-touch -d '10 days ago' "$EC_PROJ/.planning/workflows/old.md"
+tl_touch_d '10 days ago' "$EC_PROJ/.planning/workflows/old.md"
 ln -s "$EC_PROJ/.planning/workflows/new.md" "$EC_PROJ/.planning/workflows/link.md"
 run_ss
 assert_file_exists "stale workflow archived" "$EC_PROJ/.planning/workflows/.archive/old.md"

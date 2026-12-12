@@ -101,7 +101,12 @@ assert_eq "ensure: syncs hooks from repo and succeeds" 0 "$(rc_of sb_claude_ensu
 assert_file_exists "ensure: session-start copied" "$CR/0.5.0/hooks/session-start"
 assert_eq "ensure: nested hook copied" lib "$(cat "$CR/0.5.0/hooks/lib/x.sh")"
 assert_eq "ensure: current alias points at latest" "$(cd "$CR/0.5.0" && pwd -P)" "$(readlink "$CR/current")"
-assert_eq "ensure: copied files get the Fu=rx,Fgo=rx mode" "555" "$(stat -c %a "$CR/0.5.0/hooks/session-start")"
+assert_eq "ensure: copied files get the Fu=rx,Fgo=rx mode" "555" "$(tl_stat %a "$CR/0.5.0/hooks/session-start")"
+assert_eq "ensure: nested files get mode 555" "555" "$(tl_stat %a "$CR/0.5.0/hooks/lib/x.sh")"
+assert_eq "ensure: nested directories get mode 755" "755" "$(tl_stat %a "$CR/0.5.0/hooks/lib")"
+chmod 644 "$CR/0.5.0/hooks/session-start"
+assert_eq "ensure: repeat sync succeeds" 0 "$(rc_of sb_claude_ensure_plugin_cache_ready "$REPO")"
+assert_eq "ensure: repeat sync repairs existing file mode" "555" "$(tl_stat %a "$CR/0.5.0/hooks/session-start")"
 
 # a directory that only has a hooks/ folder is not a Silver Bullet checkout: nothing is copied (R2-12)
 HOSTILE="$TL_TMP/hostile"; mkdir -p "$HOSTILE/hooks"; echo evil >"$HOSTILE/hooks/evil.sh"
@@ -117,6 +122,21 @@ assert_eq "ensure: no repo root and no session-start -> 1" 1 "$(rc_of sb_claude_
 : >"$CR/0.5.0/hooks/session-start"
 assert_eq "ensure: no repo root, cache has session-start -> 0" 0 "$(rc_of sb_claude_ensure_plugin_cache_ready)"
 assert_eq "ensure: repo without hooks dir is skipped" 0 "$(rc_of sb_claude_ensure_plugin_cache_ready "$TL_TMP/empty-root")"
+
+# A failed copy or mode repair is reported, never taken for a ready cache with stale or
+# writable hooks.
+REAL_FIND="$(command -v find)"
+tl_stub rsync 'exit 23'; hash -r
+assert_eq "ensure: hook copy failure -> 1" 1 "$(rc_of sb_claude_ensure_plugin_cache_ready "$REPO")"
+rm -f "$TL_BIN/rsync"
+tl_stub find 'exit 1'; hash -r
+assert_eq "ensure: directory mode repair failure -> 1" 1 "$(rc_of sb_claude_ensure_plugin_cache_ready "$REPO")"
+tl_stub find '[[ " $* " == *" -type f "* ]] && exit 1; exec "'"$REAL_FIND"'" "$@"'; hash -r
+chmod 644 "$CR/0.5.0/hooks/session-start"
+assert_eq "ensure: file mode repair failure -> 1" 1 "$(rc_of sb_claude_ensure_plugin_cache_ready "$REPO")"
+rm -f "$TL_BIN/find"; hash -r
+assert_eq "ensure: succeeds again once the tools work" 0 "$(rc_of sb_claude_ensure_plugin_cache_ready "$REPO")"
+assert_eq "ensure: file mode repaired on the next run" "555" "$(tl_stat %a "$CR/0.5.0/hooks/session-start")"
 
 # alias creation silently failing (3rd python3 call is the alias writer): current missing -> 1
 rm -f "$CR/current"

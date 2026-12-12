@@ -123,26 +123,27 @@ assert_eq "--help exits 0" 0 "$TL_STATUS"
 assert_contains "--help shows the usage" "$TL_OUT" "--check NAME"
 
 FIX="$TL_TMP/placeholders"; fixture "$FIX"
-sed -i 's/{{TECH_STACK}}/stack/g' "$FIX/scripts/lib/install-claude/templates/CLAUDE.md.base"
+tl_sed_i 's/{{TECH_STACK}}/stack/g' "$FIX/scripts/lib/install-claude/templates/CLAUDE.md.base"
 expect_fail "missing template placeholder" template-placeholders "TECH_STACK"
 
 FIX="$TL_TMP/snippet"; fixture "$FIX"
-sed -i 's/^REQUIRED_DEPLOY="/REQUIRED_DEPLOY="extra-skill /' "$FIX/scripts/deploy-gate-snippet.sh"
+tl_sed_i 's/^REQUIRED_DEPLOY="/REQUIRED_DEPLOY="extra-skill /' "$FIX/scripts/deploy-gate-snippet.sh"
 expect_fail "deploy snippet list drift" deploy-snippet-list "extra-skill"
 
 # prompt-reminder.sh carries the same fallback list at two sites; each one is checked.
 for site in 1 2; do
   FIX="$TL_TMP/reminder-$site"; fixture "$FIX"
-  # Drift every site, then restore all but the one under test.
-  sed -i 's/DEFAULT_REQUIRED:-silver-quality-gates /DEFAULT_REQUIRED:-reminder-drift /' \
-    "$FIX/hooks/prompt-reminder.sh"
-  if [[ "$site" == 1 ]]; then
-    sed -i '0,/DEFAULT_REQUIRED:-reminder-drift /!s/DEFAULT_REQUIRED:-reminder-drift /DEFAULT_REQUIRED:-silver-quality-gates /' \
-      "$FIX/hooks/prompt-reminder.sh"
-  else
-    sed -i '0,/DEFAULT_REQUIRED:-reminder-drift /s//DEFAULT_REQUIRED:-silver-quality-gates /' \
-      "$FIX/hooks/prompt-reminder.sh"
-  fi
+  # Change only the selected occurrence, preserving the other site.
+  python3 - "$FIX/hooks/prompt-reminder.sh" "$site" <<'PYEDIT'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+old = "DEFAULT_REQUIRED:-silver-quality-gates "
+parts = path.read_text().split(old)
+assert len(parts) == 3
+parts[int(sys.argv[2]) - 1] += "DEFAULT_REQUIRED:-reminder-drift "
+parts[2 - int(sys.argv[2])] += old
+path.write_text("".join(parts))
+PYEDIT
   assert_eq "reminder fixture site $site: exactly one drifted literal" 1 \
     "$(grep -c 'DEFAULT_REQUIRED:-reminder-drift ' "$FIX/hooks/prompt-reminder.sh")"
   expect_fail "prompt-reminder default list drift (site $site)" deploy-snippet-list "reminder-drift"
@@ -151,11 +152,11 @@ done
 # R9-22: another expansion operator is compared too, and a fallback that is no longer a
 # literal at all fails instead of passing with nothing compared.
 FIX="$TL_TMP/reminder-op"; fixture "$FIX"
-sed -i 's/DEFAULT_REQUIRED:-\(.*\) tdd verify-tests}/DEFAULT_REQUIRED-\1}/' "$FIX/hooks/prompt-reminder.sh"
+tl_sed_i 's/DEFAULT_REQUIRED:-\(.*\) tdd verify-tests}/DEFAULT_REQUIRED-\1}/' "$FIX/hooks/prompt-reminder.sh"
 assert_eq "reminder-op fixture rewrote both literals" 2 "$(grep -c 'DEFAULT_REQUIRED-silver-quality-gates' "$FIX/hooks/prompt-reminder.sh")"
 expect_fail "shortened \${DEFAULT_REQUIRED-...} fallback" deploy-snippet-list "DEFAULT_REQUIRED fallback: silver-quality-gates"
 FIX="$TL_TMP/reminder-none"; fixture "$FIX"
-sed -i 's/\${DEFAULT_REQUIRED:-[^}]*}/${SB_FALLBACK_LIST}/' "$FIX/hooks/prompt-reminder.sh"
+tl_sed_i 's/\${DEFAULT_REQUIRED:-[^}]*}/${SB_FALLBACK_LIST}/' "$FIX/hooks/prompt-reminder.sh"
 expect_fail "no fallback literal left to compare" deploy-snippet-list "no DEFAULT_REQUIRED fallback list"
 
 FIX="$TL_TMP/subset"; fixture "$FIX"
@@ -194,7 +195,13 @@ jq '.plugins |= map(if .name == "silver-bullet" then .source.ref = "v0.0.0-stale
 expect_fail "Codex marketplace ref not the release tag" release-identity "source.ref is v0.0.0-stale, expected v"
 
 FIX="$TL_TMP/identity-changelog"; fixture "$FIX"
-sed -i '0,/^## \[[0-9]/s/^## \[[0-9][^]]*\]/## [0.0.1]/' "$FIX/CHANGELOG.md"
+python3 - "$FIX/CHANGELOG.md" <<'PYEDIT'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+text, count = re.subn(r'^## \[[0-9][^]]*\]', '## [0.0.1]', path.read_text(), count=1, flags=re.M)
+assert count == 1
+path.write_text(text)
+PYEDIT
 expect_fail "newest CHANGELOG release differs from package.json" release-identity "the newest CHANGELOG.md release is 0.0.1"
 
 FIX="$TL_TMP/identity-no-release"; fixture "$FIX"
@@ -317,12 +324,18 @@ assert_contains "unhardened workflow: script injection named" "$TL_OUT" "announc
 FIX="$TL_TMP/workflows-weak"; fixture "$FIX"
 mkdir -p "$FIX/.github/workflows"
 cp "$TL_REPO_ROOT"/.github/workflows/*.yml "$FIX/.github/workflows/"
-sed -i 's/--porcelain --ignored/--porcelain/' "$FIX/.github/workflows/ci.yml"
+tl_sed_i 's/--porcelain --ignored/--porcelain/' "$FIX/.github/workflows/ci.yml"
 expect_fail "ci guard that ignores git-ignored files" workflow-hardening "the checkout-unchanged guard must use git status --porcelain --ignored"
 FIX="$TL_TMP/workflows-writeall"; fixture "$FIX"
 mkdir -p "$FIX/.github/workflows"
 cp "$TL_REPO_ROOT"/.github/workflows/*.yml "$FIX/.github/workflows/"
-sed -E -z -i '0,/\npermissions:(\n  [^\n]*)+/s//\npermissions: write-all/' "$FIX/.github/workflows/secret-scan.yml"
+python3 - "$FIX/.github/workflows/secret-scan.yml" <<'PYEDIT'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+text, count = re.subn(r'\npermissions:(?:\n  [^\n]*)+', '\npermissions: write-all', path.read_text(), count=1)
+assert count == 1
+path.write_text(text)
+PYEDIT
 expect_fail "permissions: write-all" workflow-hardening "permissions: write-all"
 
 FIX="$TL_TMP/workflows-unparsable"; fixture "$FIX"

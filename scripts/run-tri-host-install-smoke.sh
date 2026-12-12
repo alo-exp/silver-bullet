@@ -62,30 +62,27 @@ sb_trihost_snapshot() {
 
 # sb_trihost_survivors <snapshot>: the pids of <snapshot> that are still the same, running process.
 sb_trihost_survivors() {
-  ps -A -o pid= -o stat= -o lstart= | awk -v snap="$1" '
-    BEGIN {
-      n = split(snap, line, "\n")
-      for (i = 1; i <= n; i++) {
-        split(line[i], f, "|")
-        want[f[1]] = f[2]
-      }
-    }
+  # Feed the snapshot as input: BSD awk rejects literal newlines in -v values.
+  printf '%s\n' "$1" | awk '
+    NR == FNR { split($0, f, "|"); want[f[1]] = f[2]; next }
     {
       start = ""
       for (i = 3; i <= NF; i++) start = start (i > 3 ? " " : "") $i
       if (($1 in want) && $2 !~ /^Z/ && want[$1] == start) print $1
-    }'
+    }' - <(ps -A -o pid= -o stat= -o lstart=)
 }
 
 # sb_trihost_kill_tree <pid> [exclude-pid]: TERM the process and all of its descendants, then KILL
 # what is still the same process shortly after. Cheap on purpose: two ps calls and one short wait.
 sb_trihost_kill_tree() {
-  local snapshot p
+  local snapshot p line
   snapshot="$(sb_trihost_snapshot "$@")"
-  for p in $(printf '%s\n' "$snapshot" | cut -d'|' -f1); do
+  while IFS= read -r line; do
+    p=${line%%|*}
+    [[ -n "$p" ]] || continue
     # A process that already exited is not an error.
     if kill -TERM "$p" 2>/dev/null; then :; fi
-  done
+  done <<<"$snapshot"
   command -p sleep 0.3
   for p in $(sb_trihost_survivors "$snapshot"); do
     if kill -KILL "$p" 2>/dev/null; then :; fi

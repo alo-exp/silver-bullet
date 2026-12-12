@@ -4,6 +4,8 @@ set -euo pipefail
 # The opt-in tools act only on the user's own consent, never on .silver-bullet.json alone.
 # shellcheck source=../lib/consent-helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/consent-helpers.sh"
+# shellcheck source=../lib/static-http-helpers.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/static-http-helpers.sh"
 sb_test_consent_grant_all
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -319,20 +321,13 @@ export SB_SITE_PREVIEW_PORT
 out=$(run_hook_worker "$PREVIEW_HOOK" PreToolUse "$(jq -n --arg fp "site/index.html" '{hook_event_name:"PreToolUse",tool_name:"Edit",tool_input:{file_path:$fp}}')")
 assert_deny "PreToolUse Edit site/** denied when preview unhealthy" "$out"
 printf '<html><body>preview</body></html>\n' >"$TMPDIR_TEST/index.html"
-python3 -m http.server "$SB_SITE_PREVIEW_PORT" --bind 127.0.0.1 --directory "$TMPDIR_TEST" >/dev/null 2>&1 &
-PREVIEW_PID=$!
-# Wait until the server accepts connections (a fixed sleep lost the race under load).
-python3 - "$SB_SITE_PREVIEW_PORT" <<'PY' || echo "  note: preview server not listening after 15s"
-import socket, sys, time
-deadline = time.time() + 15
-while time.time() < deadline:
-    try:
-        socket.create_connection(("127.0.0.1", int(sys.argv[1])), timeout=0.5).close()
-        sys.exit(0)
-    except OSError:
-        time.sleep(0.1)
-sys.exit(1)
-PY
+# The preview server picks its own port and reports it once it is listening.
+if start_static_http_server "$TMPDIR_TEST" "$SB_TEST_DIR"; then
+  SB_SITE_PREVIEW_PORT="$STATIC_HTTP_PORT"
+else
+  echo "  note: preview server not listening"
+fi
+PREVIEW_PID="${STATIC_HTTP_PID:-}"
 out=$(run_hook_worker "$PREVIEW_HOOK" PreToolUse "$(jq -n --arg fp "site/index.html" '{hook_event_name:"PreToolUse",tool_name:"Edit",tool_input:{file_path:$fp}}')")
 assert_permit "PreToolUse Edit site/** allowed when preview healthy" "$out"
 teardown

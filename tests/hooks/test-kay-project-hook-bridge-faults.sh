@@ -125,7 +125,7 @@ assert_contains "script body unreadable: with the hook's reason" "$TL_ERR" "stde
 run_bridge2 tool.after '{"command":"x"}' catfail
 assert_eq "script body unreadable: the after-hook exits 0" "0" "$TL_STATUS"
 state_gone "script body unreadable: block state restored" catfail
-sed -i 's|^sb_shell_invoked_script_path() .*|sb_shell_invoked_script_path() { return 1; }|' "$PLUG2/hooks/lib/tool-input.sh"
+tl_sed_i 's|^sb_shell_invoked_script_path() .*|sb_shell_invoked_script_path() { return 1; }|' "$PLUG2/hooks/lib/tool-input.sh"
 run_bridge2 tool.before '{"command":"bash body.sh"}' nopath
 assert_eq "script path lookup failing: still denied" "2" "$TL_STATUS"
 assert_contains "script path lookup failing: with the hook's reason" "$TL_ERR" "stderr reason"

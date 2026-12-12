@@ -54,24 +54,25 @@ assert_eq "heartbeat bridge version" "$RT_RECONCILER_VERSION" "$(jq -r .bridge_v
 assert_eq "heartbeat initiated and not suspended" "true|false" "$(jq -r '"\(.sb_initiated)|\(.suspended)"' <<<"$hb")"
 assert_eq "heartbeat consent embedded" "enabled" "$(jq -r .consent.graphify <<<"$hb")"
 assert_match "heartbeat written_at format" '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$' "$(jq -r .written_at <<<"$hb")"
-delta=$(( $("$REAL_DATE" -u -d "$(jq -r .expires_at <<<"$hb")" +%s) - $("$REAL_DATE" -u -d "$(jq -r .written_at <<<"$hb")" +%s) ))
+delta=$(( $(tl_date "$(jq -r .expires_at <<<"$hb")" +%s) - $(tl_date "$(jq -r .written_at <<<"$hb")" +%s) ))
 assert_eq "heartbeat TTL is 300s" "300" "$delta"
 # ... also when the clock advances a second between reads: a ticking date stub (each plain read is +1s)
 TICK_FILE="$TL_TMP/tick"; echo 1800000000 >"$TICK_FILE"; export TICK_FILE
 tl_stub date '
+source "$RT_REPO_ROOT/tests/lib/testlib.sh"
 tick() { local n; n="$(cat "$TICK_FILE")"; echo $((n + 1)) >"$TICK_FILE"; echo "$n"; }
 fmt="+%Y-%m-%dT%H:%M:%SZ"
 case "$*" in
   "-u +%s"|"+%s") tick ;;
-  "-u $fmt") "$REAL_DATE" -u -d "@$(tick)" "$fmt" ;;
-  "-u -d @"*) "$REAL_DATE" "$@" ;;
+  "-u $fmt") tl_date "@$(tick)" "$fmt" ;;
+  "-u -d @"*) tl_date "${3}" "$4" ;;
 
-  "-u -d +"*) "$REAL_DATE" -u -d "@$(( $(tick) + 300 ))" "$fmt" ;;
+  "-u -d +"*) tl_date "@$(( $(tick) + 300 ))" "$fmt" ;;
   *) "$REAL_DATE" "$@" ;;
 esac'
 hash -r
 hb="$(rt_heartbeat_build_json "$PROJ" claude)"
-delta=$(( $("$REAL_DATE" -u -d "$(jq -r .expires_at <<<"$hb")" +%s) - $("$REAL_DATE" -u -d "$(jq -r .written_at <<<"$hb")" +%s) ))
+delta=$(( $(tl_date "$(jq -r .expires_at <<<"$hb")" +%s) - $(tl_date "$(jq -r .written_at <<<"$hb")" +%s) ))
 assert_eq "heartbeat TTL is exactly 300s even when the clock ticks between reads" "300" "$delta"
 /bin/rm -f "$TL_BIN/date"; hash -r
 hb="$(rt_heartbeat_build_json "" "")"
@@ -158,8 +159,8 @@ assert_eq "heartbeat path printed nothing for the missing project id" "" "$(RT_P
 
 # ---------------------------------------------------------------- validity
 good="$TL_TMP/good-hb.json"
-future="$("$REAL_DATE" -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)"
-past="$("$REAL_DATE" -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)"
+future="$(tl_date '+1 hour' +%Y-%m-%dT%H:%M:%SZ)"
+past="$(tl_date '-1 hour' +%Y-%m-%dT%H:%M:%SZ)"
 mk() { jq -n --arg exp "$1" --argjson init "${2:-true}" --argjson susp "${3:-false}" --arg sid "${4-s}" \
   '{schema:"v1",host:"claude",project_root:"/p",worktree_root:"/w",session_id:$sid,sb_initiated:$init,suspended:$susp,expires_at:$exp}' >"$good"; }
 mk "$future"
@@ -182,18 +183,18 @@ assert_eq "expiry is re-read separately" "1" "$(jq() { if [[ "${1:-}" == "-r" ]]
 # ----------------------------------------------------------------- cleanup
 HBR="$TL_TMP/hb-root"; mkdir -p "$HBR/a/b"
 printf '{}' >"$HBR/a/b/old.json"; printf '{}' >"$HBR/a/b/new.json"; printf 'x' >"$HBR/a/b/keep.txt"
-touch -d '3 days ago' "$HBR/a/b/old.json" "$HBR/a/b/keep.txt"
+tl_touch_d '3 days ago' "$HBR/a/b/old.json" "$HBR/a/b/keep.txt"
 rt_heartbeat_cleanup_expired "$HBR"
 assert_file_absent "expired heartbeat removed (GNU stat mtime)" "$HBR/a/b/old.json"
 assert_file_exists "recent heartbeat kept" "$HBR/a/b/new.json"
 assert_file_exists "non-json file untouched" "$HBR/a/b/keep.txt"
 assert_eq "cleanup of a missing root is a no-op" "0" "$(rc_of rt_heartbeat_cleanup_expired "$TL_TMP/no-such-root")"
 SB_RUNTIME_STATE_DIR="$TL_TMP/state-default"
-mkdir -p "$(rt_heartbeat_root)/p/w"; printf '{}' >"$(rt_heartbeat_root)/p/w/old.json"; touch -d '2 days ago' "$(rt_heartbeat_root)/p/w/old.json"
+mkdir -p "$(rt_heartbeat_root)/p/w"; printf '{}' >"$(rt_heartbeat_root)/p/w/old.json"; tl_touch_d '2 days ago' "$(rt_heartbeat_root)/p/w/old.json"
 rt_heartbeat_cleanup_expired
 assert_file_absent "cleanup defaults to the heartbeat root" "$(rt_heartbeat_root)/p/w/old.json"
 # BSD-style stat is used when -c is unavailable
-mkdir -p "$HBR/c"; printf '{}' >"$HBR/c/old.json"; touch -d '3 days ago' "$HBR/c/old.json"
+mkdir -p "$HBR/c"; printf '{}' >"$HBR/c/old.json"; tl_touch_d '3 days ago' "$HBR/c/old.json"
 tl_stub stat 'if [[ "$1" == "-c" ]]; then exit 1; fi; if [[ "$1" == "-f" ]]; then echo 1; exit 0; fi; exit 1'
 rt_heartbeat_cleanup_expired "$HBR"
 assert_file_absent "BSD stat fallback used when -c fails" "$HBR/c/old.json"
@@ -203,7 +204,7 @@ rt_heartbeat_cleanup_expired "$HBR"
 assert_file_absent "unreadable mtime counts as epoch 0 (expired)" "$HBR/c/unreadable.json"
 rm -f "$TL_BIN/stat"
 # a file that cannot be removed does not abort the sweep
-printf '{}' >"$HBR/c/stuck.json"; touch -d '3 days ago' "$HBR/c/stuck.json"
+printf '{}' >"$HBR/c/stuck.json"; tl_touch_d '3 days ago' "$HBR/c/stuck.json"
 tl_stub rm 'exit 1'
 hash -r
 assert_eq "failed removal is tolerated" "0" "$(rc_of rt_heartbeat_cleanup_expired "$HBR")"
