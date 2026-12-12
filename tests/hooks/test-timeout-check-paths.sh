@@ -110,7 +110,7 @@ assert_contains "flag path override" "$(msg)" "running 10+ min"
 # ---- BSD stat flavour -------------------------------------------------------
 REAL_STAT="$(command -v stat)"
 tl_stub uname 'echo Darwin'
-tl_stub stat "if [[ \"\$1\" == \"-f\" ]]; then shift 2; exec $REAL_STAT -c %Y \"\$@\"; fi; exec $REAL_STAT \"\$@\""
+tl_stub stat "if [[ \"\$1\" == \"-f\" ]]; then shift 2; exec python3 -c 'import os,sys; print(int(os.stat(sys.argv[1]).st_mtime))' \"\$@\"; fi; exec $REAL_STAT \"\$@\""
 reset
 printf 'x' >"$SD/state"
 run_tc

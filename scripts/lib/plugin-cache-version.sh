@@ -145,7 +145,11 @@ sb_claude_ensure_plugin_cache_ready() {
      && [[ "$(jq -r '.name // ""' "${repo_root}/.claude-plugin/plugin.json" 2>/dev/null || true)" == "silver-bullet" ]]; then
     install -d -m 755 "${latest}/hooks"
     rsync -a --chmod=Du=rwx,go=rx,Fu=rx,Fgo=rx \
-      "${repo_root}/hooks/" "${latest}/hooks/"
+      "${repo_root}/hooks/" "${latest}/hooks/" || return 1
+    # macOS openrsync accepts --chmod but does not reliably apply it. Do not
+    # follow symlinks: only the cache's own directories and files need modes.
+    find "${latest}/hooks" -type d -exec chmod 755 {} + || return 1
+    find "${latest}/hooks" -type f -exec chmod 555 {} + || return 1
   fi
 
   [[ -L "${cache_root}/current" || -d "${cache_root}/current" ]] || return 1
