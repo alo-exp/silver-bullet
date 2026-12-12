@@ -395,11 +395,15 @@ def build_worker_prompt(*, phase_id: str, query: str, logical_model_id: str, con
 
 
 def _kill_process_group(proc: subprocess.Popen) -> None:
-    """SIGTERM the worker's process group, then SIGKILL what is left after the grace period."""
+    """SIGTERM the worker's process group, then SIGKILL what is left after the grace period.
+
+    A group that is gone ends the escalation: ESRCH, or EPERM, which Darwin returns when every
+    member left is a zombie (``_terminate_live_workers`` treats it the same way).
+    """
     for sig, grace in ((signal.SIGTERM, KILL_GRACE_SEC), (signal.SIGKILL, None)):
         try:
             os.killpg(proc.pid, sig)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             return
         if grace is not None:
             try:
