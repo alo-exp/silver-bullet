@@ -96,5 +96,15 @@ for case_env in OPENCODE=1 OPENCODE_PID=4242 SILVER_BULLET_RUNTIME=opencode; do
   fi
 done
 
+# Pi delegation is not pinned to a provider or model: PI_PROVIDER / PI_MODEL have no built-in
+# default value anywhere in the shipped code (an empty default, ${PI_MODEL:-}, is fine).
+pi_pins="$(git -C "$REPO_ROOT" grep -n -E 'PI_(PROVIDER|MODEL):-[^}]' -- scripts hooks skills || true)"
+if [[ -z "$pi_pins" ]]; then
+  pass "no built-in PI_PROVIDER / PI_MODEL default"
+else
+  fail "built-in PI_PROVIDER / PI_MODEL defaults remain"
+  printf '%s\n' "$pi_pins" | head -20 | sed 's/^/    /'
+fi
+
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]
