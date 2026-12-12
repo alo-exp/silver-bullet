@@ -11,10 +11,11 @@ T="$TL_TMP/tree"
 LOG="$TL_TMP/calls.log"
 COUNT="$TL_TMP/install-count"
 SLEEPS="$TL_TMP/sleeps.log"
+PIDS="$TL_TMP/fixture-pids"
 mkdir -p "$TL_TMP/tmp"
 
 build_tree() {
-  rm -rf "$T" "$COUNT"
+  rm -rf "$T" "$COUNT" "$PIDS"
   mkdir -p "$T/scripts/lib" "$T/hooks/lib"
   cp "$TL_REPO_ROOT/scripts/run-tri-host-install-smoke.sh" "$T/scripts/"
   cp "$TL_REPO_ROOT/scripts/lib/command-timeout.sh" "$T/scripts/lib/"
@@ -24,6 +25,7 @@ build_tree() {
 n=$(( $(cat "$COUNT" 2>/dev/null || echo 0) + 1 )); echo "$n" >"$COUNT"
 echo "install-codex attempt=$n HOME=$HOME RUNTIME=$SILVER_BULLET_RUNTIME SKIP=${RT_SKIP_POST_INSTALL-}" >>"$LOG"
 echo "install-codex-env kay=${KAY_HOME-unset} claude=${CLAUDE_CONFIG_DIR-unset} state=${SB_RUNTIME_STATE_DIR-unset} statefile=${SILVER_BULLET_STATE_FILE-unset}" >>"$LOG"
+[[ -n "${CODEX_PID_FILE:-}" ]] && printf '%s %s\n' "$$" "$PPID" >"$CODEX_PID_FILE"
 [[ -n "${CODEX_IGNORE_TERM:-}" ]] && trap '' TERM
 if [[ -n "${CODEX_CHAIN_FILE:-}" ]]; then
   # Own pid and the three ancestors above it: installer, timeout wrapper, smoke, supervisor.
@@ -62,7 +64,7 @@ S
 }
 
 run_smoke() {
-  tl_run env LOG="$LOG" COUNT="$COUNT" TMPDIR="$TL_TMP/tmp" SB_TRIHOST_OVERALL_TIMEOUT=60 \
+  tl_run env LOG="$LOG" COUNT="$COUNT" CODEX_PID_FILE="$PIDS" TMPDIR="$TL_TMP/tmp" SB_TRIHOST_OVERALL_TIMEOUT=60 \
     SB_TRIHOST_CMD_TIMEOUT=30 SB_TRIHOST_DIAG_TIMEOUT=30 "$@"
 }
 smoke() { run_smoke "$@" bash "$T/scripts/run-tri-host-install-smoke.sh" "${SMOKE_ARGS[@]}"; }
@@ -132,29 +134,32 @@ assert_contains "hang detected message" "$TL_ERR" "hang detected for codex: inst
 # --- overall timeout -----------------------------------------------------
 # After the overall timeout fires no descendant may survive, however the installer's
 # own timeout wrapper (a separate process group) is configured. Checked right after the
-# run returns, with distinctive sleep durations, never by waiting for orphans to expire.
-live_procs() { ps -eo pid=,stat=,args= | awk -v pat="$1" 'index($0, pat) && $2 !~ /^Z/ && !/awk/'; }
+# run returns, using only PIDs recorded by this test's installer.
+pid_alive() { local st; st="$(ps -p "$1" -o stat= 2>/dev/null || true)"; [[ -n "$st" && "$st" != Z* ]]; }
+fixture_pid() { local installer wrapper; read -r installer wrapper <"$PIDS"; printf '%s' "$installer"; }
+fixture_wrapper() { local installer wrapper; read -r installer wrapper <"$PIDS"; printf '%s' "$wrapper"; }
+fixture_alive() { pid_alive "$1" && echo alive || true; }
 
 build_tree
 smoke PATH="$NOCLAUDE" CODEX_HANG=7.12 SB_TRIHOST_CMD_TIMEOUT=2 SB_TRIHOST_OVERALL_TIMEOUT=1
 assert_eq "overall timeout exits 124" 124 "$TL_STATUS"
 assert_contains "overall timeout explained" "$TL_ERR" "tri-host install smoke hung — overall timeout 1s"
 assert_contains "tuning hint" "$TL_ERR" "SB_TRIHOST_CMD_TIMEOUT"
-assert_eq "no hung installer left running (short command timeout)" "" "$(live_procs "sleep 7.12")"
+assert_eq "no hung installer left running (short command timeout)" "" "$(fixture_alive "$(fixture_pid)")"
 
 # Long command timeout: the installer's own timeout wrapper would keep the hung installer
 # alive for minutes if the overall timeout left it behind.
 build_tree
 smoke PATH="$NOCLAUDE" CODEX_HANG=7.31 SB_TRIHOST_CMD_TIMEOUT=300 SB_TRIHOST_OVERALL_TIMEOUT=1
 assert_eq "overall timeout exits 124 with a long command timeout" 124 "$TL_STATUS"
-assert_eq "no hung installer left running (long command timeout)" "" "$(live_procs "sleep 7.31")"
-assert_eq "no timeout wrapper left running" "" "$(live_procs "timeout --signal=TERM --kill-after=2 300s")"
+assert_eq "no hung installer left running (long command timeout)" "" "$(fixture_alive "$(fixture_pid)")"
+assert_eq "no timeout wrapper left running" "" "$(fixture_alive "$(fixture_wrapper)")"
 
 # An installer that ignores SIGTERM is killed for good.
 build_tree
 smoke PATH="$NOCLAUDE" CODEX_HANG=7.32 CODEX_IGNORE_TERM=1 SB_TRIHOST_CMD_TIMEOUT=300 SB_TRIHOST_OVERALL_TIMEOUT=1
 assert_eq "overall timeout exits 124 with a TERM-ignoring installer" 124 "$TL_STATUS"
-assert_eq "no TERM-ignoring installer left running" "" "$(live_procs "sleep 7.32")"
+assert_eq "no TERM-ignoring installer left running" "" "$(fixture_alive "$(fixture_pid)")"
 
 # The TERM-to-KILL path stays fast when the machine is slow: with every `ps` call taking half
 # a second the supervisor must still finish inside the launcher's kill-after window.
@@ -164,7 +169,7 @@ tl_stub ps 'command -p sleep 0.5; exec /bin/ps "$@"'
 smoke PATH="$TL_BIN:$NOCLAUDE" CODEX_HANG=7.33 CODEX_IGNORE_TERM=1 SB_TRIHOST_CMD_TIMEOUT=300 SB_TRIHOST_OVERALL_TIMEOUT=1
 rm -f "$TL_BIN/ps"
 assert_eq "slow ps: overall timeout still exits 124" 124 "$TL_STATUS"
-assert_eq "slow ps: no TERM-ignoring installer left running" "" "$(live_procs "sleep 7.33")"
+assert_eq "slow ps: no TERM-ignoring installer left running" "" "$(fixture_alive "$(fixture_pid)")"
 
 # Identity check: when a pid now carries a different start time (a recycled pid), it is not
 # signalled. A ps that reports another start time on the second look keeps the survivor alive.
@@ -174,15 +179,31 @@ tl_stub ps 'if [[ "$*" == *stat=* ]]; then "'"$REAL_PS"'" "$@" | awk '"'"'{ prin
 smoke PATH="$TL_BIN:$NOCLAUDE" CODEX_HANG=7.34 CODEX_IGNORE_TERM=1 SB_TRIHOST_CMD_TIMEOUT=300 SB_TRIHOST_OVERALL_TIMEOUT=1
 rm -f "$TL_BIN/ps"
 assert_eq "identity mismatch: overall timeout exits 124" 124 "$TL_STATUS"
-LEFT="$(live_procs "sleep 7.34")"
-assert_contains "identity mismatch: the process with another start time was not killed" "$LEFT" "sleep 7.34"
-# Clean up the one process this test left behind (its own descendant, found by its unique argument).
-for p in $(awk '{ print $1 }' <<<"$LEFT"); do kill -KILL "$p" 2>/dev/null || true; done
-assert_eq "identity mismatch: leftover removed" "" "$(sleep 0.3; live_procs "sleep 7.34")"
+LEFT="$(fixture_pid)"
+assert_eq "identity mismatch: the process with another start time was not killed" alive "$(fixture_alive "$LEFT")"
+# Clean up only the installer recorded by this fixture.
+kill -KILL "$LEFT" 2>/dev/null || true
+assert_eq "identity mismatch: leftover removed" "" "$(sleep 0.3; fixture_alive "$LEFT")"
+
+# A process that is already gone from the listing leaves nothing to signal: the empty
+# snapshot is skipped quietly and the overall timeout verdict still stands.
+build_tree
+REAL_PS="$(command -v ps)"
+tl_stub ps 'if [[ "$*" == *ppid=* && "$*" == *lstart=* ]]; then exit 0; fi; exec "'"$REAL_PS"'" "$@"'
+smoke PATH="$TL_BIN:$NOCLAUDE" CODEX_HANG=7.35 SB_TRIHOST_CMD_TIMEOUT=300 SB_TRIHOST_OVERALL_TIMEOUT=1
+rm -f "$TL_BIN/ps"
+assert_eq "empty snapshot: overall timeout exits 124" 124 "$TL_STATUS"
+assert_not_contains "empty snapshot: no kill usage error" "$TL_ERR" "kill:"
+# Nothing was signalled, so reap the fixture's tree here: installer, wrapper, smoke, watchdog.
+LEFT="$(fixture_pid)"; WRAP="$(fixture_wrapper)"
+SMOKE_LEFT="$("$REAL_PS" -o ppid= -p "$WRAP" 2>/dev/null | tr -d ' ' || true)"
+for p in $(pgrep -P "$SMOKE_LEFT" 2>/dev/null || true) "$SMOKE_LEFT" "$WRAP" "$LEFT"; do
+  [[ -n "$p" ]] && kill -KILL "$p" 2>/dev/null || true
+done
+assert_eq "empty snapshot: leftover removed" "" "$(sleep 0.3; fixture_alive "$LEFT")"
 
 # A supervisor that is SIGKILLed cannot clean up: the smoke notices that its parent is gone
 # and takes its own tree down within 5 seconds (the hung installer would run for 7.4).
-pid_alive() { local st; st="$(ps -p "$1" -o stat= 2>/dev/null || true)"; [[ -n "$st" && "$st" != Z* ]]; }
 build_tree
 CHAIN="$TL_TMP/chain"
 rm -f "$CHAIN"
@@ -204,7 +225,7 @@ done
 for p in "${CHAIN_PIDS[@]}"; do
   assert_eq "orphaned chain member $p is gone" 1 "$(pid_alive "$p" && echo 0 || echo 1)"
 done
-assert_eq "no installer left after a killed supervisor" "" "$(live_procs "sleep 7.41")"
+assert_eq "no installer left after a killed supervisor" "" "$(fixture_alive "${CHAIN_PIDS[0]}")"
 
 # --- codex ----------------------------------------------------------------
 # Retries: two failed attempts, success on the third; the sleep between is stubbed.

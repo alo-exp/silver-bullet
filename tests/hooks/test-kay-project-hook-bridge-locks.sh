@@ -36,24 +36,24 @@ chmod 755 "$WORK/d"
 for order in "a b c" "c b a" "b a c" "b c a" "a c b" "c a b"; do
   printf 'x' >"$WORK/d/f.txt"; chmod 644 "$WORK/d/f.txt"
   for id in a b c; do deny_file "$WORK/d/f.txt" "ov-$id"; done
-  assert_eq "[$order] three denials lock the file" "444" "$(stat -c %a "$WORK/d/f.txt")"
+  assert_eq "[$order] three denials lock the file" "444" "$(tl_stat %a "$WORK/d/f.txt")"
   for id in $order; do after "ov-$id"; done
-  assert_eq "[$order] file restored to its original mode" "644" "$(stat -c %a "$WORK/d/f.txt")"
+  assert_eq "[$order] file restored to its original mode" "644" "$(tl_stat %a "$WORK/d/f.txt")"
 done
 
 # ---- partial completion keeps the lock until the last holder releases
 deny_file "$WORK/d/f.txt" ph1
 deny_file "$WORK/d/f.txt" ph2
 after ph1
-assert_eq "one holder left: still locked" "444" "$(stat -c %a "$WORK/d/f.txt")"
+assert_eq "one holder left: still locked" "444" "$(tl_stat %a "$WORK/d/f.txt")"
 after ph2
-assert_eq "last holder released: restored" "644" "$(stat -c %a "$WORK/d/f.txt")"
+assert_eq "last holder released: restored" "644" "$(tl_stat %a "$WORK/d/f.txt")"
 
 # ---- repo: two denied git commits with different ids
 mkdir -p "$WORK/repo"
 git -C "$WORK/repo" init -q
 GITC="$(jq -cn '{command:"git commit -m x"}')"
-repo_modes() { printf '%s %s %s' "$(stat -c %a "$WORK/repo")" "$(stat -c %a "$WORK/repo/.git")" "$(stat -c %a "$WORK/repo/.git/objects")"; }
+repo_modes() { printf '%s %s %s' "$(tl_stat %a "$WORK/repo")" "$(tl_stat %a "$WORK/repo/.git")" "$(tl_stat %a "$WORK/repo/.git/objects")"; }
 ORIG_REPO="$(repo_modes)"
 for order in "h1 h2" "h2 h1"; do
   run_bridge tool.before "$GITC" h1 "$WORK/repo"
@@ -70,7 +70,7 @@ deny_file "$WORK/repo/f.txt" m2
 after m1
 after m2
 assert_eq "mixed overlap: repo restored" "$ORIG_REPO" "$(repo_modes)"
-assert_eq "mixed overlap: file restored" "644" "$(stat -c %a "$WORK/repo/f.txt")"
+assert_eq "mixed overlap: file restored" "644" "$(tl_stat %a "$WORK/repo/f.txt")"
 
 # ---- session.start / session.end restore everything regardless of holders
 for ev in session.start session.end; do
@@ -80,7 +80,7 @@ for ev in session.start session.end; do
   after s1
   run_bridge "$ev" '{}' sx
   assert_eq "$ev: repo restored with holders still live" "$ORIG_REPO" "$(repo_modes)"
-  assert_eq "$ev: file restored with holders still live" "644" "$(stat -c %a "$WORK/repo/f.txt")"
+  assert_eq "$ev: file restored with holders still live" "644" "$(tl_stat %a "$WORK/repo/f.txt")"
   assert_eq "$ev: no state left" "" "$(ls "$BR/blocks")"
 done
 
@@ -91,26 +91,27 @@ deny_file "$WORK/d/f.txt" r1
 after r1
 deny_file "$WORK/d/f.txt" r2
 after r2
-assert_eq "re-lock after release restores the true original" "644" "$(stat -c %a "$WORK/d/f.txt")"
+assert_eq "re-lock after release restores the true original" "644" "$(tl_stat %a "$WORK/d/f.txt")"
 
 # a path whose write bits were re-enabled outside the bridge (a stale lock record
 # remains) is locked again by the next denial, and still restores the TRUE original
 printf 'x' >"$WORK/d/g.txt"; chmod 640 "$WORK/d/g.txt"
 deny_file "$WORK/d/g.txt" st1
-assert_eq "first denial locks" "440" "$(stat -c %a "$WORK/d/g.txt")"
+assert_eq "first denial locks" "440" "$(tl_stat %a "$WORK/d/g.txt")"
+if command -v chflags >/dev/null 2>&1; then chflags nouchg "$WORK/d/g.txt"; fi
 chmod u+w "$WORK/d/g.txt"
 deny_file "$WORK/d/g.txt" st2
-assert_eq "a re-enabled path is locked again by the next denial" "440" "$(stat -c %a "$WORK/d/g.txt")"
+assert_eq "a re-enabled path is locked again by the next denial" "440" "$(tl_stat %a "$WORK/d/g.txt")"
 after st1
-assert_eq "one holder left after the re-lock" "440" "$(stat -c %a "$WORK/d/g.txt")"
+assert_eq "one holder left after the re-lock" "440" "$(tl_stat %a "$WORK/d/g.txt")"
 after st2
-assert_eq "last holder restores the true original mode" "640" "$(stat -c %a "$WORK/d/g.txt")"
+assert_eq "last holder restores the true original mode" "640" "$(tl_stat %a "$WORK/d/g.txt")"
 # an already read-only original joined by a second holder is left alone
 printf 'x' >"$WORK/d/h.txt"; chmod 444 "$WORK/d/h.txt"
 deny_file "$WORK/d/h.txt" ro1
 deny_file "$WORK/d/h.txt" ro2
 after ro1; after ro2
-assert_eq "read-only original stays read-only" "444" "$(stat -c %a "$WORK/d/h.txt")"
+assert_eq "read-only original stays read-only" "444" "$(tl_stat %a "$WORK/d/h.txt")"
 
 # ---- a joining holder cannot land between a releasing holder's restore and its lock-dir removal
 # (the registry is serialized by one lock): the delay is injected between the restore-chmod and the removal.
@@ -121,9 +122,9 @@ RACE_PID=$!
 sleep 0.7
 deny_file "$WORK/d/race.txt" rc2
 wait "$RACE_PID"
-assert_eq "the joiner waited for the release, then locked the path afresh" "444" "$(stat -c %a "$WORK/d/race.txt")"
+assert_eq "the joiner waited for the release, then locked the path afresh" "444" "$(tl_stat %a "$WORK/d/race.txt")"
 after rc2
-assert_eq "the late holder's record survived: the true original is restored" "644" "$(stat -c %a "$WORK/d/race.txt")"
+assert_eq "the late holder's record survived: the true original is restored" "644" "$(tl_stat %a "$WORK/d/race.txt")"
 assert_eq "no lock directory is left behind" "" "$(find "$BR/locks" -mindepth 1 -maxdepth 1 -type d | tr -d '\n')"
 
 tl_results

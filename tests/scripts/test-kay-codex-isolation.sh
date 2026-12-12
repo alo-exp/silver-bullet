@@ -165,7 +165,7 @@ export TEST_RUN_ID
 # fixture paths (TMPDIR on macOS often ends with /).
 _SB_KAY_TMP_ROOT="${TMPDIR:-/tmp}"
 _SB_KAY_TMP_ROOT="${_SB_KAY_TMP_ROOT%/}"
-TMP="$(mktemp -d "${_SB_KAY_TMP_ROOT}/sb-kay-codex-isolation-${TEST_RUN_ID}.XXXXXX")"
+TMP="$(cd "$(mktemp -d "${_SB_KAY_TMP_ROOT}/sb-kay-codex-isolation-${TEST_RUN_ID}.XXXXXX")" && pwd -P)"
 # The harness keeps isolated Kay homes under <workspace>/.tmp, by default the
 # checkout's parent directory. Give it a private workspace instead; it must stay
 # outside macOS's symlinked /var temp tree (asserted below), so use /tmp there.
@@ -179,10 +179,10 @@ esac
 export SB_LIVE_KAY_WORKSPACE_ROOT="$KAY_WORKSPACE_ROOT"
 cleanup_tmp_dir() {
   if [[ -n "${BRIDGE_WORKSPACE:-}" && -d "${BRIDGE_WORKSPACE:-}" ]]; then
-    chmod -R u+w "$BRIDGE_WORKSPACE" 2>/dev/null || true
     if command -v chflags >/dev/null 2>&1; then
       chflags -R nouchg "$BRIDGE_WORKSPACE" 2>/dev/null || true
     fi
+    chmod -R u+w "$BRIDGE_WORKSPACE" 2>/dev/null || true
   fi
   rm -rf "$TMP" "$KAY_WORKSPACE_ROOT"
 }
@@ -278,13 +278,14 @@ cat > "$ORIGINAL_HOME/.agents/skills/external-plan-phase/SKILL.md" <<'EOF'
 name: "external:plan-phase"
 ---
 EOF
+ln -s "$ORIGINAL_HOME" "$TMP/home-alias"
 cat > "$ORIGINAL_HOME/.codex/plugins/installed_plugins.json" <<EOF
 {
   "plugins": {
     "silver-bullet@alo-labs-codex": [
       {
         "version": "0.37.4",
-        "installPath": "${ORIGINAL_HOME}/.codex/plugins/cache/alo-labs-codex/silver-bullet/current"
+        "installPath": "${TMP}/home-alias/.codex/plugins/cache/alo-labs-codex/silver-bullet/current"
       }
     ],
     "superpowers@superpowers-marketplace": [

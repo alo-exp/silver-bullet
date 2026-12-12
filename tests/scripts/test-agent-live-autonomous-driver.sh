@@ -296,11 +296,11 @@ mv "$TL_TMP/invoke.moved" "$FAKE/scripts/agent-claude/invoke.sh"
 mv "$TL_TMP/matrix.moved" "$PLAN/MATRIX.json"
 
 # a fixture work dir that does not exist is only a warning
-sed -i "s#$TL_TMP/fixture-app#$TL_TMP/fixture-gone#" "$PLAN/MATRIX.json"
+tl_sed_i "s#$TL_TMP/fixture-app#$TL_TMP/fixture-gone#" "$PLAN/MATRIX.json"
 drv preflight
 assert_eq "preflight with a missing fixture dir still passes" "0" "$TL_STATUS"
 assert_contains "preflight warns about the missing fixture dir" "$TL_ERR" "WARN: fixture work_dir missing: $TL_TMP/fixture-gone"
-sed -i "s#$TL_TMP/fixture-gone#$TL_TMP/fixture-app#" "$PLAN/MATRIX.json"
+tl_sed_i "s#$TL_TMP/fixture-gone#$TL_TMP/fixture-app#" "$PLAN/MATRIX.json"
 
 # a non-git SB_ROOT reports sha unknown in the preflight header (the harness dry-run then fails: no expect harness)
 tl_run timeout 60 env SB_ROOT="$TL_TMP/nogit" bash "$DRIVER" preflight

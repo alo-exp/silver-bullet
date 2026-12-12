@@ -207,7 +207,7 @@ rm -f "$SD"/doc-scheme-baseline-*
 fresh
 mkdir -p "$EC_PROJ/.planning/workflows"
 printf o >"$EC_PROJ/.planning/workflows/old.md"
-touch -d '10 days ago' "$EC_PROJ/.planning/workflows/old.md"
+tl_touch_d '10 days ago' "$EC_PROJ/.planning/workflows/old.md"
 ec_fail mkdir '*".archive"*'
 run_ss
 ec_unfail mkdir

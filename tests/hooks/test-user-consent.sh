@@ -17,7 +17,7 @@ mkdir -p "$PROJ"
 PROJ_KEY="$(cd -P "$PROJ" && pwd -P)"
 
 reset_store() { rm -rf "$HOME/.config/silver-bullet"; }
-age() { touch -d '10 minutes ago' "$@" 2>/dev/null || touch -t 200001010000 "$@"; }
+age() { tl_touch_d '20 minutes ago' "$@" 2>/dev/null || touch -t 200001010000 "$@"; }
 
 echo "=== store location ==="
 assert_eq "default store path" "$STORE" "$(sb_consent_store_path)"
@@ -406,7 +406,7 @@ stress_round() { # KIND: grant seven tools in parallel, print how many were reco
   mkdir -p "$lock"
   case "$kind" in
     stale) printf '%s' "$DEAD_PID" >"$lock/pid" ;;
-    ownerless) touch -d '10 minutes ago' "$lock" 2>/dev/null || touch -t 200001010000 "$lock" ;;
+    ownerless) tl_touch_d '20 minutes ago' "$lock" 2>/dev/null || touch -t 200001010000 "$lock" ;;
   esac
   for t in graphify agentmemory alumnium rtk context_mode leanctx search_cli; do start_writer grant "$t"; done
   join_writers

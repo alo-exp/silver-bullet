@@ -516,6 +516,26 @@ class ProcessPlumbingTests(HermeticCase):
             ld._kill_process_group(Proc(None))
         self.assertEqual(sent, [ld.signal.SIGTERM])
 
+    def test_kill_process_group_treats_eperm_on_an_all_zombie_group_as_gone(self) -> None:
+        # Darwin answers killpg with EPERM, not ESRCH, when every member left is a zombie:
+        # the escalation to SIGKILL must not turn a timed-out worker into a launch failure.
+        sent: list[int] = []
+
+        class Proc:
+            pid = 999_999_992
+
+            def wait(self, timeout=None):  # noqa: ANN001
+                return 0
+
+        def zombies(pgid: int, sig: int) -> None:
+            sent.append(sig)
+            if sig == ld.signal.SIGKILL:
+                raise PermissionError(1, "Operation not permitted")
+
+        with mock.patch.object(ld.os, "killpg", zombies):
+            ld._kill_process_group(Proc())
+        self.assertEqual(sent, [ld.signal.SIGTERM, ld.signal.SIGKILL])
+
 
 COHORT = "ocg-pool-cohort-result-v1"
 

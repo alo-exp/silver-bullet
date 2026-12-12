@@ -18,20 +18,10 @@ cfg() { printf '%s\n' "$1" >"$P/.silver-bullet.json"; }
 run() { TL_STATUS=0; (cd "$P" && bash "$SCRIPT" "$@") >"$TL_TMP/out" 2>"$TL_TMP/err" || TL_STATUS=$?; TL_OUT="$(cat "$TL_TMP/out")"; TL_ERR="$(cat "$TL_TMP/err")"; }
 # A real local web server (no stubbed curl: the script must use the system curl by absolute path).
 mkdir -p "$TL_TMP/www"; printf '<html>Welcome to the NEW hero banner</html>' >"$TL_TMP/www/index.html"
-PORT="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
-python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$TL_TMP/www" >/dev/null 2>&1 &
-SRV_PID=$!
-trap 'kill "$SRV_PID" 2>/dev/null || true; tl_cleanup' EXIT
-python3 - "$PORT" <<'PY' || echo "note: local server not listening"
-import socket, sys, time
-end = time.time() + 15
-while time.time() < end:
-    try:
-        socket.create_connection(("127.0.0.1", int(sys.argv[1])), timeout=0.5).close(); sys.exit(0)
-    except OSError:
-        time.sleep(0.1)
-sys.exit(1)
-PY
+source "$TL_REPO_ROOT/tests/lib/static-http-helpers.sh"
+trap 'kill "${STATIC_HTTP_PID:-}" 2>/dev/null || true; tl_cleanup' EXIT
+start_static_http_server "$TL_TMP/www" "$TL_TMP" || echo "note: local server not listening"
+PORT="${STATIC_HTTP_PORT:-1}"
 LIVE_URL="http://127.0.0.1:$PORT/"
 cfg "{\"sb_initiated\":true,\"site_profile\":{\"enabled\":true,\"live_url\":\"$LIVE_URL\"}}"
 

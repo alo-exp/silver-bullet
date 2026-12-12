@@ -28,7 +28,8 @@ stage() {
   cp "$TL_REPO_ROOT/templates/silver-bullet.config.json.default" "$STG/templates/"
   HOOK="$STG/hooks/completion-audit.sh"
 }
-rename_fn() { sed -i "s/\\b$2\\b/zz_$2/g" "$1"; }
+# perl, not sed -i: BSD sed (macOS) has neither a bare -i nor \b.
+rename_fn() { perl -pi -e "s/\\b\Q$2\E\\b/zz_$2/g" "$1"; }
 REAL_HOOK="$HOOK"
 unstage() { HOOK="$REAL_HOOK"; }
 COMMIT='git commit -m x'

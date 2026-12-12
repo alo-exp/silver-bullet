@@ -54,18 +54,18 @@ assert_eq "newest: empty .planning -> 1" 1 "$(rc sb_planning_find_newest_clarify
 touch "$W/.planning/other-CLARIFY-x-y.md"          # glob match, wrong pattern
 mkdir "$W/.planning/dir-CLARIFY-260101-20260101T000000Z.md"   # directory is skipped
 assert_eq "newest: only non-matching candidates -> 1" 1 "$(rc sb_planning_find_newest_clarify_doc "$W")"
-echo legacy >"$W/.planning/CLARIFY.md"; touch -d '2020-01-01' "$W/.planning/CLARIFY.md"
+echo legacy >"$W/.planning/CLARIFY.md"; tl_touch_d '2020-01-01' "$W/.planning/CLARIFY.md"
 assert_eq "newest: legacy only" "$W/.planning/CLARIFY.md" "$(sb_planning_find_newest_clarify_doc "$W")"
 A="$W/.planning/a-CLARIFY-260101-20260101T000000Z.md"; B="$W/.planning/b-CLARIFY-260102-20260102T000000Z.md"
-touch -d '2021-01-01' "$A"; touch -d '2022-01-01' "$B"
+tl_touch_d '2021-01-01' "$A"; tl_touch_d '2022-01-01' "$B"
 assert_eq "newest: newer pattern file beats legacy" "$B" "$(sb_planning_find_newest_clarify_doc "$W")"
 # mtime (not name order) decides: the alphabetically-first file is the newest
-touch -d '2024-06-01' "$A"
+tl_touch_d '2024-06-01' "$A"
 assert_eq "newest: mtime beats name order" "$A" "$(sb_planning_find_newest_clarify_doc "$W")"
-touch -d '2021-01-01' "$A"
-touch -d '2023-01-01' "$W/.planning/CLARIFY.md"
+tl_touch_d '2021-01-01' "$A"
+tl_touch_d '2023-01-01' "$W/.planning/CLARIFY.md"
 assert_eq "newest: newer legacy beats pattern files" "$W/.planning/CLARIFY.md" "$(sb_planning_find_newest_clarify_doc "$W")"
-touch -d '2022-01-01' "$W/.planning/CLARIFY.md"
+tl_touch_d '2022-01-01' "$W/.planning/CLARIFY.md"
 assert_eq "newest: tie prefers pattern file" "$B" "$(sb_planning_find_newest_clarify_doc "$W")"
 # stat failing entirely: every mtime reads as 0, ties go to the last glob match
 tl_stub stat 'exit 1'; hash -r

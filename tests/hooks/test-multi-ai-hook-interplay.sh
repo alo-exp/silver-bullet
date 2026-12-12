@@ -93,7 +93,7 @@ assert_file_absent "nothing was created under /opt" /opt/sb-fu1
 # roots: allowed when the resolved root is INSIDE the project root (git toplevel, else the .silver-bullet.json
 # walk-up root) wherever the CLI is started in it; outside the project the system trees stay refused. A real /usr or /var
 # cannot be created without root, so the harness switch stands a temp tree in for one.
-SYS="$(mktemp -d)"; mkdir -p "$SYS/usr/src/app/src/deep" "$SYS/usr/bin" "$SYS/var/www/app/src" "$SYS/var/www/other"
+SYS="$(mktemp -d "${TMPDIR:-/tmp}/sb-multi-ai-system.XXXXXX")"; mkdir -p "$SYS/usr/src/app/src/deep" "$SYS/usr/bin" "$SYS/var/www/app/src" "$SYS/var/www/other"
 printf '{}\n' >"$SYS/usr/src/app/.silver-bullet.json"; printf '{}\n' >"$SYS/var/www/app/.silver-bullet.json"
 git -C "$SYS/var/www/other" init -q
 run_in() { # DIR TREE args...: python3 args... started in DIR with TREE standing in for a system tree

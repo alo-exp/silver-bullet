@@ -72,7 +72,7 @@ mv "$TL_TMP/hook-failures.bak" "$E2E/scenarios/test-e2e-live-hook-failures.sh"
 
 # An empty scenario set (nothing to run) is NOT-RUN, not a pass.
 cp "$E2E/run-e2e-live-tests.sh" "$TL_TMP/runner.bak"
-sed -i 's|^SCENARIOS=($|SCENARIOS=(|; /^  "\${SCENARIO_DIR}\/test-e2e-live-hook-failures.sh"$/d' "$E2E/run-e2e-live-tests.sh"
+tl_sed_i 's|^SCENARIOS=($|SCENARIOS=(|; /^  "\${SCENARIO_DIR}\/test-e2e-live-hook-failures.sh"$/d' "$E2E/run-e2e-live-tests.sh"
 run_suite
 assert_eq "an empty scenario set fails the run" 1 "$TL_STATUS"
 assert_contains "an empty scenario set is reported as NOT-RUN" "$TL_OUT" "NOT-RUN"

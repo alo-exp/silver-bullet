@@ -32,7 +32,7 @@ enterprise_e2e_telemetry_rtk_snapshot() {
   if command -v jq >/dev/null 2>&1; then
     printf '%s' "$raw" | jq -c . 2>/dev/null && return 0
   fi
-  printf '%s' "$raw" | tr '\n' ' ' | sed 's/[[:space:]]\+/ /g'
+  printf '%s' "$raw" | tr '\n' ' ' | sed 's/[[:space:]][[:space:]]*/ /g'
 }
 
 enterprise_e2e_telemetry_matrix_driver_pid() {

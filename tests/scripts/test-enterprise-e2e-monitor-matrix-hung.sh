@@ -46,7 +46,7 @@ hung_setup() { # batch alive, log idle 6000s (hung), row 5 running with a fresh-
   f4_alive 7001 7002 7003 7005
   idle_state 6000
   printf 'abc' >"$R/.e2e-row5-attempt.log"
-  touch -d "@$((NOW - 7000))" "$R/.e2e-row5-attempt.log"
+  tl_touch_d "@$((NOW - 7000))" "$R/.e2e-row5-attempt.log"
 }
 hung_setup
 f4_mon_run
@@ -147,7 +147,7 @@ nochild_setup() { # attempt log is fresh (no stall) but the matrix log is idle 6
   live_batch 7000
   idle_state 6000
   printf 'abc' >"$R/.e2e-row5-attempt.log"
-  touch -d "@$((NOW - 5))" "$R/.e2e-row5-attempt.log"
+  tl_touch_d "@$((NOW - 5))" "$R/.e2e-row5-attempt.log"
 }
 nochild_setup
 f4_mon_run
@@ -259,7 +259,7 @@ printf '=== Row 21: a PASS ===\n=== Row 22: b PASS ===\n' >>"$MLOG"
 live_batch 7000
 idle_state 6000
 printf 'abc' >"$R/.e2e-row5-attempt.log"
-touch -d "@$((NOW - 7000))" "$R/.e2e-row5-attempt.log"
+tl_touch_d "@$((NOW - 7000))" "$R/.e2e-row5-attempt.log"
 printf '7001\n' >"$P/pgrep.-P 7000"
 echo "expect scripts/claude-interactive-invoke.expect" >"$P/ps.7001.command"
 echo 'rm -f "$BPID_FOR_HOOK"' >"$P/on-sleep.3"

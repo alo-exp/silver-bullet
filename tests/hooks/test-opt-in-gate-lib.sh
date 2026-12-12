@@ -269,7 +269,7 @@ printf '/x 1.2.3' >"$STATE/context-mode-node"
 tl_stub node 'echo v23.1.0'; hash -r
 assert_eq "node version: an unusable cache is re-read" "23.1.0" "$(sb_context_mode_node_version)"
 printf '%s 99.0.0' "$(command -v node)" >"$STATE/context-mode-node"
-touch -d '+1 minute' "$STATE/context-mode-node" 2>/dev/null || touch "$STATE/context-mode-node"
+tl_touch_d '+1 minute' "$STATE/context-mode-node" 2>/dev/null || touch "$STATE/context-mode-node"
 assert_eq "node version: a fresh cache without a newline is used" "99.0.0" "$(sb_context_mode_node_version)"
 rm -f "$STATE/context-mode-node"
 tl_stub node 'exit 1'; hash -r

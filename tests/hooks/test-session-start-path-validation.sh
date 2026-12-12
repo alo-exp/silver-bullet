@@ -41,6 +41,8 @@ validate_sp_file() {
 # ── Test 1: Valid path inside ${SB_RUNTIME_HOME_ROOT}/plugins/cache/ is accepted ────────────
 echo "--- Test 1: Valid path inside plugins/cache/ accepted ---"
 
+# Use the physical sandbox spelling used by pwd in the validation snippet.
+SB_RUNTIME_HOME_ROOT="$(mkdir -p "$SB_RUNTIME_HOME_ROOT" && cd "$SB_RUNTIME_HOME_ROOT" && pwd -P)"
 CACHE_DIR="${SB_RUNTIME_HOME_ROOT}/plugins/cache"
 # Create a temp SKILL.md inside the cache dir for this test
 TEST_PLUGIN_DIR="${CACHE_DIR}/test-validation-$$"

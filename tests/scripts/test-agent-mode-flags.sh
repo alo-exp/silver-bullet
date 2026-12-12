@@ -243,7 +243,7 @@ agent_mode_iso_within_ttl "garbage" 60 && tl_fail "ttl: garbage stamp" || tl_pas
 agent_mode_iso_within_ttl "2001-01-01T00:00:00Z" && tl_fail "ttl: default 24h" || tl_pass "ttl: default 24h applies"
 
 F="$TL_TMP/mtime.txt"; echo x >"$F"
-touch -d '2020-06-01 00:00:00 UTC' "$F"
+tl_touch_d '2020-06-01 00:00:00 UTC' "$F"
 agent_mode_file_newer_than_iso "$TL_TMP/nofile" "2020-01-01T00:00:00Z" && tl_fail "newer: missing file" || tl_pass "newer: missing file"
 agent_mode_file_newer_than_iso "$F" "" && tl_pass "newer: no stamp means yes" || tl_fail "newer: no stamp means yes"
 agent_mode_file_newer_than_iso "$F" "2020-01-01T00:00:00Z" && tl_pass "newer: file newer than stamp" || tl_fail "newer: file newer than stamp"

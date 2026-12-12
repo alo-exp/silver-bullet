@@ -23,7 +23,10 @@ fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
 # shellcheck source=hooks/lib/context-mode-read-deny.sh
 source "$LIB"
 
+# Canonical path: the gate resolves symlinks (macOS TMPDIR lives under /var -> /private/var),
+# so the expected deny path must be the resolved one.
 TMP="$(mktemp -d)"
+TMP="$(cd -P -- "$TMP" && pwd -P)"
 TMPCFG="${TMP}/.silver-bullet.json"
 cat >"$TMPCFG" <<'EOF'
 {

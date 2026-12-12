@@ -84,4 +84,33 @@ rc=0
 ) || rc=$?
 assert_eq "tl_results fails when an assertion failed" "1" "$rc"
 
+# Portable userland helpers (GNU and BSD alike).
+tf="$TL_TMP/portable.txt"; printf 'alpha beta\n' >"$tf"
+tl_touch_d @1700000000 "$tf"
+assert_eq "tl_touch_d @EPOCH" "1700000000" "$(tl_stat %Y "$tf")"
+tl_touch_d '2026-01-02 03:04:05 UTC' "$tf"
+assert_eq "tl_touch_d a UTC date" "1767323045" "$(tl_stat %Y "$tf")"
+tl_touch_d '3 days ago' "$tf"
+age=$(( $(date +%s) - $(tl_stat %Y "$tf") ))
+if (( age >= 259190 && age <= 259210 )); then tl_pass "tl_touch_d N days ago"; else tl_fail "tl_touch_d N days ago ($age)"; fi
+tl_touch_d '+1 minute' "$tf"
+ahead=$(( $(tl_stat %Y "$tf") - $(date +%s) ))
+if (( ahead >= 50 && ahead <= 61 )); then tl_pass "tl_touch_d +N minute"; else tl_fail "tl_touch_d +N minute ($ahead)"; fi
+tl_touch_d '-1 minute' "$tf"
+behind=$(( $(date +%s) - $(tl_stat %Y "$tf") ))
+if (( behind >= 59 && behind <= 70 )); then tl_pass "tl_touch_d -N minute"; else tl_fail "tl_touch_d -N minute ($behind)"; fi
+tl_touch_d @5000 "$TL_TMP/portable-new.txt"
+assert_eq "tl_touch_d creates a missing file" "5000" "$(tl_stat %Y "$TL_TMP/portable-new.txt")"
+rc=0; tl_touch_d 'next tuesday' "$tf" 2>/dev/null || rc=$?
+assert_eq "tl_touch_d refuses a form it does not know" "1" "$rc"
+chmod 640 "$tf"
+assert_eq "tl_stat %a" "640" "$(tl_stat %a "$tf")"
+mkdir -p "$TL_TMP/sticky"; chmod 1777 "$TL_TMP/sticky"
+assert_eq "tl_stat %a keeps the sticky bit" "1777" "$(tl_stat %a "$TL_TMP/sticky")"
+assert_eq "tl_stat %s and a literal" "11 %" "$(tl_stat '%s %%' "$tf")"
+assert_match "tl_stat %d:%i" '^[0-9]+:[0-9]+$' "$(tl_stat '%d:%i' "$tf")"
+tl_sed_i 's/beta/gamma/' "$tf"
+assert_eq "tl_sed_i edits in place" "alpha gamma" "$(cat "$tf")"
+assert_file_absent "tl_sed_i leaves no backup" "$tf.tl-sed-bak"
+
 tl_results

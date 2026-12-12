@@ -96,7 +96,7 @@ assert_contains "truncated to 60" "$TL_OUT" "registry claim on site: $(printf 'x
 assert_not_contains "not full text" "$TL_OUT" "$(printf 'x%.0s' {1..61})"
 
 # claim missing from the site, unregistered data-claim
-sed -i '/claim text 4/d' "$T/site/landing.html"
+tl_sed_i '/claim text 4/d' "$T/site/landing.html"
 echo '<p data-claim="rogue">r</p>' >>"$T/site/landing.html"
 tl_run bash "$S"
 assert_eq "violations -> 1" 1 "$TL_STATUS"

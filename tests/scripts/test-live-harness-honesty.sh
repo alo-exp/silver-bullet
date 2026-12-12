@@ -189,6 +189,7 @@ assert_contains "the kay isolated home is torn down on the failing exit" "$(cat 
 FAKE_PAT="ghp""_abcdefghijklmnopqrstuvwxyz0123456789""ABCD"
 cat >"$TL_TMP/kay.sh" <<EOS
 source "$TL_REPO_ROOT/tests/live/agents/kay/agent.sh"
+source "$TL_REPO_ROOT/tests/lib/testlib.sh"
 KAY_HOME="$TL_TMP/kayhome"; mkdir -p "\$KAY_HOME"
 SB_ROOT="$TL_REPO_ROOT"
 kay_resolve_session_archive() { return 1; }
@@ -198,9 +199,9 @@ printf 'prompt text' >"$TL_TMP/prompt.txt"
 dir="\$(codex_transcript_dir)"
 echo "DIR=\$dir"
 kay_capture_transcript "\$src" "$TL_TMP/prompt.txt" "2020-01-01T00:00:00Z" "$TL_TMP" >/dev/null
-echo "MODE_DIR=\$(stat -c %a "\$dir")"
-echo "MODE_LATEST=\$(stat -c %a "\$dir/latest.jsonl")"
-echo "MODE_SESSION=\$(stat -c %a "\$dir/th-1.jsonl" 2>/dev/null || echo none)"
+echo "MODE_DIR=\$(tl_stat %a "\$dir")"
+echo "MODE_LATEST=\$(tl_stat %a "\$dir/latest.jsonl")"
+echo "MODE_SESSION=\$(tl_stat %a "\$dir/th-1.jsonl" 2>/dev/null || echo none)"
 grep -c '${FAKE_PAT}' "\$dir/latest.jsonl" || true
 EOS
 tl_run bash "$TL_TMP/kay.sh"

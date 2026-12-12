@@ -90,13 +90,14 @@ kill "$pid" 2>/dev/null || true
 reset_logs
 printf 'autonomous' >"$SD/mode"
 tl_stub uuidgen 'exit 1'
+REAL_CAT="$(command -v cat)"
+tl_stub cat "if [[ \"\$1\" == /proc/sys/kernel/random/uuid ]]; then echo 12345678-1234-1234-1234-123456789abc; else exec $REAL_CAT \"\$@\"; fi"
 SENTINEL_SLEEP_OVERRIDE=30 run_log
 tok="$(cut -d: -f2 "$SD/sentinel-pid")"
 assert_match "kernel uuid used when uuidgen fails" '^[0-9a-f-]{36}$' "$tok"
 kill "$(cut -d: -f1 "$SD/sentinel-pid")" 2>/dev/null || true
 reset_logs
 printf 'autonomous' >"$SD/mode"
-REAL_CAT="$(command -v cat)"
 tl_stub cat "for a in \"\$@\"; do case \"\$a\" in /proc/*) exit 1;; esac; done; exec $REAL_CAT \"\$@\""
 SENTINEL_SLEEP_OVERRIDE=30 run_log
 tok="$(cut -d: -f2 "$SD/sentinel-pid")"
@@ -126,12 +127,12 @@ assert_eq "no second log" "1" "$(find "$SESS" -maxdepth 1 -name "${TODAY}*.md" |
 assert_eq "session-log-path points at the existing log" "$first" "$(cat "$SD/session-log-path")"
 
 # tampered Mode line is coerced
-sed -i 's/^\*\*Mode:\*\* .*/**Mode:** evil/' "$first"
+tl_sed_i 's/^\*\*Mode:\*\* .*/**Mode:** evil/' "$first"
 run_log
 assert_file_absent "tampered mode does not start a sentinel" "$SD/sentinel-pid"
 
 # autonomous existing log: sentinel restarted + note, old sentinel killed
-sed -i 's/^\*\*Mode:\*\* .*/**Mode:** autonomous/' "$first"
+tl_sed_i 's/^\*\*Mode:\*\* .*/**Mode:** autonomous/' "$first"
 sleep 300 &
 old=$!
 SLEEPERS+=("$old")

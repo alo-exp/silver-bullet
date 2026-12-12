@@ -118,7 +118,7 @@ in_dir "$CFG_REPO" tl_run env SB_PHASE_LOCK_FILE="$CFGLOCK" SB_DEFAULT_CONFIG="$
 assert_eq "tag outside default config rejected" "3" "$TL_STATUS"
 assert_contains "allowed tags listed from default config" "$TL_ERR" "allowed: alpha beta"
 # ttl 5s from the default config: a 10-second-old heartbeat reads as expired.
-old_ts="$(date -u -d '10 seconds ago' +%Y-%m-%dT%H:%M:%SZ)"
+old_ts="$(tl_date '10 seconds ago' +%Y-%m-%dT%H:%M:%SZ)"
 jq --arg ts "$old_ts" '."001".last_heartbeat_at = $ts' "$CFG_REPO/.planning/locks.json" >"$CFG_REPO/.planning/l2" \
   && mv "$CFG_REPO/.planning/l2" "$CFG_REPO/.planning/locks.json"
 in_dir "$CFG_REPO" tl_run env SB_PHASE_LOCK_FILE="$CFGLOCK" SB_DEFAULT_CONFIG="$CUSTOM_DEF" bash "$SCRIPT" peek 1
@@ -161,7 +161,7 @@ reset
 
 # Hard-fallback TTL is exactly 1800s: with the clock pinned, age 1800 is live and 1801 is expired.
 HB_TS="2026-01-01T00:00:00Z"
-HB_EPOCH="$(date -u -d "$HB_TS" +%s)"
+HB_EPOCH="$(tl_date "$HB_TS" +%s)"
 printf '{"001":{"owner_id":"codex-o-1","agent_runtime":"codex","host":"o","last_heartbeat_at":"%s","intent":"x"}}\n' "$HB_TS" >"$SB_PHASE_LOCK_FILE"
 CLOCK_RUN="$TL_TMP/clock-run.sh"
 cat >"$CLOCK_RUN" <<'INNER'
@@ -224,7 +224,7 @@ assert_eq "release without flock drops entry" "{}" "$(jq -c . "$SB_PHASE_LOCK_FI
 
 # A mutex directory older than 60s is cleared as stale.
 mkdir -p "$SB_PHASE_LOCK_FILE.lock.d"
-touch -d '5 minutes ago' "$SB_PHASE_LOCK_FILE.lock.d"
+tl_touch_d '5 minutes ago' "$SB_PHASE_LOCK_FILE.lock.d"
 PATH="$NOFLOCK_PATH" tl_run bash "$SCRIPT" claim 4 claude stale-mutex
 assert_eq "stale mutex dir is cleared" "0" "$TL_STATUS"
 assert_eq "claim after stale mutex clear writes lock" "stale-mutex" "$(jq -r '."004".intent' "$SB_PHASE_LOCK_FILE")"
@@ -269,7 +269,7 @@ assert_eq "statless claim wrote the lock" "statless" "$(jq -r '."007".intent' "$
 
 # A stale mutex that cannot be removed (rm fails) is retried, not fatal.
 mkdir -p "$SB_PHASE_LOCK_FILE.lock.d"
-touch -d '5 minutes ago' "$SB_PHASE_LOCK_FILE.lock.d"
+tl_touch_d '5 minutes ago' "$SB_PHASE_LOCK_FILE.lock.d"
 RMFAIL_RUN="$TL_TMP/rmfail-run.sh"
 cat >"$RMFAIL_RUN" <<'INNER'
 rm() { command rm "$@"; return 1; }   # removes the dir but reports failure

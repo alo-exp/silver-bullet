@@ -530,7 +530,7 @@ assert_eq "dir: under the project" 0 "$(rc sb_site_screenshot_dir_ok "$PROJ/site
 assert_eq "dir: under TMPDIR" 0 "$(rc sb_site_screenshot_dir_ok "$TMPDIR/x.png")"
 assert_eq "dir: /etc is neither the project nor a temporary directory" 1 "$(rc sb_site_screenshot_dir_ok /etc/hostname)"
 assert_eq "dir: other system paths are not allowed either" 1 "$(rc sb_site_screenshot_dir_ok /usr/share/zoneinfo/UTC)"
-touch -d "@1700000000" "$png"
+tl_touch_d "@1700000000" "$png"
 assert_eq "mtime: epoch seconds" "1700000000" "$(sb_site_file_mtime "$png")"
 
 # --- tree digest: a content change under the site directory ------------------

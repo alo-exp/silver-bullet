@@ -8,15 +8,26 @@ source "$TL_REPO_ROOT/scripts/lib/pid-identity.sh"
 
 PF="$TL_TMP/batch.pid"
 alive() { kill -0 "$1" 2>/dev/null && [[ "$(command ps -o stat= -p "$1" 2>/dev/null | tr -d ' ')" != Z* ]]; }
-# a decoy "runner" in its own session with a claude-looking child, started from another directory
+# a decoy process in its own session, started from another directory
 mkdir -p "$TL_TMP/elsewhere"
-RUN="$(cd "$TL_TMP/elsewhere" && setsid bash -c 'exec -a "bash scripts/run-enterprise-e2e-matrix.sh" /bin/sleep 300 >/dev/null 2>&1 & echo $!' )"
+(cd "$TL_TMP/elsewhere" && exec python3 -c 'import os; os.setsid(); os.execv("/bin/sleep", ["sleep", "300"])') >/dev/null 2>&1 &
+RUN=$!
+cleanup_runner() {
+  local pid
+  while read -r pid; do [[ -z "$pid" ]] || kill "$pid" 2>/dev/null || true; done < <(jobs -pr)
+  wait "$RUN" 2>/dev/null || true
+  tl_cleanup
+}
+trap cleanup_runner EXIT
 /bin/sleep 0.3
+alive "$RUN" || { echo "fixture process is not alive" >&2; exit 1; }
+pgid="$(sb_pid_group "$RUN")"
+[[ "$pgid" == "$RUN" ]] || { echo "fixture $RUN is not a group leader (pgid $pgid)" >&2; exit 1; }
 echo "$RUN" >"$PF"
 
 assert_eq "no record: not trusted" "" "$(sb_pid_identity_verify "$PF" || true)"
 sb_pid_identity_write "$PF" "$RUN"
-assert_eq "record is mode 0600" 600 "$(stat -c %a "$PF.id")"
+assert_eq "record is mode 0600" 600 "$(tl_stat %a "$PF.id")"
 assert_eq "recorded pid verifies" "$RUN" "$(sb_pid_identity_verify "$PF")"
 
 # reused pid: same number, different start time

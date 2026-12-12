@@ -22,6 +22,12 @@ def proc(returncode: int = 0, stdout: str = "", stderr: str = "") -> mock.Mock:
 
 
 class RecursionTests(HermeticCase):
+    def test_json_nesting_limit_counts_containers_not_quoted_brackets(self) -> None:
+        self.assertEqual(ld._bounded_json_loads(json.dumps({"text": '[{"\\' * 600})), {"text": '[{"\\' * 600})
+        with self.assertRaises(ValueError):
+            ld._bounded_json_loads('[' * 513 + '0' + ']' * 513)
+        self.assertEqual(ld._bounded_json_loads('[' * 20 + '0' + ']' * 20)[0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0], 0)
+
     def test_extract_json_payload_survives_deep_nesting(self) -> None:
         out = ld.extract_json_payload(DEEP)
         self.assertEqual(list(out), ["raw_text"])

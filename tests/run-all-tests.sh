@@ -117,7 +117,16 @@ done
 # Isolation helpers
 # ---------------------------------------------------------------------------
 RUN_TMP="$(mktemp -d "${TMPDIR:-/tmp}/sb-run-all.XXXXXX")"
-cleanup_run() { rm -rf "$RUN_TMP"; }
+# rm_tree DIR: remove a sandbox even when a test left it locked (the kay bridge sets the BSD immutable flag,
+# chflags uchg, on macOS; a read-only directory blocks rm too). Never fails: under set -e a leftover lock
+# must not end the whole run.
+rm_tree() {
+  rm -rf "$1" 2>/dev/null && return 0
+  if command -v chflags >/dev/null 2>&1; then chflags -R nouchg "$1" 2>/dev/null || true; fi
+  find "$1" -type d -exec chmod u+rwx {} + 2>/dev/null || true
+  rm -rf "$1" 2>/dev/null || printf 'warning: could not remove %s\n' "$1" >&2
+}
+cleanup_run() { rm_tree "$RUN_TMP"; }
 trap cleanup_run EXIT
 
 # Pin the Python user site before HOME changes so user-installed packages still import.
@@ -194,7 +203,7 @@ finish_one() {
     python3 "$REPO_ROOT/tests/coverage/sbcov.py" collect --cov-dir "$sandbox/cov" >/dev/null 2>&1 || true
     python3 "$REPO_ROOT/tests/coverage/sbcov.py" merge --cov-dir "$COV_MAIN" "$sandbox/cov/bash-hits.json" >/dev/null 2>&1 || true
   fi
-  rm -rf "$sandbox"
+  rm_tree "$sandbox"
 }
 
 # ---------------------------------------------------------------------------

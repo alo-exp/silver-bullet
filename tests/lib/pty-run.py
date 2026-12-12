@@ -43,25 +43,35 @@ def main(argv):
     deadline = time.monotonic() + args.timeout
     typed = False
     timed_out = False
-    while open_fds:
+    while open_fds or proc.poll() is None:
         left = deadline - time.monotonic()
         if left <= 0:
             timed_out = True
             break
-        ready, _, _ = select.select(sorted(open_fds), [], [], min(left, 1.0))
+        ready, _, _ = select.select(sorted(open_fds), [], [], min(left, 0.1))
         for fd in ready:
             chunk = os.read(fd, 65536)
             if not chunk:
                 open_fds.discard(fd)
                 continue
             bufs[fd] += chunk
-        if reply is not None and not typed and any(marker in b for b in bufs.values()):
+        if not open_fds and master is not None:
+            # No further prompt is possible; release the terminal before waitpid.
+            os.close(master)
+            master = None
+        if master is not None and reply is not None and not typed and any(marker in b for b in bufs.values()):
             os.write(master, reply)
             typed = True
     if timed_out:
-        os.killpg(proc.pid, signal.SIGKILL)
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):  # Darwin: EPERM for an all-zombie group
+            pass
+    # Release the terminal before waiting, including on timeout. Darwin can
+    # defer a tty-reading child's final exit until the master is closed.
+    if master is not None:
+        os.close(master)
     code = proc.wait()
-    os.close(master)
     with open(args.stdout, "wb") as fh:
         fh.write(bufs[proc.stdout.fileno()])
     with open(args.stderr, "wb") as fh:

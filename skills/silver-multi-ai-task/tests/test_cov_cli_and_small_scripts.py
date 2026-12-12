@@ -194,7 +194,7 @@ class MultiAiCliTests(HermeticCase):
                 rc, out, _ = run_main(multi_ai_cli.main, argv)
             kwargs = live.call_args.kwargs
             self.assertEqual((rc, json.loads(out)), (0, {"ok": True, "run_id": "r"}))
-            self.assertEqual(kwargs["output_root"], self.tmp / "o")
+            self.assertEqual(kwargs["output_root"], (self.tmp / "o").resolve())
             self.assertEqual((kwargs["budget"].max_agents, kwargs["budget"].concurrency), (4, 2))
             self.assertEqual((kwargs["task_prompt"], kwargs["phase_id"], kwargs["timeout_sec"]), ("TP", "DR-TRIANGULATE", 33))
             selection = kwargs["selection"]

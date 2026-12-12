@@ -62,4 +62,41 @@ st=0
 "${PTYRUN[@]}" -- bash -c 'kill -TERM $$' || st=$?
 assert_eq "death by signal is 128 plus the signal" "143" "$st"
 
+# A child can close its output while still running. The deadline must cover
+# wait(), and closing the master must not strand tty teardown.
+python3 -I -B - "$TL_REPO_ROOT/tests/lib/pty-run.py" "$TL_TMP" <<'PYTEST'
+import os
+import signal
+import subprocess
+import sys
+
+runner, tmp = sys.argv[1:]
+p = subprocess.Popen([sys.executable, '-I', '-B', runner, '--timeout', '1',
+                      '--stdout', tmp + '/closed-out', '--stderr', tmp + '/closed-err',
+                      '--', 'bash', '-c',
+                      "echo $$ > \"$1\"; trap '' HUP; exec 1>&- 2>&-; exec sleep 30",
+                      'fixture', tmp + '/closed-pid'],
+                     start_new_session=True)
+try:
+    code = p.wait(timeout=5)
+except subprocess.TimeoutExpired:
+    os.killpg(p.pid, signal.SIGKILL)
+    p.wait()
+    with open(tmp + '/closed-pid') as fh:
+        os.kill(int(fh.read()), signal.SIGKILL)
+    raise SystemExit('FAIL: pty runner blocked after output closed')
+if code != 124:
+    raise SystemExit('FAIL: closed-output child returned %s, expected timeout 124' % code)
+with open(tmp + '/closed-pid') as fh:
+    child = int(fh.read())
+try:
+    os.kill(child, 0)
+except ProcessLookupError:
+    pass
+else:
+    os.kill(child, signal.SIGKILL)
+    raise SystemExit('FAIL: timed-out child survived')
+print('PASS: closed output does not disable the child deadline or cleanup')
+PYTEST
+
 tl_results

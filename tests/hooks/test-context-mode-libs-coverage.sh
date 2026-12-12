@@ -86,10 +86,10 @@ nodev v22.0.0
 no_t "node cache refreshed when the binary changes" sb_context_mode_node_ok
 assert_eq "node version reported" "22.0.0" "$(sb_context_mode_node_version)"
 printf 'garbage\n' >"$SB_RUNTIME_STATE_DIR/context-mode-node"
-touch -d '+1 minute' "$SB_RUNTIME_STATE_DIR/context-mode-node" 2>/dev/null || touch "$SB_RUNTIME_STATE_DIR/context-mode-node"
+tl_touch_d '+1 minute' "$SB_RUNTIME_STATE_DIR/context-mode-node" 2>/dev/null || touch "$SB_RUNTIME_STATE_DIR/context-mode-node"
 assert_eq "node version re-read when the cache is unusable" "22.0.0" "$(sb_context_mode_node_version)"
 nodev v24.1.0
-touch -d '-1 minute' "$SB_RUNTIME_STATE_DIR/context-mode-node" 2>/dev/null || true
+tl_touch_d '-1 minute' "$SB_RUNTIME_STATE_DIR/context-mode-node" 2>/dev/null || true
 assert_eq "node version re-read when the binary is newer than the cache" "24.1.0" "$(sb_context_mode_node_version)"
 
 # ---------- platform artifact ----------
