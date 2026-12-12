@@ -305,10 +305,6 @@ Do **not** write SPEC.md / REQUIREMENTS.md from this capture.
 
 If `--chain` is set in `next=spec` mode, hand off to `/sb:spec` after the brief is written.
 
-## Multi-host `--auto` ladders (Pi / OpenCode)
-
-When `/sb:clarify --auto` launches OpenCode or Pi rungs (including `PI_PROVIDER=omniroute` + `PI_MODEL=opencode-go/*` via `scripts/agent-pi/invoke.sh`): if launch fails (`cannot_launch`, timeout, or OmniRoute/OpenCode `401` `Missing API key`) after **attempt + one retry**, skip that rung and continue; skipped rungs are retried once after the ladder. Never substitute another model or vendor. Never Fast. Encoder: `python3 scripts/review-fix-ladder.py --launch-policy --attempts 2 --outcome cannot_launch`.
-
 ## Exit Condition
 
 The brief is written, the decision boundary is clear, and the next SB lifecycle step is obvious.

@@ -256,7 +256,6 @@ Runtime resolution: `hooks/lib/orchestrator-parent.sh` → project copy under `.
 - atomic_flow: `AF-ORIENT`
 - atomic_flow: `AF-DECIDE`
 - atomic_flow: `AF-PLAN`
-- atomic_flow: `AF-REVIEW-TRIAGE`
 - atomic_flow: `AF-EXECUTE`
 - atomic_flow: `AF-VERIFY`
 - atomic_flow: `AF-VALIDATE`
