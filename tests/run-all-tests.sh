@@ -175,6 +175,9 @@ run_one() {
     export HOME="$sandbox/home"
     export TMPDIR="$sandbox/tmp"
     export PATH="$TEST_PATH"
+    # every test file starts from CI's umask, whatever the caller's (scripts/verify-tests.sh runs under 077),
+    # so a file a test creates without an explicit mode gets the same mode on every host
+    umask 022
     # every variable that names real host state (KAY_HOME, PI_CODING_AGENT_DIR, CODEX_HOME, XDG_*, git
     # repository redirects such as GIT_INDEX_FILE, ...) is dropped before the runtime paths are recomputed
     # shellcheck source=lib/sandbox-env.sh

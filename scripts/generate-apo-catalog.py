@@ -472,13 +472,13 @@ def build_workflows() -> list[dict]:
             "precomposed",
             [
                 n("AF-CLARIFY"), n("AF-ORIENT"), n("AF-DECIDE"), n("AF-PLAN"),
-                n("AF-REVIEW-TRIAGE"), n("AF-EXECUTE"), n("AF-VERIFY"), n("AF-VALIDATE"), n("AF-DOCUMENT"),
+                n("AF-EXECUTE"), n("AF-VERIFY"), n("AF-VALIDATE"), n("AF-DOCUMENT"),
             ],
             owner="silver-new-workflow",
             triggers=["new workflow", "create workflow", "workflow authoring", "convert workflow"],
             queue=[
                 "silver-clarify", "silver-scan", "silver-deep-research", "silver-plan",
-                "silver-review-fix-ladder", "silver-execute", "silver-verify",
+                "silver-execute", "silver-verify",
                 "silver-validate", "silver-ensure-docs",
             ],
         ),

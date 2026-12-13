@@ -26,7 +26,7 @@ Create, convert, or audit Silver Bullet workflows with full catalog compliance.
 /sb:new-workflow audit WF-SILVER-NEW-WORKFLOW
 ```
 
-Audit mode resolves the target workflow, runs `scripts/audit-workflow-compliance.sh`, and writes a compliance report under `.planning/`. No catalog edits, plan, RFL, or implement steps.
+Audit mode resolves the target workflow, runs `scripts/audit-workflow-compliance.sh`, and writes a compliance report under `.planning/`. No catalog edits, plan, or implement steps.
 
 Default target repo: current project (confirmed in session JSON for Create/Convert only).
 

@@ -129,6 +129,18 @@ tl_run bash -c 'source "$1/tests/lib/sandbox-env.sh"; HOME=/a SB_RUNTIME_HOME_RO
 assert_eq "a runtime root outside HOME is refused" "70" "$TL_STATUS"
 assert_contains "the refusal names both paths" "$TL_ERR" "'/b' is outside the sandbox HOME '/a'"
 
+# --- every test file starts with umask 022, whatever the caller's umask -----------------------
+# scripts/verify-tests.sh runs the suite under umask 077 while CI runs it under 022; a test that creates
+# files without an explicit mode must see the same modes in both, so the runner pins the child's umask.
+umaskprobe="$(mkfake test-umask.sh 'echo "UMASK=$(umask)"; : > "$TMPDIR/umask-probe"; echo "MODE=$(ls -l "$TMPDIR/umask-probe" | cut -c1-10)"; echo "Results: 1 passed, 0 failed"')"
+for jobs in 1 2; do
+  tl_run env -u SB_TEST_NO_SKIP -u SB_TEST_FILE_TIMEOUT bash -c 'umask 077; exec bash "$@"' _ \
+    "$RUNNER" --jobs "$jobs" "$umaskprobe"
+  assert_eq "umask probe (--jobs $jobs, caller umask 077): runner exits 0" "0" "$TL_STATUS"
+  assert_contains "umask probe (--jobs $jobs): the test file runs with umask 022" "$TL_OUT" "UMASK=0022"
+  assert_contains "umask probe (--jobs $jobs): a file the test creates is 644" "$TL_OUT" "MODE=-rw-r--r--"
+done
+
 # --- R15-04: --suite is exact and an empty selection fails -----------------------------------
 run_runner --suite hoks --list
 assert_eq "an unknown suite exits 64" "64" "$TL_STATUS"

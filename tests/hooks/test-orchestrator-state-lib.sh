@@ -52,7 +52,7 @@ assert_eq "silver-ui" "FLOW-QUALITY-GATE,silver-context,silver-plan,silver-ui-co
 assert_eq "silver-devops" "silver-blast-radius,devops-skill-router,devops-quality-gates,security,silver-context,silver-plan,silver-validate,silver-execute,$PXD" "$(q silver-devops)"
 assert_eq "silver-bugfix" "silver-debug,silver-quality-gates,silver-context,silver-plan,tdd,silver-execute,$PXD" "$(q silver-bugfix)"
 assert_eq "silver-deep-research" "silver-clarify,silver-deep-research,silver-ensure-docs,silver-validate" "$(q silver-deep-research)"
-assert_eq "silver-new-workflow" "silver-clarify,silver-scan,silver-deep-research,silver-quality-gates,silver-context,silver-plan,silver-review-fix-ladder,silver-execute,silver-verify,silver-validate,silver-ensure-docs" "$(q silver-new-workflow)"
+assert_eq "silver-new-workflow" "silver-clarify,silver-scan,silver-deep-research,silver-quality-gates,silver-context,silver-plan,silver-execute,silver-verify,silver-validate,silver-ensure-docs" "$(q silver-new-workflow)"
 assert_eq "silver-fast" "FLOW-QUALITY-GATE,silver-context,silver-plan,silver-validate,silver-execute,silver-verify" "$(q silver-fast)"
 assert_eq "silver-release" "FLOW-QUALITY-GATE,silver-review-request,silver-review,silver-review-triage,silver-triage,silver-verify,verify-tests,security,silver-secure,silver-validate,silver-branch-finish,silver-completion-audit,silver-ship,silver-create-release" "$(q silver-release)"
 assert_eq "silver" "silver-context" "$(q silver)"
