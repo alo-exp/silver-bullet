@@ -308,6 +308,9 @@ sb_test_consent_grant context_mode wire
 run_args --host claude --project-root "$PROJ" --skip-cm-doctor
 assert_not_contains "cm-only: no rtk init" "$(logs)" "rtk init"
 assert_contains "cm-only: merge ran for Context Mode" "$(logs)" "merge --host claude"
+assert_contains "cm-only: merge carries no retired per-tool flag" "$(logs)" "merge --host claude --repo-root $ST"
+assert_not_contains "cm-only: no retired rtk-only flag" "$(logs)" "--rtk-only"
+assert_not_contains "cm-only: no retired context-mode-only flag" "$(logs)" "--context-mode-only"
 assert_not_contains "cm-only: no npm install without install consent" "$(logs)" "npm install"
 assert_contains "cm-only: the missing install consent is explained" "$TL_OUT" "SKIP: npm install -g context-mode"
 assert_contains "cm-only: and how to grant it" "$TL_OUT" "grant context_mode --all-projects --capabilities install"

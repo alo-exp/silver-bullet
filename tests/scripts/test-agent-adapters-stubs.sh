@@ -100,6 +100,14 @@ ad pi 'agent_invoke permissive "do it"; echo rc=$?' PI_BIN="$TL_TMP/bins/pi-fail
 assert_contains "pi: a failing CLI is tolerated" "$TL_OUT" "rc=0"
 ad pi 'agent_invoke permissive "do it"' PI_BIN="$PB/pi" PI_USE_INTERACTIVE=1 SB_ROOT="$TL_TMP/no-sb-root" PI_RUN_TAIL_IDLE_TIMEOUT=2
 assert_contains "pi: interactive without the host-exec lib falls back to the plain run" "$TL_OUT" "pi-out"
+# The broken-install path above leaves args empty (interactive, no provider/model).
+# Under bash 3.2 with set -u, expanding an empty "${args[@]}" dies as unbound, so run
+# it under /bin/bash with set -u (a newer /bin/bash there is characterization only).
+tl_run timeout 60 env -u PI_PROVIDER -u PI_MODEL PI_BIN="$PB/pi" PI_USE_INTERACTIVE=1 SB_ROOT="$TL_TMP/no-sb-root" PI_RUN_TAIL_IDLE_TIMEOUT=2 WORK_DIR="$W" \
+  /bin/bash -c 'set -u; source "$1"; agent_invoke permissive "do it"; echo "rc=$?"' _ "$AD/pi.sh"
+assert_contains "pi: set-u empty-args fallback returns output" "$TL_OUT" "pi-out"
+assert_contains "pi: set-u empty-args fallback succeeds" "$TL_OUT" "rc=0"
+assert_not_contains "pi: set-u empty-args fallback has no unbound variable" "$TL_ERR" "unbound variable"
 
 # ============================================================ Codex
 CB="$TL_TMP/bins/codex"

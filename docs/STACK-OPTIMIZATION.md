@@ -2,7 +2,7 @@
 
 Default profile: **`synergy_max`**.
 
-## Global setup (SB-independent — primary for Claude, Codex, Pi, Goose, Hermes)
+## Global setup (SB-independent — primary for Claude, Codex, Goose, Hermes)
 
 Machine-level wiring does **not** require Silver Bullet, `/sb:init`, `.silver-bullet.json`, or SB hooks:
 

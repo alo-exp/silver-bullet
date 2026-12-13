@@ -117,6 +117,42 @@ class MultiAiCliTests(HermeticCase):
         self.assertEqual(rc, 1)
         self.assertEqual(json.loads(out)["error_code"], "MAX_AGENTS_EXCEEDED")
 
+    @mock.patch.dict(os.environ, {"SB_HOST": "claude"})
+    def test_empty_pool_is_a_json_error_exit_2(self) -> None:
+        # R5-1: an empty resolved set (nothing skipped) is a JSON error, exit 2, never ok:true.
+        for argv in (
+            ["--dry-run", "--cursor-pool", "none"],
+            ["--dry-run", "--include-only", "composer-2.5", "--exclude", "composer-2.5"],
+        ):
+            rc, out, err = run_main(multi_ai_cli.main, argv)
+            self.assertEqual(rc, 2, argv)
+            payload = json.loads(out)
+            self.assertEqual((payload["ok"], payload["error_code"]), (False, "EMPTY_POOL"), argv)
+            self.assertIn("resolved agent set is empty", payload["message"], argv)
+            self.assertEqual(err, "", argv)
+        # An unknown model id is the same JSON shape, never a traceback.
+        rc, out, err = run_main(multi_ai_cli.main, ["--dry-run", "--include-only", "no-such-model"])
+        self.assertEqual(rc, 2)
+        payload = json.loads(out)
+        self.assertEqual((payload["ok"], payload["error_code"]), (False, "INVALID_POOL"))
+        self.assertIn("no-such-model", payload["message"])
+        self.assertEqual(err, "")
+        # Live dispatch never starts (and writes nothing) for an empty pool.
+        root = self.tmp / "empty-live"
+        with mock.patch.object(multi_ai_cli, "run_multi_ai_live") as live:
+            rc, out, _ = run_main(multi_ai_cli.main, ["--output-root", str(root), "--cursor-pool", "none"])
+        live.assert_not_called()
+        self.assertEqual(rc, 2)
+        self.assertEqual(json.loads(out)["error_code"], "EMPTY_POOL")
+        self.assertFalse(root.exists())
+        # An over-budget live pool reports MAX_AGENTS_EXCEEDED (exit 1) without dispatching.
+        with mock.patch.object(multi_ai_cli, "run_multi_ai_live") as live:
+            rc, out, _ = run_main(multi_ai_cli.main, ["--output-root", str(self.tmp / "big-live"), "--max-agents", "1"])
+        live.assert_not_called()
+        self.assertEqual(rc, 1)
+        self.assertEqual(json.loads(out)["error_code"], "MAX_AGENTS_EXCEEDED")
+        self.assertFalse((self.tmp / "big-live").exists())
+
     def test_dry_run_plans_on_claude_and_codex_without_starting_or_writing_anything(self) -> None:
         for env, host in (({"CLAUDECODE": "1"}, "claude-code"), ({"CODEX_THREAD_ID": "t"}, "codex")):
             before = sorted(self.tmp.rglob("*"))
@@ -294,6 +330,7 @@ class MultiAiCliTests(HermeticCase):
 
 class CapabilitySpikeTests(HermeticCase):
     def test_stub_and_live_snapshots(self) -> None:
+        self.assertFalse(hasattr(capability_spike, "_BACKENDS"))
         stub = capability_spike.build_capabilities_stub()
         self.assertEqual(stub["schema_id"], "backend-capabilities-v1")
         self.assertEqual(sorted(stub["backends"]), ["claude", "codex", "cursor"])

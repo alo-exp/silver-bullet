@@ -101,7 +101,7 @@ agent_invoke() {
   output="$(
     cd "$work_dir" && \
       env "${env_args[@]}" \
-      python3 - "$cli" "$timeout" "$tail_idle" "${args[@]}" <<'PY'
+      python3 - "$cli" "$timeout" "$tail_idle" ${args[@]+"${args[@]}"} <<'PY'
 import os
 import select
 import subprocess

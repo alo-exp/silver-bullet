@@ -58,7 +58,11 @@ kay_provider_api_key_env_name() {
     esac
   done
   name="${name%_}"
-  printf '%s_API_KEY' "${name:-UNKNOWN}"
+  name="${name:-UNKNOWN}"
+  case "$name" in
+    [0-9]*) name="_${name}" ;;
+  esac
+  printf '%s_API_KEY' "$name"
 }
 
 setup_kay_shell_profile_bridge() {
@@ -532,7 +536,7 @@ PY
   if [[ "$SB_LIVE_CODEX_MODEL_PROVIDER" != "minimax" ]]; then
     unset MINIMAX_API_KEY
   fi
-  source_kay_provider_api_key "$SB_LIVE_CODEX_MODEL_PROVIDER" "$(kay_provider_api_key_env_name "$SB_LIVE_CODEX_MODEL_PROVIDER")" 
+  source_kay_provider_api_key "$SB_LIVE_CODEX_MODEL_PROVIDER" "$(kay_provider_api_key_env_name "$SB_LIVE_CODEX_MODEL_PROVIDER")"
 
   # Kay reads ~/.kay/config.toml, so project the installed Codex hook/plugin
   # surface into the isolated Kay home instead of writing a model-only config.

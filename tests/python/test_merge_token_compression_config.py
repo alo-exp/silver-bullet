@@ -476,15 +476,18 @@ class OtherHostsAndMainTest(Base):
             code, out, _ = self.run_main("--host", host, "--repo-root", str(repo), "--dry-run")
             self.assertEqual(code, 0, host)
             self.assertEqual(json.loads(out[out.index('{\n  "status"'):])["results"][0]["host"], host)
-        code, out, _ = self.run_main("--host", "all", "--repo-root", str(repo), "--dry-run",
-                                     "--rtk-only")
+        code, out, _ = self.run_main("--host", "all", "--repo-root", str(repo), "--dry-run")
         self.assertEqual([r["host"] for r in json.loads(out[out.index('{\n  "status"'):])["results"]],
                          ["codex", "claude", "hermes", "goose"])
 
-    def test_main_mutually_exclusive_flags(self):
-        code, _, err = self.run_main("--rtk-only", "--context-mode-only")
-        self.assertEqual(code, 2)
-        self.assertIn("mutually exclusive", err)
+    def test_main_per_tool_only_flags_are_gone(self):
+        # R6-2: the retired per-tool flags are rejected like any unknown flag.
+        for flag in ("--rtk-only", "--context-mode-only"):
+            code, _, err = self.run_main(flag)
+            self.assertEqual(code, 2, flag)
+            self.assertIn("unrecognized arguments", err, flag)
+        self.assertFalse(hasattr(mod, "LEANCTX_ENV_BASE"))
+        self.assertFalse(hasattr(mod, "LEANCTX_ENV_CM_ACTIVE"))
 
     def test_dunder_main(self):
         repo = self.tmp / "repo"

@@ -362,9 +362,9 @@ assert_eq "pi delegate env names" "9" "$TL_OUT"
 NOCOMMON="$TL_TMP/pi-nocommon"
 mkdir -p "$NOCOMMON/scripts/agent-pi"
 cp "$PI" "$NOCOMMON/scripts/agent-pi/lib.sh"
-lib_run "$NOCOMMON/scripts/agent-pi/lib.sh" '_agent_pi_source_common; echo "common rc=$?"; _agent_pi_source_cli; echo "cli rc=$?"'
-assert_eq "pi source helpers fail without their libraries" "common rc=1
-cli rc=1" "$TL_OUT"
+lib_run "$NOCOMMON/scripts/agent-pi/lib.sh" '_agent_pi_source_common; echo "common rc=$?"; if declare -f _agent_pi_source_cli >/dev/null 2>&1; then echo "cli=present"; else echo "cli=absent"; fi'
+assert_eq "pi source helper fails without the shared library and no cli helper remains" "common rc=1
+cli=absent" "$TL_OUT"
 
 assert_file_absent "no package manager or sudo was invoked" "$TL_TMP/guarded-commands.log"
 

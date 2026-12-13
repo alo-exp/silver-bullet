@@ -91,7 +91,7 @@ Registry helpers (Phase 1):
 
 ### Cross-tool convergence (`cross_tool`)
 
-`cross_tool` is supported on Claude Code, Codex, and Pi. The reconciler uses each host's native configuration contract—JSON/plugin settings for Claude, TOML plus prompt-layer artifacts for Codex, and Pi extensions plus the `pi-lean-ctx` bridge—while all five resolve the same user-global five-tool executable profile. Codex remains deny-only for PreToolUse rewriting, so its AST read path has a platform limitation; that limitation does not make `cross_tool` unsupported.
+`cross_tool` is supported on Claude Code, Codex, and Pi. The reconciler uses each host's native configuration contract—JSON/plugin settings for Claude, TOML plus prompt-layer artifacts for Codex, and Pi extensions plus the `pi-lean-ctx` bridge—while all supported hosts resolve the same user-global five-tool executable profile. Codex remains deny-only for PreToolUse rewriting, so its AST read path has a platform limitation; that limitation does not make `cross_tool` unsupported.
 
 ### Shared global five-tool instances
 

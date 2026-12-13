@@ -390,7 +390,7 @@ mk_session '{active:true,touch_reason:"site-intent"}'
 source "$REPO_ROOT/hooks/lib/site-session.sh"
 export SB_RUNTIME_STATE_DIR="$SB_TEST_DIR"
 load_profile
-sb_site_session_record_subagent_spawn '{"description":"silver-agent-retired-backend pi TUI delegation"}'
+sb_site_session_record_subagent_spawn '{"description":"silver-agent-pi pi TUI delegation"}'
 if [[ -f "${SB_TEST_DIR}/site-session.json" ]] && jq -e '.touch_reason == "site-intent"' "${SB_TEST_DIR}/site-session.json" >/dev/null; then
   echo "  ok: an agent-delegation spawn does not mark site session"
   PASS=$((PASS + 1))
@@ -402,7 +402,7 @@ teardown
 
 setup
 mk_session '{active:true,touch_reason:"edit:site/index.html"}'
-run_hook "$RECORD_HOOK" UserPromptSubmit "$(jq -n --arg p 'invoke silver-agent-retired-backend for pi TUI delegation' '{hook_event_name:"UserPromptSubmit",prompt:$p}')" >/dev/null
+run_hook "$RECORD_HOOK" UserPromptSubmit "$(jq -n --arg p 'invoke silver-agent-pi for pi TUI delegation' '{hook_event_name:"UserPromptSubmit",prompt:$p}')" >/dev/null
 if [[ -f "${SB_TEST_DIR}/site-session.json" ]]; then
   echo "  ok: an agent delegation prompt never wipes the site session (R9-12)"
   PASS=$((PASS + 1))

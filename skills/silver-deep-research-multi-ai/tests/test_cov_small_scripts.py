@@ -1167,6 +1167,38 @@ class DrMultiAiCliTests(unittest.TestCase):
             _, stdout, _ = _run(dr_multi_ai_cli.main, ["q", "--dry-run"])
         self.assertIn("Cursor is no longer a supported host", json.loads(stdout)["message"])
 
+    @mock.patch.dict(os.environ, {"SB_HOST": "claude"})
+    def test_empty_pool_is_a_json_error_exit_2(self) -> None:
+        # R5-1: an empty resolved set (nothing skipped) is a JSON error, exit 2, never ok:true.
+        for argv in (
+            ["q", "--dry-run", "--cursor-pool", "none"],
+            ["q", "--dry-run", "--include-only", "composer-2.5", "--exclude", "composer-2.5"],
+        ):
+            rc, stdout, stderr = _run(dr_multi_ai_cli.main, argv)
+            self.assertEqual(rc, 2, argv)
+            payload = json.loads(stdout)
+            self.assertEqual((payload["ok"], payload["error_code"]), (False, "EMPTY_POOL"), argv)
+            self.assertIn("resolved agent set is empty", payload["message"], argv)
+            self.assertEqual(stderr, "", argv)
+        # An unknown model id is the same JSON shape, never a traceback.
+        rc, stdout, stderr = _run(dr_multi_ai_cli.main, ["q", "--dry-run", "--include-only", "no-such-model"])
+        self.assertEqual(rc, 2)
+        payload = json.loads(stdout)
+        self.assertEqual((payload["ok"], payload["error_code"]), (False, "INVALID_POOL"))
+        self.assertIn("no-such-model", payload["message"])
+        self.assertEqual(stderr, "")
+        # Live dispatch is never called for an empty pool.
+        runner = types.ModuleType("dr_live_runner")
+        runner.run_dr_live = mock.Mock(side_effect=AssertionError("live dispatch must not run"))
+        import multi_ai_core
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(multi_ai_core, "host_gate", return_value={"ok": True, "host": "claude-code"}), \
+                mock.patch.dict(sys.modules, {"dr_live_runner": runner}):
+            rc, stdout, _ = _run(dr_multi_ai_cli.main, ["q", "--output-root", tmp, "--cursor-pool", "none"])
+        self.assertEqual(rc, 2)
+        self.assertEqual(json.loads(stdout)["error_code"], "EMPTY_POOL")
+
     @mock.patch.dict(os.environ, {"SB_HOST": "codex"})
     def test_dry_run_failing_report_returns_one(self) -> None:
         import multi_ai_core

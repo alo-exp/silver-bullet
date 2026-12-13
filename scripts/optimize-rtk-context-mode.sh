@@ -149,8 +149,6 @@ run_merge_py() {
   local merge_host="${1:-}"
   local merge_args=(python3 "$MERGE_PY" --host "$merge_host" --repo-root "$REPO_ROOT")
   [[ "$DRY_RUN" -eq 1 ]] && merge_args+=(--dry-run)
-  [[ "$WIRE_RTK" -eq 1 && "$WIRE_CM" -eq 0 ]] && merge_args+=(--rtk-only)
-  [[ "$WIRE_RTK" -eq 0 && "$WIRE_CM" -eq 1 ]] && merge_args+=(--context-mode-only)
   run_cmd "${merge_args[@]}"
 }
 

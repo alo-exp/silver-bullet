@@ -341,7 +341,6 @@ assert_eq "runtime-paths resolves Codex state under isolated Kay root" "$KAY_HOM
 assert_eq "Kay CLI resolves from original home when PATH omits kay" "$PATHLESS_ORIGINAL_HOME/.local/bin/kay" "$PATHLESS_RESOLVED"
 assert_eq "Kay live harness disables exec_command tool mode" "false" "$CODEX_EXPERIMENTAL_USE_EXEC_COMMAND_TOOL"
 assert_eq "MiniMax key is sourced from original Kay auth" "test-minimax-key" "${MINIMAX_API_KEY:-}"
-assert_eq "no other provider key is set for MiniMax runs" "" "${RETIRED_PROVIDER_API_KEY:-}"
 # The per-provider key name is derived from the provider id (Bash 3.2 safe):
 # uppercase, each non-alphanumeric run collapses to one underscore, _API_KEY suffix.
 assert_eq "derived key name: plain provider" "MINIMAX_API_KEY" "$(kay_provider_api_key_env_name minimax)"
@@ -349,6 +348,7 @@ assert_eq "derived key name: hyphenated provider" "RETIRED_PROVIDER_API_KEY" "$(
 assert_eq "derived key name: mixed case and dots" "ACME_CLOUD_API_KEY" "$(kay_provider_api_key_env_name Acme.Cloud)"
 assert_eq "derived key name: trailing separators trimmed" "ACME_API_KEY" "$(kay_provider_api_key_env_name acme--)"
 assert_eq "derived key name: empty provider" "UNKNOWN_API_KEY" "$(kay_provider_api_key_env_name "")"
+assert_eq "derived key name: digit-leading provider is prefixed" "_3SCALE_API_KEY" "$(kay_provider_api_key_env_name 3scale)"
 assert_eq "Kay/Codex binary is preserved" "$FAKE_BIN" "$CODEX_BIN"
 case "$KAY_HOME" in
   /var/*|/private/var/*)

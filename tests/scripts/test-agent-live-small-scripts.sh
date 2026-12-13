@@ -216,6 +216,42 @@ tl_run timeout 60 env PI_PROVIDER=picked-provider PI_MODEL=picked-model bash "$S
 assert_eq "pi env summary line (caller provider/model)" \
   "agent-pi env: model=picked-model provider=picked-provider lightweight=1 worker=1" "$TL_OUT"
 
+# Unset PI_PROVIDER / PI_MODEL must be skipped by --export, never printed as empty
+# assignments: after eval an empty provider would shadow the Pi default label.
+tl_run timeout 60 env -u PI_PROVIDER -u PI_MODEL bash "$SCRIPTS/agent-pi/env.sh" --export
+assert_eq "pi env --export (unset provider/model) exits 0" "0" "$TL_STATUS"
+assert_not_contains "pi env --export omits unset provider" "$TL_OUT" "PI_PROVIDER"
+assert_not_contains "pi env --export omits unset model" "$TL_OUT" "PI_MODEL"
+tl_run timeout 60 env -u PI_PROVIDER PI_MODEL=picked-model bash "$SCRIPTS/agent-pi/env.sh" --export
+assert_eq "pi env --export (model only) exits 0" "0" "$TL_STATUS"
+assert_contains "pi env --export keeps a set model" "$TL_OUT" "export PI_MODEL=picked-model"
+assert_not_contains "pi env --export omits provider when only model is set" "$TL_OUT" "PI_PROVIDER"
+tl_run timeout 60 env -u PI_MODEL PI_PROVIDER=picked-provider bash "$SCRIPTS/agent-pi/env.sh" --export
+assert_eq "pi env --export (provider only) exits 0" "0" "$TL_STATUS"
+assert_contains "pi env --export keeps a set provider" "$TL_OUT" "export PI_PROVIDER=picked-provider"
+assert_not_contains "pi env --export omits model when only provider is set" "$TL_OUT" "PI_MODEL"
+
+# --export output must be eval-able and reproduce the environment, quoting included.
+tl_run timeout 60 env SB_ORCHESTRATOR_WORKER='two words' bash "$SCRIPTS/agent-claude/env.sh" --export
+assert_eq "claude env --export quoting exits 0" "0" "$TL_STATUS"
+assert_contains "claude export quotes values with spaces" "$TL_OUT" "export SB_ORCHESTRATOR_WORKER=two\\ words"
+evaled="$(env -u CLAUDE_USE_INTERACTIVE -u SB_AGENT_CLAUDE_DELEGATE bash -c 'eval "$1"; printf "%s|%s|%s" "$CLAUDE_USE_INTERACTIVE" "$SB_AGENT_CLAUDE_DELEGATE" "$SB_ORCHESTRATOR_WORKER"' _ "$TL_OUT")"
+assert_eq "claude export output evals to the delegate env" "1|1|two words" "$evaled"
+
+tl_run timeout 60 env SB_ORCHESTRATOR_WORKER='two words' bash "$SCRIPTS/agent-codex/env.sh" --export
+assert_eq "codex env --export quoting exits 0" "0" "$TL_STATUS"
+assert_contains "codex export quotes values with spaces" "$TL_OUT" "export SB_ORCHESTRATOR_WORKER=two\\ words"
+evaled="$(env -u SB_AGENT_CODEX_DELEGATE -u SB_AGENT_CODEX_LIGHTWEIGHT bash -c 'eval "$1"; printf "%s|%s|%s" "$SB_AGENT_CODEX_DELEGATE" "$SB_AGENT_CODEX_LIGHTWEIGHT" "$SB_ORCHESTRATOR_WORKER"' _ "$TL_OUT")"
+assert_eq "codex export output evals to the delegate env" "1|1|two words" "$evaled"
+
+tl_run timeout 60 env SB_ORCHESTRATOR_WORKER='two words' PI_PROVIDER='picked provider' PI_MODEL=picked-model bash "$SCRIPTS/agent-pi/env.sh" --export
+assert_eq "pi env --export quoting exits 0" "0" "$TL_STATUS"
+assert_contains "pi export quotes values with spaces" "$TL_OUT" "export SB_ORCHESTRATOR_WORKER=two\\ words"
+assert_contains "pi export quotes a caller provider with spaces" "$TL_OUT" "export PI_PROVIDER=picked\\ provider"
+assert_contains "pi export keeps a caller model" "$TL_OUT" "export PI_MODEL=picked-model"
+evaled="$(env -u PI_PROVIDER -u PI_MODEL -u SB_AGENT_PI_DELEGATE -u SB_AGENT_PI_LIGHTWEIGHT bash -c 'eval "$1"; printf "%s|%s|%s|%s|%s" "$SB_AGENT_PI_DELEGATE" "$SB_AGENT_PI_LIGHTWEIGHT" "$SB_ORCHESTRATOR_WORKER" "$PI_PROVIDER" "$PI_MODEL"' _ "$TL_OUT")"
+assert_eq "pi export output evals to the delegate env" "1|1|two words|picked provider|picked-model" "$evaled"
+
 # A blank line in the variable-name list is skipped, not exported as an empty name.
 BLANKROOT="$TL_TMP/blank-env-root"
 mkdir -p "$BLANKROOT"

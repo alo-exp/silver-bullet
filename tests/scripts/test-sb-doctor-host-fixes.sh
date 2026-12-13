@@ -48,9 +48,9 @@ assert_not_contains "local scope skips host installs" "$(hd_logs)" "install-clau
 # a failing install script does not stop the repair
 run STUB_RC_SURFACE_CACHE=1 STUB_RC_INSTALL=1 -- --fix "$HD_PROJ"
 assert_contains "failing install script is tolerated" "$TL_OUT" "sb-doctor: re-running checks after --fix"
-# unknown host: no installer to run
+# hermes: sb-doctor has no host installer for it to run
 hd_run_yes SILVER_BULLET_RUNTIME=hermes -- --fix "$HD_PROJ"
-assert_not_contains "no installer for an unknown host" "$(hd_logs)" "install-"
+assert_not_contains "no installer for hermes" "$(hd_logs)" "install-"
 # installer not executable
 chmod -x "$HD_ST/scripts/install-claude.sh"
 run STUB_RC_SURFACE_CACHE=1 -- --fix "$HD_PROJ"
@@ -73,7 +73,7 @@ run -- --fix "$HD_PROJ"
 assert_contains "D4 without an executable installer still re-runs" "$TL_OUT" "re-running checks after --fix"
 chmod +x "$HD_ST/scripts/install-claude.sh"
 hd_run_yes SILVER_BULLET_RUNTIME=hermes -- --fix "$HD_PROJ"
-assert_contains "D4 on an unknown host re-runs without installing" "$TL_OUT" "re-running checks after --fix"
+assert_contains "D4 on hermes re-runs without installing" "$TL_OUT" "re-running checks after --fix"
 
 # the test seam records instead of installing
 hd_happy claude
@@ -91,8 +91,8 @@ echo '{}' >"$HOME/.claude/settings.json"
 run STUB_RC_INSTALL=1 -- --fix "$HD_PROJ"
 assert_contains "failing D4 installer is tolerated" "$TL_OUT" "re-running checks after --fix"
 hd_run_yes SILVER_BULLET_RUNTIME=hermes STUB_RC_SURFACE_REPO=1 -- --fix "$HD_PROJ"
-assert_contains "D16 on an unknown host has no installer" "$TL_OUT" "FAIL: D16"
-assert_not_contains "no installer for the unknown host" "$(hd_logs)" "install-"
+assert_contains "D16 on hermes has no installer" "$TL_OUT" "FAIL: D16"
+assert_not_contains "no installer for hermes" "$(hd_logs)" "install-"
 
 # D15: advice only
 hd_happy claude

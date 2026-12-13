@@ -165,6 +165,7 @@ class CandidateTests(unittest.TestCase):
         self.assertTrue(runtime._expected_entrypoint("agentmemory", "/g/cli.js".replace(".js", "")))
         self.assertFalse(runtime._expected_entrypoint("rtk", "/h/.claude/rtk"))
         self.assertTrue(runtime._expected_entrypoint("rtk", "/h/.config/unknown-host/rtk"))  # only host-scoped dirs (.claude/.codex/.pi) are rejected now
+        self.assertFalse(hasattr(runtime, "_HOST_SCOPED_MARKERS"))
         self.assertFalse(runtime._expected_entrypoint("nope", "/g/rtk"))
         self.assertFalse(runtime._expected_entrypoint("rtk", ""))
         self.assertEqual(runtime._entrypoint_name("C:\\bin\\RTK.EXE"), "rtk")

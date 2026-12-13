@@ -327,10 +327,6 @@ merge_mcp_config() {
         run_cmd python3 "$pi_installer" --repo-root "$REPO_ROOT" --enable-tool leanctx --allow-install
       fi
       ;;
-    *)
-      log "SKIP: MCP merge (host=${HOST}; no merge target implemented — supported: claude, codex, pi)"
-      return 0
-      ;;
   esac
 }
 
@@ -465,6 +461,10 @@ PROJECT_ROOT="$(cd "$PROJECT_ROOT" && pwd -P)"
 export RT_PROJECT_ROOT="$PROJECT_ROOT"
 
 [[ "$HOST" == "auto" ]] && HOST="$(detect_host)"
+case "$HOST" in
+  claude|codex|pi) ;;
+  *) usage >&2; exit 2 ;;
+esac
 
 # LeanCTX changes host configuration for every project: only with the user's own consent.
 if ! leanctx_consented wire; then

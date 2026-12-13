@@ -305,7 +305,12 @@ def main(argv: list[str] | None = None) -> int:
             return refused
 
     if args.dry_run:
-        report = dry_run_report(selection)
+        try:
+            report = dry_run_report(selection)
+        except ValueError as exc:
+            code = "EMPTY_POOL" if str(exc) == "resolved agent set is empty" else "INVALID_POOL"
+            print(json.dumps({"ok": False, "error_code": code, "message": str(exc)}, indent=2))
+            return 2
         if report.get("ok"):
             # Looks for each backend CLI the plan needs; nothing is started or written.
             from live_dispatch import backend_availability  # noqa: E402
@@ -326,6 +331,13 @@ def main(argv: list[str] | None = None) -> int:
             }
         print(json.dumps(report, indent=2))
         return 0 if report.get("ok") else 1
+
+    try:
+        dry_run_report(selection)
+    except ValueError as exc:
+        code = "EMPTY_POOL" if str(exc) == "resolved agent set is empty" else "INVALID_POOL"
+        print(json.dumps({"ok": False, "error_code": code, "message": str(exc)}, indent=2))
+        return 2
 
     moved_aside: Path | None = None
     if output_root.exists() and (args.force or _is_previous_run(output_root)):

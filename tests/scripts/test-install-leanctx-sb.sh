@@ -112,7 +112,7 @@ else
   cat "${LOG_DIR}/sb-install-leanctx-claude-dry.log" >&2 || true
 fi
 if grep -q 'merge-leanctx-mcp-config\|Merging LeanCTX MCP for host=claude\|DRY-RUN: python3 .*merge-leanctx' "${LOG_DIR}/sb-install-leanctx-claude-dry.log" \
-  && ! grep -q 'SKIP: MCP merge (host=claude' "${LOG_DIR}/sb-install-leanctx-claude-dry.log"; then
+  && ! grep -q 'SKIP: MCP merge' "${LOG_DIR}/sb-install-leanctx-claude-dry.log"; then
   pass "claude dry-run merges MCP (#278)"
 else
   fail "claude dry-run merges MCP (#278)"
@@ -127,6 +127,15 @@ if python3 "$MERGE_PY" --host claude >/dev/null 2>&1 \
 else
   fail "merge-leanctx-mcp-config writes claude leanctx (#278)"
 fi
+
+# Unknown --host values are rejected (usage, exit 2) instead of silently skipping every merge.
+set +e
+bash "$INSTALL" --host unknown-host --project-root "$REPO_ROOT" --dry-run --skip-install --skip-verify --skip-merge >"${LOG_DIR}/sb-install-leanctx-unknown-host.log" 2>&1
+unknown_rc=$?
+set -e
+[[ "$unknown_rc" -eq 2 ]] && pass "--host unknown-host exits 2" || fail "--host unknown-host exits 2"
+grep -q 'Usage: bash scripts/install-leanctx-sb.sh' "${LOG_DIR}/sb-install-leanctx-unknown-host.log" \
+  && pass "--host unknown-host prints usage" || fail "--host unknown-host prints usage"
 
 echo "Results: ${PASS} passed, ${FAIL} failed"
 [[ "$FAIL" -eq 0 ]] || exit 1

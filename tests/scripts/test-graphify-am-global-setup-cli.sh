@@ -84,7 +84,8 @@ tl_run env PATH="$NOCURL" bash "$SCRIPT" --host all --verify
 assert_eq "--host all verify exits 1 (failing hosts)" 1 "$TL_STATUS"
 assert_contains "--host all verifies claude" "$TL_OUT" "== graphify-am verify (host=claude) =="
 assert_contains "--host all verifies codex" "$TL_OUT" "== graphify-am verify (host=codex) =="
-assert_not_contains "--host all skips unconfigured retired-backend" "$TL_OUT" "host=retired-backend"
+assert_not_contains "--host all skips unconfigured goose" "$TL_OUT" "host=goose"
+assert_not_contains "--host all skips unconfigured hermes" "$TL_OUT" "host=hermes"
 
 tl_run bash "$SCRIPT" --all --apply --dry-run
 assert_eq "--all dry-run apply exits 0" 0 "$TL_STATUS"

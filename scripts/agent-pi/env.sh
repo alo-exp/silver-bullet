@@ -28,6 +28,7 @@ agent_pi_apply_delegate_env
 if [[ "$EXPORT" -eq 1 ]]; then
   while IFS= read -r name; do
     [[ -n "$name" ]] || continue
+    [[ -n "${!name+x}" ]] || continue
     printf 'export %s=%q\n' "$name" "${!name-}"
   done < <(agent_pi_delegate_env_names)
 else

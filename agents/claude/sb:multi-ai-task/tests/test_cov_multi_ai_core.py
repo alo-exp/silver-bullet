@@ -334,11 +334,25 @@ class ResolvePoolTests(HermeticCase):
         resolved = core.resolve_pool(core.PoolSelection(include_only=["glm-5.2", "grok-4.5"], exclude=["glm-5.2"]))
         self.assertEqual(ids(resolved), ["grok-4.5"])
 
-    def test_unsubscribed_without_cursor_pool_has_no_glm(self) -> None:
+    def test_empty_selection_without_any_skipped_model_is_an_error(self) -> None:
+        # R5-1: an empty resolved set with nothing skipped is an error, as resolve_pool has
+        # always treated it; only an all-skipped (unsubscribed GLM) selection may resolve empty.
+        with self.assertRaisesRegex(ValueError, "resolved agent set is empty"):
+            core.resolve_pool_with_skipped(
+                core.PoolSelection(cursor_pool="none", cursor_subscription="unsubscribed"))
+        with self.assertRaisesRegex(ValueError, "resolved agent set is empty"):
+            core.resolve_pool_with_skipped(core.PoolSelection(cursor_pool="none"))
+        with self.assertRaisesRegex(ValueError, "resolved agent set is empty"):
+            core.resolve_pool_with_skipped(
+                core.PoolSelection(include_only=["composer-2.5"], exclude=["composer-2.5"]))
+        with self.assertRaisesRegex(ValueError, "invalid cursor pool: all"):
+            core.resolve_pool_with_skipped(core.PoolSelection(cursor_pool="all"))
+        # Models skipped as unsubscribed keep the current behaviour: empty pool plus the record.
         resolved, skipped = core.resolve_pool_with_skipped(
-            core.PoolSelection(cursor_pool="none", cursor_subscription="unsubscribed"))
+            core.PoolSelection(include_only=["glm-5.2", "composer-2.5"], exclude=["composer-2.5"],
+                               cursor_subscription="unsubscribed"))
         self.assertEqual(resolved, [])
-        self.assertEqual(skipped, [])
+        self.assertEqual([s["logical_model_id"] for s in skipped], ["glm-5.2"])
 
     def test_subscribed_without_cursor_pool_does_not_add_glm(self) -> None:
         with self.assertRaisesRegex(ValueError, "resolved agent set is empty"):
@@ -352,8 +366,7 @@ class ResolvePoolTests(HermeticCase):
 
 
 class PreferencesAndCacheSchemaTests(HermeticCase):
-    """Decided behaviour (c) and (d): removed keys are unknown-key rejections; an entry for an
-    unknown backend is a cache miss, never a crash."""
+    """Decided behaviour (c): removed keys are unknown-key rejections."""
 
     def _load(self, name: str) -> dict:
         return json.loads((core.SKILL_ROOT / "schemas" / name).read_text(encoding="utf-8"))
@@ -367,20 +380,6 @@ class PreferencesAndCacheSchemaTests(HermeticCase):
         props = multi_ai["properties"]
         self.assertTrue(all(k in props for k in ("cursor_subscription", "capability_cache", "default_cursor_pool", "max_cost_usd", "max_total_tokens", "max_agents", "concurrency")))
         self.assertNotIn("default_retired_pool", props)
-
-    def test_capability_cache_unknown_backend_is_a_miss(self) -> None:
-        schema = self._load("backend-capability-cache-v1.schema.json")
-        backend_enum = schema["properties"]["entries"]["items"]["properties"]["backend"]["enum"]
-        self.assertEqual(sorted(backend_enum), ["claude", "codex", "cursor"])
-        entry = {"cache_identity": "retired-backend", "probed_at": "2026-01-01T00:00:00Z",
-                 "expires_at": "2026-01-02T00:00:00Z", "evidence_hash": "a" * 64,
-                 "backend": "retired-backend", "status": "disabled"}
-        self.assertIsNone(core.capability_cache_entry({"entries": [entry]}, "retired-backend", now="2026-01-01T12:00:00Z"))
-        # A known, unexpired backend entry is a hit.
-        hit = dict(entry, backend="cursor", cache_identity="cursor")
-        self.assertIsNotNone(core.capability_cache_entry({"entries": [hit]}, "cursor", now="2026-01-01T12:00:00Z"))
-        # An expired known entry is a miss too.
-        self.assertIsNone(core.capability_cache_entry({"entries": [hit]}, "cursor", now="2026-01-03T00:00:00Z"))
 
 
 class DocumentBuilderTests(HermeticCase):
@@ -453,6 +452,10 @@ class DryRunReportTests(HermeticCase):
         self.assertNotIn("glm-5.2", ids(report["resolved_pool"]))
         self.assertEqual([s["logical_model_id"] for s in report["skipped_models"]], ["glm-5.2"])
         self.assertIn("no available backend", report["skipped_models"][0]["reason"].lower())
+
+    def test_empty_pool_without_skipped_models_raises(self) -> None:
+        with self.assertRaisesRegex(ValueError, "resolved agent set is empty"):
+            core.dry_run_report(core.PoolSelection(cursor_pool="none"))
 
 
 if __name__ == "__main__":

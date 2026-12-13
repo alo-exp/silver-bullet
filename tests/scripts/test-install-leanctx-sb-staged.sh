@@ -276,9 +276,11 @@ assert_contains "pi without install consent: says why" "$TL_OUT$TL_ERR" "needs i
 sb_test_consent_grant_all
 run_inst --host pi --skip-verify --dry-run
 assert_contains "pi dry-run" "$TL_OUT" "DRY-RUN: python3 ${STAGE}/scripts/lib/global-toolstack/install-pi.py --repo-root ${STAGE}"
+# an unsupported host is rejected before any helper runs: usage on stderr, exit 2
 run_inst --host hermes --skip-verify
-assert_eq "unknown host skips the merge" "0" "$TL_STATUS"
-assert_contains "no merge target message" "$TL_OUT" "SKIP: MCP merge (host=hermes; no merge target implemented"
+assert_eq "unsupported host hermes exits 2" "2" "$TL_STATUS"
+assert_contains "unsupported host prints the usage text on stderr" "$TL_ERR" "Usage: bash scripts/install-leanctx-sb.sh [options]"
+assert_eq "unsupported host: no helper is called (no merge)" "" "$(calls)"
 
 # helper failures propagate
 STUB_RC=5 run_inst --host claude --skip-verify

@@ -2,7 +2,7 @@
 # Silver Bullet does not support OpenCode in any form (v0.55): no runtime detection, no agent
 # delegation, no OpenCode-Go (OCG) multi-AI pool, no toolstack installer target, and no
 # mention in the product. Historical records are exempt: .planning/, research/, .agentmemory/,
-# graphify-out/ (regenerated, not hand-edited), CHANGELOG.md (released entries) and
+# graphify-out/ (regenerated, not hand-edited), CHANGELOG.md (the whole file) and
 # .gitleaks-baseline.json (fingerprints of past commits, whose messages cannot change).
 set -euo pipefail
 
@@ -18,6 +18,18 @@ echo "[no-opencode-support]"
 
 # OpenCode itself, and the OpenCode-Go pool's short name as a whole word (ocg, ocg-pool, --ocg-pool).
 PATTERN='opencode|(^|[^a-z0-9])ocg([^a-z0-9]|$)'
+# Joined spellings (no separator before the following letter): ocgPool, defaultOcgPool, OcgPool.
+JOINED_PATTERN='ocg[A-Z]|Ocg[A-Z]|[a-z]Ocg'
+# The base64 blob in this candidate setup script contains glued letter runs that look like the
+# joined spellings above; it is data, not a pool name, so it stays exempt from that one check
+# (and only from that check: exempt() does not cover it).
+JOINED_EXEMPT='candidates/perplexity/cloud-env/setup-script.sh'
+# Pi delegation must not pin a provider/model: a literal assignment (PI_MODEL="x", export
+# PI_PROVIDER=x) or a non-empty ${PI_X-literal} / ${PI_X:-literal} default anywhere in the
+# shipped code. The "pi default" display label in scripts/agent-pi-delegate.sh is not a pin.
+PI_ASSIGN_PATTERN='PI_(PROVIDER|MODEL)[[:space:]]*=[[:space:]]*"?[A-Za-z0-9]'
+PI_DEFAULT_PATTERN='PI_(PROVIDER|MODEL):-"?[A-Za-z0-9]|PI_(PROVIDER|MODEL)-"?[A-Za-z0-9]'
+PI_LABEL='pi default'
 
 # exempt PATH: 0 when PATH is a historical record or this test.
 exempt() {
@@ -43,6 +55,16 @@ scan() {
     [[ -n "$path" ]] || continue
     exempt "$path" || printf 'content: %s\n' "$path"
   done <<<"$content"
+  # Joined spellings glued to a following letter (ocgPool, xOcgY): a separate pass so the
+  # base64 allow-list above applies only here, never to the whole-word PATTERN.
+  rc=0
+  content="$(git -C "$dir" grep -l -I -E "$JOINED_PATTERN" -- .)" || rc=$?
+  (( rc <= 1 )) || return 2
+  while IFS= read -r path; do
+    [[ -n "$path" ]] || continue
+    [[ "$path" == "$JOINED_EXEMPT" ]] && continue
+    exempt "$path" || printf 'content: %s\n' "$path"
+  done <<<"$content"
 }
 
 # The scanner must find planted references, or an empty result means nothing.
@@ -56,10 +78,15 @@ printf 'clean\n' >"$canary/scripts/opencode-x.sh"
 printf 'opencode history\n' >"$canary/.planning/old.md"
 printf '{"Message": "OpenCode fix"}\n' >"$canary/.gitleaks-baseline.json"
 printf 'rocgold is fine\n' >"$canary/scripts/c.sh"
+printf 'flag = ocgPool\n' >"$canary/scripts/d.sh"
+printf 'PI_MODEL="retired-model"\n' >"$canary/scripts/e.sh"
+# shellcheck disable=SC2016  # the ${...} text is a pattern subject, not an expansion
+printf 'x = "${PI_PROVIDER:-retired-provider}"\n' >"$canary/scripts/f.sh"
 git -C "$canary" add -A
 canary_hits="$(scan "$canary" || true)"
 if [[ "$canary_hits" == *"content: scripts/a.sh"* && "$canary_hits" == *"content: scripts/b.py"* \
   && "$canary_hits" == *"name: scripts/opencode-x.sh"* && "$canary_hits" != *".planning/old.md"* && "$canary_hits" != *".gitleaks-baseline.json"* \
+  && "$canary_hits" == *"content: scripts/d.sh"* \
   && "$canary_hits" != *"scripts/c.sh"* ]]; then
   pass "scanner finds planted references and skips exempt history"
 else
@@ -96,14 +123,30 @@ for case_env in OPENCODE=1 OPENCODE_PID=4242 SILVER_BULLET_RUNTIME=opencode; do
   fi
 done
 
-# Pi delegation is not pinned to a provider or model: PI_PROVIDER / PI_MODEL have no built-in
-# default value anywhere in the shipped code (an empty default, ${PI_MODEL:-}, is fine).
-pi_pins="$(git -C "$REPO_ROOT" grep -n -E 'PI_(PROVIDER|MODEL):-[^}]' -- scripts hooks skills || true)"
+# Pi delegation is not pinned to a provider or model: PI_PROVIDER / PI_MODEL have no literal
+# assignment and no non-empty default anywhere in the shipped code (an empty default,
+# ${PI_MODEL:-}, is fine; the "pi default" display label is not a pin).
+pi_assign_hits="$(git -C "$REPO_ROOT" grep -n -E "$PI_ASSIGN_PATTERN" -- scripts hooks skills | grep -vF "$PI_LABEL" || true)"
+pi_default_hits="$(git -C "$REPO_ROOT" grep -n -E "$PI_DEFAULT_PATTERN" -- scripts hooks skills | grep -vF "$PI_LABEL" || true)"
+pi_pins="${pi_assign_hits}${pi_default_hits:+$'\n'}${pi_default_hits}"
 if [[ -z "$pi_pins" ]]; then
-  pass "no built-in PI_PROVIDER / PI_MODEL default"
+  pass "no built-in PI_PROVIDER / PI_MODEL pin"
 else
-  fail "built-in PI_PROVIDER / PI_MODEL defaults remain"
+  fail "built-in PI_PROVIDER / PI_MODEL pins remain"
   printf '%s\n' "$pi_pins" | head -20 | sed 's/^/    /'
+fi
+
+# The Pi-pin patterns must catch the canary pins, or the check above means nothing.
+# shellcheck disable=SC2016  # the ${...} texts below are pattern subjects, not expansions
+if [[ "$(printf '%s' 'PI_MODEL="retired-model"' | grep -cE "$PI_ASSIGN_PATTERN")" == "1" \
+  && "$(printf '%s' 'export PI_PROVIDER=x' | grep -cE "$PI_ASSIGN_PATTERN")" == "1" \
+  && "$(printf '%s' 'model="${PI_MODEL:-retired-model}"' | grep -cE "$PI_DEFAULT_PATTERN")" == "1" \
+  && "$(printf '%s' 'model="${PI_MODEL-retired-model}"' | grep -cE "$PI_DEFAULT_PATTERN")" == "1" \
+  && "$(printf '%s' 'model="${PI_MODEL:-}"' | grep -cE "$PI_DEFAULT_PATTERN")" == "0" \
+  && "$(printf '%s' 'provider=${PI_PROVIDER-pi default}' | grep -vF "$PI_LABEL" | grep -cE "$PI_DEFAULT_PATTERN")" == "0" ]]; then
+  pass "Pi-pin patterns catch planted assignments and defaults"
+else
+  fail "Pi-pin patterns catch planted assignments and defaults"
 fi
 
 echo "Results: $PASS passed, $FAIL failed"

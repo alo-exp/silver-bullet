@@ -21,15 +21,6 @@ _agent_pi_source_common() {
   [[ -f "$common" ]] && source "$common"
 }
 
-_agent_pi_source_cli() {
-  local script_dir repo_root cli_lib
-  script_dir="$(agent_pi_script_dir)"
-  repo_root="$(cd "${script_dir}/../.." && pwd)"
-  cli_lib="${repo_root}/scripts/lib/pi-cli.sh"
-  # shellcheck source=scripts/lib/pi-cli.sh
-  [[ -f "$cli_lib" ]] && source "$cli_lib"
-}
-
 agent_pi_apply_runtime_env() {
   export RTK_DISABLED="${RTK_DISABLED:-1}"
   export PI_RUN_TIMEOUT="${PI_RUN_TIMEOUT:-900}"

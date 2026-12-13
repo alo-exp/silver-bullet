@@ -13,9 +13,6 @@ from multi_ai_core import SPINE, utc_now_iso
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = SKILL_ROOT / "reference" / "model-family-registry-v1.json"
 
-_BACKENDS = ("cursor", "codex", "claude")
-
-
 def _entry(adapter_id: str, status: str, live: bool) -> dict[str, Any]:
     return {
         "status": status,

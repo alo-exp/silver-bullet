@@ -131,6 +131,10 @@ class RunManifestTests(unittest.TestCase):
         self.assertEqual(pool["include_only"], TWO_AGENTS)
         self.assertEqual(m["schema_id"], "deep-research-run-manifest-v4")
 
+    def test_empty_selection_without_skipped_models_raises(self) -> None:
+        with self.assertRaisesRegex(ValueError, "resolved agent set is empty"):
+            self.manifest(selection=PoolSelection(cursor_pool="none"))
+
     def test_supplied_refs_are_kept(self) -> None:
         refs = [{"work_item_id": "given", "manifest_path": "p", "manifest_sha256": "s"}]
         m = self.manifest(work_item_refs=refs, dispatch_mode="dry", finished_at="t1", budget_stop_reason="cap")
@@ -222,6 +226,18 @@ class RunDrLiveTests(unittest.TestCase):
         self.assertIn("SB_CURSOR_BIN", result["missing_backends"]["glm-5.2"])
         self.assertIn("--exclude", result["message"])
         self.assertNotIn("UNSUPPORTED_HOST", json.dumps(result))
+        dispatch.assert_not_called()
+
+    def test_empty_pool_without_skipped_models_errors_before_anything_written(self) -> None:
+        # R5-1 (live symptom): an empty set with nothing skipped must not dispatch, write a
+        # manifest/ledger/index, or report a completed run.
+        dispatch = mock.Mock(side_effect=AssertionError("no dispatch"))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "out"
+            with self.assertRaisesRegex(ValueError, "resolved agent set is empty"):
+                drl.run_dr_live(query="q", output_root=root,
+                                selection=PoolSelection(cursor_pool="none"), parallel_phases=["DR-RETRIEVE"])
+            self.assertFalse(root.exists())
         dispatch.assert_not_called()
 
     def test_stub_mode_short_circuits(self) -> None:

@@ -670,6 +670,15 @@ class BackendResolutionTests(HermeticCase):
 
 
 class RunMultiAiLiveTests(HermeticCase):
+    def test_empty_pool_without_skipped_models_errors_without_writing(self) -> None:
+        # R5-1 (live symptom): an empty set with nothing skipped must not dispatch or write
+        # manifest/ledger/index as a completed run.
+        with mock.patch.object(ld, "dispatch_phase_parallel", side_effect=AssertionError("no dispatch")):
+            with self.assertRaisesRegex(ValueError, "resolved agent set is empty"):
+                ld.run_multi_ai_live(output_root=self.tmp / "root",
+                                     selection=PoolSelection(cursor_pool="none"))
+        self.assertFalse((self.tmp / "root").exists())
+
     def test_stub_mode_short_circuits_without_writing(self) -> None:
         root = self.tmp / "root"
         with mock.patch.dict(os.environ, {"SB_MULTI_AI_STUB": "1"}):

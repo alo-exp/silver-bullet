@@ -108,6 +108,7 @@ assert_eq "site intent: matches Help Center (case-insens)" 0 "$(rc sb_site_promp
 assert_eq "site intent: unrelated prompt" 1 "$(rc sb_site_prompt_is_site_intent "fix the parser")"
 assert_eq "delegation intent: empty" 1 "$(rc sb_site_text_is_agent_delegation_intent "")"
 assert_eq "delegation intent: silver-agent-codex" 0 "$(rc sb_site_text_is_agent_delegation_intent "run silver-agent-codex now")"
+assert_eq "delegation intent: silver-agent-pi" 0 "$(rc sb_site_text_is_agent_delegation_intent "run silver-agent-pi now")"
 assert_eq "delegation intent: plain text" 1 "$(rc sb_site_text_is_agent_delegation_intent "hello")"
 
 # --- scope ----------------------------------------------------------------
@@ -229,6 +230,7 @@ rm -f "$SB_RUNTIME_STATE_DIR/site-stop-loop.json"
 # --- subagent input detection --------------------------------------------
 assert_eq "subagent related: empty" 1 "$(rc sb_site_session_subagent_input_is_site_related "")"
 assert_eq "subagent related: delegation text excluded" 1 "$(rc sb_site_session_subagent_input_is_site_related "silver-agent-codex edit site/a.html")"
+assert_eq "subagent related: pi delegation text excluded" 1 "$(rc sb_site_session_subagent_input_is_site_related "silver-agent-pi edit site/a.html")"
 assert_eq "subagent related: site path" 0 "$(rc sb_site_session_subagent_input_is_site_related "edit site/help/a.html")"
 assert_eq "subagent related: unrelated" 1 "$(rc sb_site_session_subagent_input_is_site_related "refactor parser")"
 

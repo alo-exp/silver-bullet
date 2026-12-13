@@ -78,7 +78,6 @@ COORDINATION_RULES: Dict[str, Any] = {
 
 _EXTRA_LAUNCHER_SUFFIXES = (".exe", ".cmd", ".ps1", ".bat", ".mjs", "")
 _HOST_SCOPED_PARTS = {".claude", ".codex", ".pi"}
-_HOST_SCOPED_MARKERS = ()
 
 
 def _env_value(env: Mapping[str, str], name: str) -> str:
@@ -138,9 +137,7 @@ def load_manifest(path: Path) -> Dict[str, Any]:
 def _path_is_host_scoped(value: str) -> bool:
     normalized = value.replace("\\", "/").lower()
     parts = {part.lower() for part in Path(normalized).parts}
-    if parts.intersection(_HOST_SCOPED_PARTS):
-        return True
-    return any(marker in normalized for marker in _HOST_SCOPED_MARKERS)
+    return bool(parts.intersection(_HOST_SCOPED_PARTS))
 
 
 def _entrypoint_name(value: str) -> str:

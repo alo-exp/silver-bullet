@@ -34,10 +34,10 @@ grep -qE '^name: silver-agent-pi$' "$SKILL" && check "frontmatter name silver-ag
 grep -q 'user-invocable: true' "$SKILL" && check "user-invocable" pass || check "user-invocable" fail
 grep -q '/sb:agent-pi' "$SKILL" && check "route documented" pass || check "route documented" fail
 grep -q 'pi -p' "$SKILL" && check "references pi -p harness" pass || check "references pi -p harness" fail
-if grep -qiE 'retired-provider|retired-model' "$SKILL"; then
-  check "SKILL.md has no retired provider/model pin" fail
+if grep -qE 'PI_(PROVIDER|MODEL)[[:space:]]*=[[:space:]]*"?[A-Za-z0-9]|PI_(PROVIDER|MODEL):?-"?[A-Za-z0-9]' "$SKILL"; then
+  check "SKILL.md has no provider/model pin" fail
 else
-  check "SKILL.md has no retired provider/model pin" pass
+  check "SKILL.md has no provider/model pin" pass
 fi
 grep -q 'PI_PROVIDER' "$SKILL" && check "documents PI_PROVIDER pass-through" pass || check "documents PI_PROVIDER pass-through" fail
 grep -q 'PI_MODEL' "$SKILL" && check "documents PI_MODEL pass-through" pass || check "documents PI_MODEL pass-through" fail
@@ -58,10 +58,11 @@ grep -q 'AGENT_PI_QUOTA_RETRY' "$WRAPPER" && check "wrapper quota retry env" pas
 grep -q 'SB_AGENT_PI_LIGHTWEIGHT' "$WRAPPER" && check "wrapper lightweight env default" pass || check "wrapper lightweight env default" fail
 grep -q 'SB_ORCHESTRATOR_WORKER' "$WRAPPER" && check "wrapper orchestrator worker bypass" pass || check "wrapper orchestrator worker bypass" fail
 ! grep -q 'SB_E2E_ENTERPRISE_MATRIX' "$WRAPPER" && check "wrapper omits matrix env" pass || check "wrapper omits matrix env" fail
-if grep -qiE 'retired-provider|retired-model' "$WRAPPER"; then
-  check "wrapper has no retired provider/model pin" fail
+pi_pin_hits="$(grep -nE 'PI_(PROVIDER|MODEL)[[:space:]]*=[[:space:]]*"?[A-Za-z0-9]|PI_(PROVIDER|MODEL):?-?[A-Za-z0-9]' "$WRAPPER" | grep -vF 'pi default' || true)"
+if [[ -n "$pi_pin_hits" ]]; then
+  check "wrapper has no provider/model pin" fail
 else
-  check "wrapper has no retired provider/model pin" pass
+  check "wrapper has no provider/model pin" pass
 fi
 
 LIB="${REPO_ROOT}/scripts/agent-pi/lib.sh"

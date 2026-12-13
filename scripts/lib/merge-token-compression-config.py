@@ -22,20 +22,6 @@ from five_tool_instances import (  # noqa: E402
     ensure_global_instances,
     mcp_server_spec,
 )
-LEANCTX_ENV_CM_ACTIVE = {
-    "LEANCTX_MCP_TOOL_PREFIX": "lctx_",
-    "LEAN_CTX_DISABLED_TOOLS": "ctx_shell,shell,ctx_execute,ctx_search,ctx_index,ctx_url_read,ctx_knowledge,ctx_memory",
-    "LEANCTX_DISABLE_SHELL_MCP": "1",
-    "LEANCTX_DISABLE_SANDBOX_MCP": "1",
-    "LEANCTX_DISABLE_FETCH_MCP": "1",
-    "LEANCTX_DISABLE_FTS": "1",
-    "LEANCTX_PRIMARY_FTS": "context_mode",
-}
-
-
-LEANCTX_ENV_BASE = {"LEANCTX_MCP_TOOL_PREFIX": "lctx_"}
-
-
 def load_json(path: pathlib.Path, default: dict | None = None) -> dict:
     """The JSON object in PATH; DEFAULT when it is absent; sbc.ConfigError (a ValueError) when
     it cannot be parsed, in which case the caller leaves the file alone."""
@@ -387,11 +373,7 @@ def main() -> int:
     )
     parser.add_argument("--repo-root", default=".")
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--rtk-only", action="store_true", help="Only materialize the RTK plugin")
-    parser.add_argument("--context-mode-only", action="store_true", help="Only materialize Context Mode")
     args = parser.parse_args()
-    if args.rtk_only and args.context_mode_only:
-        parser.error("--rtk-only and --context-mode-only are mutually exclusive")
 
     repo_root = pathlib.Path(args.repo_root).resolve()
     results: list[dict] = []

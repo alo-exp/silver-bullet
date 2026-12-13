@@ -89,7 +89,12 @@ def main(argv: list[str] | None = None) -> int:
         cursor_subscription=args.cursor_subscription,
     )
     if args.dry_run:
-        report = dry_run_report(selection, max_agents=args.max_agents)
+        try:
+            report = dry_run_report(selection, max_agents=args.max_agents)
+        except ValueError as exc:
+            code = "EMPTY_POOL" if str(exc) == "resolved agent set is empty" else "INVALID_POOL"
+            print(json.dumps({"ok": False, "error_code": code, "message": str(exc)}, indent=2))
+            return 2
         if report.get("ok"):
             # Looks for each backend CLI the plan needs; nothing is started or written.
             report["backend_availability"] = backend_availability(report["resolved_pool"])
@@ -105,6 +110,15 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(payload, indent=2))
         return 2
 
+    try:
+        report = dry_run_report(selection, max_agents=args.max_agents)
+    except ValueError as exc:
+        code = "EMPTY_POOL" if str(exc) == "resolved agent set is empty" else "INVALID_POOL"
+        print(json.dumps({"ok": False, "error_code": code, "message": str(exc)}, indent=2))
+        return 2
+    if not report.get("ok"):
+        print(json.dumps(report, indent=2))
+        return 1
     result = run_multi_ai_live(
         output_root=output_root,
         selection=selection,

@@ -903,6 +903,12 @@ agent_mode_apply_host_launch_env() {
       ;;
     pi)
       # No provider/model default: PI_PROVIDER / PI_MODEL pass through only when set.
+      if [[ -n "${PI_PROVIDER:-}" ]]; then
+        export PI_PROVIDER
+      fi
+      if [[ -n "${PI_MODEL:-}" ]]; then
+        export PI_MODEL
+      fi
       if [[ "$SB_AM_RESOLVED" == "interactive" ]]; then
         export PI_USE_INTERACTIVE=1
       else

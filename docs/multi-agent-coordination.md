@@ -11,7 +11,7 @@
 | Claude Code (with Silver Bullet plugin) | `claude` | Hooks (`hooks/phase-lock-claim.sh` etc.) |
 | Codex-SB | `codex` | Codex hooks and SB package |
 
-Identity tags are configurable via `multi_agent.identity_tags[]` in `.silver-bullet.json` (default: `claude` and `codex`). Adding a new runtime requires registering its tag and integrating it with the same `phase-lock.sh` helper.
+Identity tags are configurable via `multi_agent.identity_tags[]` in `.silver-bullet.json` (default: `claude`, `codex`, `pi`, `goose` and `hermes`). Adding a new runtime requires registering its tag and integrating it with the same `phase-lock.sh` helper.
 
 ## Lock state machine
 

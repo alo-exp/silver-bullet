@@ -315,7 +315,6 @@ class BudgetPolicy:
 
 
 GLM_SKIPPED_REASON = "glm-5.2 skipped: no available backend (Cursor subscription not subscribed)"
-KNOWN_BACKENDS = frozenset({"cursor", "codex", "claude"})
 
 
 def _glm_skipped(selection: PoolSelection, sub: str, excluded: set[str], normalized: list[str]) -> bool:
@@ -345,27 +344,6 @@ def skipped_models_for(selection: PoolSelection, subscription: str | None = None
     if _glm_skipped(selection, sub, exclude, normalized):
         return [{"logical_model_id": "glm-5.2", "status": "skipped", "reason": GLM_SKIPPED_REASON}]
     return []
-
-
-def capability_cache_entry(cache: dict[str, Any] | None, backend: str, *, now: str | None = None) -> dict[str, Any] | None:
-    """The unexpired cache entry for ``backend``, or None on a miss.
-
-    An entry whose backend is no longer known (not a current backend name) is a miss,
-    never an error: a stale cache written by an older build must not crash a run.
-    """
-    if backend not in KNOWN_BACKENDS or not isinstance(cache, dict):
-        return None
-    moment = now or utc_now_iso()
-    for entry in cache.get("entries", []):
-        if not isinstance(entry, dict) or entry.get("backend") != backend:
-            continue
-        if entry.get("backend") not in KNOWN_BACKENDS:
-            continue
-        expires = str(entry.get("expires_at", ""))
-        if expires and expires <= moment:
-            continue
-        return entry
-    return None
 
 
 def resolve_pool(selection: PoolSelection, subscription: str | None = None) -> list[dict[str, Any]]:
@@ -437,13 +415,17 @@ def resolve_pool_with_skipped(
     selection: PoolSelection, subscription: str | None = None
 ) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     """Resolved pool plus any skipped models (see ``skipped_models_for``); an all-skipped
-    selection resolves to an empty pool rather than erroring, so the run can record why."""
+    selection resolves to an empty pool rather than erroring, so the run can record why.
+    An empty set with nothing skipped is an error, exactly as ``resolve_pool`` treats it."""
     try:
         return resolve_pool(selection, subscription=subscription), skipped_models_for(selection, subscription)
     except ValueError as exc:
-        if str(exc) == "resolved agent set is empty":
-            return [], skipped_models_for(selection, subscription)
-        raise
+        if str(exc) != "resolved agent set is empty":
+            raise
+        skipped = skipped_models_for(selection, subscription)
+        if not skipped:
+            raise
+        return [], skipped
 
 
 def empty_ledger(run_id: str) -> dict[str, Any]:

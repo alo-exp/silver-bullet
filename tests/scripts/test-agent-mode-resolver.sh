@@ -299,6 +299,7 @@ for kv in CODEX_LAUNCH_MODE=interactive SB_LIVE_CODEX_USE_EXEC=0; do assert_cont
 assert_contains "launch pi NI sets no provider/model default" "$(launch pi non-interactive)" "PI_USE_INTERACTIVE=0"
 assert_not_contains "launch pi NI exports no provider default" "$(launch pi non-interactive)" "PI_PROVIDER="
 assert_not_contains "launch pi NI exports no model default" "$(launch pi non-interactive)" "PI_MODEL="
+assert_eq "launch pi NI with provider/model unset exports neither" "PI_USE_INTERACTIVE=0 SB_AGENT_REQUESTED_MODE=auto SB_AGENT_RESOLVED_MODE=non-interactive " "$(launch pi non-interactive)"
 assert_contains "launch pi NI keeps a caller provider" "$(LAUNCH_KEEP_PI_ENV=1 launch pi non-interactive PI_PROVIDER=picked-provider)" "PI_PROVIDER=picked-provider"
 assert_contains "launch pi NI keeps a caller model" "$(LAUNCH_KEEP_PI_ENV=1 launch pi non-interactive PI_MODEL=picked-model)" "PI_MODEL=picked-model"
 assert_contains "launch pi interactive" "$(launch pi interactive)" "PI_USE_INTERACTIVE=1"

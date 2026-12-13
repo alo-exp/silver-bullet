@@ -74,7 +74,9 @@ printf '{"servers":{"context_mode":{"enabled":true}}}\n' >"$HOME/.pi/agent/exten
 detect_cm pi; assert_contains "pi: enabled in extension config" "$TL_OUT" "Context Mode detected"
 printf '{"servers":{"context_mode":{"enabled":false}}}\n' >"$HOME/.pi/agent/extensions/silver-bullet-five-tool-stack/config.json"
 detect_cm pi; assert_not_contains "pi: disabled" "$TL_OUT" "Context Mode detected"
-detect_cm hermes; assert_not_contains "other hosts never report context-mode" "$TL_OUT" "Context Mode detected"
+detect_cm hermes
+assert_eq "hermes is not a host: rejected with exit 2" "2" "$TL_STATUS"
+assert_not_contains "other hosts never report context-mode" "$TL_OUT$TL_ERR" "Context Mode detected"
 
 # ---- --host auto
 detect_auto() { # [env...] -> banner
