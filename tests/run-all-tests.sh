@@ -161,6 +161,10 @@ if [[ "${SB_TEST_HOST_TOOLS:-0}" != "1" && -n "$HIDE_TOOLS" ]]; then
     done
   done
   TEST_PATH="$safe_bin"
+  # scripts/lib/pi-cli.sh also checks /opt/homebrew/bin/pi outside PATH: hide it with the PATH entry
+  if [[ " $HIDE_TOOLS " == *" pi "* ]]; then
+    export SB_PI_CLI_SYSTEM_PATHS=""
+  fi
 fi
 
 COV_MAIN="${SB_COV_DIR:-}"

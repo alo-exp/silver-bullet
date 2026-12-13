@@ -391,7 +391,7 @@ assert_contains "common host lock file helper" "$HARNESS_CORE" "enterprise_e2e_l
 assert_file_exists "${HARNESS_ROOT}/lib/adapters/claude.sh" "claude host adapter exists"
 assert_file_exists "${HARNESS_ROOT}/lib/adapters/codex.sh" "codex host adapter exists"
 assert_executable "${HARNESS_ROOT}/lib/deterministic/consecutive-rounds.sh" "deterministic consecutive-rounds shim exists"
-assert_contains "monitor detects harness matrix path" "$MONITOR" "enterprise-e2e/matrix.sh"
+assert_contains "monitor runs the matrix runner" "$MONITOR" "scripts/run-enterprise-e2e-matrix.sh"
 assert_contains "monitor detects live harness entry" "$MONITOR" "enterprise-e2e/live-test"
 assert_file_exists "${REPO_ROOT}/.planning/enterprise-e2e/ROUND-CODEX-1-LEDGER.md" "ROUND-CODEX-1-LEDGER template exists"
 assert_file_exists "${REPO_ROOT}/.planning/enterprise-e2e/CODEX-TUI-PROTOCOL.md" "CODEX-TUI-PROTOCOL exists"

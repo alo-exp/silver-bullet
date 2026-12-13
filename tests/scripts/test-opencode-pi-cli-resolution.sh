@@ -47,6 +47,23 @@ assert_contains "pi: not found returns 1" "$TL_OUT" "rc=1"
 tl_run env PATH="$TL_TMP/fake:$PATH" bash -c "source '$PI'; resolve_native_pi_cli_path '$TL_TMP/does-not-exist/pi'"
 assert_eq "pi: nonexistent requested path falls through to PATH" "$TL_TMP/fake/pi" "$TL_OUT"
 
+# SB_PI_CLI_SYSTEM_PATHS replaces the system candidate (/opt/homebrew/bin/pi by default), checked
+# before ~/.local/bin/pi; empty means no system candidate, so a host install cannot leak into tests
+mkdir -p "$TL_TMP/sys" "$HOME/.local/bin"
+printf '#!/bin/sh\nexit 0\n' >"$TL_TMP/sys/pi"; chmod +x "$TL_TMP/sys/pi"
+cp "$TL_TMP/fake/pi" "$HOME/.local/bin/pi"
+tl_run env SB_PI_CLI_SYSTEM_PATHS="$TL_TMP/sys/pi" bash -c "source '$PI'; resolve_native_pi_cli_path"
+assert_eq "pi: system path override wins over ~/.local/bin" "$TL_TMP/sys/pi" "$TL_OUT"
+tl_run env SB_PI_CLI_SYSTEM_PATHS="$TL_TMP/missing/pi:$TL_TMP/sys/pi" bash -c "source '$PI'; resolve_native_pi_cli_path"
+assert_eq "pi: system path list skips a missing entry" "$TL_TMP/sys/pi" "$TL_OUT"
+tl_run env SB_PI_CLI_SYSTEM_PATHS="$TL_TMP/other/notpi" bash -c "source '$PI'; resolve_native_pi_cli_path"
+assert_eq "pi: system path with another basename is rejected" "$HOME/.local/bin/pi" "$TL_OUT"
+tl_run env SB_PI_CLI_SYSTEM_PATHS= bash -c "source '$PI'; resolve_native_pi_cli_path"
+assert_eq "pi: empty system path list falls to ~/.local/bin" "$HOME/.local/bin/pi" "$TL_OUT"
+rm -f "$HOME/.local/bin/pi"
+tl_run env SB_PI_CLI_SYSTEM_PATHS= PATH="$NOPI" bash -c "source '$PI'; resolve_native_pi_cli_path; echo rc=\$?"
+assert_contains "pi: empty system path list and no pi returns 1" "$TL_OUT" "rc=1"
+
 # pin: defaults
 run_lib "$PI" "agent_pi_pin_mimo_model_env; echo \"rc=\$? \$PI_PROVIDER \$PI_MODEL\""
 assert_eq "pi: pin defaults" "rc=0 opencode-go mimo-v2.5" "$TL_OUT"
