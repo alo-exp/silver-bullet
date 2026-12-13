@@ -72,10 +72,8 @@ mv "$HR_STAGE/scripts/lib/global-toolstack/patch-mcp.off" "$HR_STAGE/scripts/lib
 hr_consent "${ALL_ENABLED[@]}"
 sb_test_consent_reset_mirror "$HR_PROJ/.silver-bullet.json" install
 : >"$HR_LOG"
-for h in pi; do
-  RT_HOST=$h
-  assert_eq "install-only grant: $h hooks batch writes no host config" '{"actions":[],"failures":[],"changed":false}' "$(rt_apply_host_hooks_batch | j)"
-done
+RT_HOST=pi
+assert_eq "install-only grant: pi hooks batch writes no host config" '{"actions":[],"failures":[],"changed":false}' "$(rt_apply_host_hooks_batch | j)"
 RT_HOST=claude
 assert_eq "install-only grant: mcp batch writes no host config" '{"actions":[],"failures":[],"changed":false}' "$(rt_apply_host_mcp_batch | j)"
 assert_eq "install-only grant: no patcher or merger ran" "" "$(log)"

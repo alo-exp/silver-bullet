@@ -21,8 +21,7 @@ class BackendCapabilitiesTests(unittest.TestCase):
         data = json.loads(FIXTURE.read_text(encoding="utf-8"))
         self.assertEqual(data["schema_id"], "backend-capabilities-v1")
         self.assertEqual(data["spine"], "multi-ai-task-v2")
-        self.assertIn("cursor", data["backends"])
-        self.assertIn("ocg", data["backends"])
+        self.assertEqual(sorted(data["backends"]), ["claude", "codex", "cursor"])
 
     def test_spike_writes_stub_capabilities(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -36,6 +35,7 @@ class BackendCapabilitiesTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             data = json.loads(out.read_text(encoding="utf-8"))
             self.assertEqual(data["backends"]["cursor"]["status"], "stub")
+            self.assertEqual(sorted(data["backends"]), ["claude", "codex", "cursor"])
 
     def test_profile_validation_rejects_unknown(self) -> None:
         proc = subprocess.run(

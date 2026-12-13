@@ -188,7 +188,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default="default",
     )
     parser.add_argument("--output-root", help="Research output root (research/<date>-<slug>/)")
-    parser.add_argument("--ocg-pool", choices=["none", "lite", "regular"], default="lite")
     parser.add_argument("--cursor-pool", choices=["none", "default"], default="default")
     parser.add_argument("--include-only", action="append", default=[], help="Restrict pool to listed agents only (do NOT use for full landscape runs)")
     parser.add_argument("--exclude", action="append", default=[])
@@ -275,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
 
         warnings.warn(
             "--include-only replaces the full pool; omit it for full solution-landscape runs "
-            f"(got {len(args.include_only)} agent(s) instead of lite+default ~11)",
+            f"(got {len(args.include_only)} agent(s) instead of the default pool ~6)",
             stacklevel=1,
         )
 
@@ -284,7 +283,6 @@ def main(argv: list[str] | None = None) -> int:
     from multi_ai_core import PoolSelection, dry_run_report, host_gate  # noqa: E402
 
     selection = PoolSelection(
-        ocg_pool=args.ocg_pool,
         cursor_pool=args.cursor_pool,
         include_only=args.include_only,
         exclude=args.exclude,

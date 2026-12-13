@@ -69,10 +69,10 @@ class LiveDispatchModelRoutingTests(unittest.TestCase):
         raw = "Cannot use this model: claude-opus-4.8-medium. Available models: auto"
         self.assertIn("Cannot use this model", parse_cursor_cli_failure(raw))
 
-    def test_dispatch_agent_rejects_ocg_backend(self) -> None:
+    def test_dispatch_agent_rejects_retired_backend(self) -> None:
         with self.assertRaises(ValueError):
             dispatch_agent(
-                {"logical_model_id": "ocg-mimo-v2.5", "backend": "ocg"},
+                {"logical_model_id": "retired-model", "backend": "retired-backend"},
                 phase_id="DR-RETRIEVE",
                 query="q",
                 run_id="run-test",

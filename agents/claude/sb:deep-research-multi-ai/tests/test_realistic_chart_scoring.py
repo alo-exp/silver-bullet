@@ -452,8 +452,8 @@ class RealisticChartScoringTests(unittest.TestCase):
                 "claim_key": "ai-dlc weakest",
                 "text": "AI-DLC (AWS) is the weakest APO core seed by enforcement depth.",
                 "support_count": 1,
-                "supporting_agents": ["ocg-deepseek-v4-flash"],
-                "model_families": ["deepseek"],
+                "supporting_agents": ["gpt-5.6-luna-medium"],
+                "model_families": ["gpt"],
             },
             {
                 "claim_key": "ai-dlc methodology",
@@ -466,29 +466,29 @@ class RealisticChartScoringTests(unittest.TestCase):
                 "claim_key": "ai-dlc enterprise",
                 "text": "AI-DLC represents enterprise-grade APO with AWS-backed lifecycle orchestration",
                 "support_count": 1,
-                "supporting_agents": ["ocg-mimo-v2.5"],
-                "model_families": ["mimo"],
+                "supporting_agents": ["gemini-3.5-flash"],
+                "model_families": ["gemini"],
             },
             {
                 "claim_key": "ai-dlc weakest restated",
                 "text": "AI-DLC (AWS / awslabs) is the weakest APO core seed by enforcement depth and lacks gates.",
                 "support_count": 1,
-                "supporting_agents": ["ocg-deepseek-v4-flash"],
-                "model_families": ["deepseek"],
+                "supporting_agents": ["gpt-5.6-luna-medium"],
+                "model_families": ["gpt"],
             },
             {
                 "claim_key": "augment short",
                 "text": "Augment Cosmos (not Augment Code) is the correct product-level name for the tertiary market entry",
                 "support_count": 1,
-                "supporting_agents": ["ocg-qwen3.7-plus"],
-                "model_families": ["qwen"],
+                "supporting_agents": ["grok-4.5"],
+                "model_families": ["grok"],
             },
             {
                 "claim_key": "augment long",
                 "text": "Augment Cosmos (not Augment Code) is the correct product-level name for the tertiary market entry; Augment Code is the parent company brand.",
                 "support_count": 1,
-                "supporting_agents": ["ocg-mimo-v2.5"],
-                "model_families": ["mimo"],
+                "supporting_agents": ["gemini-3.5-flash"],
+                "model_families": ["gemini"],
             },
             {
                 "claim_key": "magic include",
@@ -501,8 +501,8 @@ class RealisticChartScoringTests(unittest.TestCase):
                 "claim_key": "magic exclude",
                 "text": "Magic.dev and Cognition Scout are hard-excluded per category-pack rules and must not appear in solution cards.",
                 "support_count": 1,
-                "supporting_agents": ["ocg-qwen3.7-plus"],
-                "model_families": ["qwen"],
+                "supporting_agents": ["grok-4.5"],
+                "model_families": ["grok"],
             },
         ]
         out = select_notable_divergences(items, limit=8)
@@ -511,9 +511,9 @@ class RealisticChartScoringTests(unittest.TestCase):
         ai = [t for t in texts if "AI-DLC" in t]
         aug = [t for t in texts if "Augment Cosmos naming" in t]
         self.assertEqual(len(ai), 1, texts)
-        self.assertIn("ocg-deepseek-v4-flash", ai[0])
+        self.assertIn("gpt-5.6-luna-medium", ai[0])
         self.assertIn("claude-opus-4.8-medium", ai[0])
-        self.assertIn("ocg-mimo-v2.5", ai[0])
+        self.assertIn("gemini-3.5-flash", ai[0])
         self.assertIn("weakest", ai[0].lower())
         self.assertIn("enterprise-grade", ai[0].lower())
         self.assertEqual(len(aug), 0, "naming restatements are not model disagreements")
@@ -608,7 +608,7 @@ class RealisticChartScoringTests(unittest.TestCase):
             },
             {
                 "phase_id": "DR-TRIANGULATE",
-                "logical_model_id": "ocg-qwen3.7-plus",
+                "logical_model_id": "grok-4.5",
                 "payload": {
                     "claim_candidates": [
                         {
@@ -638,6 +638,35 @@ class RealisticChartScoringTests(unittest.TestCase):
         self.assertIn("hook-gates", ids)
         self.assertNotIn("catalogs", ids)
 
+
+    def test_consensus_below_min_families_states_insufficient_coverage(self) -> None:
+        # Two families (Codex + Claude) cannot meet the landscape default min_families=3:
+        # no pattern is reported and the rendered report states the reason.
+        envelopes = [
+            {"phase_id": "DR-TRIANGULATE", "logical_model_id": "gpt-5.6-luna-medium",
+             "payload": {"claim_candidates": [{"text": "APO is a process layer above a host coding-agent runtime with hook gates."}]}},
+            {"phase_id": "DR-TRIANGULATE", "logical_model_id": "claude-opus-4.8-medium",
+             "payload": {"claim_candidates": [{"text": "The process layer sits above the host; deterministic gates differentiate packs."}]}},
+        ]
+        from category_pack import load_pack_overlay
+        from synthesize_landscape import _build_report_markdown
+
+        themes = load_pack_overlay("agentic-sdlc-process-orchestrator")["consensus_themes"]
+        self.assertEqual(build_consensus_patterns(envelopes, themes=themes), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            md = _build_report_markdown(
+                category="Agentic SDLC Process Orchestrators",
+                platform_list="gpt-5.6-luna-medium, claude-opus-4.8-medium",
+                scope_text="Scope.",
+                need={"category_pack_id": "agentic-sdlc-process-orchestrator"},
+                comparison={"rows": [], "rankings": []},
+                consolidation={"consensus": [], "divergence": []},
+                envelopes=envelopes,
+                claims=[],
+                root=Path(tmp),
+                report_date="July 19, 2026",
+            )
+        self.assertIn("no cross-family consensus", md.lower())
 
 if __name__ == "__main__":
     unittest.main()

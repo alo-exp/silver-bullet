@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+- **OpenCode is no longer supported in any form.** Silver Bullet no longer installs into, configures, enforces inside or delegates to OpenCode: the OpenCode runtime detection, the `silver-agent-opencode` delegate skill and its mirrors, the OpenCode installer, hook paths, tool-stack plugin files, `opencode` profiles in the multi-AI task pool, docs, templates, config entries and tests are removed. `SILVER_BULLET_RUNTIME=opencode`, `OPENCODE=1` and `OPENCODE_PID` now resolve to the default `claude` runtime. Managing other coding agents is Optimax's job. A guard test (`tests/scripts/test-no-opencode-support.sh`) fails on any new OpenCode reference outside historical records.
+- **Stale OpenCode files on user machines are no longer cleaned up.** The legacy uninstall step stops removing OpenCode tool-stack files (`opencode.py`, `opencode-rtk-plugin.ts`) left by older installs; delete them by hand if you still have them.
+- **Pi delegation pins no provider or model.** `PI_PROVIDER` and `PI_MODEL` are passed to Pi only when the caller sets them; the built-in OpenCode-Go provider and model defaults are gone.
+
 ## [0.54.0] — 2026-12-09
 
 ### Breaking Changes

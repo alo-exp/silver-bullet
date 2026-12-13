@@ -26,12 +26,14 @@ def host_env(host: str = "claude", **extra: str) -> dict[str, str]:
 
 
 class MultiAiContractTests(unittest.TestCase):
-    def test_registry_has_eleven_slot_mappings(self) -> None:
+    def test_registry_has_six_slot_mappings(self) -> None:
         data = json.loads(REGISTRY.read_text(encoding="utf-8"))
         cursor = data["cursor_default_pool"]
-        lite = data["ocg_lite_pool"]
         self.assertEqual(len(cursor), 6)
-        self.assertGreaterEqual(len(lite), 1)
+        self.assertEqual(
+            sorted(data.keys()),
+            ["$schema", "aliases", "cursor_default_pool", "logical_to_family", "schema_id", "version"],
+        )
         env = host_env()
         dry = subprocess.run(
             [
@@ -50,18 +52,17 @@ class MultiAiContractTests(unittest.TestCase):
         report = json.loads(dry.stdout)
         self.assertTrue(report["ok"])
         self.assertEqual(report["spine"], "multi-ai-task-v2")
-        self.assertEqual(report["resolved_count"], 11)
+        self.assertEqual(report["resolved_count"], 6)
 
     def test_spine_constant_in_manifest_schema(self) -> None:
         schema = json.loads((SKILL_ROOT / "schemas" / "multi-ai-work-item-manifest-v1.schema.json").read_text())
         self.assertEqual(schema["properties"]["spine"]["const"], "multi-ai-task-v2")
 
     def test_empty_pool_selection_is_rejected(self) -> None:
-        # The lite/regular mutex needs no check: --ocg-pool takes a single choice.
         from multi_ai_core import PoolSelection, resolve_pool
 
         with self.assertRaises(ValueError):
-            resolve_pool(PoolSelection(ocg_pool="none", cursor_pool="none"))
+            resolve_pool(PoolSelection(cursor_pool="none"))
 
     def test_dry_run_and_live_run_agree_on_every_host(self) -> None:
         """A dry run is a plan for a run: supported hosts plan (Claude Code, Codex), Cursor and unknown hosts fail like a live run."""
@@ -113,7 +114,7 @@ class MultiAiContractTests(unittest.TestCase):
         help_text = subprocess.run(
             [sys.executable, str(SCRIPTS / "multi_ai_cli.py"), "--help"], capture_output=True, text=True, check=True
         ).stdout
-        self.assertGreaterEqual(len(documented), 10)
+        self.assertGreaterEqual(len(documented), 9)
         for flag in documented:
             self.assertIn(flag, help_text)
         # Referenced schema files exist.
@@ -124,7 +125,6 @@ class MultiAiContractTests(unittest.TestCase):
         from multi_ai_core import normalize_logical_id
 
         self.assertEqual(normalize_logical_id("sb-dr-glm-5.2"), "glm-5.2")
-        self.assertEqual(normalize_logical_id("ocg-glm-5.2"), "glm-5.2")
 
     def test_host_gate_rejects_cursor_even_next_to_claude_markers(self) -> None:
         import os
@@ -151,12 +151,40 @@ class MultiAiContractTests(unittest.TestCase):
         self.assertFalse(report["host_gate_enforced"])
         self.assertNotIn("host_gate", report)
 
-    def test_regular_and_default_pool_no_glm_duplicate(self) -> None:
+    def test_default_pool_has_no_glm_duplicate(self) -> None:
         from multi_ai_core import PoolSelection, resolve_pool
 
-        resolved = resolve_pool(PoolSelection(ocg_pool="regular", cursor_pool="default"), subscription="auto")
+        resolved = resolve_pool(PoolSelection(cursor_pool="default"), subscription="auto")
         glm_ids = [x["logical_model_id"] for x in resolved if x["logical_model_id"] == "glm-5.2"]
         self.assertEqual(len(glm_ids), 1)
+
+    def test_result_index_with_skipped_model_matches_schema(self) -> None:
+        """A skipped model is written as a ``skipped`` entry; the schema must accept it."""
+        from multi_ai_core import build_result_index
+
+        index = build_result_index(
+            "run-" + "a" * 32,
+            {"generation": 1},
+            [],
+            "work-1",
+            skipped_models=[{"logical_model_id": "glm-5.2", "status": "skipped", "reason": "no available backend"}],
+        )
+        schema = json.loads((SKILL_ROOT / "schemas" / "multi-ai-result-index-v1.schema.json").read_text(encoding="utf-8"))
+        status_enum = schema["properties"]["entries"]["items"]["properties"]["status"]["enum"]
+        self.assertEqual([e["status"] for e in index["entries"]], ["skipped"])
+        for entry in index["entries"]:
+            self.assertIn(entry["status"], status_enum)
+        required = schema["properties"]["entries"]["items"]["required"]
+        for entry in index["entries"]:
+            self.assertTrue(set(required) <= set(entry), entry)
+
+    def test_removed_pool_flag_is_rejected(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPTS / "multi_ai_cli.py"), "--dry-run", "--retired-backend-pool", "lite"],
+            capture_output=True, text=True, check=False, env=host_env(),
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("unrecognized arguments", proc.stderr)
 
 
 if __name__ == "__main__":

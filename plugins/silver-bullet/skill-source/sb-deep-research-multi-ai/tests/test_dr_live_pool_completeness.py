@@ -19,17 +19,18 @@ from multi_ai_core import PoolSelection, resolve_pool  # noqa: E402
 
 
 class PoolResolutionTests(unittest.TestCase):
-    def test_lite_default_resolves_eleven(self) -> None:
-        resolved = resolve_pool(PoolSelection(ocg_pool="lite", cursor_pool="default"))
-        self.assertEqual(len(resolved), 11)
+    def test_default_resolves_six(self) -> None:
+        resolved = resolve_pool(PoolSelection(cursor_pool="default"))
+        self.assertEqual(len(resolved), 6)
         ids = {item["logical_model_id"] for item in resolved}
         self.assertIn("composer-2.5", ids)
-        self.assertIn("ocg-kimi-k2.7-code", ids)
+        self.assertIn("glm-5.2", ids)
+        self.assertEqual({item["backend"] for item in resolved}, {"cursor", "codex", "claude"})
 
     def test_include_only_subset_resolves_n(self) -> None:
-        subset = ["composer-2.5", "grok-4.5", "ocg-kimi-k2.7-code"]
+        subset = ["composer-2.5", "grok-4.5", "gemini-3.5-flash"]
         resolved = resolve_pool(
-            PoolSelection(ocg_pool="lite", cursor_pool="default", include_only=subset)
+            PoolSelection(cursor_pool="default", include_only=subset)
         )
         self.assertEqual(len(resolved), 3)
         self.assertEqual({item["logical_model_id"] for item in resolved}, set(subset))

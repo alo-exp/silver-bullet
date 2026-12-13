@@ -20,7 +20,6 @@
           },
           "additionalProperties": false
         },
-        "default_ocg_pool": { "enum": ["none", "lite", "regular"] },
         "default_cursor_pool": { "enum": ["none", "default"] },
         "max_cost_usd": { "type": "string" },
         "max_total_tokens": { "type": "integer" },

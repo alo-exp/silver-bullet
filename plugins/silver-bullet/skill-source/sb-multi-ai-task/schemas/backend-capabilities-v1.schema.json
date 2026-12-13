@@ -17,10 +17,11 @@
     "probed_at": { "type": "string", "format": "date-time" },
     "backends": {
       "type": "object",
-      "required": ["cursor", "ocg"],
+      "required": ["cursor", "codex", "claude"],
       "properties": {
         "cursor": { "$ref": "#/$defs/backend_entry" },
-        "ocg": { "$ref": "#/$defs/backend_entry" }
+        "codex": { "$ref": "#/$defs/backend_entry" },
+        "claude": { "$ref": "#/$defs/backend_entry" }
       }
     }
   },

@@ -34,6 +34,7 @@ from multi_ai_core import (  # noqa: E402
     new_run_id,
     new_work_item_id,
     resolve_pool,
+    resolve_pool_with_skipped,
     utc_now_iso,
 )
 
@@ -268,7 +269,7 @@ def build_run_manifest(
     budget_stop_reason: str | None = None,
     work_item_refs: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    resolved = resolve_pool(selection)
+    resolved, skipped = resolve_pool_with_skipped(selection)
     # Only real work-item manifests are referenced: the live runner writes none, so it
     # records no refs rather than placeholder (all-zero) hashes (R12-25).
     refs = list(work_item_refs or [])
@@ -303,10 +304,10 @@ def build_run_manifest(
             "phases": phases_out,
             "work_item_refs": refs,
             "pool_config": {
-                "ocg_pool": selection.ocg_pool,
                 "cursor_pool": selection.cursor_pool,
                 "include_only": selection.include_only,
                 "resolved_pool": [{"logical_model_id": x["logical_model_id"], "backend": x["backend"]} for x in resolved],
+                "skipped_models": skipped,
                 "dispatch_mode": dispatch_mode,
             },
             "result_index_path": "result-index.json",
@@ -400,7 +401,7 @@ def run_dr_live(
     if max_phases is not None and max_phases < 1:
         raise ValueError("max_phases must be at least 1 (or None for every phase)")
 
-    resolved = resolve_pool(selection)
+    resolved, _skipped = resolve_pool_with_skipped(selection)
     # Consolidation needs an envelope from every agent, so a backend CLI that is not installed stops the
     # run here, before anything is written or any cost is spent: a per-backend error, never a host error.
     missing = {name: info["hint"] for name, info in backend_availability(resolved).items() if not info["available"]}
@@ -410,7 +411,7 @@ def run_dr_live(
             "error_code": "BACKEND_CLI_MISSING",
             "message": (
                 f"backend CLI not found for: {', '.join(sorted(missing))}. Install it (see missing_backends), or run "
-                "on the other backends with --ocg-pool none, --cursor-pool none, --exclude <id> or --include-only <id>"
+                "on the other backends with --cursor-pool none, --exclude <id> or --include-only <id>"
             ),
             "missing_backends": missing,
         }
@@ -441,7 +442,6 @@ def run_dr_live(
             context=context,
             concurrency=len(resolved),
             timeout_sec=timeout_sec,
-            ocg_pool=selection.ocg_pool if selection.ocg_pool in {"lite", "regular"} else "lite",
         )
         # Model output is untrusted: NaN/Infinity become null at the boundary (R12-28).
         phase_envelopes = [json_safe(w.envelope) for w in workers if w.envelope]

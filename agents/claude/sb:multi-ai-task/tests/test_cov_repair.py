@@ -40,32 +40,6 @@ class RecursionTests(HermeticCase):
     def test_sanitize_phase_context_survives_deep_nesting(self) -> None:
         self.assertEqual(ld.sanitize_phase_context(DEEP), DEEP[:2000])
 
-    def test_parse_cohort_output_survives_deep_nesting(self) -> None:
-        self.assertIsNone(ld._parse_ocg_cohort_output(DEEP))
-        self.assertIsNone(ld._parse_ocg_cohort_output(f'x {{"schema_id": "ocg-pool-cohort-result-v1", "d": {DEEP}}}'))
-
-    def test_deep_cohort_result_file_falls_back_to_stdout(self) -> None:
-        delegate = self.tmp / "delegate.sh"
-        delegate.write_text("#!/bin/sh\n")
-        stdout = json.dumps({"schema_id": "ocg-pool-cohort-result-v1", "contributions": [
-            {"logical_model_id": "ocg-minimax-m3", "status": "completed", "payload": {"s": 1}}]})
-
-        def fake(cmd, **kwargs):  # noqa: ANN001
-            from pathlib import Path
-            Path(cmd[cmd.index("--cohort-output") + 1]).write_text(DEEP)
-            return proc(0, stdout)
-
-        opencode = self.tmp / "opencode"
-        opencode.write_text("#!/bin/sh\n")
-        opencode.chmod(0o755)
-        with mock.patch.object(ld, "AGENT_OPENCODE_DELEGATE", delegate), mock.patch.object(ld, "OPENCODE_BIN", str(opencode)), \
-                mock.patch.object(ld, "_run_cli", side_effect=fake):
-            results = ld.run_ocg_pool_cohort(
-                ocg_items=[{"logical_model_id": "ocg-minimax-m3"}], phase_id="p", query="q", run_id="r",
-                work_item_id="w", output_dir=self.tmp / "ph", context="", pool="lite")
-        self.assertEqual(results[0].envelope["payload"], {"s": 1})
-
-
 class CursorMutantPins(HermeticCase):
     def test_exact_fallback_sequences(self) -> None:
         with mock.patch.dict(os.environ, {"SB_CURSOR_MODEL_ALLOW_FALLBACK": "1"}):

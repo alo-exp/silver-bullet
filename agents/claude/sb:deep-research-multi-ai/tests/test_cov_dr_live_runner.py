@@ -17,11 +17,11 @@ sys.path.insert(0, str(SCRIPTS))
 import dr_live_runner as drl  # noqa: E402
 from multi_ai_core import PoolSelection  # noqa: E402
 
-TWO_AGENTS = ["composer-2.5", "ocg-kimi-k2.7-code"]
+TWO_AGENTS = ["composer-2.5", "grok-4.5"]
 
 
 def selection(**kw) -> PoolSelection:
-    return PoolSelection(ocg_pool=kw.pop("ocg_pool", "lite"), cursor_pool=kw.pop("cursor_pool", "default"),
+    return PoolSelection(cursor_pool=kw.pop("cursor_pool", "default"),
                          include_only=kw.pop("include_only", list(TWO_AGENTS)), **kw)
 
 
@@ -208,7 +208,7 @@ class RunDrLiveTests(unittest.TestCase):
 
         def availability(resolved):  # noqa: ANN001
             report = everything_present(resolved)
-            report["ocg"] = {"available": False, "cli": None, "hint": "install OpenCode (opencode) or set SB_OPENCODE_BIN"}
+            report["glm-5.2"] = {"available": False, "cli": None, "hint": "install the Cursor CLI (cursor-agent) or set SB_CURSOR_BIN"}
             report["codex"] = {"available": False, "cli": None, "hint": "install the Codex CLI or set CODEX_BIN"}
             return report
 
@@ -218,8 +218,8 @@ class RunDrLiveTests(unittest.TestCase):
             result, _, _ = self.run_live(root, dispatch, parallel_phases=["DR-RETRIEVE"])
             self.assertFalse(root.exists())
         self.assertEqual((result["ok"], result["error_code"]), (False, "BACKEND_CLI_MISSING"))
-        self.assertEqual(sorted(result["missing_backends"]), ["codex", "ocg"])
-        self.assertIn("SB_OPENCODE_BIN", result["missing_backends"]["ocg"])
+        self.assertEqual(sorted(result["missing_backends"]), ["codex", "glm-5.2"])
+        self.assertIn("SB_CURSOR_BIN", result["missing_backends"]["glm-5.2"])
         self.assertIn("--exclude", result["message"])
         self.assertNotIn("UNSUPPORTED_HOST", json.dumps(result))
         dispatch.assert_not_called()
@@ -264,7 +264,6 @@ class RunDrLiveTests(unittest.TestCase):
             self.assertLessEqual(len(calls[1]["context"]), 2000)
             self.assertEqual(calls[0]["timeout_sec"], 7)
             self.assertEqual(calls[0]["concurrency"], 2)
-            self.assertEqual(calls[0]["ocg_pool"], "lite")
             self.assertNotIn("[CATEGORY_PACK]", calls[0]["query"])  # no pack unless the user selects one
             self.assertIn("Research topic: the query", calls[0]["query"])
             for rel in ("scope.md", "need_profile.json", "result-index.json", "contributions/all-envelopes.json",
@@ -280,7 +279,7 @@ class RunDrLiveTests(unittest.TestCase):
             self.assertEqual(len(consolidation["content_hash"]), 64)
             self.assertEqual(len(json.loads((root / "contributions" / "all-envelopes.json").read_text(encoding="utf-8"))), 4)
 
-    def test_partial_run_default_type_skips_materialization_and_maps_ocg_pool(self) -> None:
+    def test_partial_run_default_type_skips_materialization(self) -> None:
         seen = []
 
         def dispatch(**kw):
@@ -288,7 +287,7 @@ class RunDrLiveTests(unittest.TestCase):
             return [worker(i["logical_model_id"], phase=kw["phase_id"], wid=kw["work_item_id"]) for i in kw["resolved_pool"]]
 
         with tempfile.TemporaryDirectory() as tmp:
-            sel = selection(ocg_pool="none", include_only=["composer-2.5"])
+            sel = selection(include_only=["composer-2.5"])
             result, mat, syn = self.run_live(Path(tmp) / "o", dispatch, selection=sel,
                                              parallel_phases=["DR-RETRIEVE", "DR-TRIANGULATE", "DR-CRITIQUE"],
                                              max_phases=1, research_type="default")
@@ -296,23 +295,26 @@ class RunDrLiveTests(unittest.TestCase):
             self.assertTrue(result["partial"])
             self.assertEqual(result["phases_run"], ["DR-RETRIEVE"])
             self.assertEqual(len(seen), 1)
-            self.assertEqual(seen[0]["ocg_pool"], "lite")  # "none" is not a dispatchable pool
             self.assertIsNone(result["materialize"])
             self.assertIsNone(result["landscape_synthesis"])
             mat.assert_not_called()
             syn.assert_not_called()
 
-    def test_regular_ocg_pool_is_passed_through(self) -> None:
-        seen = []
-
+    def test_unsubscribed_glm_is_recorded_skipped_in_run_manifest(self) -> None:
         def dispatch(**kw):
-            seen.append(kw["ocg_pool"])
             return [worker(i["logical_model_id"], phase=kw["phase_id"], wid=kw["work_item_id"]) for i in kw["resolved_pool"]]
 
         with tempfile.TemporaryDirectory() as tmp:
-            sel = PoolSelection(ocg_pool="regular", cursor_pool="none")
-            self.run_live(Path(tmp) / "o", dispatch, selection=sel, parallel_phases=["DR-RETRIEVE"], research_type="default", max_phases=1)
-        self.assertEqual(seen, ["regular"])
+            sel = PoolSelection(cursor_pool="default", include_only=["composer-2.5", "glm-5.2"],
+                                cursor_subscription="unsubscribed")
+            result, _, _ = self.run_live(Path(tmp) / "o", dispatch, selection=sel,
+                                         parallel_phases=["DR-RETRIEVE"], research_type="default")
+            self.assertTrue(result["ok"])
+            manifest = json.loads((Path(tmp) / "o" / "run_manifest.json").read_text(encoding="utf-8"))
+        skipped = manifest["multi_ai"]["pool_config"]["skipped_models"]
+        self.assertEqual([s["logical_model_id"] for s in skipped], ["glm-5.2"])
+        self.assertEqual(skipped[0]["status"], "skipped")
+        self.assertIn("no available backend", skipped[0]["reason"].lower())
 
     def test_pool_incomplete_stops_before_consolidation_and_keeps_the_evidence(self) -> None:
         def dispatch(**kw):

@@ -1,4 +1,4 @@
-"""Behavioral tests for live_dispatch: pure helpers, workers, cohort fan-out, orchestration.
+"""Behavioral tests for live_dispatch: pure helpers, workers, orchestration.
 
 All external CLIs are replaced by ``live_dispatch._run_cli`` doubles; nothing here starts
 a process, touches the network or reads the real HOME.
@@ -95,12 +95,6 @@ class CursorHelperTests(HermeticCase):
 
 
 class PureHelperTests(HermeticCase):
-    def test_ocg_model_for(self) -> None:
-        self.assertEqual(ld.ocg_model_for("ocg-minimax-m3"), "opencode-go/minimax-m3")
-        self.assertEqual(ld.ocg_model_for("ocg-newthing-9"), "opencode-go/newthing-9")
-        with self.assertRaises(ValueError):
-            ld.ocg_model_for("composer-2.5")
-
     def test_extract_json_payload(self) -> None:
         self.assertEqual(ld.extract_json_payload("   "), {})
         self.assertEqual(ld.extract_json_payload('{"a": 1}'), {"a": 1})
@@ -131,12 +125,11 @@ class PureHelperTests(HermeticCase):
         self.assertIn(ld.WORKER_TOOL_RULES, cursor)
         self.assertNotIn("Do NOT use tools", cursor)
         self.assertNotIn("Prior context", cursor)
-        ocg = ld.build_worker_prompt(
-            phase_id="DR-CRITIQUE", query="Q?", logical_model_id="ocg-minimax-m3", context="prior", backend="ocg"
+        critiqued = ld.build_worker_prompt(
+            phase_id="DR-CRITIQUE", query="Q?", logical_model_id="composer-2.5", context="prior"
         )
-        self.assertIn("Do NOT use tools", ocg)
-        self.assertRegex(ocg, r"<<<BEGIN UNTRUSTED CONTEXT [0-9a-f]{16}>>>\nprior\n<<<END UNTRUSTED CONTEXT")
-        self.assertIn("DR-CRITIQUE phase", ocg)
+        self.assertRegex(critiqued, r"<<<BEGIN UNTRUSTED CONTEXT [0-9a-f]{16}>>>\nprior\n<<<END UNTRUSTED CONTEXT")
+        self.assertIn("DR-CRITIQUE phase", critiqued)
         unknown = ld.build_worker_prompt(phase_id="DR-ODD", query="Q", logical_model_id="m")
         self.assertIn("Execute phase DR-ODD.", unknown)
         task = ld.build_worker_prompt(phase_id=ld.DEFAULT_PHASE_ID, query="Q", logical_model_id="m")
@@ -537,186 +530,6 @@ class ProcessPlumbingTests(HermeticCase):
         self.assertEqual(sent, [ld.signal.SIGTERM, ld.signal.SIGKILL])
 
 
-COHORT = "ocg-pool-cohort-result-v1"
-
-
-class ParseCohortOutputTests(HermeticCase):
-    def test_parse_variants(self) -> None:
-        good = {"schema_id": COHORT, "contributions": []}
-        text = json.dumps(good)
-        self.assertIsNone(ld._parse_ocg_cohort_output("  \n"))
-        self.assertEqual(ld._parse_ocg_cohort_output(text), good)
-        # Valid JSON object of another schema is not a cohort result.
-        self.assertIsNone(ld._parse_ocg_cohort_output('{"schema_id": "other"}'))
-        self.assertEqual(ld._parse_ocg_cohort_output(f"```json\n{text}\n```"), good)
-        self.assertIsNone(ld._parse_ocg_cohort_output('```json\n{"schema_id": "other"}\n```'))
-        self.assertIsNone(ld._parse_ocg_cohort_output("```json\n{not json}\n```"))
-        self.assertEqual(ld._parse_ocg_cohort_output(f"progress line\n{text}\ntrailer"), good)
-        self.assertIsNone(ld._parse_ocg_cohort_output(f'junk {{"schema_id": "{COHORT}", broken}} tail'))
-        self.assertIsNone(ld._parse_ocg_cohort_output("no json at all"))
-
-
-class OcgPoolCohortTests(HermeticCase):
-    ITEMS = [{"logical_model_id": "ocg-minimax-m3"}, {"logical_model_id": "ocg-mimo-v2.5"}]
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.out = self.tmp / "phase"  # intentionally not created: the function makes it
-        self.delegate = self.tmp / "delegate.sh"
-        self.delegate.write_text("#!/bin/sh\n")
-        patcher = mock.patch.object(ld, "AGENT_OPENCODE_DELEGATE", self.delegate)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        self.opencode = self.tmp / "opencode"
-        self.opencode.write_text("#!/bin/sh\n")
-        self.opencode.chmod(0o755)
-        patcher = mock.patch.object(ld, "OPENCODE_BIN", str(self.opencode))
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
-    def cohort(self, outcome, *, items=None, write_result=None, timeout_sec=600):
-        captured: dict = {}
-
-        def fake(cmd, **kwargs):  # noqa: ANN001
-            captured["cmd"], captured["kwargs"] = cmd, kwargs
-            if write_result is not None:
-                Path(cmd[cmd.index("--cohort-output") + 1]).write_text(write_result)
-            if isinstance(outcome, BaseException):
-                raise outcome
-            return outcome
-
-        with mock.patch.object(ld, "_run_cli", side_effect=fake):
-            results = ld.run_ocg_pool_cohort(
-                ocg_items=self.ITEMS if items is None else items,
-                phase_id="DR-RETRIEVE",
-                query="Q",
-                run_id="run-1",
-                work_item_id="work-1",
-                output_dir=self.out,
-                context="ctx",
-                pool="lite",
-                timeout_sec=timeout_sec,
-            )
-        self.captured = captured
-        return results
-
-    def test_missing_opencode_cli_fails_every_item_without_starting_the_delegate(self) -> None:
-        with mock.patch.object(ld, "OPENCODE_BIN", str(self.tmp / "no-such-opencode")):
-            results = self.cohort(proc(0, ""))
-        self.assertNotIn("cmd", self.captured)
-        self.assertEqual([r.status for r in results], ["failed", "failed"])
-        for r in results:
-            self.assertTrue(r.error.startswith("opencode CLI not found ("), r.error)
-            self.assertIn("SB_OPENCODE_BIN", r.error)
-        self.assertEqual(len(list(self.out.glob("ocg-cohort-request-*.json"))), 1)
-
-    def test_delegate_gets_the_resolved_opencode_binary_in_its_environment(self) -> None:
-        self.cohort(proc(5, "garbage"))
-        self.assertEqual(self.captured["kwargs"]["env"]["SB_OPENCODE_BIN"], ld.OPENCODE_BIN)
-
-    def test_no_items_is_a_noop(self) -> None:
-        with mock.patch.object(ld, "_run_cli") as run:
-            self.assertEqual(ld.run_ocg_pool_cohort(
-                ocg_items=[], phase_id="p", query="q", run_id="r", work_item_id="w",
-                output_dir=self.out, context="", pool="lite"), [])
-        run.assert_not_called()
-        self.assertFalse(self.out.exists())
-
-    def test_missing_delegate_script_fails_every_item_and_still_writes_request(self) -> None:
-        missing = self.tmp / "gone.sh"
-        with mock.patch.object(ld, "AGENT_OPENCODE_DELEGATE", missing), mock.patch.object(ld, "_run_cli") as run:
-            results = ld.run_ocg_pool_cohort(
-                ocg_items=self.ITEMS, phase_id="DR-RETRIEVE", query="Q", run_id="r", work_item_id="w",
-                output_dir=self.out, context="", pool="lite")
-        run.assert_not_called()
-        self.assertEqual([r.status for r in results], ["failed", "failed"])
-        self.assertTrue(all(r.error == "missing scripts/agent-opencode-delegate.sh" for r in results))
-        self.assertEqual(len(list(self.out.glob("ocg-cohort-request-*.json"))), 1)
-
-    def test_success_reads_result_file_and_builds_envelopes(self) -> None:
-        body = json.dumps({
-            "schema_id": COHORT,
-            "contributions": [
-                {"logical_model_id": "ocg-minimax-m3", "status": "completed", "payload": {"a": 1},
-                 "raw_output_path": "m.raw.txt", "effective_model_id": "opencode-go/minimax-m3"},
-                {"logical_model_id": "ocg-mimo-v2.5", "status": "failed", "payload": {}, "error": "exit 1"},
-            ],
-        })
-        with mock.patch.dict(os.environ, {"SB_OCG_PER_MODEL_TIMEOUT_SEC": "100"}):
-            results = self.cohort(proc(0, "stdout-noise"), write_result=body, timeout_sec=900)
-        ok, bad = results
-        self.assertEqual((ok.status, ok.raw_output, ok.effective_model_id), ("completed", "m.raw.txt", "opencode-go/minimax-m3"))
-        self.assertEqual(ok.envelope["payload"], {"a": 1})
-        self.assertEqual(ok.envelope["logical_model_id"], "ocg-minimax-m3")
-        self.assertEqual(ok.envelope["attempt_id"], ok.attempt_id)
-        self.assertEqual((bad.status, bad.error), ("failed", "exit 1"))
-        self.assertIsNone(bad.envelope)
-        cmd = self.captured["cmd"]
-        self.assertEqual(cmd[:2], ["bash", str(self.delegate)])
-        self.assertEqual(cmd[cmd.index("--delegation-mode") + 1], "multi-ai-pool-v1")
-        self.assertEqual(cmd[cmd.index("--multi-ai-pool") + 1], "lite")
-        # Cohort timeout is len(items) * per-model timeout (clamped by env) + 300.
-        self.assertEqual(self.captured["kwargs"]["timeout"], 2 * 100 + 300)
-        request = json.loads(Path(cmd[cmd.index("--cohort-request") + 1]).read_text())
-        self.assertEqual(request["timeout_sec"], 100)
-        self.assertEqual(request["logical_model_ids"], ["ocg-minimax-m3", "ocg-mimo-v2.5"])
-        self.assertEqual(request["context"], "ctx")
-        # Stored relative to the request file; the delegate gets absolute paths on its argv only.
-        self.assertEqual(request["work_dir"], ".")
-        self.assertEqual(cmd[cmd.index("--work-dir") + 1], str(self.out.resolve()))
-        self.assertEqual(self.captured["kwargs"]["cwd"], str(self.out.resolve()))
-
-    def test_partial_contribution_with_payload_gets_envelope(self) -> None:
-        body = json.dumps({"schema_id": COHORT, "contributions": [
-            {"logical_model_id": "ocg-minimax-m3", "status": "partial", "payload": {"p": 1}, "error": "timeout"}]})
-        results = self.cohort(proc(0), items=[self.ITEMS[0]], write_result=body)
-        self.assertEqual(results[0].status, "partial")
-        self.assertEqual(results[0].envelope["payload"], {"p": 1})
-        self.assertEqual(results[0].raw_output, "")
-
-    def test_contribution_without_status_defaults_to_failed(self) -> None:
-        body = json.dumps({"schema_id": COHORT, "contributions": [{"logical_model_id": "ocg-minimax-m3", "payload": {"p": 1}}]})
-        results = self.cohort(proc(0), items=[self.ITEMS[0]], write_result=body)
-        self.assertEqual(results[0].status, "failed")
-        self.assertIsNone(results[0].envelope)
-
-    def test_missing_contribution_is_reported(self) -> None:
-        body = json.dumps({"schema_id": COHORT, "contributions": [
-            {"logical_model_id": "ocg-minimax-m3", "status": "completed", "payload": {"a": 1}}]})
-        results = self.cohort(proc(0, "so", "se"), write_result=body)
-        self.assertEqual(results[0].status, "completed")
-        self.assertEqual((results[1].status, results[1].error, results[1].raw_output), ("failed", "missing cohort contribution", "so\nse"))
-
-    def test_payload_absent_in_payload_less_cohort_result(self) -> None:
-        body = json.dumps({"schema_id": COHORT})
-        results = self.cohort(proc(0), write_result=body)
-        self.assertEqual([r.error for r in results], ["missing cohort contribution"] * 2)
-
-    def test_corrupt_result_file_falls_back_to_stdout(self) -> None:
-        stdout = json.dumps({"schema_id": COHORT, "contributions": [
-            {"logical_model_id": "ocg-minimax-m3", "status": "completed", "payload": {"s": 1}}]})
-        results = self.cohort(proc(0, stdout), items=[self.ITEMS[0]], write_result="{truncated")
-        self.assertEqual(results[0].envelope["payload"], {"s": 1})
-
-    def test_unparseable_output_names_the_delegate_error_line(self) -> None:
-        results = self.cohort(proc(2, "", "noise\nERROR: recommended-tools preflight failed - fix Graphify\nmore"))
-        self.assertEqual(results[0].error, "ocg cohort parse failed (exit 2): ERROR: recommended-tools preflight failed - fix Graphify")
-
-    def test_unparseable_output_fails_all_with_exit_code(self) -> None:
-        results = self.cohort(proc(5, "garbage", "bad"))
-        self.assertEqual([r.status for r in results], ["failed", "failed"])
-        self.assertEqual(results[0].error, "ocg cohort parse failed (exit 5)")
-        self.assertEqual(results[0].raw_output, "garbage\nbad")
-
-    def test_timeout_and_missing_executable(self) -> None:
-        results = self.cohort(subprocess.TimeoutExpired("x", 1))
-        self.assertEqual([(r.status, r.error) for r in results], [("partial", "ocg cohort timeout")] * 2)
-        results = self.cohort(FileNotFoundError("bash"))
-        self.assertEqual([(r.status, r.error) for r in results], [("failed", "agent-opencode delegate not found (bash is required to run it)")] * 2)
-        results = self.cohort(PermissionError(13, "denied"))
-        self.assertTrue(all(r.status == "failed" and "agent-opencode launch failed" in r.error for r in results))
-
-
 class DispatchAgentTests(HermeticCase):
     def dispatch(self, item: dict, worker: str, result: ld.WorkerResult):
         with mock.patch.object(ld, worker, return_value=result) as w:
@@ -769,57 +582,40 @@ class DispatchAgentTests(HermeticCase):
             out, _ = self.dispatch({"logical_model_id": "claude-opus-4.8-medium", "backend": "claude"}, "run_claude_worker", res)
         self.assertEqual(out.envelope["model_routing"]["requested_model_id"], "sonnet-low")
 
-    def test_unknown_backend_uses_cursor_worker_with_own_prompt_backend(self) -> None:
-        res = ld.WorkerResult("grok-4.5", "weird", "a", "completed", None, '{"k": 1}')
-        out, worker = self.dispatch({"logical_model_id": "grok-4.5", "backend": "weird"}, "run_cursor_worker", res)
-        worker.assert_called_once()
-        # Not codex/claude/cursor: the requested id stays the logical id.
-        self.assertEqual(out.envelope["model_routing"]["requested_model_id"], "grok-4.5")
-        self.assertNotIn("Do NOT use tools", worker.call_args.kwargs["prompt"])
-
-    def test_ocg_backend_is_rejected(self) -> None:
-        with self.assertRaisesRegex(ValueError, "run_ocg_pool_cohort"):
-            ld.dispatch_agent({"logical_model_id": "ocg-x", "backend": "ocg"}, phase_id="p", query="q", run_id="r",
+    def test_retired_backend_is_rejected(self) -> None:
+        with self.assertRaisesRegex(ValueError, "unsupported backend: retired-backend"):
+            ld.dispatch_agent({"logical_model_id": "retired-model", "backend": "retired-backend"}, phase_id="p", query="q", run_id="r",
                               work_item_id="w", output_dir=self.tmp, context="", timeout_sec=1)
 
 
 class DispatchPhaseParallelTests(HermeticCase):
-    def test_splits_pool_between_agents_and_ocg_cohort(self) -> None:
+    def test_dispatches_every_pool_item_through_dispatch_agent(self) -> None:
         pool = [
             {"logical_model_id": "composer-2.5", "backend": "cursor"},
             {"logical_model_id": "no-backend-key"},
-            {"logical_model_id": "ocg-minimax-m3", "backend": "ocg"},
-            {"logical_model_id": "ocg-mimo-v2.5", "backend": "ocg"},
+            {"logical_model_id": "gpt-5.6-luna-medium", "backend": "codex"},
         ]
 
         def fake_agent(item, **kwargs):  # noqa: ANN001
-            return ld.WorkerResult(item["logical_model_id"], "cursor", "a", "completed", None, "{}")
+            return ld.WorkerResult(item["logical_model_id"], item.get("backend", "cursor"), "a", "completed", None, "{}")
 
-        def fake_cohort(**kwargs):  # noqa: ANN001
-            self.assertEqual(kwargs["pool"], "regular")
-            self.assertEqual([i["logical_model_id"] for i in kwargs["ocg_items"]], ["ocg-minimax-m3", "ocg-mimo-v2.5"])
-            return [ld.WorkerResult(i["logical_model_id"], "ocg", "a", "completed", None, "") for i in kwargs["ocg_items"]]
-
-        with mock.patch.object(ld, "dispatch_agent", side_effect=fake_agent) as da, \
-                mock.patch.object(ld, "run_ocg_pool_cohort", side_effect=fake_cohort) as rc:
+        with mock.patch.object(ld, "dispatch_agent", side_effect=fake_agent) as da:
             results = ld.dispatch_phase_parallel(
                 phase_id="DR-TRIANGULATE", query="Q", run_id="r", work_item_id="w", resolved_pool=pool,
-                output_dir=self.tmp, context="c", concurrency=2, timeout_sec=5, ocg_pool="regular")
+                output_dir=self.tmp, context="c", concurrency=2, timeout_sec=5)
         self.assertEqual(sorted(r.logical_model_id for r in results),
-                         ["composer-2.5", "no-backend-key", "ocg-mimo-v2.5", "ocg-minimax-m3"])
-        self.assertEqual(da.call_count, 2)
-        self.assertEqual(rc.call_count, 1)
+                         ["composer-2.5", "gpt-5.6-luna-medium", "no-backend-key"])
+        self.assertEqual(da.call_count, 3)
         phase_dir = self.tmp / "phases" / "DR-TRIANGULATE"
         self.assertTrue(phase_dir.is_dir())
         self.assertEqual(da.call_args.kwargs["output_dir"], phase_dir)
         self.assertEqual(da.call_args.kwargs["context"], "c")
 
     def test_empty_pool_runs_no_workers(self) -> None:
-        with mock.patch.object(ld, "dispatch_agent") as da, mock.patch.object(ld, "run_ocg_pool_cohort") as rc:
+        with mock.patch.object(ld, "dispatch_agent") as da:
             self.assertEqual(ld.dispatch_phase_parallel(
                 phase_id="DR-RETRIEVE", query="Q", run_id="r", work_item_id="w", resolved_pool=[], output_dir=self.tmp), [])
         da.assert_not_called()
-        rc.assert_not_called()
 
 
 class BackendResolutionTests(HermeticCase):
@@ -851,50 +647,18 @@ class BackendResolutionTests(HermeticCase):
             self.assertEqual(cmd[: len(prefix)], prefix, binary)
             self.assertEqual(cmd[len(prefix):], ["--print", "--output-format", "text", "--model", "m1", "--trust", "--", "P"])
 
-    def test_opencode_bin_resolution_order(self) -> None:
-        home_bin = self.home / ".opencode" / "bin" / "opencode"
-        on_path = self.executable("opencode")
-        path_env = {"PATH": str(self.tmp / "bin")}
-        with mock.patch.dict(os.environ, {**path_env, "SB_OPENCODE_BIN": "/explicit/oc"}):
-            self.assertEqual(ld.resolve_opencode_bin(), "/explicit/oc")
-        with mock.patch.dict(os.environ, path_env):
-            self.assertEqual(ld.resolve_opencode_bin(), on_path)
-        home_bin.parent.mkdir(parents=True)
-        home_bin.write_text("#!/bin/sh\n")
-        home_bin.chmod(0o755)
-        with mock.patch.dict(os.environ, path_env):
-            self.assertEqual(ld.resolve_opencode_bin(), str(home_bin))
-        home_bin.unlink()
-        os.unlink(on_path)
-        with mock.patch.dict(os.environ, path_env):
-            self.assertEqual(ld.resolve_opencode_bin(), str(home_bin))
-
     def test_backend_availability_reports_each_backend_in_the_pool_once(self) -> None:
         present = self.executable("tool")
-        delegate = self.tmp / "delegate.sh"
-        delegate.write_text("#!/bin/sh\n")
-        pool = [{"backend": "cursor"}, {"backend": "cursor"}, {"backend": "codex"}, {"backend": "claude"}, {"backend": "ocg"}]
+        pool = [{"backend": "cursor"}, {"backend": "cursor"}, {"backend": "codex"}, {"backend": "claude"}]
         with mock.patch.object(ld, "CURSOR_BIN", present), \
                 mock.patch.object(ld, "_resolve_codex_bin", return_value=str(self.tmp / "no-codex")), \
-                mock.patch.dict(os.environ, {"CLAUDE_BIN": present}), \
-                mock.patch.object(ld, "OPENCODE_BIN", str(self.tmp / "no-opencode")), \
-                mock.patch.object(ld, "AGENT_OPENCODE_DELEGATE", delegate):
+                mock.patch.dict(os.environ, {"CLAUDE_BIN": present}):
             report = ld.backend_availability(pool)
-        self.assertEqual(sorted(report), ["claude", "codex", "cursor", "ocg"])
+        self.assertEqual(sorted(report), ["claude", "codex", "cursor"])
         self.assertEqual(report["cursor"], {"available": True, "cli": present, "hint": None})
         self.assertEqual(report["claude"], {"available": True, "cli": present, "hint": None})
         self.assertFalse(report["codex"]["available"])
         self.assertIn("CODEX_BIN", report["codex"]["hint"])
-        self.assertFalse(report["ocg"]["available"])
-        self.assertIn("SB_OPENCODE_BIN", report["ocg"]["hint"])
-
-    def test_ocg_needs_the_delegate_script_too(self) -> None:
-        present = self.executable("opencode")
-        with mock.patch.object(ld, "OPENCODE_BIN", present), \
-                mock.patch.object(ld, "AGENT_OPENCODE_DELEGATE", self.tmp / "gone.sh"):
-            report = ld.backend_availability([{"backend": "ocg"}])
-        self.assertFalse(report["ocg"]["available"])
-        self.assertIn("agent-opencode-delegate.sh", report["ocg"]["hint"])
 
     def test_claude_availability_falls_back_to_path_and_unknown_backend_default_is_cursor(self) -> None:
         claude = self.executable("claude")
@@ -923,7 +687,7 @@ class RunMultiAiLiveTests(HermeticCase):
                 return proc(1, "", "Error: broken")
             return proc(0, '{"sources": []}')
 
-        selection = PoolSelection(ocg_pool="none", cursor_pool="none", include_only=["composer-2.5", "grok-4.5"])
+        selection = PoolSelection(cursor_pool="none", include_only=["composer-2.5", "grok-4.5"])
         with mock.patch.object(ld, "_run_cli", side_effect=fake):
             out = ld.run_multi_ai_live(output_root=root, selection=selection, task_prompt="topic", phase_id="DR-CRITIQUE")
         self.assertTrue(out["ok"])
@@ -956,7 +720,7 @@ class RunMultiAiLiveTests(HermeticCase):
         self.assertEqual(index["ledger_head_hash"], ledger["head_hash"])
 
     def test_every_agent_authoritative_is_a_completed_run(self) -> None:
-        selection = PoolSelection(ocg_pool="none", cursor_pool="none", include_only=["composer-2.5"])
+        selection = PoolSelection(cursor_pool="none", include_only=["composer-2.5"])
         with mock.patch.object(ld, "_run_cli", return_value=proc(0, '{"result": 1}')):
             out = ld.run_multi_ai_live(output_root=self.tmp / "ok", selection=selection, task_prompt="t")
         self.assertEqual((out["ok"], out["status"], out["authoritative_count"]), (True, "completed", 1))
@@ -966,7 +730,7 @@ class RunMultiAiLiveTests(HermeticCase):
         present = self.tmp / "cursor-agent"
         present.write_text("#!/bin/sh\n")
         present.chmod(0o755)
-        selection = PoolSelection(ocg_pool="none", cursor_pool="none", include_only=["composer-2.5", "gpt-5.6-luna-medium"])
+        selection = PoolSelection(cursor_pool="none", include_only=["composer-2.5", "gpt-5.6-luna-medium"])
 
         def fake(cmd, **kwargs):  # noqa: ANN001
             if cmd[0] == str(present):
@@ -986,23 +750,32 @@ class RunMultiAiLiveTests(HermeticCase):
         self.assertTrue(out["backend_availability"]["cursor"]["available"])
         self.assertNotIn("UNSUPPORTED_HOST", json.dumps(out))
 
-    def test_defaults_phase_and_clamps_unknown_ocg_pool_to_lite(self) -> None:
+    def test_defaults_phase_when_unset(self) -> None:
         root = self.tmp / "root"
-        selection = PoolSelection(ocg_pool="none", cursor_pool="none", include_only=["composer-2.5"])
+        selection = PoolSelection(cursor_pool="none", include_only=["composer-2.5"])
         with mock.patch.object(ld, "dispatch_phase_parallel", return_value=[]) as dpp:
             out = ld.run_multi_ai_live(output_root=root, selection=selection)
         kwargs = dpp.call_args.kwargs
-        self.assertEqual((kwargs["phase_id"], kwargs["query"], kwargs["ocg_pool"]), ("TASK", "multi-ai-task", "lite"))
+        self.assertEqual((kwargs["phase_id"], kwargs["query"]), ("TASK", "multi-ai-task"))
         self.assertEqual(out["phase_id"], "TASK")
         self.assertEqual(out["envelopes_count"], 0)
         self.assertEqual((out["ok"], out["status"]), (False, "failed"))
 
-    def test_regular_ocg_pool_is_forwarded(self) -> None:
-        selection = PoolSelection(ocg_pool="regular", cursor_pool="none", include_only=["ocg-minimax-m3"])
+    def test_unsubscribed_glm_is_recorded_skipped_in_manifest(self) -> None:
+        selection = PoolSelection(cursor_subscription="unsubscribed")
         with mock.patch.object(ld, "dispatch_phase_parallel", return_value=[]) as dpp:
-            ld.run_multi_ai_live(output_root=self.tmp / "r", selection=selection, task_prompt="t")
-        self.assertEqual(dpp.call_args.kwargs["ocg_pool"], "regular")
-        self.assertEqual(dpp.call_args.kwargs["query"], "t")
+            out = ld.run_multi_ai_live(output_root=self.tmp / "skip", selection=selection, task_prompt="t")
+        self.assertEqual(dpp.call_args.kwargs["resolved_pool"], out["resolved_pool"])
+        self.assertNotIn("glm-5.2", [x["logical_model_id"] for x in out["resolved_pool"]])
+        manifest = json.loads(Path(out["manifest_path"]).read_text())
+        self.assertEqual(manifest["skipped_models"], out["skipped_models"])
+        self.assertEqual([s["logical_model_id"] for s in manifest["skipped_models"]], ["glm-5.2"])
+        self.assertEqual(manifest["skipped_models"][0]["status"], "skipped")
+        self.assertIn("no available backend", manifest["skipped_models"][0]["reason"].lower())
+        index = json.loads((self.tmp / "skip" / "result-index.json").read_text())
+        entry = next(e for e in index["entries"] if e["logical_model_id"] == "glm-5.2")
+        self.assertEqual(entry["status"], "skipped")
+        self.assertIn("no available backend", entry["terminal_reason"].lower())
 
 
 if __name__ == "__main__":

@@ -297,7 +297,6 @@ def output_root_refusal(output_root: Path) -> str | None:
 
 @dataclass
 class PoolSelection:
-    ocg_pool: str = "lite"
     cursor_pool: str = "default"
     include_only: list[str] = field(default_factory=list)
     exclude: list[str] = field(default_factory=list)
@@ -315,10 +314,62 @@ class BudgetPolicy:
     concurrency: int = DEFAULT_CONCURRENCY
 
 
+GLM_SKIPPED_REASON = "glm-5.2 skipped: no available backend (Cursor subscription not subscribed)"
+KNOWN_BACKENDS = frozenset({"cursor", "codex", "claude"})
+
+
+def _glm_skipped(selection: PoolSelection, sub: str, excluded: set[str], normalized: list[str]) -> bool:
+    """True when a glm-5.2 slot survives but no backend can serve it (unsubscribed).
+
+    GLM-5.2 is served only by the Cursor backend, so an unsubscribed run records it as
+    skipped with a reason instead of routing it anywhere else or erroring.
+    """
+    if sub != "unsubscribed" or "glm-5.2" in excluded:
+        return False
+    if selection.include_only:
+        return "glm-5.2" in normalized
+    return selection.cursor_pool == "default" or "glm-5.2" in normalized
+
+
+def skipped_models_for(selection: PoolSelection, subscription: str | None = None) -> list[dict[str, str]]:
+    """Models the selection wanted but no remaining backend can serve, recorded as skipped."""
+    registry = load_registry()
+    sub = selection.cursor_subscription if subscription is None else subscription
+    exclude = {normalize_logical_id(x, registry) for x in selection.exclude}
+    if selection.include_only:
+        normalized = [normalize_logical_id(x, registry) for x in selection.include_only]
+    elif selection.cursor_pool == "default":
+        normalized = list(registry.get("cursor_default_pool", []))
+    else:
+        normalized = []
+    if _glm_skipped(selection, sub, exclude, normalized):
+        return [{"logical_model_id": "glm-5.2", "status": "skipped", "reason": GLM_SKIPPED_REASON}]
+    return []
+
+
+def capability_cache_entry(cache: dict[str, Any] | None, backend: str, *, now: str | None = None) -> dict[str, Any] | None:
+    """The unexpired cache entry for ``backend``, or None on a miss.
+
+    An entry whose backend is no longer known (not a current backend name) is a miss,
+    never an error: a stale cache written by an older build must not crash a run.
+    """
+    if backend not in KNOWN_BACKENDS or not isinstance(cache, dict):
+        return None
+    moment = now or utc_now_iso()
+    for entry in cache.get("entries", []):
+        if not isinstance(entry, dict) or entry.get("backend") != backend:
+            continue
+        if entry.get("backend") not in KNOWN_BACKENDS:
+            continue
+        expires = str(entry.get("expires_at", ""))
+        if expires and expires <= moment:
+            continue
+        return entry
+    return None
+
+
 def resolve_pool(selection: PoolSelection, subscription: str | None = None) -> list[dict[str, Any]]:
     registry = load_registry()
-    if selection.ocg_pool not in {"none", "lite", "regular"}:
-        raise ValueError(f"invalid ocg pool: {selection.ocg_pool}")
     if selection.cursor_pool not in {"none", "default"}:
         raise ValueError(f"invalid cursor pool: {selection.cursor_pool}")
 
@@ -326,20 +377,11 @@ def resolve_pool(selection: PoolSelection, subscription: str | None = None) -> l
     if sub not in {"subscribed", "unsubscribed", "unknown", "auto"}:
         raise ValueError(f"invalid cursor subscription: {sub!r}")
 
-    ocg_raw: list[str] = []
-    if selection.ocg_pool == "lite":
-        ocg_raw = list(registry.get("ocg_lite_pool", []))
-    elif selection.ocg_pool == "regular":
-        ocg_raw = list(registry.get("ocg_regular_pool", []))
-
     cursor_raw: list[str] = []
     if selection.cursor_pool == "default":
         cursor_raw = list(registry.get("cursor_default_pool", []))
 
-    if selection.include_only:
-        raw_candidates = list(selection.include_only)
-    else:
-        raw_candidates = ocg_raw + cursor_raw
+    raw_candidates = list(selection.include_only) if selection.include_only else cursor_raw
 
     normalized: list[str] = []
     seen: set[str] = set()
@@ -352,33 +394,14 @@ def resolve_pool(selection: PoolSelection, subscription: str | None = None) -> l
 
     exclude = {normalize_logical_id(x, registry) for x in selection.exclude}
     normalized = [x for x in normalized if x not in exclude]
-    glm_excluded = "glm-5.2" in exclude
-    glm_surviving_before_strip = "glm-5.2" in normalized
 
-    if sub == "unknown" and glm_surviving_before_strip:
+    if sub == "unknown" and "glm-5.2" in normalized:
         raise ValueError("cursor subscription unknown; declare, exclude glm-5.2, or abort")
 
-    def without_glm(ids: list[str]) -> list[str]:
-        return [item for item in ids if item != "glm-5.2"]
-
-    def glm_requested_in_include_only() -> bool:
-        return any(normalize_logical_id(x, registry) == "glm-5.2" for x in selection.include_only)
-
-    def want_glm_for_subscription() -> bool:
-        if glm_excluded:
-            return False
-        if selection.include_only:
-            return glm_requested_in_include_only()
-        if sub == "unsubscribed":
-            # Route surviving GLM slots only; do not invent glm for lite-only OCG pools.
-            return selection.cursor_pool == "default" or glm_surviving_before_strip
-        # subscribed and auto (unknown handled before strip)
-        return selection.cursor_pool == "default"
-
-    normalized = without_glm(normalized)
-    if want_glm_for_subscription():
-        normalized.append("glm-5.2")
-        normalized = list(dict.fromkeys(normalized))
+    # Unsubscribed: GLM-5.2 has no available backend; it is skipped (recorded by
+    # skipped_models_for / the run manifest), never routed elsewhere and never an error.
+    if sub == "unsubscribed":
+        normalized = [item for item in normalized if item != "glm-5.2"]
 
     if not normalized:
         raise ValueError("resolved agent set is empty")
@@ -387,13 +410,7 @@ def resolve_pool(selection: PoolSelection, subscription: str | None = None) -> l
     resolved: list[dict[str, Any]] = []
     for logical_id in normalized:
         family = family_for_logical(logical_id, registry)
-        if logical_id == "glm-5.2" and sub == "unsubscribed":
-            backend = "ocg"
-            effective = "ocg-glm-5.2"
-        elif logical_id.startswith("ocg-"):
-            backend = "ocg"
-            effective = logical_id
-        elif logical_id in CODEX_DELEGATE_LOGICAL_IDS:
+        if logical_id in CODEX_DELEGATE_LOGICAL_IDS:
             backend = "codex"
             effective = logical_id
         elif logical_id in CLAUDE_DELEGATE_LOGICAL_IDS:
@@ -414,6 +431,19 @@ def resolve_pool(selection: PoolSelection, subscription: str | None = None) -> l
             }
         )
     return resolved
+
+
+def resolve_pool_with_skipped(
+    selection: PoolSelection, subscription: str | None = None
+) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """Resolved pool plus any skipped models (see ``skipped_models_for``); an all-skipped
+    selection resolves to an empty pool rather than erroring, so the run can record why."""
+    try:
+        return resolve_pool(selection, subscription=subscription), skipped_models_for(selection, subscription)
+    except ValueError as exc:
+        if str(exc) == "resolved agent set is empty":
+            return [], skipped_models_for(selection, subscription)
+        raise
 
 
 def empty_ledger(run_id: str) -> dict[str, Any]:
@@ -446,6 +476,7 @@ def build_work_item_manifest(
     input_hash: str,
     resolved: list[dict[str, Any]],
     budget: BudgetPolicy,
+    skipped_models: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     return {
         "schema_id": "multi-ai-work-item-manifest-v1",
@@ -455,6 +486,7 @@ def build_work_item_manifest(
         "work_item_id": work_item_id,
         "input_hash": input_hash,
         "resolved_logical_ids": resolved,
+        "skipped_models": list(skipped_models or []),
         "attempts": [],
         "budget": {
             "currency_micro_usd_cap": budget.max_cost_micro_usd,
@@ -471,7 +503,13 @@ def build_work_item_manifest(
     }
 
 
-def build_result_index(run_id: str, ledger: dict[str, Any], resolved: list[dict[str, Any]], work_item_id: str) -> dict[str, Any]:
+def build_result_index(
+    run_id: str,
+    ledger: dict[str, Any],
+    resolved: list[dict[str, Any]],
+    work_item_id: str,
+    skipped_models: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     entries = []
     for item in sorted(resolved, key=lambda x: (work_item_id, x["logical_model_id"])):
         entries.append(
@@ -482,6 +520,17 @@ def build_result_index(run_id: str, ledger: dict[str, Any], resolved: list[dict[
                 "authoritative_attempt_id": None,
                 "validation_outcome": None,
                 "terminal_reason": None,
+            }
+        )
+    for skipped in skipped_models or []:
+        entries.append(
+            {
+                "work_item_id": work_item_id,
+                "logical_model_id": skipped["logical_model_id"],
+                "status": "skipped",
+                "authoritative_attempt_id": None,
+                "validation_outcome": None,
+                "terminal_reason": skipped.get("reason"),
             }
         )
     return {
@@ -497,7 +546,7 @@ def build_result_index(run_id: str, ledger: dict[str, Any], resolved: list[dict[
 
 def dry_run_report(selection: PoolSelection, subscription: str | None = None, max_agents: int = DEFAULT_MAX_AGENTS) -> dict[str, Any]:
     host = detect_host()
-    resolved = resolve_pool(selection, subscription=subscription)
+    resolved, skipped = resolve_pool_with_skipped(selection, subscription=subscription)
     unique = len({x["logical_model_id"] for x in resolved})
     if unique > max_agents:
         return {
@@ -505,6 +554,7 @@ def dry_run_report(selection: PoolSelection, subscription: str | None = None, ma
             "error_code": "MAX_AGENTS_EXCEEDED",
             "resolved_count": unique,
             "max_agents": max_agents,
+            "skipped_models": skipped,
         }
     return {
         "ok": True,
@@ -513,5 +563,6 @@ def dry_run_report(selection: PoolSelection, subscription: str | None = None, ma
         "spine": SPINE,
         "resolved_count": len(resolved),
         "resolved_pool": resolved,
+        "skipped_models": skipped,
         "dry_run": True,
     }

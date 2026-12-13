@@ -17,7 +17,7 @@
           "probed_at": { "type": "string", "format": "date-time" },
           "expires_at": { "type": "string", "format": "date-time" },
           "evidence_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-          "backend": { "enum": ["cursor", "ocg"] },
+          "backend": { "enum": ["cursor", "codex", "claude"] },
           "status": { "enum": ["enabled", "disabled"] },
           "disable_reason": { "type": ["string", "null"] }
         },

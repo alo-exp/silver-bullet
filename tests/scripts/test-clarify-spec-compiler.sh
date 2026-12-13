@@ -140,7 +140,7 @@ assert_contains "runtime SPECIFY worker restamped as compiler" "Spec is a compil
 assert_contains "runtime CLARIFY worker restamped with next=spec" "sb:clarify --spec" "$RUNTIME_CLARIFY"
 
 assert_not_contains "clarify --auto runs no model ladder" "ladder" "$CLARIFY"
-assert_not_contains "clarify launches no Pi or OpenCode rungs" "rung" "$CLARIFY"
+assert_not_contains "clarify launches no Pi rungs" "rung" "$CLARIFY"
 
 printf '\nResults: %d passed, %d failed\n' "$PASS" "$FAIL"
 exit "$FAIL"

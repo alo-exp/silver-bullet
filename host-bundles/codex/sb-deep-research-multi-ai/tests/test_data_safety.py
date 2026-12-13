@@ -403,10 +403,10 @@ def _worker(lid, phase, wid, *, ok=True, payload=None):
 
 
 class LiveRunnerTests(_Tmp):
-    TWO = ["composer-2.5", "ocg-kimi-k2.7-code"]
+    TWO = ["composer-2.5", "grok-4.5"]
 
     def _run(self, dispatch, **kw):
-        sel = PoolSelection(ocg_pool="lite", cursor_pool="default", include_only=list(self.TWO))
+        sel = PoolSelection(cursor_pool="default", include_only=list(self.TWO))
         with mock.patch.object(drl, "dispatch_phase_parallel", dispatch), \
                 mock.patch.object(drl, "backend_availability", lambda resolved: {}), \
                 mock.patch.object(drl, "materialize_solution_artifacts", return_value={}), \
@@ -527,7 +527,7 @@ class ManifestProvenanceTests(_Tmp):
         self.assertIsNotNone(re.match(pattern, "0" * 63 + "1"))
 
     def test_live_manifest_has_no_placeholder_refs_or_metering_claim(self) -> None:
-        sel = PoolSelection(ocg_pool="lite", cursor_pool="default", include_only=["composer-2.5"])
+        sel = PoolSelection(cursor_pool="default", include_only=["composer-2.5"])
         manifest = drl.build_run_manifest(run_id="run-" + "b" * 32, query="q", mode="deep", research_type="default",
                                           report_dir=".", selection=sel, parallel_phases=["DR-RETRIEVE"], started_at="t")
         self.assertEqual(manifest["multi_ai"]["work_item_refs"], [])

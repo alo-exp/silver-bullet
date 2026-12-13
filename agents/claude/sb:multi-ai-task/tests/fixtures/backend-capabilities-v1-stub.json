@@ -17,9 +17,22 @@
       },
       "disable_reason": "adapter not live — stub spike only"
     },
-    "ocg": {
+    "codex": {
       "status": "stub",
-      "adapter_id": "agent-opencode-multi-ai-worker-v1",
+      "adapter_id": "agent-codex-multi-ai-worker-v1",
+      "adapter_version": "1.0.0",
+      "evidence": {
+        "usage_metered": false,
+        "hard_ceiling_enforced": false,
+        "cancellation_proven": false,
+        "model_identity_hash": null,
+        "config_hash": null
+      },
+      "disable_reason": "live spike not run — stub spike only"
+    },
+    "claude": {
+      "status": "stub",
+      "adapter_id": "agent-claude-multi-ai-worker-v1",
       "adapter_version": "1.0.0",
       "evidence": {
         "usage_metered": false,

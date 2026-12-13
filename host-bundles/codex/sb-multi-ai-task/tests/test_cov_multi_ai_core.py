@@ -49,7 +49,7 @@ class RegistryTests(HermeticCase):
         reg = core.load_registry()
         base = core.registry_sha256(reg)
         self.assertEqual(base, core.registry_sha256())
-        noisy = dict(reg, ocg_lite_pool=["something-else"])
+        noisy = dict(reg, cursor_default_pool=["something-else"])
         self.assertEqual(core.registry_sha256(noisy), base)
         changed = dict(reg, version="9.9.9")
         self.assertNotEqual(core.registry_sha256(changed), base)
@@ -140,7 +140,7 @@ class HostDetectionTests(HermeticCase):
         status = {name: entry["status"] for name, entry in matrix["hosts"].items()}
         self.assertEqual(status, {"claude-code": "supported", "codex": "supported", "cursor": "unsupported"})
         self.assertEqual(matrix["execution_hosts"], ["claude-code", "codex"])
-        self.assertEqual(sorted(matrix["backends"]), ["claude", "codex", "cursor", "ocg"])
+        self.assertEqual(sorted(matrix["backends"]), ["claude", "codex", "cursor"])
 
     def test_host_gate_non_supported_entry_without_error_code_or_message_uses_defaults(self) -> None:
         matrix = self.tmp / "matrix.json"
@@ -266,10 +266,9 @@ class ResolvePoolTests(HermeticCase):
     def test_default_selection(self) -> None:
         resolved = core.resolve_pool(core.PoolSelection())
         reg = core.load_registry()
-        expected = list(reg["ocg_lite_pool"]) + [x for x in reg["cursor_default_pool"] if x != "glm-5.2"] + ["glm-5.2"]
-        self.assertEqual(ids(resolved), expected)
+        self.assertEqual(ids(resolved), list(reg["cursor_default_pool"]))
         by_id = {r["logical_model_id"]: r for r in resolved}
-        self.assertEqual(by_id["ocg-minimax-m3"]["backend"], "ocg")
+        self.assertEqual(sorted({r["backend"] for r in resolved}), ["claude", "codex", "cursor"])
         self.assertEqual(by_id["composer-2.5"]["backend"], "cursor")
         self.assertEqual(by_id["gpt-5.6-luna-medium"]["backend"], "codex")
         self.assertEqual(by_id["claude-opus-4.8-medium"]["backend"], "claude")
@@ -281,18 +280,29 @@ class ResolvePoolTests(HermeticCase):
             self.assertEqual(entry["model_family_registry_sha256"], core.registry_sha256(reg))
             self.assertEqual(entry["model_family_id"], reg["logical_to_family"][entry["logical_model_id"]])
 
-    def test_unsubscribed_routes_glm_through_ocg(self) -> None:
+    def test_glm_skipped_not_routed_when_unsubscribed(self) -> None:
         resolved = core.resolve_pool(core.PoolSelection(cursor_subscription="unsubscribed"))
-        glm = next(r for r in resolved if r["logical_model_id"] == "glm-5.2")
-        self.assertEqual((glm["backend"], glm["effective_model_id"]), ("ocg", "ocg-glm-5.2"))
-        # The explicit parameter wins over the selection's own setting.
+        self.assertNotIn("glm-5.2", ids(resolved))
+        dry = core.dry_run_report(core.PoolSelection(cursor_subscription="unsubscribed"))
+        skipped = {s["logical_model_id"]: s for s in dry["skipped_models"]}
+        self.assertIn("glm-5.2", skipped)
+        self.assertEqual(skipped["glm-5.2"]["status"], "skipped")
+        self.assertIn("no available backend", skipped["glm-5.2"]["reason"].lower())
+        # Explicitly requested GLM under unsubscribed is recorded as skipped, never an error.
+        resolved, skipped = core.resolve_pool_with_skipped(
+            core.PoolSelection(include_only=["glm-5.2"], cursor_subscription="unsubscribed"))
+        self.assertEqual(resolved, [])
+        self.assertEqual([s["logical_model_id"] for s in skipped], ["glm-5.2"])
+        dry = core.dry_run_report(core.PoolSelection(include_only=["glm-5.2"], cursor_subscription="unsubscribed"))
+        self.assertEqual([s["logical_model_id"] for s in dry["skipped_models"]], ["glm-5.2"])
+        # Under auto/subscribed the Cursor backend serves GLM directly.
+        resolved = core.resolve_pool(core.PoolSelection(include_only=["glm-5.2"]))
+        self.assertEqual(ids(resolved), ["glm-5.2"])
+        # The explicit subscription parameter wins over the selection setting.
         resolved = core.resolve_pool(core.PoolSelection(cursor_subscription="unsubscribed"), subscription="subscribed")
-        glm = next(r for r in resolved if r["logical_model_id"] == "glm-5.2")
-        self.assertEqual(glm["backend"], "cursor")
+        self.assertIn("glm-5.2", ids(resolved))
 
     def test_invalid_arguments(self) -> None:
-        with self.assertRaisesRegex(ValueError, "invalid ocg pool: huge"):
-            core.resolve_pool(core.PoolSelection(ocg_pool="huge"))
         with self.assertRaisesRegex(ValueError, "invalid cursor pool: all"):
             core.resolve_pool(core.PoolSelection(cursor_pool="all"))
         with self.assertRaisesRegex(ValueError, "invalid cursor subscription: 'maybe'"):
@@ -303,12 +313,10 @@ class ResolvePoolTests(HermeticCase):
     def test_unknown_subscription_requires_declaring_glm(self) -> None:
         with self.assertRaisesRegex(ValueError, "cursor subscription unknown"):
             core.resolve_pool(core.PoolSelection(cursor_subscription="unknown"))
-        # Excluding glm makes the unknown state harmless.
         resolved = core.resolve_pool(core.PoolSelection(cursor_subscription="unknown", exclude=["glm-5.2"]))
         self.assertNotIn("glm-5.2", ids(resolved))
-        # No glm in the candidate set at all is also harmless.
-        resolved = core.resolve_pool(core.PoolSelection(ocg_pool="lite", cursor_pool="none", cursor_subscription="unknown"))
-        self.assertEqual(ids(resolved), core.load_registry()["ocg_lite_pool"])
+        with self.assertRaisesRegex(ValueError, "resolved agent set is empty"):
+            core.resolve_pool(core.PoolSelection(cursor_pool="none", cursor_subscription="unknown"))
 
     def test_exclude_glm_by_alias_and_other_models(self) -> None:
         resolved = core.resolve_pool(core.PoolSelection(exclude=["sb-dr-glm-5.2", "composer-2.5"]))
@@ -318,32 +326,61 @@ class ResolvePoolTests(HermeticCase):
     def test_include_only(self) -> None:
         resolved = core.resolve_pool(core.PoolSelection(include_only=["composer-2.5", "grok-4.5", "composer-2.5"]))
         self.assertEqual(ids(resolved), ["composer-2.5", "grok-4.5"])
-        resolved = core.resolve_pool(core.PoolSelection(include_only=["ocg-glm-5.2", "composer-2.5"]))
-        self.assertEqual(ids(resolved), ["composer-2.5", "glm-5.2"])
-        self.assertEqual(resolved[1]["backend"], "cursor")
+        resolved = core.resolve_pool(core.PoolSelection(include_only=["glm-5.2", "composer-2.5"]))
+        self.assertEqual(ids(resolved), ["glm-5.2", "composer-2.5"])
+        resolved = core.resolve_pool(core.PoolSelection(
+            include_only=["glm-5.2", "composer-2.5"], cursor_subscription="unsubscribed"))
+        self.assertEqual(ids(resolved), ["composer-2.5"])
         resolved = core.resolve_pool(core.PoolSelection(include_only=["glm-5.2", "grok-4.5"], exclude=["glm-5.2"]))
         self.assertEqual(ids(resolved), ["grok-4.5"])
 
-    def test_unsubscribed_glm_rules(self) -> None:
-        # Lite-only OCG pool: glm is not invented.
-        resolved = core.resolve_pool(core.PoolSelection(cursor_pool="none", cursor_subscription="unsubscribed"))
-        self.assertNotIn("glm-5.2", ids(resolved))
-        # Regular pool surviving glm slot is re-added, routed through OCG.
-        resolved = core.resolve_pool(core.PoolSelection(ocg_pool="regular", cursor_pool="none", cursor_subscription="unsubscribed"))
-        glm = [r for r in resolved if r["logical_model_id"] == "glm-5.2"]
-        self.assertEqual(len(glm), 1)
-        self.assertEqual((glm[0]["backend"], glm[0]["effective_model_id"]), ("ocg", "ocg-glm-5.2"))
-        self.assertEqual(ids(resolved)[-1], "glm-5.2")
+    def test_unsubscribed_without_cursor_pool_has_no_glm(self) -> None:
+        resolved, skipped = core.resolve_pool_with_skipped(
+            core.PoolSelection(cursor_pool="none", cursor_subscription="unsubscribed"))
+        self.assertEqual(resolved, [])
+        self.assertEqual(skipped, [])
 
     def test_subscribed_without_cursor_pool_does_not_add_glm(self) -> None:
-        resolved = core.resolve_pool(core.PoolSelection(cursor_pool="none", cursor_subscription="subscribed"))
-        self.assertNotIn("glm-5.2", ids(resolved))
+        with self.assertRaisesRegex(ValueError, "resolved agent set is empty"):
+            core.resolve_pool(core.PoolSelection(cursor_pool="none", cursor_subscription="subscribed"))
 
     def test_empty_resolution_is_an_error(self) -> None:
         with self.assertRaisesRegex(ValueError, "resolved agent set is empty"):
-            core.resolve_pool(core.PoolSelection(ocg_pool="none", cursor_pool="none"))
+            core.resolve_pool(core.PoolSelection(cursor_pool="none"))
         with self.assertRaisesRegex(ValueError, "resolved agent set is empty"):
             core.resolve_pool(core.PoolSelection(include_only=["composer-2.5"], exclude=["composer-2.5"]))
+
+
+class PreferencesAndCacheSchemaTests(HermeticCase):
+    """Decided behaviour (c) and (d): removed keys are unknown-key rejections; an entry for an
+    unknown backend is a cache miss, never a crash."""
+
+    def _load(self, name: str) -> dict:
+        return json.loads((core.SKILL_ROOT / "schemas" / name).read_text(encoding="utf-8"))
+
+    def test_preferences_removed_pool_key_is_an_unknown_key(self) -> None:
+        schema = self._load("multi-ai-preferences-v1.schema.json")
+        multi_ai = schema["properties"]["multi_ai"]
+        self.assertFalse(multi_ai["additionalProperties"])
+        self.assertNotIn("default_retired_pool", multi_ai["properties"])
+        # A preferences file carrying the removed pool key fails the standard unknown-key check.
+        props = multi_ai["properties"]
+        self.assertTrue(all(k in props for k in ("cursor_subscription", "capability_cache", "default_cursor_pool", "max_cost_usd", "max_total_tokens", "max_agents", "concurrency")))
+        self.assertNotIn("default_retired_pool", props)
+
+    def test_capability_cache_unknown_backend_is_a_miss(self) -> None:
+        schema = self._load("backend-capability-cache-v1.schema.json")
+        backend_enum = schema["properties"]["entries"]["items"]["properties"]["backend"]["enum"]
+        self.assertEqual(sorted(backend_enum), ["claude", "codex", "cursor"])
+        entry = {"cache_identity": "retired-backend", "probed_at": "2026-01-01T00:00:00Z",
+                 "expires_at": "2026-01-02T00:00:00Z", "evidence_hash": "a" * 64,
+                 "backend": "retired-backend", "status": "disabled"}
+        self.assertIsNone(core.capability_cache_entry({"entries": [entry]}, "retired-backend", now="2026-01-01T12:00:00Z"))
+        # A known, unexpired backend entry is a hit.
+        hit = dict(entry, backend="cursor", cache_identity="cursor")
+        self.assertIsNotNone(core.capability_cache_entry({"entries": [hit]}, "cursor", now="2026-01-01T12:00:00Z"))
+        # An expired known entry is a miss too.
+        self.assertIsNone(core.capability_cache_entry({"entries": [hit]}, "cursor", now="2026-01-03T00:00:00Z"))
 
 
 class DocumentBuilderTests(HermeticCase):
@@ -413,8 +450,9 @@ class DryRunReportTests(HermeticCase):
 
     def test_subscription_argument_is_forwarded(self) -> None:
         report = core.dry_run_report(core.PoolSelection(), subscription="unsubscribed")
-        glm = next(r for r in report["resolved_pool"] if r["logical_model_id"] == "glm-5.2")
-        self.assertEqual(glm["backend"], "ocg")
+        self.assertNotIn("glm-5.2", ids(report["resolved_pool"]))
+        self.assertEqual([s["logical_model_id"] for s in report["skipped_models"]], ["glm-5.2"])
+        self.assertIn("no available backend", report["skipped_models"][0]["reason"].lower())
 
 
 if __name__ == "__main__":

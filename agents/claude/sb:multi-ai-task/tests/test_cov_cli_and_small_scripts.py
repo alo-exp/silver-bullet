@@ -1,4 +1,4 @@
-"""Behavioral tests for multi_ai_cli, json_hash, capability_spike, cursor_host_adapter, ocg_pool_cohort."""
+"""Behavioral tests for multi_ai_cli, json_hash, capability_spike, cursor_host_adapter."""
 
 from __future__ import annotations
 
@@ -23,7 +23,6 @@ import cursor_host_adapter as cha
 import json_hash
 import live_dispatch
 import multi_ai_cli
-import ocg_pool_cohort as oc
 
 
 def run_main(fn, argv: list[str]) -> tuple[int, str, str]:
@@ -52,13 +51,45 @@ class JsonHashTests(HermeticCase):
 class MultiAiCliTests(HermeticCase):
     def test_parse_args_defaults(self) -> None:
         args = multi_ai_cli.parse_args([])
-        self.assertEqual((args.ocg_pool, args.cursor_pool, args.max_agents, args.timeout_sec), ("lite", "default", 11, 600))
+        self.assertEqual((args.cursor_pool, args.max_agents, args.timeout_sec), ("default", 11, 600))
+        self.assertEqual(
+            sorted(vars(args)),
+            [
+                "concurrency",
+                "cursor_pool",
+                "cursor_subscription",
+                "dry_run",
+                "exclude",
+                "include_only",
+                "max_agents",
+                "output_root",
+                "phase_id",
+                "task_prompt",
+                "timeout_sec",
+            ],
+        )
         self.assertEqual((args.cursor_subscription, args.include_only, args.exclude, args.dry_run), ("auto", [], [], False))
         parsed = multi_ai_cli.parse_args(["--include-only", "a", "--include-only", "b", "--exclude", "c", "--phase-id", "DR-CRITIQUE"])
         self.assertEqual((parsed.include_only, parsed.exclude, parsed.phase_id), (["a", "b"], ["c"], "DR-CRITIQUE"))
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             multi_ai_cli.parse_args(["--phase-id", "NOPE"])
         self.assertEqual(multi_ai_cli.parse_args([]).concurrency, 6)
+
+    def test_removed_pool_flag_is_rejected_like_any_unknown_flag(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit) as ctx:
+            multi_ai_cli.parse_args(["--retired-backend-pool", "lite"])
+        self.assertEqual(ctx.exception.code, 2)
+        self.assertIn("unrecognized arguments", err.getvalue())
+
+    def test_dry_run_records_glm_skipped_when_unsubscribed(self) -> None:
+        with mock.patch.dict(os.environ, {"SB_HOST": "claude"}):
+            rc, out, _ = run_main(multi_ai_cli.main, ["--dry-run", "--cursor-subscription", "unsubscribed"])
+        self.assertEqual(rc, 0)
+        report = json.loads(out)
+        self.assertNotIn("glm-5.2", [x["logical_model_id"] for x in report["resolved_pool"]])
+        self.assertEqual([s["logical_model_id"] for s in report["skipped_models"]], ["glm-5.2"])
+        self.assertIn("no available backend", report["skipped_models"][0]["reason"].lower())
+        self.assertEqual(report["skipped_models"][0]["status"], "skipped")
 
     def test_numeric_limits_must_be_positive(self) -> None:
         for flag in ("--max-agents", "--concurrency", "--timeout-sec"):
@@ -96,8 +127,8 @@ class MultiAiCliTests(HermeticCase):
                 rc, out, _ = run_main(multi_ai_cli.main, ["--dry-run", "--output-root", str(self.tmp / "never-created")])
             self.assertEqual(rc, 0, out)
             report = json.loads(out)
-            self.assertEqual((report["ok"], report["host"], report["dry_run"], report["resolved_count"]), (True, host, True, 11))
-            self.assertEqual(sorted(report["backend_availability"]), ["claude", "codex", "cursor", "ocg"])
+            self.assertEqual((report["ok"], report["host"], report["dry_run"], report["resolved_count"]), (True, host, True, 6))
+            self.assertEqual(sorted(report["backend_availability"]), ["claude", "codex", "cursor"])
             self.assertEqual(sorted(self.tmp.rglob("*")), before)
             self.assertFalse((self.tmp / "never-created").exists())
 
@@ -185,7 +216,7 @@ class MultiAiCliTests(HermeticCase):
     def test_live_dispatch_forwards_arguments_and_maps_exit_code(self) -> None:
         argv = [
             "--output-root", str(self.tmp / "o"), "--task-prompt", "TP", "--phase-id", "DR-TRIANGULATE",
-            "--ocg-pool", "regular", "--cursor-pool", "none", "--include-only", "ocg-minimax-m3",
+            "--cursor-pool", "none", "--include-only", "composer-2.5",
             "--exclude", "x", "--cursor-subscription", "subscribed", "--timeout-sec", "33",
             "--max-agents", "4", "--concurrency", "2",
         ]
@@ -199,8 +230,8 @@ class MultiAiCliTests(HermeticCase):
             self.assertEqual((kwargs["task_prompt"], kwargs["phase_id"], kwargs["timeout_sec"]), ("TP", "DR-TRIANGULATE", 33))
             selection = kwargs["selection"]
             self.assertEqual(
-                (selection.ocg_pool, selection.cursor_pool, selection.include_only, selection.exclude, selection.cursor_subscription),
-                ("regular", "none", ["ocg-minimax-m3"], ["x"], "subscribed"),
+                (selection.cursor_pool, selection.include_only, selection.exclude, selection.cursor_subscription),
+                ("none", ["composer-2.5"], ["x"], "subscribed"),
             )
             with mock.patch.object(multi_ai_cli, "run_multi_ai_live", return_value={"ok": False}):
                 rc, _, _ = run_main(multi_ai_cli.main, argv)
@@ -265,30 +296,30 @@ class CapabilitySpikeTests(HermeticCase):
     def test_stub_and_live_snapshots(self) -> None:
         stub = capability_spike.build_capabilities_stub()
         self.assertEqual(stub["schema_id"], "backend-capabilities-v1")
-        self.assertEqual((stub["backends"]["cursor"]["status"], stub["backends"]["ocg"]["status"]), ("stub", "stub"))
+        self.assertEqual(sorted(stub["backends"]), ["claude", "codex", "cursor"])
+        self.assertEqual(stub["backends"]["cursor"]["status"], "stub")
         self.assertIn("stub spike only", stub["backends"]["cursor"]["disable_reason"])
-        self.assertIn("stub spike only", stub["backends"]["ocg"]["disable_reason"])
         live = capability_spike.build_capabilities_stub(live=True)
-        for name in ("cursor", "ocg"):
+        for name in ("cursor", "codex", "claude"):
             self.assertEqual(live["backends"][name]["status"], "disabled")
             self.assertIsNone(live["backends"][name]["disable_reason"])
             self.assertFalse(live["backends"][name]["evidence"]["cancellation_proven"])
 
-    def test_validate_profile(self) -> None:
-        capability_spike.validate_profile("ocg-minimax-m3", "lite")
-        capability_spike.validate_profile("ocg-qwen3.7-max", "regular")
-        with self.assertRaisesRegex(ValueError, "not in allowlisted lite registry pool"):
-            capability_spike.validate_profile("ocg-qwen3.7-max", "lite")
-        with self.assertRaisesRegex(ValueError, "allowlisted regular registry pool"):
-            capability_spike.validate_profile("nope", "regular")
+    def test_validate_profile_against_cursor_pool(self) -> None:
+        capability_spike.validate_profile("composer-2.5", "default")
+        capability_spike.validate_profile("glm-5.2", "default")
+        with self.assertRaisesRegex(ValueError, "not in allowlisted default registry pool"):
+            capability_spike.validate_profile("kimi-k3", "default")
+        self.assertEqual(sorted(n for n in dir(capability_spike) if n.startswith("validate_")), ["validate_profile"])
 
     def test_main_writes_output_creating_parents(self) -> None:
         target = self.tmp / "deep" / "dir" / "caps.json"
-        rc, out, _ = run_main(capability_spike.main, ["--output", str(target), "--live", "--validate-profile", "ocg-mimo-v2.5"])
+        rc, out, _ = run_main(capability_spike.main, ["--output", str(target), "--live", "--validate-profile", "composer-2.5"])
         self.assertEqual(rc, 0)
         self.assertEqual(json.loads(out), {"ok": True, "output": str(target), "live": True})
         written = json.loads(target.read_text())
         self.assertEqual(written["backends"]["cursor"]["status"], "disabled")
+        self.assertEqual(sorted(written["backends"]), ["claude", "codex", "cursor"])
         self.assertTrue(target.read_text().endswith("}\n"))
 
     def test_main_invalid_profile_writes_nothing(self) -> None:
@@ -296,11 +327,6 @@ class CapabilitySpikeTests(HermeticCase):
         with self.assertRaises(ValueError):
             run_main(capability_spike.main, ["--output", str(target), "--validate-profile", "bogus"])
         self.assertFalse(target.exists())
-        with self.assertRaises(ValueError):
-            run_main(capability_spike.main, ["--output", str(target), "--validate-profile", "ocg-qwen3.7-max", "--pool", "lite"])
-        self.assertFalse(target.exists())
-        rc, _, _ = run_main(capability_spike.main, ["--output", str(target), "--validate-profile", "ocg-qwen3.7-max", "--pool", "regular"])
-        self.assertEqual(rc, 0)
 
     def test_script_entry_point(self) -> None:
         target = self.tmp / "e" / "caps.json"
@@ -449,194 +475,6 @@ class CursorHostAdapterTests(HermeticCase):
         with mock.patch.object(sys, "argv", ["cursor_host_adapter.py", "cancel", "--attempt-id", "a", "--idempotency-key", "k"]):
             with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as ctx:
                 runpy.run_path(str(SCRIPTS / "cursor_host_adapter.py"), run_name="__main__")
-        self.assertEqual(ctx.exception.code, 0)
-
-
-class OcgPoolCohortTests(HermeticCase):
-    def setUp(self) -> None:
-        super().setUp()
-        p = mock.patch.object(oc, "OPENCODE_BIN", "/oc/opencode")
-        p.start()
-        self.addCleanup(p.stop)
-        self.work = self.subdir("work")
-
-    def profile(self, outcome, progress: Path | None = None, logical: str = "ocg-minimax-m3"):
-        def fake(cmd, **kwargs):  # noqa: ANN001
-            self.captured = (cmd, kwargs)
-            if isinstance(outcome, BaseException):
-                raise outcome
-            return outcome
-
-        with mock.patch.object(oc, "_run_cli", side_effect=fake), contextlib.redirect_stderr(io.StringIO()) as err:
-            result = oc.run_profile(logical_model_id=logical, prompt="P", work_dir=self.work, timeout_sec=4, progress_path=progress)
-        self.stderr = err.getvalue()
-        return result
-
-    def test_default_opencode_binary_is_the_one_live_dispatch_resolves(self) -> None:
-        self.assertEqual(importlib.reload(oc).OPENCODE_BIN, live_dispatch.resolve_opencode_bin())
-        with mock.patch.dict(os.environ, {"SB_OPENCODE_BIN": "/from/delegate/opencode"}):
-            self.assertEqual(importlib.reload(oc).OPENCODE_BIN, "/from/delegate/opencode")
-        importlib.reload(oc)
-
-    def test_log_writes_stderr_and_optional_file(self) -> None:
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err):
-            oc._log(None, "hello")
-            progress = self.tmp / "p.log"
-            oc._log(progress, "one")
-            oc._log(progress, "two")
-        self.assertEqual(err.getvalue().count("\n"), 3)
-        lines = progress.read_text().splitlines()
-        self.assertEqual(len(lines), 2)
-        self.assertTrue(lines[0].endswith("] one") and lines[1].endswith("] two"))
-        self.assertTrue(lines[0].startswith("[20"))
-
-    def test_load_request(self) -> None:
-        path = self.tmp / "req.json"
-        path.write_text('{"a": 1}')
-        self.assertEqual(oc.load_request(path), {"a": 1})
-        path.write_text("{bad")
-        with self.assertRaises(json.JSONDecodeError):
-            oc.load_request(path)
-
-    def test_run_profile_success(self) -> None:
-        progress = self.tmp / "prog.log"
-        out = self.profile(proc_ok('{"a": 1}', "warn"), progress, logical="ocg-kimi-k2.6")
-        self.assertEqual((out["status"], out["payload"], out["error"], out["backend"]), ("completed", {"a": 1}, None, "ocg"))
-        self.assertEqual(out["effective_model_id"], "opencode-go/kimi-k2.6")
-        self.assertEqual(out["raw_output_path"], "ocg-kimi-k2.6-opencode-go-kimi-k2.6.raw.txt")
-        self.assertEqual((self.work / out["raw_output_path"]).read_text(), '{"a": 1}\nwarn')
-        cmd, kwargs = self.captured
-        # No --auto, and the CLI runs in its own empty sandbox rather than the shared phase dir.
-        sandbox = kwargs["cwd"]
-        self.assertEqual(cmd, ["/oc/opencode", "run", "--dir", sandbox, "-m", "opencode-go/kimi-k2.6", "P"])
-        self.assertNotEqual(sandbox, str(self.work))
-        self.assertEqual(kwargs["timeout"], 4)
-        log = progress.read_text()
-        self.assertIn("START ocg-kimi-k2.6", log)
-        self.assertIn("DONE ocg-kimi-k2.6 status=completed", log)
-
-    def test_run_profile_truncates_raw_output(self) -> None:
-        out = self.profile(proc_ok("x" * 60000 + '{"a": 1}'))
-        self.assertEqual(out["status"], "completed")  # the payload follows the noise, so the brace fallback still finds it
-        self.assertEqual(len((self.work / out["raw_output_path"]).read_text()), 50000)
-
-    def test_run_profile_completed_without_payload_is_failed(self) -> None:
-        out = self.profile(proc_ok("   "))
-        self.assertEqual((out["status"], out["payload"], out["error"]), ("failed", {}, "exit 0"))
-
-    def test_run_profile_nonzero_exit(self) -> None:
-        out = self.profile(proc_ok('{"a": 1}', "", 7))
-        self.assertEqual((out["status"], out["payload"], out["error"]), ("failed", {}, "exit 7"))
-        self.assertIn("exit=7", self.stderr)
-
-    def test_run_profile_timeout(self) -> None:
-        out = self.profile(subprocess.TimeoutExpired("x", 4))
-        self.assertEqual((out["status"], out["error"], out["raw_output_path"], out["payload"]), ("partial", "timeout", "", {}))
-        self.assertIn("TIMEOUT ocg-minimax-m3", self.stderr)
-
-    def test_run_profile_missing_cli(self) -> None:
-        out = self.profile(FileNotFoundError("opencode"))
-        self.assertEqual((out["status"], out["error"], out["elapsed_sec"]), ("failed", "opencode CLI not found", 0))
-        self.assertIn("opencode CLI not found", self.stderr)
-        other = self.profile(OSError(7, "Argument list too long"))
-        self.assertEqual(other["status"], "failed")
-        self.assertIn("opencode launch failed", other["error"])
-
-    def test_relative_request_work_dir_resolves_against_the_request_file(self) -> None:
-        phase = self.subdir("phase")
-        req = phase / "ocg-cohort-request-x.json"
-        req.write_text(json.dumps({"phase_id": "p", "query": "q", "logical_model_ids": ["ocg-minimax-m3"], "work_dir": "."}))
-        with mock.patch.object(oc, "_run_cli", return_value=proc_ok('{"a": 1}')), contextlib.redirect_stderr(io.StringIO()):
-            rc, _, _ = run_main(oc.main, ["--request", str(req)])
-        self.assertEqual(rc, 0)
-        self.assertTrue((phase / "ocg-minimax-m3-opencode-go-minimax-m3.raw.txt").is_file())
-
-    def test_run_profile_unknown_model_raises(self) -> None:
-        with self.assertRaises(ValueError):
-            self.profile(proc_ok("{}"), logical="composer-2.5")
-
-    def test_run_cohort(self) -> None:
-        work = self.tmp / "cohort-work"
-        outcomes = {
-            "ocg-minimax-m3": proc_ok('{"a": 1}'),
-            "ocg-mimo-v2.5": proc_ok("", "", 2),
-        }
-
-        def fake(cmd, **kwargs):  # noqa: ANN001
-            model = cmd[cmd.index("-m") + 1]
-            self.prompts = getattr(self, "prompts", []) + [cmd[-1]]
-            return outcomes["ocg-" + model.split("/")[1]]
-
-        request = {
-            "phase_id": "DR-RETRIEVE", "query": "Q?", "context": json.dumps([{"k": 1, "raw_text": "n"}]),
-            "logical_model_ids": ["ocg-minimax-m3", "ocg-mimo-v2.5"], "work_dir": str(work), "timeout_sec": 9999,
-            "attempt_id": "att7", "pool": "regular",
-        }
-        with mock.patch.object(oc, "_run_cli", side_effect=fake) as run, contextlib.redirect_stderr(io.StringIO()):
-            result = oc.run_cohort(request)
-        self.assertFalse(result["ok"])
-        self.assertEqual(result["schema_id"], "ocg-pool-cohort-result-v1")
-        self.assertEqual((result["pool"], result["phase_id"]), ("regular", "DR-RETRIEVE"))
-        self.assertEqual([c["status"] for c in result["contributions"]], ["completed", "failed"])
-        self.assertEqual(result["progress_log"], "ocg-cohort-progress-att7.log")
-        self.assertEqual(result["model_map_keys"], sorted(live_dispatch.OCG_MODEL_MAP))
-        # Per-model timeout is clamped to the default.
-        self.assertEqual(run.call_args.kwargs["timeout"], oc.DEFAULT_PER_MODEL_TIMEOUT)
-        self.assertTrue(all("Do NOT use tools" in p and '"k": 1' in p and "raw_text" not in p for p in self.prompts))
-        log = (work / "ocg-cohort-progress-att7.log").read_text()
-        self.assertIn("COHORT_START phase=DR-RETRIEVE models=2", log)
-        self.assertIn("COHORT_END ok=False completed=1/2", log)
-
-    def test_run_cohort_defaults_and_all_ok(self) -> None:
-        request = {"phase_id": "DR-CRITIQUE", "query": "Q", "logical_model_ids": ["ocg-minimax-m3"], "work_dir": str(self.tmp / "w2")}
-        with mock.patch.object(oc, "_run_cli", return_value=proc_ok('{"a": 1}')) as run, contextlib.redirect_stderr(io.StringIO()):
-            result = oc.run_cohort(request)
-        self.assertTrue(result["ok"])
-        self.assertEqual(result["pool"], "lite")
-        self.assertEqual(result["progress_log"], "ocg-cohort-progress-run.log")
-        self.assertEqual(run.call_args.kwargs["timeout"], oc.DEFAULT_PER_MODEL_TIMEOUT)
-
-    def test_run_cohort_partial_with_payload_is_ok(self) -> None:
-        request = {"phase_id": "DR-RETRIEVE", "query": "Q", "logical_model_ids": ["ocg-minimax-m3"], "work_dir": str(self.tmp / "w3")}
-        with mock.patch.object(oc, "run_profile", return_value={"status": "partial", "payload": {"p": 1}}), \
-                contextlib.redirect_stderr(io.StringIO()):
-            self.assertTrue(oc.run_cohort(request)["ok"])
-        with mock.patch.object(oc, "run_profile", return_value={"status": "partial", "payload": {}}), \
-                contextlib.redirect_stderr(io.StringIO()):
-            self.assertFalse(oc.run_cohort(request)["ok"])
-
-    def test_main_stdout_and_output_file(self) -> None:
-        req = self.tmp / "req.json"
-        req.write_text(json.dumps({"phase_id": "p", "query": "q", "logical_model_ids": ["ocg-minimax-m3"], "work_dir": str(self.tmp / "w4")}))
-        with mock.patch.object(oc, "_run_cli", return_value=proc_ok('{"a": 1}')), contextlib.redirect_stderr(io.StringIO()):
-            rc, out, _ = run_main(oc.main, ["--request", str(req)])
-            self.assertEqual(rc, 0)
-            self.assertTrue(json.loads(out)["ok"])
-            target = self.tmp / "result.json"
-            rc, out, _ = run_main(oc.main, ["--request", str(req), "--output", str(target)])
-            self.assertEqual((rc, out), (0, ""))
-            self.assertTrue(json.loads(target.read_text())["ok"])
-        with mock.patch.object(oc, "_run_cli", return_value=proc_ok("", "", 1)), contextlib.redirect_stderr(io.StringIO()):
-            rc, out, _ = run_main(oc.main, ["--request", str(req)])
-        self.assertEqual(rc, 1)
-        self.assertFalse(json.loads(out)["ok"])
-
-    def test_import_adds_script_dir_to_sys_path_when_absent(self) -> None:
-        script_dir = str(SCRIPTS)
-        trimmed = [p for p in sys.path if p != script_dir]
-        with mock.patch.object(sys, "path", trimmed):
-            namespace = runpy.run_path(str(SCRIPTS / "ocg_pool_cohort.py"), run_name="ocg_pool_cohort_probe")
-            self.assertEqual(trimmed[0], script_dir)
-        self.assertTrue(callable(namespace["run_cohort"]))
-
-    def test_script_entry_point(self) -> None:
-        req = self.tmp / "req.json"
-        req.write_text(json.dumps({"phase_id": "p", "query": "q", "logical_model_ids": [], "work_dir": str(self.tmp / "w5")}))
-        with mock.patch.object(sys, "argv", ["ocg_pool_cohort.py", "--request", str(req)]):
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as ctx:
-                runpy.run_path(str(SCRIPTS / "ocg_pool_cohort.py"), run_name="__main__")
-        # An empty cohort is vacuously ok.
         self.assertEqual(ctx.exception.code, 0)
 
 

@@ -17,5 +17,5 @@
     }
   },
   "execution_hosts": ["claude-code", "codex"],
-  "backends": ["cursor", "ocg", "codex", "claude"]
+  "backends": ["cursor", "codex", "claude"]
 }

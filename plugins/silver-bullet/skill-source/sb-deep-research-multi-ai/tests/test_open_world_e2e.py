@@ -67,7 +67,7 @@ class OpenWorldEndToEndTests(unittest.TestCase):
         pool = [{"logical_model_id": m, "backend": "stub", "model_family_id": f} for m, f in MODELS]
         env = {"SB_SKIP_VENDOR_URL_HEALTH": "1", "SB_SKIP_LANDSCAPE_PDF": "1", "SB_ALLOW_SKIP_LANDSCAPE_PDF": "1"}
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, env), \
-                mock.patch.object(runner, "resolve_pool", return_value=pool), \
+                mock.patch.object(runner, "resolve_pool_with_skipped", return_value=(pool, [])), \
                 mock.patch.object(runner, "stub_mode", return_value=False), \
                 mock.patch.object(runner, "backend_availability", lambda resolved: {}), \
                 mock.patch.object(runner, "dispatch_phase_parallel", side_effect=_fake_dispatch):
@@ -78,7 +78,7 @@ class OpenWorldEndToEndTests(unittest.TestCase):
                 "must_haves": ["Exactly-once semantics", "Managed hosting", "SSO"]}), encoding="utf-8")
             res = runner.run_dr_live(
                 query="Event streaming platforms for a fintech startup", output_root=out,
-                selection=PoolSelection(ocg_pool="none", cursor_pool="default"),
+                selection=PoolSelection(cursor_pool="default"),
                 parallel_phases=["DR-RETRIEVE", "DR-TRIANGULATE", "DR-CRITIQUE"], research_type="solution-landscape")
             self.assertTrue(res.get("ok"), res)
             self.assertGreaterEqual(res["materialize"]["solutions_count"], 4)
@@ -113,7 +113,7 @@ class OpenWorldEndToEndTests(unittest.TestCase):
         pool = [{"logical_model_id": m, "backend": "stub", "model_family_id": f} for m, f in MODELS]
         env = {"SB_SKIP_VENDOR_URL_HEALTH": "1", "SB_SKIP_LANDSCAPE_PDF": "1", "SB_ALLOW_SKIP_LANDSCAPE_PDF": "1"}
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, env), \
-                mock.patch.object(runner, "resolve_pool", return_value=pool), \
+                mock.patch.object(runner, "resolve_pool_with_skipped", return_value=(pool, [])), \
                 mock.patch.object(runner, "stub_mode", return_value=False), \
                 mock.patch.object(runner, "backend_availability", lambda resolved: {}), \
                 mock.patch.object(runner, "dispatch_phase_parallel", side_effect=_fake_dispatch):
@@ -123,7 +123,7 @@ class OpenWorldEndToEndTests(unittest.TestCase):
                 (out / "need_profile.json").write_text(json.dumps(need), encoding="utf-8")
             res = runner.run_dr_live(
                 query="Event streaming platforms", output_root=out,
-                selection=PoolSelection(ocg_pool="none", cursor_pool="default"),
+                selection=PoolSelection(cursor_pool="default"),
                 parallel_phases=["DR-RETRIEVE", "DR-TRIANGULATE", "DR-CRITIQUE"], research_type="solution-landscape")
             pkg = package_solution_outputs(out, skip_xlsx=True)
             profile = json.loads((out / "need_profile.json").read_text(encoding="utf-8"))
@@ -159,7 +159,7 @@ class OpenWorldEndToEndTests(unittest.TestCase):
         pool = [{"logical_model_id": m, "backend": "stub", "model_family_id": f} for m, f in MODELS]
         env = {"SB_SKIP_VENDOR_URL_HEALTH": "1", "SB_SKIP_LANDSCAPE_PDF": "1", "SB_ALLOW_SKIP_LANDSCAPE_PDF": "1"}
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, env), \
-                mock.patch.object(runner, "resolve_pool", return_value=pool), \
+                mock.patch.object(runner, "resolve_pool_with_skipped", return_value=(pool, [])), \
                 mock.patch.object(runner, "stub_mode", return_value=False), \
                 mock.patch.object(runner, "backend_availability", lambda resolved: {}), \
                 mock.patch.object(runner, "dispatch_phase_parallel", side_effect=_fake_dispatch):
@@ -171,7 +171,7 @@ class OpenWorldEndToEndTests(unittest.TestCase):
             need.write_text(json.dumps(first), encoding="utf-8")
             runner.run_dr_live(
                 query="Event streaming platforms", output_root=out,
-                selection=PoolSelection(ocg_pool="none", cursor_pool="default"),
+                selection=PoolSelection(cursor_pool="default"),
                 parallel_phases=["DR-RETRIEVE", "DR-TRIANGULATE", "DR-CRITIQUE"], research_type="solution-landscape")
             with self.assertRaisesRegex(ValueError, "lacks must-have 'single sign-on'"):
                 package_solution_outputs(out, skip_xlsx=True)

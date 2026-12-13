@@ -89,7 +89,7 @@ _REPORT_DATA_RE = re.compile(
     r'<script\b[^>]*\bid=["\']report-data["\'][^>]*>(.*?)</script>',
     re.I | re.S,
 )
-_MODEL_ID_RE = re.compile(r"(?:ocg-|claude-|gemini-|gpt-)[A-Za-z0-9._-]+")
+_MODEL_ID_RE = re.compile(r"(?:claude-|gemini-|gpt-)[A-Za-z0-9._-]+")
 
 
 # Version the npx fallback may run. --no-install: npx uses an already installed copy and

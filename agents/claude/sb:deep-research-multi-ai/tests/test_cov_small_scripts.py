@@ -956,8 +956,33 @@ class DrMultiAiCliTests(unittest.TestCase):
     def test_parse_args_defaults(self) -> None:
         args = dr_multi_ai_cli.parse_args([])
         self.assertEqual((args.query, args.mode, args.research_type), ("", "deep", "default"))
-        self.assertEqual((args.ocg_pool, args.cursor_pool, args.timeout_sec), ("lite", "default", 600))
+        self.assertEqual((args.cursor_pool, args.timeout_sec), ("default", 600))
+        self.assertEqual(
+            sorted(vars(args)),
+            [
+                "cursor_pool",
+                "cursor_subscription",
+                "dry_run",
+                "exclude",
+                "force",
+                "include_only",
+                "max_phases",
+                "mode",
+                "output_root",
+                "package_only",
+                "query",
+                "research_type",
+                "skip_compare",
+                "skip_spa",
+                "skip_xlsx",
+                "timeout_sec",
+            ],
+        )
         self.assertEqual(args.include_only, [])
+        with self.assertRaises(SystemExit):
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                dr_multi_ai_cli.parse_args(["q", "--retired-backend-pool", "lite"])
+        self.assertIn("unrecognized arguments", err.getvalue())
 
     def test_bootstrap_runs_once(self) -> None:
         with mock.patch.object(dr_multi_ai_cli, "_BOOTSTRAPPED", False):
@@ -1034,12 +1059,12 @@ class DrMultiAiCliTests(unittest.TestCase):
     def test_include_only_warning_only_for_full_solution_runs(self) -> None:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
-            _run(dr_multi_ai_cli.main, ["q", "--dry-run", "--research-type", "solution-landscape", "--include-only", "ocg-minimax-m3"])
+            _run(dr_multi_ai_cli.main, ["q", "--dry-run", "--research-type", "solution-landscape", "--include-only", "composer-2.5"])
         self.assertTrue(any("--include-only replaces the full pool" in str(w.message) for w in caught))
         with warnings.catch_warnings(record=True) as caught2:
             warnings.simplefilter("always")
-            _run(dr_multi_ai_cli.main, ["q", "--dry-run", "--research-type", "solution-landscape", "--include-only", "ocg-minimax-m3", "--max-phases", "1"])
-            _run(dr_multi_ai_cli.main, ["q", "--dry-run", "--include-only", "ocg-minimax-m3"])
+            _run(dr_multi_ai_cli.main, ["q", "--dry-run", "--research-type", "solution-landscape", "--include-only", "composer-2.5", "--max-phases", "1"])
+            _run(dr_multi_ai_cli.main, ["q", "--dry-run", "--include-only", "composer-2.5"])
         self.assertFalse([w for w in caught2 if "--include-only" in str(w.message)])
 
     @mock.patch.dict(os.environ, {"SB_HOST": "claude"})
@@ -1081,7 +1106,7 @@ class DrMultiAiCliTests(unittest.TestCase):
             report = json.loads(stdout)
             self.assertEqual((rc, report["ok"], report["host"], report["dry_run"]), (0, True, host, True))
             self.assertEqual(report["parallel_phases"], ["DR-RETRIEVE", "DR-TRIANGULATE", "DR-CRITIQUE"])
-            self.assertEqual(sorted(report["backend_availability"]), ["claude", "codex", "cursor", "ocg"])
+            self.assertEqual(sorted(report["backend_availability"]), ["claude", "codex", "cursor"])
 
     def test_output_root_in_a_protected_place_is_refused_for_every_mode(self) -> None:
         with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home, "SB_HOST": "claude"}):
