@@ -324,6 +324,8 @@ yes_t "ensure: not required is a no-op" sb_stack_ensure_gitleaks "$CFG" none
 yes_t "ensure: default profile resolves to synergy_max (gitleaks_required) and dry-runs" env PATH="$PB" SB_STACK_OPTIMIZER_DRY_RUN=1 bash -c 'source "$1"; sb_stack_ensure_gitleaks "$2"' _ "$LIBF" "$CFG"
 NOG="$PB"
 assert_eq "ensure dry-run without brew" "DRY-RUN: install gitleaks — brew install gitleaks (macOS) or apt install gitleaks (Linux)" "$(PATH="$NOG" SB_STACK_OPTIMIZER_DRY_RUN=1 sb_stack_ensure_gitleaks "$GL" synergy_max)"
+# a host gitleaks on PATH would short-circuit every brew scenario: only the stubs and $PB from here
+SAVED_PATH="$PATH"; PATH="$TL_BIN:$PB"; hash -r
 stub_log brew
 assert_eq "ensure dry-run with brew" "DRY-RUN: brew install gitleaks" "$(SB_STACK_OPTIMIZER_DRY_RUN=1 sb_stack_ensure_gitleaks "$GL" synergy_max)"
 reset_calls
@@ -336,6 +338,7 @@ stub_log brew 'exit 1'
 out="$(sb_stack_ensure_gitleaks "$GL" synergy_max)" && tl_fail "ensure brew failure returns non-zero" || tl_pass "ensure brew failure returns non-zero"
 assert_contains "brew failure warning" "$out" "WARN: gitleaks brew install failed"
 unstub brew
+PATH="$SAVED_PATH"; hash -r
 stub_log apt-get
 out="$(PATH="$PB:$TL_BIN" sb_stack_ensure_gitleaks "$GL" synergy_max)" && tl_fail "ensure apt returns non-zero" || tl_pass "ensure apt returns non-zero"
 assert_contains "apt warning" "$out" "sudo apt-get install gitleaks"

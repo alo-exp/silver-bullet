@@ -118,6 +118,9 @@ class RenderCommandTests(unittest.TestCase):
             cmd[-1] = "#r"
             env = {k: v for k, v in env.items() if k != "SB_LANDSCAPE_PDF_NO_SANDBOX"}
             first = _sp.run(cmd, env=env, capture_output=True, text=True, timeout=90)
+            if first.returncode == 3 and "playwright module not found" in first.stderr:
+                # a playwright CLI on PATH (e.g. the Python package) without the Node module
+                self.skipTest("the playwright Node module is not resolvable: " + first.stderr[:200])
             if first.returncode == 0:
                 self.assertEqual(pdf.read_bytes()[:4], b"%PDF")  # sandboxed render worked
             else:

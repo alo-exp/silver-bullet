@@ -16,8 +16,16 @@ resolve_native_pi_cli_path() {
     fi
   fi
 
-  for candidate in /opt/homebrew/bin/pi "${HOME}/.local/bin/pi"; do
-    if [[ -x "$candidate" ]]; then
+  # SB_PI_CLI_SYSTEM_PATHS: colon-separated system candidates checked before ~/.local/bin/pi.
+  # Unset means /opt/homebrew/bin/pi; empty means none (the test runner hides host CLIs this way).
+  local system_paths="${SB_PI_CLI_SYSTEM_PATHS-/opt/homebrew/bin/pi}"
+  local -a candidates=()
+  if [[ -n "$system_paths" ]]; then
+    IFS=: read -r -a candidates <<<"$system_paths"
+  fi
+  candidates+=("${HOME}/.local/bin/pi")
+  for candidate in "${candidates[@]}"; do
+    if [[ -n "$candidate" && -x "$candidate" && "$(basename "$candidate")" == "pi" ]]; then
       printf '%s\n' "$candidate"
       return 0
     fi

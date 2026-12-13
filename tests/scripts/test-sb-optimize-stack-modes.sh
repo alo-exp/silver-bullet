@@ -52,10 +52,12 @@ assert_contains "verify report rows" "$TL_OUT" "skip|graphify-opt|graphify not o
 assert_eq "verify stamped last_verified_at" "true" "$(jq -r '.recommended_tools.graphify.optimization.last_verified_at | type == "string"' "$CFG")"
 assert_eq "verify stores the score" "0" "$(jq -r '.recommended_tools.agentmemory.optimization.score' "$CFG")"
 
-# opted in with no tools installed: critical gaps -> exit 1 (and the score line shows the fails)
+# opted in with no tools installed: critical gaps -> exit 1 (and the score line shows the fails).
+# No curl either, so a real agentmemory server on this host cannot pass the server check.
+NOCURL="$TL_BIN:$(tl_path_without curl)"
 printf '%s\n' "$OPTED" >"$CFG"
 sb_test_consent_reset_mirror "$CFG" install,wire,enforce
-tl_run bash "$S" --verify
+tl_run env PATH="$NOCURL" bash "$S" --verify
 assert_eq "verify with gaps exits 1" "1" "$TL_STATUS"
 assert_contains "verify counts fails" "$TL_OUT" "fails=5"
 assert_contains "verify lists a failing check" "$TL_OUT" "fail|graphify-cli|CLI missing|10"
@@ -133,7 +135,7 @@ assert_eq "dry-run apply leaves config untouched" "{}" "$(jq -c . "$CFG")"
 # apply with critical gaps fails the run (dry-run so nothing is installed)
 printf '%s\n' "$OPTED" >"$CFG"
 sb_test_consent_reset_mirror "$CFG" install,wire,enforce
-tl_run bash "$S" --apply --dry-run
+tl_run env PATH="$NOCURL" bash "$S" --apply --dry-run
 assert_eq "apply with gaps exits 1" "1" "$TL_STATUS"
 assert_contains "apply prints the failing score" "$TL_OUT" "fails=5"
 

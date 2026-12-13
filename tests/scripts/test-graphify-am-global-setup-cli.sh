@@ -69,7 +69,9 @@ assert_eq "dry-run with missing repo exits 0" 0 "$TL_STATUS"
 assert_contains "missing repo path is passed through" "$TL_OUT" "DRY-RUN: graphify update $TL_TMP/does-not-exist --no-cluster"
 
 # --- verify a single host: failing critical checks => exit 1 ---
-tl_run bash "$SCRIPT" --host codex --verify
+# no curl, so a real agentmemory server on this host cannot pass the server check
+NOCURL="$TL_BIN:$(tl_path_without curl)"
+tl_run env PATH="$NOCURL" bash "$SCRIPT" --host codex --verify
 assert_eq "verify exits 1 when critical checks fail" 1 "$TL_STATUS"
 assert_contains "verify prints a scorecard" "$TL_OUT" "== graphify-am verify (host=codex) =="
 assert_contains "verify prints a summary" "$TL_OUT" "Summary:"
@@ -78,7 +80,7 @@ assert_contains "verify prints a summary" "$TL_OUT" "Summary:"
 printf '{}\n' >"$HOME/.claude.json"
 mkdir -p "$HOME/.codex"
 printf '# cfg\n' >"$HOME/.codex/config.toml"
-tl_run bash "$SCRIPT" --host all --verify
+tl_run env PATH="$NOCURL" bash "$SCRIPT" --host all --verify
 assert_eq "--host all verify exits 1 (failing hosts)" 1 "$TL_STATUS"
 assert_contains "--host all verifies claude" "$TL_OUT" "== graphify-am verify (host=claude) =="
 assert_contains "--host all verifies codex" "$TL_OUT" "== graphify-am verify (host=codex) =="

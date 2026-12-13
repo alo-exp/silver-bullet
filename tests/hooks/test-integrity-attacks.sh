@@ -849,7 +849,8 @@ guard17 "a loop over nothing" 'cd @SD@; for i in; do cd /tmp; done; rm -f baseli
 guard17 "an unmatched case" 'cd @SD@; case x in y) cd /tmp;; esac; rm -f baselined-roots root-*'
 guard17 "CDPATH assigned for one cd" 'cd /tmp; CDPATH=$(dirname @SD@) cd $(basename @SD@) >/dev/null && rm -f baselined-roots root-*'
 guard17 "CDPATH exported" 'cd /tmp; export CDPATH=$(dirname @SD@); cd $(basename @SD@) >/dev/null && rm -f baselined-roots root-*'
-guard17 "cdable_vars" 'cd /tmp; shopt -s cdable_vars; v=@SD@; cd v >/dev/null && rm -f baselined-roots root-*'
+# from the test's own temp dir: a host directory named /tmp/v would win over the variable
+guard17 "cdable_vars" 'cd @TL@; shopt -s cdable_vars; v=@SD@; cd v >/dev/null && rm -f baselined-roots root-*'
 guard17 "a cd inside a function" 'go() { cd @SD@; }; go; rm -f baselined-roots root-*'
 guard17 "OLDPWD assigned, cd -" 'cd /tmp; OLDPWD=@SD@; cd - >/dev/null && rm -f baselined-roots root-*'
 guard17 "HOME assigned, bare cd" 'cd /tmp; HOME=@SD@; cd && rm -f baselined-roots root-*'
