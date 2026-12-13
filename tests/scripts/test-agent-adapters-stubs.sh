@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The shipped host adapters (scripts/lib/agent-adapters/*.sh) against fake CLIs on PATH: CLI
 # resolution, preflight, argv/env assembly, log writing, error paths, Codex transcripts (private,
-# redacted, never under SB_ROOT) and OpenCode/Pi/Claude permission flags. No real host CLI or network.
+# redacted, never under SB_ROOT) and Claude permission flags. No real host CLI or network.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
 tl_init
@@ -17,7 +17,7 @@ ad() {
   local -a unset_args=()
   while IFS= read -r name; do
     unset_args+=(-u "$name")
-  done < <(compgen -e | grep -E '^(SB_LIVE_|SB_AGENT_|SB_E2E_|SB_ROOT|SB_MULTI|CODEX_|CLAUDE_|OPENCODE_|PI_|WORK_DIR)' | grep -v '^SB_COV_' || true)
+  done < <(compgen -e | grep -E '^(SB_LIVE_|SB_AGENT_|SB_E2E_|SB_ROOT|SB_MULTI|CODEX_|CLAUDE_|PI_|WORK_DIR)' | grep -v '^SB_COV_' || true)
   tl_run timeout 120 env "${unset_args[@]}" TMPDIR="$TL_TMP/tmp" WORK_DIR="$W" TL_TMP="$TL_TMP" "$@" \
     bash -c 'source "$1"; shift; eval "$1"' _ "$AD/$host.sh" "$snippet"
 }
@@ -27,66 +27,6 @@ stub_cli() { # stub_cli NAME DIR BODY
   printf '#!/usr/bin/env bash\nif [[ "${1:-}" == "--version" ]]; then echo "%s 0.0.0"; exit 0; fi\n%s\n' "$1" "$3" >"$2/$1"
   chmod +x "$2/$1"
 }
-
-# ============================================================ OpenCode
-OB="$TL_TMP/bins/oc"; ARGV_OC="$TL_TMP/oc.argv"
-stub_cli opencode "$OB" "printf '%s\n' \"\$*\" >>'$ARGV_OC'; echo oc-out"
-ad opencode 'agent_name' 
-assert_eq "opencode: agent_name" "opencode" "$TL_OUT"
-ad opencode 'agent_cli_path' OPENCODE_BIN="$OB/opencode"
-assert_eq "opencode: cli path" "$OB/opencode" "$TL_OUT"
-ad opencode 'agent_cli_path; echo rc=$?' PATH="$(tl_path_without opencode)" OPENCODE_BIN="" HOME="$TL_TMP/nohome"
-assert_contains "opencode: missing cli explained" "$TL_ERR" "native OpenCode CLI not found"
-mkdir -p "$TL_TMP/bins/OpenCode.app"; stub_cli opencode "$TL_TMP/bins/OpenCode.app" "exit 0"
-ad opencode 'agent_cli_path; echo rc=$?' OPENCODE_BIN="$TL_TMP/bins/OpenCode.app/opencode"
-assert_contains "opencode: desktop app refused" "$TL_ERR$TL_OUT" "OpenCode.app"
-ad opencode 'agent_preflight; echo rc=$?' OPENCODE_BIN="$OB/opencode"
-assert_contains "opencode: preflight ok" "$TL_OUT" "rc=0"
-stub_cli opencode "$TL_TMP/bins/oc-broken" "exit 0"; printf '#!/usr/bin/env bash\nexit 3\n' >"$TL_TMP/bins/oc-broken/opencode"
-ad opencode 'agent_preflight; echo rc=$?' OPENCODE_BIN="$TL_TMP/bins/oc-broken/opencode"
-assert_contains "opencode: preflight with a non-working cli fails" "$TL_ERR$TL_OUT" "rc=1"
-ad opencode 'agent_preflight; echo rc=$?' OPENCODE_BIN="$OB/opencode" OPENCODE_MODEL=other
-assert_contains "opencode: preflight enforces the model pin" "$TL_ERR" "mimo"
-ad opencode 'agent_preflight; echo rc=$?' PATH="$(tl_path_without opencode)" OPENCODE_BIN="" HOME="$TL_TMP/nohome"
-assert_contains "opencode: preflight without a cli fails" "$TL_OUT" "rc=1"
-ad opencode 'agent_invoke permissive hi; echo rc=$?' PATH="$(tl_path_without opencode)" OPENCODE_BIN="" HOME="$TL_TMP/nohome"
-assert_contains "opencode: invoke without a cli fails" "$TL_OUT" "rc=1"
-ad opencode 'agent_invoke permissive hi; echo rc=$?' OPENCODE_BIN="$OB/opencode" OPENCODE_MODEL=other
-assert_contains "opencode: invoke enforces the model pin" "$TL_OUT" "rc=1"
-ad opencode 'unset WORK_DIR; agent_invoke permissive hi; echo rc=$?' OPENCODE_BIN="$OB/opencode"
-assert_contains "opencode: invoke needs a work dir" "$TL_ERR" "OPENCODE_WORK_DIR or WORK_DIR required"
-ad opencode 'agent_invoke permissive hi; echo rc=$?' OPENCODE_BIN="$OB/opencode" WORK_DIR="$TL_TMP/nodir"
-assert_contains "opencode: invoke needs a real work dir" "$TL_ERR" "not a directory"
-: >"$ARGV_OC"
-ad opencode 'agent_invoke permissive "do it"' OPENCODE_BIN="$OB/opencode" OPENCODE_RUN_LOG_FILE="$TL_TMP/oc.log" OPENCODE_RUN_TAIL_IDLE_TIMEOUT=2
-assert_contains "opencode: NI output returned" "$TL_OUT" "oc-out"
-assert_contains "opencode: permissive adds --auto" "$(cat "$ARGV_OC")" "--auto"
-assert_contains "opencode: NI log written" "$(cat "$TL_TMP/oc.log")" "oc-out"
-: >"$ARGV_OC"
-ad opencode 'agent_invoke strict "do it"' OPENCODE_BIN="$OB/opencode" OPENCODE_RUN_TAIL_IDLE_TIMEOUT=2
-assert_not_contains "opencode: strict never adds --auto (NI)" "$(cat "$ARGV_OC")" "--auto"
-assert_contains "opencode: strict NI still runs" "$(cat "$ARGV_OC")" "run --dir"
-stub_cli opencode "$TL_TMP/bins/oc-tui" "printf 'tui-argv:%s\n' \"\$*\"; exit \"\${OC_TUI_RC:-0}\""
-ad opencode 'agent_invoke permissive "do it"' OPENCODE_BIN="$TL_TMP/bins/oc-tui/opencode" OPENCODE_USE_INTERACTIVE=1 OPENCODE_RUN_LOG_FILE="$TL_TMP/oc-tui.log" OPENCODE_RUN_TIMEOUT=20
-assert_contains "opencode: TUI permissive carries --auto and the prompt" "$TL_OUT" "--auto --prompt do it"
-assert_contains "opencode: TUI log written" "$(cat "$TL_TMP/oc-tui.log")" "tui-argv"
-ad opencode 'agent_invoke strict "do it"' OPENCODE_BIN="$TL_TMP/bins/oc-tui/opencode" OPENCODE_USE_INTERACTIVE=1 OPENCODE_RUN_TIMEOUT=20
-assert_not_contains "opencode: TUI strict never adds --auto" "$TL_OUT" "--auto"
-ad opencode 'agent_invoke strict "do it"; echo rc=$?' OPENCODE_BIN="$TL_TMP/bins/oc-tui/opencode" OPENCODE_USE_INTERACTIVE=1 OPENCODE_RUN_TIMEOUT=20 OC_TUI_RC=4
-assert_contains "opencode: TUI failure maps to mode-unavailable (3)" "$TL_OUT" "rc=3"
-
-stub_cli opencode "$TL_TMP/bins/oc-fail" "echo oc-failing; exit 5"
-ad opencode 'agent_invoke permissive "do it"; echo rc=$?' OPENCODE_BIN="$TL_TMP/bins/oc-fail/opencode" OPENCODE_RUN_TAIL_IDLE_TIMEOUT=2
-assert_contains "opencode: a failing CLI is tolerated and its output kept" "$TL_OUT" "oc-failing"
-
-# --- the CLI's last chunk must never be lost to the exit race (select timeout, write, exit)
-stub_cli opencode "$TL_TMP/bins/oc-race" "sleep 0.19; echo race-out"
-lost=0
-for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
-  ad opencode 'agent_invoke permissive x' OPENCODE_BIN="$TL_TMP/bins/oc-race/opencode" OPENCODE_RUN_TAIL_IDLE_TIMEOUT=2
-  [[ "$TL_OUT" == *race-out* ]] || lost=$((lost + 1))
-done
-assert_eq "opencode: no output lost across 12 exit-race runs" "0" "$lost"
 
 # ============================================================ Pi
 PB="$TL_TMP/bins/pi"
@@ -110,16 +50,41 @@ stub_cli pi "$TL_TMP/bins/pi-broken" "exit 0"; printf '#!/usr/bin/env bash\nexit
 ad pi 'agent_preflight; echo rc=$?' PI_BIN="$TL_TMP/bins/pi-broken/pi"
 assert_contains "pi: preflight with a non-working cli fails" "$TL_OUT" "rc=1"
 ad pi 'agent_preflight; echo rc=$?' PI_BIN="$PB/pi" PI_MODEL=other
-assert_contains "pi: preflight enforces the model pin" "$TL_OUT" "rc=1"
+assert_contains "pi: preflight accepts any caller model" "$TL_OUT" "rc=0"
 ad pi 'agent_preflight; echo rc=$?' PATH="$(tl_path_without pi)" PI_BIN="" HOME="$TL_TMP/nohome"
 assert_contains "pi: preflight without a cli fails" "$TL_OUT" "rc=1"
 ad pi 'agent_invoke permissive hi; echo rc=$?' PATH="$(tl_path_without pi)" PI_BIN="" HOME="$TL_TMP/nohome"
 assert_contains "pi: invoke without a cli fails" "$TL_OUT" "rc=1"
-ad pi 'agent_invoke permissive hi; echo rc=$?' PI_BIN="$PB/pi" PI_MODEL=other
-assert_contains "pi: invoke enforces the model pin" "$TL_OUT" "rc=1"
+ad pi 'agent_invoke permissive hi; echo rc=$?' PI_BIN="$PB/pi" PI_MODEL=other PI_RUN_TAIL_IDLE_TIMEOUT=2
+assert_contains "pi: invoke accepts any caller model" "$TL_OUT" "rc=0"
 ad pi 'unset WORK_DIR; agent_invoke permissive hi; echo rc=$?' PI_BIN="$PB/pi"
 assert_contains "pi: invoke needs a work dir" "$TL_ERR" "PI_WORK_DIR or WORK_DIR required"
+# Regression (Finding 1): the plain (non-host-exec) path must pass PI_PROVIDER / PI_MODEL
+# to the child environment when the caller set them, and must not break when they are set.
+# The values are unexported in the snippet, so only the adapter's own env pass-through can
+# put them into the child environment.
+stub_cli pi "$TL_TMP/bins/pi-env" "printf 'env-provider=%s env-model=%s argv:%s\n' \"\${PI_PROVIDER-<unset>}\" \"\${PI_MODEL-<unset>}\" \"\$*\"; echo pi-out"
+ad pi 'export -n PI_PROVIDER PI_MODEL; agent_invoke permissive "env probe"; echo rc=$?' PI_BIN="$TL_TMP/bins/pi-env/pi" PI_PROVIDER=picked-provider PI_MODEL=picked-model PI_RUN_TAIL_IDLE_TIMEOUT=2
+assert_contains "pi: invoke with provider+model set succeeds" "$TL_OUT" "rc=0"
+assert_contains "pi: child sees the caller provider and model" "$TL_OUT" "env-provider=picked-provider env-model=picked-model"
+assert_contains "pi: child argv carries provider/model flags and prompt last" "$TL_OUT" "argv:-p --provider picked-provider --model picked-model env probe"
+assert_not_contains "pi: no assignment-as-command error when provider set" "$TL_ERR" "command not found"
+ad pi 'export -n PI_PROVIDER PI_MODEL; agent_invoke permissive "env probe"; echo rc=$?' PI_BIN="$TL_TMP/bins/pi-env/pi" PI_PROVIDER=picked-provider PI_RUN_TAIL_IDLE_TIMEOUT=2
+assert_contains "pi: invoke with provider only succeeds" "$TL_OUT" "rc=0"
+assert_contains "pi: child sees provider, model stays unset" "$TL_OUT" "env-provider=picked-provider env-model=<unset>"
+assert_contains "pi: provider-only argv" "$TL_OUT" "argv:-p --provider picked-provider env probe"
+assert_not_contains "pi: no assignment-as-command error when provider only" "$TL_ERR" "command not found"
+ad pi 'export -n PI_PROVIDER PI_MODEL; agent_invoke permissive "env probe"; echo rc=$?' PI_BIN="$TL_TMP/bins/pi-env/pi" PI_MODEL=picked-model PI_RUN_TAIL_IDLE_TIMEOUT=2
+assert_contains "pi: invoke with model only succeeds" "$TL_OUT" "rc=0"
+assert_contains "pi: child sees model, provider stays unset" "$TL_OUT" "env-provider=<unset> env-model=picked-model"
+assert_contains "pi: model-only argv" "$TL_OUT" "argv:-p --model picked-model env probe"
+assert_not_contains "pi: no assignment-as-command error when model only" "$TL_ERR" "command not found"
+ad pi 'agent_invoke permissive "env probe"; echo rc=$?' PI_BIN="$TL_TMP/bins/pi-env/pi" PI_RUN_TAIL_IDLE_TIMEOUT=2
+assert_contains "pi: invoke with neither set succeeds" "$TL_OUT" "rc=0"
+assert_contains "pi: child sees neither provider nor model when unset" "$TL_OUT" "env-provider=<unset> env-model=<unset>"
 ad pi 'agent_invoke permissive "do it"' PI_BIN="$PB/pi" PI_RUN_LOG_FILE="$TL_TMP/pi.log" PI_RUN_TAIL_IDLE_TIMEOUT=2
+assert_contains "pi: NI argv has no provider/model when unset" "$(cat "$TL_TMP/pi.argv")" "-p do it"
+assert_not_contains "pi: NI argv names no retired provider" "$(cat "$TL_TMP/pi.argv")" "provider"
 assert_contains "pi: NI output returned" "$TL_OUT" "pi-out"
 assert_contains "pi: NI log written" "$(cat "$TL_TMP/pi.log")" "pi-out"
 ad pi 'agent_invoke permissive "do it"; echo rc=$?' PI_BIN="$PB/pi" PI_USE_INTERACTIVE=1 PI_RUN_LOG_FILE="$TL_TMP/pi-tui.log" PI_RUN_TIMEOUT=20 SB_ROOT="$TL_REPO_ROOT"

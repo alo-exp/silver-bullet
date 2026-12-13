@@ -135,7 +135,7 @@ if [[ -z "${PYTHONUSERBASE:-}" ]] && command -v python3 >/dev/null 2>&1; then
   [[ -n "$PYTHONUSERBASE" ]] && export PYTHONUSERBASE
 fi
 
-HIDE_TOOLS="${SB_TEST_HIDE_TOOLS:-graphify agentmemory iii context-mode rtk lean-ctx claude codex cursor-agent agent opencode pi kay gh alumnium search uv uvx pipx brew}"
+HIDE_TOOLS="${SB_TEST_HIDE_TOOLS:-graphify agentmemory iii context-mode rtk lean-ctx claude codex cursor-agent agent pi kay gh alumnium search uv uvx pipx brew}"
 TEST_PATH="$PATH"
 if [[ "${SB_TEST_HOST_TOOLS:-0}" != "1" && -n "$HIDE_TOOLS" ]]; then
   # Rebuild PATH as one directory of symlinks without the hidden tools. The first

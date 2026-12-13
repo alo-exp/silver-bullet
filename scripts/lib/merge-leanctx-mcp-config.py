@@ -3,7 +3,6 @@
 
 Targets:
   - ~/.codex/config.toml
-  - ~/.config/opencode/opencode.json
   - ~/.claude.json (Claude MCP settings)
 
 When Context Mode is already configured, overlapping LeanCTX surfaces are disabled
@@ -27,16 +26,6 @@ from five_tool_instances import (  # noqa: E402
     ensure_global_instances,
     mcp_server_spec,
 )
-from opencode import (  # noqa: E402
-    opencode_context_mode_plugin_present,
-    opencode_ensure_context_mode_plugin,
-    opencode_existing_server_present,
-    opencode_remove_context_mode_mcp,
-    opencode_server_config,
-    opencode_upsert_server,
-)
-
-
 CM_OVERLAP_TOOLS = [
     "ctx_execute",
     "ctx_execute_file",
@@ -94,16 +83,6 @@ def save_json(path: pathlib.Path, data: dict, dry_run: bool) -> None:
 def context_mode_present_claude(claude_json: pathlib.Path) -> bool:
     servers = server_map(load_json(claude_json), "mcpServers")
     return "context-mode" in servers or "user-context-mode" in servers
-
-
-def context_mode_present_opencode(cfg_path: pathlib.Path) -> bool:
-    data = load_json(cfg_path)
-    mcp = server_map(data, "mcp")
-    return (
-        opencode_context_mode_plugin_present(data)
-        or "context-mode" in mcp
-        or "user-context-mode" in mcp
-    )
 
 
 def context_mode_present_codex(config_toml: pathlib.Path) -> bool:
@@ -197,54 +176,6 @@ def merge_claude_mcp(target: pathlib.Path, dry_run: bool, manifest: dict) -> dic
     return {"host": "claude", "mcp_merged": changed, "cm_active": cm_active}
 
 
-def merge_opencode_mcp(target: pathlib.Path, dry_run: bool, manifest: dict) -> dict:
-    data = load_json(
-        target,
-        {
-            "$schema": "https://opencode.ai/config.json",
-            "plugin": [],
-            "mcp": {},
-        },
-    )
-    data.setdefault("$schema", "https://opencode.ai/config.json")
-    mcp = json_member(data, "mcp", dict, target)
-    changed = False
-    cm_plugin_active = opencode_context_mode_plugin_present(data)
-    plugins = data.get("plugin")
-    if cm_plugin_active and isinstance(plugins, list):
-        changed = opencode_ensure_context_mode_plugin(
-            plugins, manifest, allow_add=False
-        ) or changed
-    cm_active = cm_plugin_active or opencode_existing_server_present(
-        mcp, "context-mode", ("user-context-mode",)
-    )
-    if cm_plugin_active:
-        changed = opencode_remove_context_mode_mcp(mcp) or changed
-    elif cm_active:
-        changed = opencode_upsert_server(
-            mcp,
-            "context-mode",
-            opencode_server_config(manifest, "context_mode"),
-            aliases=("user-context-mode",),
-        ) or changed
-    changed = opencode_upsert_server(
-        mcp,
-        "leanctx",
-        opencode_server_config(
-            manifest,
-            "leanctx",
-            environment=leanctx_server_env(cm_active),
-        ),
-        aliases=("lean-ctx", "lean-ctx-standalone", "user-leanctx", "user-lean-ctx"),
-    ) or changed
-    if changed:
-        if dry_run:
-            print(f"DRY-RUN: would write {target}")
-        else:
-            save_json(target, data, dry_run)
-    return {"host": "opencode", "mcp_merged": changed, "cm_active": cm_active}
-
-
 def merge_codex_toml(target: pathlib.Path, dry_run: bool, manifest: dict) -> dict:
     """Make [mcp_servers.leanctx] (and its env table) hold the desired values and drop the legacy
     [mcp_servers.lean-ctx] tables. The file is edited structurally and written atomically; a
@@ -279,8 +210,6 @@ def optimize_host(host: str, dry_run: bool, manifest: dict | None = None) -> dic
     if host == "codex":
         codex_home = pathlib.Path(os.environ.get("CODEX_HOME", home / ".codex"))
         return merge_codex_toml(codex_home / "config.toml", dry_run, manifest)
-    if host == "opencode":
-        return merge_opencode_mcp(home / ".config" / "opencode" / "opencode.json", dry_run, manifest)
     raise ValueError(f"unsupported host: {host}")
 
 
@@ -288,13 +217,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Merge LeanCTX MCP into host configs")
     parser.add_argument(
         "--host",
-        choices=["codex", "claude", "opencode", "all"],
+        choices=["codex", "claude", "all"],
         default="claude",
     )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    hosts = ["codex", "claude", "opencode"] if args.host == "all" else [args.host]
+    hosts = ["codex", "claude"] if args.host == "all" else [args.host]
     manifest = ensure_global_instances(dry_run=args.dry_run)
     results = [optimize_host(h, args.dry_run, manifest) for h in hosts]
     print(json.dumps({"status": "ok", "results": results}, indent=2))

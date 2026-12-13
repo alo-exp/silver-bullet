@@ -26,7 +26,7 @@ vdr() { local rc=0; : >"$HR_LOG"; "$@" >/dev/null 2>&1 || rc=$?; printf '%s' "$r
 
 PI_DIR="$HOME/.pi/agent"
 CODEX_HOME_DIR="$(sb_runtime_codex_home)"
-mkdir -p "$HOME/.claude" "$CODEX_HOME_DIR" "$HOME/.config/opencode" "$PI_DIR/extensions/silver-bullet-five-tool-stack" "$HOME/.claude"
+mkdir -p "$HOME/.claude" "$CODEX_HOME_DIR" "$PI_DIR/extensions/silver-bullet-five-tool-stack" "$HOME/.claude"
 
 # ============================================================== context mode mcp
 rm -f "$HOME/.claude.json"
@@ -44,8 +44,6 @@ echo '{"mcpServers":{"context-mode":{}}}' >"$HOME/.claude.json"
 assert_eq "cm mcp (claude): mcp entry" "0" "$(rc_of rt_probe_context_mode_mcp)"
 H codex; printf '[mcp_servers.context-mode]\n' >"$CODEX_HOME_DIR/config.toml"
 assert_eq "cm mcp (codex)" "0" "$(rc_of rt_probe_context_mode_mcp)"
-H opencode; echo '{"plugin":["context-mode"]}' >"$HOME/.config/opencode/opencode.json"
-assert_eq "cm mcp (opencode)" "0" "$(rc_of rt_probe_context_mode_mcp)"
 H pi; echo '{"servers":{"context_mode":{"enabled":true}}}' >"$PI_DIR/extensions/silver-bullet-five-tool-stack/config.json"
 assert_eq "cm mcp (pi)" "0" "$(rc_of rt_probe_context_mode_mcp)"
 H goose; assert_eq "cm mcp: other hosts" "1" "$(rc_of rt_probe_context_mode_mcp)"
@@ -144,7 +142,7 @@ H claude; echo '{"mcpServers":{"alumnium":{}}}' >"$HOME/.claude.json"
 assert_eq "alumnium mcp (claude)" "0" "$(rc_of rt_probe_alumnium_mcp)"
 H codex; printf '[mcp_servers.alumnium]\n' >"$CODEX_HOME_DIR/config.toml"
 assert_eq "alumnium mcp (codex)" "0" "$(rc_of rt_probe_alumnium_mcp)"
-H opencode; assert_eq "alumnium mcp: unsupported hosts" "1" "$(rc_of rt_probe_alumnium_mcp)"
+H goose; assert_eq "alumnium mcp: unsupported hosts" "1" "$(rc_of rt_probe_alumnium_mcp)"
 H claude
 
 unset RT_SKIP_VENDOR_DOCTOR

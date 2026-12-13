@@ -97,7 +97,7 @@ assert_eq "artifact override" "/ovr/file" "$(SB_RTK_HOOK_ARTIFACT=/ovr/file sb_r
 assert_eq "artifact codex default" "$HOME/.codex/AGENTS.md" "$(env -u CODEX_HOME bash -c 'source "$1"; sb_rtk_platform_hook_artifact_path /x codex' _ "$TL_REPO_ROOT/hooks/lib/rtk-gate.sh")"
 assert_eq "artifact codex CODEX_HOME" "/ch/AGENTS.md" "$(CODEX_HOME=/ch sb_rtk_platform_hook_artifact_path "$PR" codex)"
 assert_eq "artifact claude" "$HOME/.claude/settings.json" "$(sb_rtk_platform_hook_artifact_path "$PR" claude)"
-assert_eq "artifact opencode" "$HOME/.config/opencode/plugins/rtk.ts" "$(sb_rtk_platform_hook_artifact_path "$PR" opencode)"
+assert_eq "artifact unknown host falls back" "$HOME/.claude/settings.json" "$(sb_rtk_platform_hook_artifact_path "$PR" unknown-host)"
 assert_eq "artifact pi env" "/pd/extensions/silver-bullet-five-tool-stack/config.json" "$(PI_CODING_AGENT_DIR=/pd sb_rtk_platform_hook_artifact_path "$PR" pi)"
 assert_eq "artifact pi home" "$HOME/.pi/agent/extensions/silver-bullet-five-tool-stack/config.json" "$(env -u PI_CODING_AGENT_DIR bash -c 'source "$1"; sb_rtk_platform_hook_artifact_path /x pi' _ "$TL_REPO_ROOT/hooks/lib/rtk-gate.sh")"
 assert_eq "artifact unknown host" "$HOME/.claude/settings.json" "$(sb_rtk_platform_hook_artifact_path "$PR" hermes)"
@@ -107,12 +107,11 @@ A="$TL_TMP/artifact"
 export SB_RTK_HOOK_ARTIFACT="$A"
 no_t "hook_present missing artifact" sb_rtk_platform_hook_present "$PR" claude
 printf 'nothing here' >"$A"
-for h in codex opencode pi claude hermes; do no_t "hook_present $h no marker" sb_rtk_platform_hook_present "$PR" "$h"; done
+for h in codex pi claude hermes; do no_t "hook_present $h no marker" sb_rtk_platform_hook_present "$PR" "$h"; done
 printf '{"cmd":"rtk"}' >"$A"
 printf 'Rust Token Killer notes' >"$A"
 yes_t "hook_present codex (case-insensitive)" sb_rtk_platform_hook_present "$PR" codex
 printf 'plugin rtk' >"$A"
-yes_t "hook_present opencode" sb_rtk_platform_hook_present "$PR" opencode
 yes_t "hook_present pi" sb_rtk_platform_hook_present "$PR" pi
 yes_t "hook_present claude" sb_rtk_platform_hook_present "$PR" claude
 yes_t "hook_present default host" env SILVER_BULLET_RUNTIME=claude SB_RTK_HOOK_ARTIFACT="$A" bash -c 'source "$1"; sb_rtk_platform_hook_present /x' _ "$TL_REPO_ROOT/hooks/lib/rtk-gate.sh"
@@ -215,8 +214,9 @@ no_t "dry_run off" rtcm_dry_run
 export RTCM_DRY_RUN=1
 yes_t "dry_run on" rtcm_dry_run
 export RTCM_DRY_RUN=0
-for h in claude codex opencode pi hermes goose; do yes_t "validate_host $h" rtcm_validate_host "$h"; done
+for h in claude codex pi hermes goose; do yes_t "validate_host $h" rtcm_validate_host "$h"; done
 no_t "validate_host unknown" rtcm_validate_host nope
+no_t "validate_host retired-backend" rtcm_validate_host retired-backend
 no_t "validate_host empty" rtcm_validate_host ""
 assert_eq "host_status goose" "unsupported" "$(rtcm_host_status goose)"
 assert_eq "host_status hermes" "partial" "$(rtcm_host_status hermes)"
@@ -235,7 +235,7 @@ assert_eq "backup content" "data" "$(cat "$F.bak")"
 # host config detection in a clean HOME
 rm -rf "$HOME/.claude" "$HOME/.codex" "$HOME/.config" "$HOME/.pi" "$HOME/.hermes"
 unset PI_CODING_AGENT_DIR
-for h in claude codex opencode pi hermes goose nope; do no_t "no config $h" rtcm_host_config_present "$h"; done
+for h in claude codex pi hermes goose nope unknown-host; do no_t "no config $h" rtcm_host_config_present "$h"; done
 assert_eq "detect none" "" "$(rtcm_detect_configured_hosts)"
 mkdir -p "$HOME/.claude" "$HOME/.hermes"
 yes_t "config claude" rtcm_host_config_present claude
@@ -243,7 +243,7 @@ yes_t "config hermes" rtcm_host_config_present hermes
 assert_eq "detect configured" "claude hermes" "$(rtcm_detect_configured_hosts | tr '\n' ' ' | sed 's/ $//')"
 rm -rf "$HOME/.claude" "$HOME/.hermes"
 mkdir -p "$HOME/.codex"; yes_t "config codex dir" rtcm_host_config_present codex
-rm -rf "$HOME/.codex"; mkdir -p "$HOME/.config/opencode"; yes_t "config opencode dir" rtcm_host_config_present opencode
+rm -rf "$HOME/.codex"; no_t "config retired-backend dir ignored" rtcm_host_config_present retired-backend
 rm -rf "$HOME/.config"; mkdir -p "$TL_TMP/pidir"; export PI_CODING_AGENT_DIR="$TL_TMP/pidir"
 yes_t "config pi dir via env" rtcm_host_config_present pi
 unset PI_CODING_AGENT_DIR
@@ -253,7 +253,7 @@ rm -rf "$HOME/.pi"; mkdir -p "$HOME/.config/goose"; : >"$HOME/.config/goose/conf
 yes_t "config goose yaml" rtcm_host_config_present goose
 
 assert_eq "doctor claude" "claude" "$(rtcm_doctor_platform claude)"
-assert_eq "doctor opencode" "opencode" "$(rtcm_doctor_platform opencode)"
+assert_eq "doctor unknown host defaults" "claude" "$(rtcm_doctor_platform unknown-host)"
 assert_eq "doctor pi" "" "$(rtcm_doctor_platform pi)"
 assert_eq "doctor goose" "" "$(rtcm_doctor_platform goose)"
 assert_eq "doctor hermes" "" "$(rtcm_doctor_platform hermes)"

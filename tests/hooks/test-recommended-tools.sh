@@ -102,16 +102,10 @@ grep -q 'graphify claude install --project' <<<"$claude_cmds" && pass "claude al
 
 [[ "$(SILVER_BULLET_RUNTIME=codex sb_runtime_host)" == "codex" ]] && pass "sb_runtime_host codex" || fail "sb_runtime_host codex"
 [[ "$(SILVER_BULLET_RUNTIME=claude sb_runtime_host)" == "claude" ]] && pass "sb_runtime_host claude" || fail "sb_runtime_host claude"
-[[ "$(SILVER_BULLET_RUNTIME=opencode sb_runtime_host)" == "opencode" ]] && pass "sb_runtime_host opencode" || fail "sb_runtime_host opencode"
+[[ "$(SILVER_BULLET_RUNTIME=unknown-host sb_runtime_host)" == "claude" ]] && pass "sb_runtime_host unknown falls back" || fail "sb_runtime_host unknown falls back"
 [[ "$(SILVER_BULLET_RUNTIME=goose sb_runtime_host)" == "goose" ]] && pass "sb_runtime_host goose" || fail "sb_runtime_host goose"
 [[ "$(SILVER_BULLET_RUNTIME=hermes sb_runtime_host)" == "hermes" ]] && pass "sb_runtime_host hermes" || fail "sb_runtime_host hermes"
 [[ "$(SILVER_BULLET_RUNTIME=goose sb_graphify_upstream_platform)" == "pi" ]] && pass "goose maps to pi upstream" || fail "goose maps to pi upstream"
-host="$(
-  env -u SILVER_BULLET_RUNTIME -u CODEX_CI -u CODEX_THREAD_ID -u CODEX_INTERNAL_ORIGINATOR_OVERRIDE \
-    -u CLAUDE_PLUGIN_ROOT OPENCODE=1 \
-    bash -c "source '$LIB'; sb_runtime_host"
-)"
-[[ "$host" == "opencode" ]] && pass "OPENCODE -> opencode" || fail "OPENCODE -> opencode"
 
 full="$(SILVER_BULLET_RUNTIME=claude sb_recommended_tool_full_install_lines "$TMP/.silver-bullet.json" graphify)"
 grep -Eq "uv tool install ['\"]?graphifyy" <<<"$full" && pass "full install includes CLI" || fail "full install includes CLI"

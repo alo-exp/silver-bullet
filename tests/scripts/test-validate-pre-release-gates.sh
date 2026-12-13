@@ -51,6 +51,8 @@ assert_fail "bad frontmatter fails" \
 echo "--- validate-sentinel-skills-manifest.sh ---"
 assert_pass "live sentinel manifest passes" \
   bash "$REPO_ROOT/scripts/validate-sentinel-skills-manifest.sh" --release-tag v0.45.0
+assert_pass "live sentinel manifest passes with the default expected count" \
+  bash "$REPO_ROOT/scripts/validate-sentinel-skills-manifest.sh"
 
 echo "--- generate-sentinel-skills-manifest.sh ---"
 assert_pass "generate manifest succeeds" \

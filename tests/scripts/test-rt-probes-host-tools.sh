@@ -21,7 +21,7 @@ hr_bin sleep 'exit 0'
 
 PI_DIR="$HOME/.pi/agent"
 CODEX_HOME_DIR="$(sb_runtime_codex_home)"
-mkdir -p "$HOME/.claude" "$CODEX_HOME_DIR" "$HOME/.config/opencode/plugins" "$PI_DIR/extensions/silver-bullet-five-tool-stack" "$PI_DIR/extensions/pi-lean-ctx"
+mkdir -p "$HOME/.claude" "$CODEX_HOME_DIR" "$PI_DIR/extensions/silver-bullet-five-tool-stack" "$PI_DIR/extensions/pi-lean-ctx"
 CLAUDE_HOOKS="$HOME/.claude/settings.json"
 H() { RT_HOST="$1"; }
 
@@ -40,10 +40,6 @@ assert_eq "rtk owner codex: instructions present" "0" "$(rc_of rt_probe_rtk_shel
 echo 'nothing' >"$CODEX_HOME_DIR/AGENTS.md"
 assert_eq "rtk owner codex: instructions absent" "1" "$(rc_of rt_probe_rtk_shell_owner)"
 assert_eq "rtk owner codex: falls back to ~/.codex without the runtime helper" "1" "$(unset -f sb_runtime_codex_home; rc_of rt_probe_rtk_shell_owner)"
-H opencode
-assert_eq "rtk owner opencode: no plugin" "1" "$(rc_of rt_probe_rtk_shell_owner)"
-echo 'rtk plugin' >"$HOME/.config/opencode/plugins/rtk.ts"
-assert_eq "rtk owner opencode: plugin present" "0" "$(rc_of rt_probe_rtk_shell_owner)"
 H pi
 echo '{"rtk":true}' >"$PI_DIR/extensions/silver-bullet-five-tool-stack/config.json"
 assert_eq "rtk owner pi: config mentions rtk" "0" "$(rc_of rt_probe_rtk_shell_owner)"
@@ -53,20 +49,10 @@ assert_eq "rtk owner: other hosts" "1" "$(rc_of rt_probe_rtk_shell_owner)"
 # lean-ctx rewrite absent
 H claude; rm -f "$CLAUDE_HOOKS"
 assert_eq "rewrite absent: claude without hooks.json" "0" "$(rc_of rt_probe_rtk_leanctx_rewrite_absent)"
-H opencode; rm -f "$HOME/.config/opencode/plugins/rtk.ts"
-assert_eq "rewrite absent: opencode without artifact" "0" "$(rc_of rt_probe_rtk_leanctx_rewrite_absent)"
-echo 'rtk and lean-ctx rewrite' >"$HOME/.config/opencode/plugins/rtk.ts"
-assert_eq "rewrite present: opencode" "1" "$(rc_of rt_probe_rtk_leanctx_rewrite_absent)"
-echo 'rtk only' >"$HOME/.config/opencode/plugins/rtk.ts"
-assert_eq "rewrite absent: opencode clean" "0" "$(rc_of rt_probe_rtk_leanctx_rewrite_absent)"
 H claude
 assert_eq "rewrite absent: other hosts" "0" "$(rc_of rt_probe_rtk_leanctx_rewrite_absent)"
 
 # hook order
-H opencode
-assert_eq "rtk before cm: opencode plugin present" "0" "$(rc_of rt_probe_rtk_before_cm)"
-rm -f "$HOME/.config/opencode/plugins/rtk.ts"
-assert_eq "rtk before cm: opencode plugin absent" "1" "$(rc_of rt_probe_rtk_before_cm)"
 H pi; PI_LEAN="$PI_DIR/extensions/pi-lean-ctx/config.json"
 rm -f "$PI_LEAN"
 assert_eq "rtk before cm: pi without config" "1" "$(rc_of rt_probe_rtk_before_cm)"
@@ -132,10 +118,6 @@ hr_bin rtk 'case "$*" in "gain --help") exit 0;; --version) echo "rtk 0.42.5";; 
 assert_eq "rtk: doctor failing" "repairable|none|vendor_doctor_failed|true" "$(prtk)"
 export RT_SKIP_VENDOR_DOCTOR=1
 # plugin hosts whose shell wiring exists but is the wrong shape: each failing follow-up probe is its own evidence
-H opencode
-echo 'rtk plugin that also calls lean-ctx rewrite' >"$HOME/.config/opencode/plugins/rtk.ts"
-assert_eq "rtk: opencode plugin that carries a lean-ctx rewrite" "repairable|none|leanctx_rewrite_present|true" "$(prtk)"
-echo 'rtk only' >"$HOME/.config/opencode/plugins/rtk.ts"
 H pi
 echo '{"rtk":true}' >"$PI_DIR/extensions/silver-bullet-five-tool-stack/config.json"
 rm -f "$PI_DIR/extensions/pi-lean-ctx/config.json"
@@ -185,7 +167,6 @@ write_leanctx() { # <host> <overlap=1|0> <prefix=1|0>
     + (if $ov == "1" then {LEANCTX_DISABLE_SHELL_MCP:"1",LEANCTX_DISABLE_SANDBOX_MCP:"1",LEANCTX_DISABLE_FETCH_MCP:"1",LEANCTX_DISABLE_FTS:"1"} else {} end)')"
   case "$host" in
     claude) jq -n --argjson e "$env_json" '{mcpServers:{leanctx:{command:"lean-ctx",env:$e}}}' >"$HOME/.claude.json" ;;
-    opencode) jq -n --argjson e "$env_json" '{mcp:{leanctx:{environment:$e}}}' >"$HOME/.config/opencode/opencode.json" ;;
     codex)
       { echo '[mcp_servers.leanctx]'; echo 'command = "lean-ctx"'
         jq -r 'to_entries[] | "\(.key) = \"\(.value)\""' <<<"$env_json"; } >"$CODEX_HOME_DIR/config.toml" ;;
@@ -194,8 +175,8 @@ write_leanctx() { # <host> <overlap=1|0> <prefix=1|0>
       echo '{"servers":{"leanctx":{"enabled":true}}}' >"$PI_DIR/extensions/silver-bullet-five-tool-stack/config.json" ;;
   esac
 }
-rm -f "$HOME/.claude.json" "$CODEX_HOME_DIR/config.toml" "$HOME/.config/opencode/opencode.json" "$PI_LEAN"
-for h in claude codex opencode pi; do
+rm -f "$HOME/.claude.json" "$CODEX_HOME_DIR/config.toml" "$PI_LEAN"
+for h in claude codex pi; do
   H "$h"
   assert_eq "leanctx mcp file ($h)" "$(rt_host_mcp_config_path "$h")" "$(rt_leanctx_mcp_file)"
   assert_eq "leanctx mcp ($h): not configured" "1" "$(rc_of rt_probe_leanctx_mcp)"
@@ -226,8 +207,6 @@ echo '{"mcpServers":{"leanctx":{},"lean-ctx":{}}}' >"$HOME/.claude.json"; assert
 echo '{"mcpServers":{"leanctx":{}}}' >"$HOME/.claude.json"; assert_eq "duplicates (claude): single key" "1" "$(dup)"
 H codex; printf '[mcp_servers.leanctx]\n[mcp_servers.lean-ctx]\n' >"$CODEX_HOME_DIR/config.toml"; assert_eq "duplicates (codex): both tables" "0" "$(dup)"
 printf '[mcp_servers.leanctx]\n' >"$CODEX_HOME_DIR/config.toml"; assert_eq "duplicates (codex): single table" "1" "$(dup)"
-H opencode; echo '{"mcp":{"leanctx":{},"user-lean-ctx":{}}}' >"$HOME/.config/opencode/opencode.json"; assert_eq "duplicates (opencode): both keys" "0" "$(dup)"
-echo '{"mcp":{"leanctx":{}}}' >"$HOME/.config/opencode/opencode.json"; assert_eq "duplicates (opencode): single key" "1" "$(dup)"
 H pi; write_leanctx pi 1 1; assert_eq "duplicates (pi): never" "1" "$(dup)"
 
 # version

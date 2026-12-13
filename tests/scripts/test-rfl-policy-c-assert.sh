@@ -75,7 +75,7 @@ EOF
 BLOCKED_HOLD="$(cat <<'EOF'
 {
   "schema": "rfl.policy_c.v1",
-  "rung_identity": {"family": "opencode", "effort": "max", "display": "Qwen 3.8 Max"},
+  "rung_identity": {"family": "retired-backend", "effort": "max", "display": "Qwen 3.8 Max"},
   "verdict": "BLOCKED",
   "issues": {"HIGH": "none", "MED": "none", "LOW": "none", "NIT": "none"},
   "triage": "none",
@@ -158,7 +158,7 @@ assert_exit "task after BLOCKED Policy C + BLOCKED.md allowed" 0 \
   python3 "$RESOLVER" --assert-rfl-advance --run-dir "$RUN" --next-action task
 
 # --- quota classify required on 429 BLOCKED ---
-printf 'OpenCode 429 quota limit reset in 3 hours\n' >"$RUNG/BLOCKED.md"
+printf 'Gateway 429 quota limit reset in 3 hours\n' >"$RUNG/BLOCKED.md"
 assert_exit "quota BLOCKED without QUOTA-CLASSIFY.json fails" 2 \
   python3 "$RESOLVER" --assert-rfl-advance --run-dir "$RUN" --next-action task
 printf '%s\n' '{"quota_class":"five_hour","should_schedule":true}' >"$RUNG/QUOTA-CLASSIFY.json"

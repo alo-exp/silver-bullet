@@ -104,9 +104,9 @@ fi
 teardown
 
 # ── T4: non-owner does not abort the loop ──────────────────────────────────
-echo "--- T4: 099 owned by opencode, 098 by current runtime -> continues, 098 released, manifest deleted ---"
+echo "--- T4: 099 owned by another runtime, 098 by current runtime -> continues, 098 released, manifest deleted ---"
 setup
-bash "$HELPER_SRC" claim 099 opencode "owned-by-opencode" >/dev/null 2>&1
+bash "$HELPER_SRC" claim 099 goose "owned-by-other" >/dev/null 2>&1
 SB_PHASE_LOCK_SESSION="test-$TEST_RUN_ID" bash "$HELPER_SRC" claim 098 "$SB_RUNTIME_NAME" "owned-by-runtime" >/dev/null 2>&1
 printf '099\n098\n' > "$MANIFEST"
 out=$(printf '{"hook_event_name":"Stop","session_id":"test-%s"}' "$TEST_RUN_ID" \
@@ -118,15 +118,15 @@ if jq -e '."098" == null' "$SB_PHASE_LOCK_FILE" >/dev/null 2>&1; then
 else
   nope "T4: 098 release" "still in lock file"
 fi
-if jq -e '."099".agent_runtime == "opencode"' "$SB_PHASE_LOCK_FILE" >/dev/null 2>&1; then
-  ok "T4: 099 still owned by opencode (current runtime could not release)"
+if jq -e '."099".agent_runtime == "goose"' "$SB_PHASE_LOCK_FILE" >/dev/null 2>&1; then
+  ok "T4: 099 still owned by the other runtime (current runtime could not release)"
 else
-  nope "T4: 099 opencode ownership" "$(cat "$SB_PHASE_LOCK_FILE")"
+  nope "T4: 099 other-runtime ownership" "$(cat "$SB_PHASE_LOCK_FILE")"
 fi
 [[ ! -f "$MANIFEST" ]] && ok "T4: manifest deleted (cleanup safety)" \
   || nope "T4: manifest cleanup" "still exists"
-# Cleanup opencode claim
-bash "$HELPER_SRC" release 099 opencode >/dev/null 2>&1
+# Cleanup the other runtime's claim
+bash "$HELPER_SRC" release 099 goose >/dev/null 2>&1
 teardown
 
 # ── Summary ─────────────────────────────────────────────────────────────────

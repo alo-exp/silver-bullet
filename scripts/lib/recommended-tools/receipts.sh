@@ -605,41 +605,6 @@ rt_apply_host_hooks_batch() {
   local repo="${RT_REPO_ROOT:-}" actions=() failures=() changed=0
   # Claude and Codex own their hook formats and lifecycle; their installers
   # wire RTK/Context Mode directly.
-  if [[ "${RT_HOST:-claude}" == "opencode" ]]; then
-    local merge_py="${repo}/scripts/lib/merge-token-compression-config.py"
-    local errors=() merge_err_file merge_err_line
-    if [[ -f "$merge_py" ]]; then
-      merge_err_file="$(mktemp)"
-      if rt_mutation_allowed rtk wire; then
-        if python3 "$merge_py" --host opencode --repo-root "$repo" --rtk-only >/dev/null 2>"$merge_err_file"; then
-          actions+=("opencode_rtk_plugin")
-          changed=1
-        else
-          failures+=("opencode_rtk_plugin_failed")
-          merge_err_line="$(tail -n 1 "$merge_err_file")"
-          [[ -z "$merge_err_line" ]] || errors+=("opencode_rtk_plugin: ${merge_err_line}")
-        fi
-      fi
-      if rt_mutation_allowed context_mode wire; then
-        if python3 "$merge_py" --host opencode --repo-root "$repo" --context-mode-only >/dev/null 2>"$merge_err_file"; then
-          actions+=("opencode_context_mode_plugin")
-          changed=1
-        else
-          failures+=("opencode_context_mode_plugin_failed")
-          merge_err_line="$(tail -n 1 "$merge_err_file")"
-          [[ -z "$merge_err_line" ]] || errors+=("opencode_context_mode_plugin: ${merge_err_line}")
-        fi
-      fi
-      rm -f "$merge_err_file"
-    fi
-    jq -n \
-      --argjson actions "$(rt_json_string_array ${actions[@]+"${actions[@]}"})" \
-      --argjson failures "$(rt_json_string_array ${failures[@]+"${failures[@]}"})" \
-      --argjson errors "$(rt_json_string_array ${errors[@]+"${errors[@]}"})" \
-      --argjson changed "$([[ $changed -eq 1 ]] && echo true || echo false)" \
-      '{actions:$actions,failures:$failures,changed:$changed} + (if ($errors | length) > 0 then {errors:$errors} else {} end)'
-    return 0
-  fi
   if [[ "${RT_HOST:-claude}" == "pi" ]]; then
     local pi_installer="${repo}/scripts/lib/global-toolstack/install-pi.py"
     local -a pi_args=(python3 "$pi_installer" --repo-root "$repo")
@@ -660,7 +625,7 @@ rt_apply_host_hooks_batch() {
       '{actions:$actions,failures:$failures,changed:$changed}'
     return 0
   fi
-  # every host but opencode and pi (claude, codex, ...): their installers own the hook files, so this batch changes nothing here
+  # every host but pi (claude, codex, ...): their installers own the hook files, so this batch changes nothing here
   jq -n \
     --argjson actions "$(rt_json_string_array ${actions[@]+"${actions[@]}"})" \
     --argjson failures "$(rt_json_string_array ${failures[@]+"${failures[@]}"})" \

@@ -18,7 +18,7 @@ export HOME="$TEST_HOME"
 # The user's consent (docs/CONSENT.md): the optimizer only wires the tools the user granted.
 source "$REPO_ROOT/tests/lib/consent-helpers.sh"
 sb_test_consent_grant_all
-mkdir -p "$TEST_HOME/.claude" "$TEST_HOME/.codex" "$TEST_HOME/.config/opencode" "$TEST_HOME/.hermes" "$TEST_HOME/.pi/agent"
+mkdir -p "$TEST_HOME/.claude" "$TEST_HOME/.codex" "$TEST_HOME/.hermes" "$TEST_HOME/.pi/agent"
 printf '#!/usr/bin/env bash\nexit 0\n' >"$GLOBAL_BIN/context-mode"
 chmod +x "$GLOBAL_BIN/context-mode"
 export PATH="$GLOBAL_BIN:$PATH"
@@ -66,7 +66,7 @@ else
   fail "all dry-run skips goose"
 fi
 
-for host in opencode hermes codex claude; do
+for host in hermes codex claude; do
   if bash "$REPO_ROOT/scripts/optimize-rtk-context-mode.sh" --host "$host" --project-root "$REPO_ROOT" --dry-run --skip-rtk-init --skip-cm-doctor >/dev/null 2>&1; then
     pass "${host} dry-run exits 0"
   else
@@ -111,19 +111,6 @@ else
   fail "claude fallback uses shared global Context Mode executable"
 fi
 
-# 9. OpenCode merge
-python3 "$REPO_ROOT/scripts/lib/merge-token-compression-config.py" --host opencode --repo-root "$REPO_ROOT" >/dev/null
-jq -e '(.plugin // [] | any(. == "context-mode"))' "$TEST_HOME/.config/opencode/opencode.json" >/dev/null \
-  && pass "opencode native Context Mode plugin merged" || fail "opencode native Context Mode plugin merged"
-jq -e '(.mcp["context-mode"] // .mcp["user-context-mode"]) | not' "$TEST_HOME/.config/opencode/opencode.json" >/dev/null \
-  && pass "opencode Context Mode MCP duplicate absent" || fail "opencode Context Mode MCP duplicate absent"
-jq -e '.plugin[]? | select(. == "context-mode")' "$TEST_HOME/.config/opencode/opencode.json" >/dev/null \
-  && pass "opencode plugin merged" || fail "opencode plugin merged"
-jq -e '.plugin[]? | select(. == "./plugins/rtk.ts")' "$TEST_HOME/.config/opencode/opencode.json" >/dev/null \
-  && pass "opencode RTK plugin registered" || fail "opencode RTK plugin registered"
-grep -q 'RTK_COMMAND' "$TEST_HOME/.config/opencode/plugins/rtk.ts" \
-  && pass "opencode RTK plugin materialized" || fail "opencode RTK plugin materialized"
-
 # 9b. Pi's native adapter + pi-lean-ctx bridge use the same global profile.
 if PI_CODING_AGENT_DIR="$TEST_HOME/.pi/agent" bash "$REPO_ROOT/scripts/optimize-rtk-context-mode.sh" \
   --host pi --project-root "$REPO_ROOT" --dry-run --skip-rtk-init --skip-cm-doctor >/dev/null 2>&1; then
@@ -153,7 +140,7 @@ echo "$result" | jq -e '.results[0].status == "unsupported"' >/dev/null \
   && pass "goose merge reports unsupported" || fail "goose merge reports unsupported"
 
 # 13. Verification docs exist
-for agent in claude codex opencode pi goose hermes; do
+for agent in claude codex pi goose hermes; do
   doc="$REPO_ROOT/docs/rtk-cm/verification/${agent}-verify-rtk-cm.md"
   [[ -f "$doc" ]] && pass "verification doc ${agent}" || fail "verification doc ${agent}"
 done

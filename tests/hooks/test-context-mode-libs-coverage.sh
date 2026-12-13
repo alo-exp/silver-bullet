@@ -97,7 +97,7 @@ export SB_CONTEXT_MODE_MCP_ARTIFACT=/override/art
 assert_eq "artifact override" "/override/art" "$(sb_context_mode_platform_artifact_path "$PR" claude)"
 unset SB_CONTEXT_MODE_MCP_ARTIFACT
 assert_eq "artifact codex" "/ch/config.toml" "$(CODEX_HOME=/ch sb_context_mode_platform_artifact_path "$PR" codex)"
-assert_eq "artifact opencode" "$HOME/.config/opencode/opencode.json" "$(sb_context_mode_platform_artifact_path "$PR" opencode)"
+assert_eq "artifact unknown host falls back to claude" "$HOME/.claude.json" "$(sb_context_mode_platform_artifact_path "$PR" unknown-host)"
 assert_eq "artifact pi env" "/pd/extensions/silver-bullet-five-tool-stack/config.json" "$(PI_CODING_AGENT_DIR=/pd sb_context_mode_platform_artifact_path "$PR" pi)"
 assert_eq "artifact pi home" "$HOME/.pi/agent/extensions/silver-bullet-five-tool-stack/config.json" "$(env -u PI_CODING_AGENT_DIR bash -c 'source "$1"; sb_context_mode_platform_artifact_path /x pi' _ "$TL_REPO_ROOT/hooks/lib/context-mode-gate.sh")"
 assert_eq "artifact default claude" "$HOME/.claude.json" "$(sb_context_mode_platform_artifact_path "$PR" claude)"
@@ -148,14 +148,6 @@ h=codex
   rm -f "$TL_TMP/art"
 ln -s "$TL_TMP/other-target" "$TL_TMP/art"; printf 'context-mode' >"$TL_TMP/other-target"
 rm -f "$TL_TMP/art"
-no_t "present opencode missing file" present opencode
-printf '{"plugin":["context-mode"]}' >"$TL_TMP/art"; yes_t "present opencode plugin exact" present opencode
-printf '{"plugin":["context-mode@1.2"]}' >"$TL_TMP/art"; yes_t "present opencode plugin versioned" present opencode
-printf '{"plugin":["/x/build/adapters/opencode/plugin.js"]}' >"$TL_TMP/art"; yes_t "present opencode plugin path" present opencode
-printf '{"mcp":{"context-mode":{}}}' >"$TL_TMP/art"; yes_t "present opencode mcp" present opencode
-printf '{"mcp":{"user-context-mode":{}}}' >"$TL_TMP/art"; yes_t "present opencode user mcp" present opencode
-printf '{"plugin":["other"],"mcp":{}}' >"$TL_TMP/art"; no_t "present opencode unrelated" present opencode
-printf 'not json' >"$TL_TMP/art"; no_t "present opencode invalid json" present opencode
 no_t "present pi invalid json" present pi
 printf '{"servers":{"context_mode":{"enabled":true}}}' >"$TL_TMP/art"; yes_t "present pi enabled" present pi
 printf '{"servers":{"context_mode":{"enabled":false}}}' >"$TL_TMP/art"; no_t "present pi disabled" present pi

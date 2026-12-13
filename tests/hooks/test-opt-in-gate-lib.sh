@@ -364,7 +364,6 @@ mkdir -p "$TL_TMP/mrepo"
 tl_stub mktemp 'exit 1'; hash -r
 no_t "env merge: mktemp fails" sb_stack_merge_agentmemory_env "$TL_TMP/mrepo" "$CFG" synergy_max
 /bin/rm -f "$TL_BIN/mktemp"; hash -r
-assert_eq "graphify platform words: pre opencode" "graphify install --project --platform opencode" "$(_sb_stack_graphify_platform_words pre opencode)"
 assert_eq "graphify platform words: pre hermes" "graphify install --project --platform hermes" "$(_sb_stack_graphify_platform_words pre hermes)"
 assert_eq "graphify platform words: pre codex" "graphify install --project --platform codex" "$(_sb_stack_graphify_platform_words pre codex)"
 assert_eq "graphify platform words: pre goose" "graphify install --project --platform pi" "$(_sb_stack_graphify_platform_words pre goose)"

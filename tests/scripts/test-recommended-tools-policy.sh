@@ -185,9 +185,6 @@ jq -e '.recommended_tools.leanctx.platform_install_commands.codex.pre_index[0] =
   "$REPO_ROOT/templates/silver-bullet.config.json.default" >/dev/null \
   && pass "template leanctx codex platform install" || fail "template leanctx codex platform install"
 
-jq -e '.recommended_tools.leanctx.platform_install_commands.opencode.pre_index[0] == "bash scripts/install-leanctx-sb.sh --host opencode --project-root \"$(pwd)\""' \
-  "$REPO_ROOT/templates/silver-bullet.config.json.default" >/dev/null \
-  && pass "template leanctx opencode platform install" || fail "template leanctx opencode platform install"
 
 # shellcheck source=../../hooks/lib/recommended-tools.sh
 # shellcheck disable=SC1091

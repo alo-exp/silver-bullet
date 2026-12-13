@@ -69,7 +69,6 @@ Run from the project root after the CLI is on PATH. SB stores these in
 |------|-------------------|------------------------|----------|
 | Claude Code | `graphify install --project` | `graphify claude install --project` | `.claude/settings.json` |
 | Codex | `graphify install --project --platform codex` | `graphify codex install --project` | `.codex/hooks.json` |
-| OpenCode | `graphify install --project --platform opencode` | *(hooks in `.opencode/plugins/graphify.js`)* | `.opencode/opencode.json` |
 | Goose (Pi) | `graphify install --project --platform pi` | *(skill only)* | `.pi/agent/skills/graphify/SKILL.md` |
 | Hermes | `graphify install --project --platform hermes` | *(AGENTS.md rules — no PreToolUse)* | `AGENTS.md` graphify section |
 

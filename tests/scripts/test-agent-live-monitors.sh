@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# agent-{claude,codex,opencode,pi}/monitor.sh: argument handling, single scan (--once) and the
+# agent-{claude,codex,pi}/monitor.sh: argument handling, single scan (--once) and the
 # bounded watch loop. The loop is ended by a `sleep` stub that fails (errexit stops the monitor)
 # - no process is ever signalled and nothing waits on real time.
 set -euo pipefail
@@ -15,7 +15,6 @@ mkdir -p "$LOGDIR"
 HOSTS=(
   "claude|CLAUDE|prompt submitted|Queued follow-up"
   "codex|CODEX|Submitted prompt|hooks need review"
-  "opencode|OPENCODE|opencode run|ERROR:boom"
   "pi|PI|pi -p|ERROR:boom"
 )
 
@@ -121,7 +120,7 @@ exit 0"
 done
 
 # ---- shared signal table (R8-26): the same words mean the same thing on every host
-for host in claude codex opencode pi; do
+for host in claude codex pi; do
   printf 'You are not logged in\n' >"$LOGDIR/$host-q.log"
   tl_run timeout 60 bash "$SCRIPTS/agent-$host/monitor.sh" --log "$LOGDIR/$host-q.log" --once --stall-sec 99999
   assert_contains "$host 'not logged in' is extracted" "$TL_OUT" "• signal: not logged in"
@@ -145,7 +144,7 @@ printf 'hooks need review\n' >"$LOGDIR/claude-x.log"
 tl_run timeout 60 bash "$SCRIPTS/agent-claude/monitor.sh" --log "$LOGDIR/claude-x.log" --once --stall-sec 99999
 assert_not_contains "claude has no 'hooks need review' signal" "$TL_OUT" "signal:"
 # the shims are thin
-for host in claude codex opencode pi; do
+for host in claude codex pi; do
   [[ "$(wc -l <"$SCRIPTS/agent-$host/monitor.sh" | tr -d ' ')" -le 5 ]] && tl_pass "$host monitor.sh is a shim" || tl_fail "$host monitor.sh is a shim"
 done
 
@@ -162,7 +161,7 @@ assert_contains "claude failed extraction reports anomaly" "$TL_OUT" "• signal
 rm -f "$TL_BIN/tail"
 
 # a failing tail leaves the scan with no content (no prompt, no signal) but still counts bytes
-for host in claude codex opencode pi; do
+for host in claude codex pi; do
   printf 'Prompt submitted\nrate limit\n' >"$LOGDIR/tail-$host.log"
   tl_stub tail 'exit 1'
   tl_run timeout 60 bash "$SCRIPTS/agent-$host/monitor.sh" --log "$LOGDIR/tail-$host.log" --once --stall-sec 99999

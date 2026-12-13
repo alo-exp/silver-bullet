@@ -71,7 +71,6 @@ HOOKS_ROOT = "hooks"
 STRICT_ALLOWLIST = {
     "skills/silver-agent-codex/SKILL.md",
     "skills/silver-agent-claude/SKILL.md",
-    "skills/silver-agent-opencode/SKILL.md",
     "skills/silver-agent-pi/SKILL.md",
     "skills/silver-agent-worker/SKILL.md",
     "skills/silver-update/SKILL.md",

@@ -40,7 +40,7 @@ When leanctx.enabled_by_user is true, callers MUST use this script instead of
 optimize-rtk-context-mode.sh alone (conflict #9).
 
 Options:
-  --host <claude|codex|opencode|pi|all> Target host (required)
+  --host <claude|codex|pi|all> Target host (required)
   --project-root <path>                       Canonical SB project root (required)
   --dry-run                                        Print actions without writes
   --skip-rtcm                                      Skip RTK+CM optimize helper
@@ -80,10 +80,6 @@ detect_host() {
   fi
   if [[ -n "${CODEX_HOME:-}" ]] || [[ -d "${HOME}/.codex" ]]; then
     printf '%s' "codex"
-    return 0
-  fi
-  if [[ -d "${HOME}/.config/opencode" ]]; then
-    printf '%s' "opencode"
     return 0
   fi
   if [[ -n "${PI_CODING_AGENT_DIR:-}" ]] || [[ -d "${HOME}/.pi/agent" ]]; then
@@ -224,7 +220,7 @@ PROJECT_ROOT="$(cd "$PROJECT_ROOT" && pwd -P)"
 
 [[ "$HOST" == "auto" ]] && HOST="$(detect_host)"
 if [[ "$HOST" == "none" ]]; then
-  log "No host detected (no Claude, Codex, OpenCode or Pi config found): nothing written. Pass --host <name> to choose one."
+  log "No host detected (no Claude, Codex or Pi config found): nothing written. Pass --host <name> to choose one."
   exit 0
 fi
 
@@ -241,11 +237,11 @@ apply_profile_metadata
 
 case "$HOST" in
   all)
-    for h in claude codex opencode pi; do
+    for h in claude codex pi; do
       optimize_host "$h"
     done
     ;;
-  claude|codex|opencode|pi)
+  claude|codex|pi)
     optimize_host "$HOST"
     ;;
   *)

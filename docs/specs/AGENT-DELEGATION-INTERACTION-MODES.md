@@ -5,13 +5,13 @@ Canonical spec for the interaction-modes plan (`agent_interaction_modes_17ed9bf7
 ## Modes
 
 1. **Interactive** — parent drives the child TUI/session like a user (live follow-ups, `control/` fifos, `events.jsonl`).
-2. **Non-interactive (NI)** — prompt in, result out; native one-shot (`claude --print`, `codex exec`, `opencode run`, `pi -p --provider opencode-go --model mimo-v2.5`).
+2. **Non-interactive (NI)** — prompt in, result out; native one-shot (`claude --print`, `codex exec`, `pi -p` — with `--provider $PI_PROVIDER --model $PI_MODEL` only when those are set, otherwise Pi uses the user's default Pi model).
 
 Permission `--mode permissive|strict` is orthogonal. `--delegation-mode` is orthogonal. Do not smash host `--mode` with interaction values (`mode-conflict`).
 
 ## Host choice for `/sb:agent-*`
 
-The caller names the host (`/sb:agent-codex`, `/sb:agent-claude`, `/sb:agent-pi`, `/sb:agent-opencode`); there is no model-family router any more. It was a review-fix-ladder encoder feature (`--default-host-route`), removed when the ladder moved to native read-only Claude subagents (`skills/silver-review-fix-ladder/SKILL.md`). Do not smash host `--mode` permission flags.
+The caller names the host (`/sb:agent-codex`, `/sb:agent-claude`, `/sb:agent-pi`); there is no model-family router any more. It was a review-fix-ladder encoder feature (`--default-host-route`), removed when the ladder moved to native read-only Claude subagents (`skills/silver-review-fix-ladder/SKILL.md`). Do not smash host `--mode` permission flags.
 
 ## Resolver (locked)
 
@@ -43,8 +43,7 @@ Env: `SB_AGENT_INTERACTION_MODE`. Concrete leftover env without argv pin → `mo
 |------|----|-------------|
 | Claude | `claude --print` | expect PTY (`scripts/claude-interactive-invoke.expect`) |
 | Codex | `codex exec` | Python PTY (`scripts/codex-interactive-invoke.py`) |
-| OpenCode | `opencode run` | host TUI (one PTY) |
-| Pi | `pi -p --provider opencode-go --model mimo-v2.5` | 2s TUI probe; else `tui-unavailable` / `mode-unavailable` |
+| Pi | `pi -p` (with `--provider $PI_PROVIDER --model $PI_MODEL` only when set; otherwise the user's default Pi model) | 2s TUI probe; else `tui-unavailable` / `mode-unavailable` |
 
 ## Ctl (interactive)
 

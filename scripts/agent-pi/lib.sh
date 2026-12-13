@@ -31,8 +31,6 @@ _agent_pi_source_cli() {
 }
 
 agent_pi_apply_runtime_env() {
-  _agent_pi_source_cli
-  agent_pi_pin_mimo_model_env || return $?
   export RTK_DISABLED="${RTK_DISABLED:-1}"
   export PI_RUN_TIMEOUT="${PI_RUN_TIMEOUT:-900}"
   export PI_RUN_TAIL_IDLE_TIMEOUT="${PI_RUN_TAIL_IDLE_TIMEOUT:-45}"

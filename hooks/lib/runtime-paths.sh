@@ -11,15 +11,13 @@ if [[ -z "${SILVER_BULLET_RUNTIME:-}" ]]; then
     SILVER_BULLET_RUNTIME="codex"
   elif [[ -n "${PI_CODING_AGENT_DIR:-}" || "$_sb_runtime_source" == *"/.pi/"* ]]; then
     SILVER_BULLET_RUNTIME="pi"
-  elif [[ -n "${OPENCODE:-}" || -n "${OPENCODE_PID:-}" || "$_sb_runtime_source" == *"/.config/opencode/"* ]]; then
-    SILVER_BULLET_RUNTIME="opencode"
   else
     SILVER_BULLET_RUNTIME="claude"
   fi
 fi
 
 case "$SILVER_BULLET_RUNTIME" in
-  claude|codex|opencode|pi|goose|hermes) ;;
+  claude|codex|pi|goose|hermes) ;;
   *) SILVER_BULLET_RUNTIME="claude" ;;
 esac
 
@@ -29,7 +27,6 @@ if [[ "$SB_RUNTIME_NAME" == "codex" && -n "${KAY_HOME:-}" ]]; then
   _sb_runtime_base_home="${KAY_HOME}"
 fi
 case "$SB_RUNTIME_NAME" in
-  opencode) SB_RUNTIME_HOME_ROOT="${HOME}/.config/opencode" ;;
   pi) SB_RUNTIME_HOME_ROOT="${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}" ;;
   goose) SB_RUNTIME_HOME_ROOT="${HOME}/.config/goose" ;;
   hermes) SB_RUNTIME_HOME_ROOT="${HOME}/.hermes" ;;
@@ -146,7 +143,6 @@ sb_runtime_skill_receipt_dirs() {
     for runtime in codex claude; do
       _sb_append_receipt_dir "${base_home}/.${runtime}/.silver-bullet"
     done
-    _sb_append_receipt_dir "${base_home}/.config/opencode/.silver-bullet"
     _sb_append_receipt_dir "${PI_CODING_AGENT_DIR:-${base_home}/.pi/agent}/.silver-bullet"
   done
 

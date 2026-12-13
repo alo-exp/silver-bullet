@@ -436,32 +436,22 @@ PY
 [[ $? -eq 0 ]] && check "NI writes mode.json only (no events/control, classified null)" pass \
   || check "NI writes mode.json only (no events/control, classified null)" fail
 
-# Pi NI argv includes provider+model (I-46)
-[[ "${PI_PROVIDER:-}" == "opencode-go" && "${PI_MODEL:-}" == "mimo-v2.5" ]] \
-  || true
+# Pi NI launch env sets no provider/model default; a caller value passes through.
 agent_mode_reset
 agent_mode_parse_argv --interaction-mode non-interactive
 agent_mode_preflight_flags
 SB_AM_RESOLVED="non-interactive"
+unset PI_PROVIDER PI_MODEL
 agent_mode_apply_host_launch_env "pi"
-[[ "$PI_PROVIDER" == "opencode-go" && "$PI_MODEL" == "mimo-v2.5" && "$PI_USE_INTERACTIVE" == "0" ]] \
-  && check "Pi NI env includes provider+model and not interactive" pass \
-  || check "Pi NI env includes provider+model and not interactive" fail
-
-# OpenCode NI is run (USE_INTERACTIVE=0)
-agent_mode_reset
-SB_AM_RESOLVED="non-interactive"
-agent_mode_apply_host_launch_env "opencode"
-[[ "$OPENCODE_USE_INTERACTIVE" == "0" && "${SB_LIVE_OPENCODE_USE_INTERACTIVE:-}" == "0" ]] \
-  && check "OpenCode NI sets USE_INTERACTIVE=0 (run)" pass \
-  || check "OpenCode NI sets USE_INTERACTIVE=0 (run)" fail
-
-agent_mode_reset
-SB_AM_RESOLVED="interactive"
-agent_mode_apply_host_launch_env "opencode"
-[[ "$OPENCODE_USE_INTERACTIVE" == "1" && "$SB_LIVE_OPENCODE_USE_INTERACTIVE" == "1" ]] \
-  && check "OpenCode interactive sets SB_LIVE_OPENCODE_USE_INTERACTIVE=1" pass \
-  || check "OpenCode interactive sets SB_LIVE_OPENCODE_USE_INTERACTIVE=1" fail
+[[ -z "${PI_PROVIDER:-}" && -z "${PI_MODEL:-}" && "$PI_USE_INTERACTIVE" == "0" ]] \
+  && check "Pi NI env sets no provider/model default and not interactive" pass \
+  || check "Pi NI env sets no provider/model default and not interactive" fail
+export PI_PROVIDER=picked-provider PI_MODEL=picked-model
+agent_mode_apply_host_launch_env "pi"
+[[ "$PI_PROVIDER" == "picked-provider" && "$PI_MODEL" == "picked-model" ]] \
+  && check "Pi NI env keeps a caller provider/model" pass \
+  || check "Pi NI env keeps a caller provider/model" fail
+unset PI_PROVIDER PI_MODEL
 
 # AF seed round-trip
 agent_mode_reset
@@ -537,66 +527,6 @@ if (
   check "relative work-dir resolves to absolute" pass
 else
   check "relative work-dir resolves to absolute" fail
-fi
-
-# OpenCode adapter honors SB_LIVE_OPENCODE_USE_INTERACTIVE (never silent opencode run)
-MOCK_BIN="${TMPROOT}/oc-mock-bin"
-mkdir -p "$MOCK_BIN"
-cat >"${MOCK_BIN}/opencode" <<'MOCK'
-#!/usr/bin/env bash
-if [[ "${1:-}" == "--version" ]]; then
-  printf 'opencode mock 0.0.0\n'
-  exit 0
-fi
-: "${OPENCODE_MOCK_ARGV_FILE:?}"
-printf '%s\n' "$@" >"$OPENCODE_MOCK_ARGV_FILE"
-exit 0
-MOCK
-chmod +x "${MOCK_BIN}/opencode"
-IXWORK="${TMPROOT}/oc-ix-work"
-NIWORK="${TMPROOT}/oc-ni-work"
-mkdir -p "$IXWORK" "$NIWORK"
-if (
-  unset SB_AGENT_OPENCODE_DELEGATION_MODE SB_MULTI_AI_OCG_PROFILE SB_MULTI_AI_OCG_POOL SB_MULTI_AI_OCG_VALIDATED
-  export OPENCODE_BIN="${MOCK_BIN}/opencode"
-  export OPENCODE_WORK_DIR="$IXWORK"
-  export WORK_DIR="$IXWORK"
-  export SB_LIVE_OPENCODE_USE_INTERACTIVE=1
-  export OPENCODE_USE_INTERACTIVE=1
-  export SB_AGENT_OPENCODE_DELEGATE=1
-  export OPENCODE_MOCK_ARGV_FILE="${TMPROOT}/oc-ix-argv.txt"
-  export OPENCODE_RUN_TIMEOUT=10
-  # shellcheck source=../../tests/live/agents/opencode/agent.sh
-  source "${REPO_ROOT}/tests/live/agents/opencode/agent.sh"
-  agent_invoke permissive "ping" >/dev/null
-  [[ -f "$OPENCODE_MOCK_ARGV_FILE" ]] || exit 1
-  first="$(head -n 1 "$OPENCODE_MOCK_ARGV_FILE")"
-  [[ "$first" != "run" ]] && ! grep -qx 'run' "$OPENCODE_MOCK_ARGV_FILE"
-); then
-  check "OpenCode interactive does not launch opencode run" pass
-else
-  check "OpenCode interactive does not launch opencode run" fail
-fi
-if (
-  unset SB_AGENT_OPENCODE_DELEGATION_MODE SB_MULTI_AI_OCG_PROFILE SB_MULTI_AI_OCG_POOL SB_MULTI_AI_OCG_VALIDATED
-  export OPENCODE_BIN="${MOCK_BIN}/opencode"
-  export OPENCODE_WORK_DIR="$NIWORK"
-  export WORK_DIR="$NIWORK"
-  export SB_LIVE_OPENCODE_USE_INTERACTIVE=0
-  export OPENCODE_USE_INTERACTIVE=0
-  export SB_AGENT_OPENCODE_DELEGATE=1
-  export OPENCODE_MOCK_ARGV_FILE="${TMPROOT}/oc-ni-argv.txt"
-  export OPENCODE_RUN_TIMEOUT=10
-  # shellcheck source=../../tests/live/agents/opencode/agent.sh
-  source "${REPO_ROOT}/tests/live/agents/opencode/agent.sh"
-  agent_invoke permissive "ping" >/dev/null || true
-  [[ -f "$OPENCODE_MOCK_ARGV_FILE" ]] || exit 1
-  first="$(head -n 1 "$OPENCODE_MOCK_ARGV_FILE")"
-  [[ "$first" == "run" ]]
-); then
-  check "OpenCode NI still launches opencode run" pass
-else
-  check "OpenCode NI still launches opencode run" fail
 fi
 
 # run_delegate_resolver writes mode.json on mode-unavailable
@@ -698,7 +628,7 @@ fi
 source "${REPO_ROOT}/scripts/lib/agent-host-exec.sh"
 HOSTBIN="${TMPROOT}/host-bin"
 mkdir -p "$HOSTBIN"
-for fake in pi claude opencode; do
+for fake in pi claude; do
   printf '#!/usr/bin/env bash\nexit 0\n' >"${HOSTBIN}/${fake}"
   chmod +x "${HOSTBIN}/${fake}"
 done

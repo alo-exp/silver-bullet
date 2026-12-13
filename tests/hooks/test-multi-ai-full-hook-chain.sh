@@ -49,7 +49,7 @@ chain() {
   printf '%s' "$denied"
 }
 
-LIVE_FLAGS="--task-prompt probe --ocg-pool none --cursor-pool none --include-only composer-2.5"
+LIVE_FLAGS="--task-prompt probe --cursor-pool none --include-only composer-2.5"
 # Hostile fixtures sit in the project's source directory, so a variant that is not exempt is judged as the
 # source write it is, and ONLY the exemption logic decides allow or deny (the output root is sanctioned).
 cp "$MAT" "$PROJ/src/multi_ai_cli.py"

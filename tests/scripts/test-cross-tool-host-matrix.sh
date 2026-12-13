@@ -10,12 +10,12 @@ FAIL=0
 pass() { echo "PASS: $1"; PASS=$((PASS + 1)); }
 fail() { echo "FAIL: $1"; FAIL=$((FAIL + 1)); }
 
-for host in claude codex opencode pi; do
+for host in claude codex pi; do
   home="$(mktemp -d)"
   project="$(mktemp -d)"
   cleanup() { rm -rf "$home" "$project"; }
   trap cleanup RETURN
-  mkdir -p "$home/.codex" "$home/.config/opencode/plugins" "$home/.pi/agent/extensions/pi-lean-ctx" \
+  mkdir -p "$home/.codex" "$home/.pi/agent/extensions/pi-lean-ctx" \
     "$home/.pi/agent/extensions/silver-bullet-five-tool-stack"
 
   jq '.sb_initiated = true
@@ -39,10 +39,6 @@ for host in claude codex opencode pi; do
       printf '# RTK awareness layer\n' >"$home/.codex/AGENTS.md"
       printf '[mcp_servers.graphify]\ncommand = "graphify-mcp"\n\n[mcp_servers.agentmemory]\ncommand = "npx"\n\n[mcp_servers.context-mode]\ncommand = "context-mode"\n\n[mcp_servers.leanctx]\ncommand = "lean-ctx"\n' >"$home/.codex/config.toml"
       ;;
-    opencode)
-      printf '{"mcp":{"graphify":{},"agentmemory":{},"context-mode":{},"leanctx":{}},"plugin":["./plugins/rtk.ts"]}\n' >"$home/.config/opencode/opencode.json"
-      printf 'export const RtkOpenCodePlugin = async () => ({}) // rtk\n' >"$home/.config/opencode/plugins/rtk.ts"
-      ;;
     pi)
       printf '{"schema":"v1","profile":"five_tool_routed","servers":{"graphify":{"enabled":true},"agentmemory":{"enabled":true},"context_mode":{"enabled":true},"leanctx":{"enabled":true},"rtk":{"enabled":true}}}\n' \
         >"$home/.pi/agent/extensions/silver-bullet-five-tool-stack/config.json"
@@ -51,9 +47,7 @@ for host in claude codex opencode pi; do
       ;;
   esac
 
-  if [[ "$host" == "opencode" ]]; then
-    :
-  elif [[ "$host" == "pi" ]]; then
+  if [[ "$host" == "pi" ]]; then
     printf '// rtk adapter\n' >"$home/.pi/agent/extensions/silver-bullet-five-tool-stack/index.ts"
   fi
 

@@ -23,7 +23,7 @@ source "$LIB"
 
 ga_validate_host claude && pass "host claude valid" || fail "host claude valid"
 ga_validate_host codex && pass "host codex valid" || fail "host codex valid"
-ga_validate_host opencode && pass "host opencode valid" || fail "host opencode valid"
+ga_validate_host retired-backend && fail "host retired-backend rejected" || pass "host retired-backend rejected"
 ga_validate_host goose && pass "host goose valid" || fail "host goose valid"
 ga_validate_host hermes && pass "host hermes valid" || fail "host hermes valid"
 ga_validate_host cursor && fail "cursor rejected" || pass "cursor rejected (not in global hosts)"
@@ -81,7 +81,7 @@ else
 fi
 
 # Verification docs exist
-for host in claude codex opencode goose hermes; do
+for host in claude codex goose hermes; do
   doc="${REPO_ROOT}/docs/graphify-am/verification/${host}-verify-graphify-am.md"
   [[ -f "$doc" ]] && pass "verification doc ${host}" || fail "verification doc ${host}"
   grep -q 'gitleaks' "$doc" && pass "verification doc ${host} gitleaks check" || fail "verification doc ${host} gitleaks check"

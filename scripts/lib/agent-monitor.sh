@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Channel-timeline monitor shared by scripts/agent-{claude,codex,opencode,pi}/monitor.sh
+# Channel-timeline monitor shared by scripts/agent-{claude,codex,pi}/monitor.sh
 # (parent supervision of a delegation log). One implementation with per-host pattern tables
 # replaces four diverged copies (R8-26); the per-host monitor.sh files are 3-line shims.
 # shellcheck shell=bash
@@ -23,7 +23,7 @@ Parent uses this between checkpoints; not for matrix batch drivers.
 EOF
 }
 
-# agent_monitor_main HOST [monitor args...]; HOST is claude|codex|opencode|pi.
+# agent_monitor_main HOST [monitor args...]; HOST is claude|codex|pi.
 agent_monitor_main() {
   set -euo pipefail
   local host="$1"
@@ -35,7 +35,6 @@ agent_monitor_main() {
   case "$host" in
     claude) signals="${signals}|Queued follow-up" ;;
     codex) signals="${signals}|hooks need review" ;;
-    opencode) prompt_re="${prompt_re}|opencode run" ;;
     pi) prompt_re="${prompt_re}|pi -p" ;;
   esac
 

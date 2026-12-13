@@ -87,7 +87,6 @@ sb_context_mode_platform_artifact_path() {
   host="${host:-$(sb_runtime_host)}"
   case "$host" in
     codex) printf '%s/config.toml' "${CODEX_HOME:-${HOME}/.codex}" ;;
-    opencode) printf '%s/.config/opencode/opencode.json' "${HOME}" ;;
     pi) printf '%s/extensions/silver-bullet-five-tool-stack/config.json' \
       "${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}" ;;
     *) printf '%s/.claude.json' "${CLAUDE_CONFIG_DIR:-${HOME}}" ;;
@@ -124,10 +123,6 @@ sb_context_mode_platform_artifact_present() {
   artifact="$(sb_context_mode_platform_artifact_path "$project_root" "$host")"
   [[ -f "$artifact" && ! -L "$artifact" ]] || return 1
   case "$host" in
-    opencode)
-      jq -e '(.plugin // [] | any(.[]?; (type == "string") and (. == "context-mode" or startswith("context-mode@") or endswith("/build/adapters/opencode/plugin.js")))) or (.mcp["context-mode"] // .mcp["user-context-mode"])' \
-        "$artifact" >/dev/null 2>&1
-      ;;
     pi)
       jq -e '.servers.context_mode.enabled == true' "$artifact" >/dev/null 2>&1
       ;;

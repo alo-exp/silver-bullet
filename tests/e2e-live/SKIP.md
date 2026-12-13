@@ -20,7 +20,6 @@ Full `tests/run-all-tests.sh` may still report failures in categories below — 
 | Kay bridge git shim | Live E2E cannot resolve git in agent sandbox | Host Kay runtime path | No — requires Kay install |
 | Codex isolation temp paths | State dir outside `${SB_RUNTIME_HOME_ROOT}/` in live wrapper | Host temp layout | Partial — tests use scoped dirs |
 | Minimax live agent | Agent subprocess timeout / missing API | External LLM runtime | No |
-| OpenCode Go / DeepSeek matrix | Release matrix receipt missing | Optional release gate only | Documented in completion-audit |
 | NODE_MODULE_VERSION (dogfood) | Native module rebuild on host Node bump | Developer machine | `npm rebuild` documented in DOGFOOD |
 
 ## Live matrix (tier 3)

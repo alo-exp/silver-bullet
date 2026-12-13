@@ -22,11 +22,6 @@ agent_host_resolve_cli() {
       source "${_AGENT_HOST_EXEC_DIR}/codex-cli.sh"
       cli="$(resolve_native_codex_cli_path "${CODEX_BIN:-}" || true)"
       ;;
-    opencode)
-      # shellcheck source=scripts/lib/opencode-cli.sh
-      source "${_AGENT_HOST_EXEC_DIR}/opencode-cli.sh"
-      cli="$(resolve_native_opencode_cli_path "${OPENCODE_BIN:-}" || true)"
-      ;;
     pi)
       # shellcheck source=scripts/lib/pi-cli.sh
       source "${_AGENT_HOST_EXEC_DIR}/pi-cli.sh"
@@ -50,6 +45,23 @@ agent_host_pi_ni_write_rails_needed() {
     *grok*|*qwen*|*claude*) return 0 ;;
     *) return 1 ;;
   esac
+}
+
+# Fill AGENT_HOST_PI_PM_ARGS with --provider/--model for values the caller set;
+# unset values leave Pi on its own configured default. Bash 3.2 has no namerefs
+# (local -n), so callers append the global array themselves:
+#   agent_host_pi_provider_model_args
+#   arr+=(${AGENT_HOST_PI_PM_ARGS[@]+"${AGENT_HOST_PI_PM_ARGS[@]}"})
+AGENT_HOST_PI_PM_ARGS=()
+agent_host_pi_provider_model_args() {
+  AGENT_HOST_PI_PM_ARGS=()
+  if [[ -n "${PI_PROVIDER:-}" ]]; then
+    AGENT_HOST_PI_PM_ARGS+=(--provider "$PI_PROVIDER")
+  fi
+  if [[ -n "${PI_MODEL:-}" ]]; then
+    AGENT_HOST_PI_PM_ARGS+=(--model "$PI_MODEL")
+  fi
+  return 0
 }
 
 # Fill AGENT_HOST_ARGV for a host + interaction. Prompt is last when the native CLI
@@ -93,23 +105,13 @@ agent_host_build_argv() {
       fi
       AGENT_HOST_ARGV+=("$prompt")
       ;;
-    opencode)
-      local run_model="${OPENCODE_RUN_MODEL:-opencode-go/mimo-v2.5}"
-      # --auto auto-approves tool calls: permissive only; strict never adds it (R4-23).
-      local oc_auto=()
-      [[ "$permission_mode" == "permissive" ]] && oc_auto=(--auto)
-      if [[ "$interaction" == "interactive" ]]; then
-        AGENT_HOST_ARGV=("$cli" "$work_dir" -m "$run_model" ${oc_auto[@]+"${oc_auto[@]}"} --prompt "$prompt")
-      else
-        AGENT_HOST_ARGV=("$cli" run --dir "$work_dir" -m "$run_model" ${oc_auto[@]+"${oc_auto[@]}"} "$prompt")
-      fi
-      ;;
     pi)
-      local provider="${PI_PROVIDER:-opencode-go}"
-      local model="${PI_MODEL:-mimo-v2.5}"
+      local model="${PI_MODEL:-}"
       if [[ "$interaction" == "interactive" ]]; then
-        # REPL: never pass -p.
-        AGENT_HOST_ARGV=("$cli" --provider "$provider" --model "$model")
+        # REPL: never pass -p. Provider/model flags only when the caller set them.
+        AGENT_HOST_ARGV=("$cli")
+        agent_host_pi_provider_model_args
+        AGENT_HOST_ARGV+=(${AGENT_HOST_PI_PM_ARGS[@]+"${AGENT_HOST_PI_PM_ARGS[@]}"})
       else
         # Prompt last. Grok otherwise loads AGENTS.md/graphify, loops memory_search,
         # then emits a plan sentence; pi -p treats that as success (EXIT 0, no write).
@@ -117,7 +119,9 @@ agent_host_build_argv() {
         # child sits on ESTABLISHED :20128 at 0% CPU and never flushes stdout.
         # Claude/opus via OmniRoute returns HTTP 200 while looping memory_* + context
         # files (7 tools) with empty stdout and no expect-file until the 600s kill.
-        AGENT_HOST_ARGV=("$cli" -p --provider "$provider" --model "$model")
+        AGENT_HOST_ARGV=("$cli" -p)
+        agent_host_pi_provider_model_args
+        AGENT_HOST_ARGV+=(${AGENT_HOST_PI_PM_ARGS[@]+"${AGENT_HOST_PI_PM_ARGS[@]}"})
         if agent_host_pi_ni_write_rails_needed "$model"; then
           AGENT_HOST_ARGV+=(
             --thinking off
@@ -171,7 +175,7 @@ agent_host_pi_file_ok() {
   return 0
 }
 
-# First-hop OpenCode/OmniRoute auth/billing failures (401, invalid_api_key, insufficient).
+# First-hop auth/billing failures (401, invalid_api_key, insufficient).
 agent_host_pi_is_auth_failure() {
   local text="$1"
   grep -qiE 'invalid_api_key|invalid[[:space:]]+api[[:space:]]+key|missing[[:space:]]+api[[:space:]]+key|(^|[^0-9])401([^0-9]|$)|insufficient[[:space:]]+(balance|credits|quota|funds)|insufficient_quota' <<<"$text"
@@ -256,20 +260,22 @@ agent_host_pi_fresh_rewrite_for_file() {
   local expect_file="$1"
   local original_prompt="${2:-${PI_ORIGINAL_PROMPT:-}}"
   local work_dir="${3:-$PWD}"
-  local cli provider model prompt rewrite_dir rc=0 cap captured=""
+  local cli model prompt rewrite_dir rc=0 cap captured=""
   local -a fresh=()
   if agent_host_pi_file_ok "$expect_file"; then
     return 0
   fi
   cli="$(agent_host_resolve_cli pi)" || return 127
-  provider="${PI_PROVIDER:-opencode-go}"
-  model="${PI_MODEL:-mimo-v2.5}"
+  model="${PI_MODEL:-}"
   # Scratch session dir under TMPDIR, never inside the user's repo (R4-24); removed on every exit path.
   rewrite_dir="$(mktemp -d "${TMPDIR:-/tmp}/pi-fresh-rewrite.XXXXXX")" || return 1
   prompt="$(agent_host_pi_fresh_rewrite_prompt "$expect_file" "$original_prompt")"
   # New session store in the rewrite dir — cwd alone is not enough if Pi looks
   # up ~/.pi/agent/sessions by project. Never --continue on the plan-only session.
-  fresh=("$cli" -p --provider "$provider" --model "$model" --session-dir "$rewrite_dir" --tools "write,edit,read,bash")
+  fresh=("$cli" -p)
+  agent_host_pi_provider_model_args
+  fresh+=(${AGENT_HOST_PI_PM_ARGS[@]+"${AGENT_HOST_PI_PM_ARGS[@]}"})
+  fresh+=(--session-dir "$rewrite_dir" --tools "write,edit,read,bash")
   if agent_host_pi_ni_write_rails_needed "$model"; then
     fresh+=(
       --thinking off
@@ -314,15 +320,14 @@ agent_host_pi_continue_for_file() {
   local continue_prompt="${2:-}"
   local original_prompt="${3:-${PI_ORIGINAL_PROMPT:-}}"
   local work_dir="${4:-$PWD}"
-  local cli provider model rc=0
+  local cli model rc=0
   local hop=1
   local max_hops="${PI_CONTINUE_MAX:-2}"
   local prompt=""
   local -a cont=()
   [[ "$max_hops" =~ ^[1-9][0-9]*$ ]] || max_hops=2
   cli="$(agent_host_resolve_cli pi)" || return 127
-  provider="${PI_PROVIDER:-opencode-go}"
-  model="${PI_MODEL:-mimo-v2.5}"
+  model="${PI_MODEL:-}"
   if [[ -z "$original_prompt" && ${#AGENT_HOST_ARGV[@]} -gt 0 ]]; then
     original_prompt="${AGENT_HOST_ARGV[$((${#AGENT_HOST_ARGV[@]} - 1))]}"
   fi
@@ -335,7 +340,10 @@ agent_host_pi_continue_for_file() {
     if [[ -z "$prompt" || "$hop" -gt 1 ]]; then
       prompt="$(agent_host_pi_continue_prompt "$expect_file" "$hop")"
     fi
-    cont=("$cli" -p --continue --provider "$provider" --model "$model" --tools "write,edit")
+    cont=("$cli" -p --continue)
+    agent_host_pi_provider_model_args
+    cont+=(${AGENT_HOST_PI_PM_ARGS[@]+"${AGENT_HOST_PI_PM_ARGS[@]}"})
+    cont+=(--tools "write,edit")
     if agent_host_pi_ni_write_rails_needed "$model"; then
       cont+=(
         --thinking off
@@ -420,7 +428,7 @@ agent_host_run_pi_until_file() {
   agent_host_pi_continue_for_file "$expect_file" "$continue_prompt"
 }
 
-# Pinned-NI production launch: exec native argv (Claude/Codex/OpenCode).
+# Pinned-NI production launch: exec native argv (Claude/Codex/Pi).
 # Does not return on success. CLI miss or exec failure → 127/126 to the caller.
 # Pi + SB_AGENT_EXPECT_FILE / PI_EXPECT_FILE: run (not exec), zero-byte idle kill
 # (Qwen 120s from t=0; others 600s first-byte window), then --continue (default
@@ -440,7 +448,7 @@ agent_host_exec_native() {
   exec "${AGENT_HOST_ARGV[@]}"
 }
 
-# Interactive Pi / OpenCode: one PTY (or `script`) around native argv. Spawn fail → 3.
+# Interactive Pi: one PTY (or `script`) around native argv. Spawn fail → 3.
 agent_host_run_pty() {
   local host="$1" work_dir="$2" prompt="$3" permission_mode="${4:-permissive}"
   local timeout="${5:-900}"

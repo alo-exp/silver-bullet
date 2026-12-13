@@ -94,8 +94,6 @@ TOOLSTACK_FILES = TOOLSTACK_GATES | frozenset(
         "patch-mcp.py",
         "fix-shell-compression-hook.py",
         "install-pi.py",
-        "opencode.py",
-        "opencode-rtk-plugin.ts",
         "pi-five-tool-stack.ts",
         "parity-verify.sh",
         "verify.sh",

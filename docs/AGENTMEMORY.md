@@ -103,7 +103,7 @@ SB uses one user-global agentmemory installation for every supported host. The h
 |------|-----------|--------------------------|----------|
 | Claude Code | *(none)* | `agentmemory connect claude-code` | `~/.claude.json` |
 | Codex | `codex plugin marketplace add rohitg00/agentmemory`; `codex plugin add agentmemory@agentmemory` | `agentmemory connect codex --with-hooks` | `~/.codex/config.toml` |
-| OpenCode / Goose / Hermes | *(varies)* | See `platform_install_commands` in template | host config |
+| Goose / Hermes | *(varies)* | See `platform_install_commands` in template | host config |
 
 ### Step 5 — Git-backed auto-save (optional bridge)
 

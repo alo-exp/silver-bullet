@@ -49,12 +49,12 @@
 - The updated auth table (lines 137-146) is comprehensive.
 
 **What is missing or wrong:**
-- **No dependency validation.** Mechanism 2 (the default) requires `npx`, `opencode-ai` package, and Node.js. A user on a minimal Docker image or a Python-only machine gets an opaque error. The skill never validates these dependencies. There should be a pre-flight check or at minimum a documented dependency list.
+- **No dependency validation.** The default dispatch mechanism requires external CLI binaries. A user on a minimal Docker image or a Python-only machine gets an opaque error. The skill never validates these dependencies. There should be a pre-flight check or at minimum a documented dependency list.
 - **Mechanism 3 bug is documented but not actionable.** Lines 75-76: "Known bug (2026-06): Issue #18615... model override" — the text says "Workaround: pass model on the server side via config" but doesn't show the workaround configuration. If a user hits this, they have to read the GitHub issue to find the fix.
 - **Model selection strategy is unactionable.** Lines 155-161 say pick "≥1 reasoning-focused model" and "≥1 code-specialized model" but there is no taxonomy mapping the skill's default model pool to these categories. Which of `minimax-m3`, `qwen3.7-max`, `deepseek-v4-pro`, `glm-5.2`, `kimi-k2.6`, `mimo-v2.5-pro` is "reasoning-focused"? The user can't apply the advice.
 
 **What is unclear or ambiguous:**
-- Line 74 (SKILL.md): "queries the local OpenCode config" — how? What parsing logic? What happens if `opencode.json` doesn't exist, or `opencode.jsonc` has a syntax error? This is the default behavior path and it's entirely unspecified.
+- Line 74 (SKILL.md): config discovery for the default backend — how? What parsing logic? What happens if the config is missing or has a syntax error? This is the default behavior path and it's entirely unspecified.
 - Line 102: MCP port collision — is this a common failure or a rare edge case? The fix ("restart MCP between dispatches") is manual. Is there a way to detect collision and auto-fallback? If the skill knows about this failure mode, it should either auto-handle it or document it as a known limitation with a severity rating.
 
 ---
@@ -101,7 +101,7 @@
 - The alias map update instructions (line 142) are actionable.
 
 **What is missing or wrong:**
-- **Same-provider-family contradiction.** The dispatch script (lines 22-28) uses 6 models, all `opencode-go/*` — same provider family. SKILL.md line 162 explicitly warns "Avoid: dispatching >2 models from the same provider family" and SKILL.md says default selection requires "at least 2 different provider families." The proven run violates the skill's own guidance. Either the guidance is wrong (all-opencode-go is fine) or the proven run is suboptimal (and should be referenced with a caveat).
+- **Same-provider-family contradiction.** The dispatch script (lines 22-28) uses 6 models from a single provider family. SKILL.md line 162 explicitly warns "Avoid: dispatching >2 models from the same provider family" and SKILL.md says default selection requires "at least 2 different provider families." The proven run violates the skill's own guidance. Either the guidance is wrong (single-family is fine) or the proven run is suboptimal (and should be referenced with a caveat).
 - **Alias map edit instructions are dangerous.** Line 142: "Add new aliases to this map as they surface in your runs" tells the user to edit the skill file. This file lives under `skills/multi-ai-task/rules/examples/` — it would be overwritten on any skill update. The correct instruction is "add aliases to your run's `run-manifest.json → aliases` field" as stated in consolidation-rules.md line 335.
 - **Prompt template (lines 37-68) has no guidance on what's required vs task-type-specific.** A user copying this for a code-review task might include §7 "Constraints" (which is research-specific framing) and get confused when models produce research-oriented output.
 
@@ -185,7 +185,7 @@
 - **Issue:** The code-review example dispatches only 2 models, but `majority` rule breaks on ties. The fact-check example dispatches 3 models but the documented consensus thresholds require 3+ votes (unanimous). Neither has a proven run. Neither declares `dedup_key: true` at the column level as the skill's own docs require.
 - **Why it matters:** Users copy-paste examples. A broken example teaches broken usage. The "pattern is identical" claim is an untested assertion.
 - **Concrete change:**
-  - **File:** `rules/examples/code-review.md:24` — Change dispatch loop to 4 models (e.g., add `opencode-go/glm-5.2`, `opencode-go/deepseek-v4-pro`).
+  - **File:** `rules/examples/code-review.md:24` — Change dispatch loop to 4 models (e.g., add a GLM model and a DeepSeek model).
   - **File:** `rules/examples/code-review.md:42-43` — Add `"dedup_key": true` to both `file` and `line` column definitions: `{"name": "file", "type": "string", "required": true, "dedup_key": true}` and `{"name": "line", "type": "number", "required": true, "dedup_key": true}`.
   - **File:** `rules/examples/fact-check.md:29` — Change dispatch to 4 models.
   - **File:** `rules/examples/fact-check.md:92-93` — Adjust thresholds from "3+" to "≥ ceil(N/2)+1" or explicitly note that with N=4, 3 models = confirmed, 2 = uncertain.
@@ -240,7 +240,7 @@
 
 ## §4. Open Questions
 
-1. **What is the skill's target runtime?** The dispatch mechanics reference `opencode run --model`, which requires an OpenCode Go installation. But the skill also claims to work via Mechanism 4 (direct HTTP) on any harness. Is the skill primarily an OpenCode-native skill, or is it intended to be harness-agnostic? The SKILL.md description says "works for any task" but the dispatch layer is 70% OpenCode-specific.
+1. **What is the skill's target runtime?** The dispatch mechanics reference a specific CLI's `run --model` form. But the skill also claims to work via Mechanism 4 (direct HTTP) on any harness. Is the skill primarily tied to one CLI, or is it intended to be harness-agnostic? The SKILL.md description says "works for any task" but the dispatch layer is heavily CLI-specific.
 
 2. **What is the skill's relationship to the `deep-research` skill?** SKILL.md line 253 references Claude's `deep-research` skill as a per-model methodology. Is this an integration point (the skill knows to invoke deep-research per model) or just advisory text? If it's advisory, it should be moved to the research example.
 

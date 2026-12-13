@@ -32,7 +32,7 @@ Usage: bash scripts/optimize-rtk-context-mode.sh [options]
 Ensures optimized RTK + Context Mode wiring for AI coding hosts (global config only).
 
 Options:
-  --host <claude|codex|opencode|pi|hermes|goose|all>
+  --host <claude|codex|pi|hermes|goose|all>
                                         Target host (required)
   --project-root <path>                 Canonical SB project root (required)
   --dry-run                             Print actions without writing files
@@ -41,7 +41,7 @@ Options:
   -h, --help                            Show this help
 
 Hosts:
-  claude, codex, opencode, pi      — shared/global integration
+  claude, codex, pi      — shared/global integration
   hermes                           — partial (RTK plugin + CM MCP; no CM doctor platform)
   goose                            — unsupported (documented skip; no fake wiring)
 
@@ -63,10 +63,6 @@ source "$LIB"
 detect_host() {
   if [[ -n "${CODEX_HOME:-}" ]] || [[ -d "${HOME}/.codex" ]]; then
     printf '%s' "codex"
-    return 0
-  fi
-  if [[ -d "${HOME}/.config/opencode" ]]; then
-    printf '%s' "opencode"
     return 0
   fi
   if [[ -d "${HOME}/.hermes" ]]; then
@@ -184,13 +180,6 @@ optimize_rtk_codex() {
   run_cmd "$(sb_rtk_cli_path)" init -g --codex
 }
 
-optimize_rtk_opencode() {
-  [[ "$WIRE_RTK" -eq 1 ]] || { consent_hint "RTK wiring (opencode)" rtk wire; return 0; }
-  log "OK: OpenCode RTK is wired by the shared manifest-backed plugin"
-  # With Context Mode also consented the one merge in optimize_context_mode_opencode writes both.
-  [[ "$WIRE_CM" -eq 1 ]] || run_merge_py opencode
-}
-
 # run_pi_installer: install the Pi adapter with exactly the tools consented to wire switched on
 # (install-pi.py enables nothing without --enable-tool). Idempotent: a second call keeps what is on.
 run_pi_installer() {
@@ -242,12 +231,6 @@ optimize_context_mode_codex() {
   run_merge_py codex
 }
 
-optimize_context_mode_opencode() {
-  [[ "$WIRE_CM" -eq 1 ]] || { consent_hint "Context Mode wiring (opencode)" context_mode wire; return 0; }
-  ensure_context_mode_cli
-  run_merge_py opencode
-}
-
 optimize_context_mode_pi() {
   [[ "$WIRE_CM" -eq 1 ]] || { consent_hint "Context Mode wiring (pi)" context_mode wire; return 0; }
   run_pi_installer
@@ -276,10 +259,6 @@ optimize_host() {
     codex)
       optimize_rtk_codex
       optimize_context_mode_codex
-      ;;
-    opencode)
-      optimize_rtk_opencode
-      optimize_context_mode_opencode
       ;;
     pi)
       optimize_rtk_pi

@@ -156,7 +156,7 @@ sb_orchestrator_worker_template_for_skill() {
     silver-validate) printf 'VALIDATE' ;;
     silver-fast) printf 'FAST' ;;
     silver|silver-orchestrator) printf 'ROUTER' ;;
-    silver-agent-codex|silver-agent-claude|silver-agent-opencode|silver-agent-pi) printf 'AGENT-DELEGATE' ;;
+    silver-agent-codex|silver-agent-claude|silver-agent-pi) printf 'AGENT-DELEGATE' ;;
     *)
       if [[ "$skill" == silver-* ]]; then
         printf '%s' "$(printf '%s' "${skill#silver-}" | tr '[:lower:]' '[:upper:]')"
@@ -426,8 +426,8 @@ sb_orchestrator_parent_delegate_bash_allowed() {
   jq -e '
     .[0] as $p
     | any(["scripts/agent-codex-delegate.sh", "scripts/agent-claude-delegate.sh",
-           "scripts/agent-opencode-delegate.sh", "scripts/agent-pi-delegate.sh", "scripts/agent-codex/invoke.sh",
-           "scripts/agent-claude/invoke.sh", "scripts/agent-opencode/invoke.sh",
+           "scripts/agent-pi-delegate.sh", "scripts/agent-codex/invoke.sh",
+           "scripts/agent-claude/invoke.sh",
            "scripts/agent-pi/invoke.sh"][];
           . as $s | $p == $s or ($p | endswith("/" + $s)))
     ' <<<"$argv" >/dev/null 2>&1
@@ -503,7 +503,7 @@ sb_orchestrator_parent_skill_allowed() {
     esac
   fi
   case "$canonical" in
-    silver|silver-orchestrator|silver-agent-codex|silver-agent-claude|silver-agent-opencode|silver-agent-pi) return 0 ;;
+    silver|silver-orchestrator|silver-agent-codex|silver-agent-claude|silver-agent-pi) return 0 ;;
     *) return 1 ;;
   esac
 }

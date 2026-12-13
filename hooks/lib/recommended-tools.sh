@@ -263,7 +263,7 @@ sb_recommended_tool_benefits() {
   local tool_id="${2:-}"
   case "$tool_id" in
     graphify)
-      printf '%s' 'Scoped retrieval saves tokens; team-shared knowledge graph indexes code and docs; portable across Claude, Codex, OpenCode, and Pi agents.'
+      printf '%s' 'Scoped retrieval saves tokens; team-shared knowledge graph indexes code and docs; portable across Claude, Codex, and Pi agents.'
       ;;
     agentmemory)
       printf '%s' 'Session capture with git-backed memory export; proactive context injection; pairs with Graphify for save-via-agentmemory, retrieve-via-Graphify synergy.'
@@ -355,7 +355,7 @@ sb_graphify_upstream_platform() {
 sb_runtime_host() {
   if [[ -n "${SILVER_BULLET_RUNTIME:-}" ]]; then
     case "$SILVER_BULLET_RUNTIME" in
-      claude|codex|opencode|pi|goose|hermes) printf '%s' "$SILVER_BULLET_RUNTIME"; return 0 ;;
+      claude|codex|pi|goose|hermes) printf '%s' "$SILVER_BULLET_RUNTIME"; return 0 ;;
     esac
   fi
   if [[ -n "${CODEX_CI:-}" || -n "${CODEX_THREAD_ID:-}" || -n "${CODEX_INTERNAL_ORIGINATOR_OVERRIDE:-}" ]]; then
@@ -366,10 +366,6 @@ sb_runtime_host() {
     case "$CLAUDE_PLUGIN_ROOT" in
       */.codex/*) printf 'codex'; return 0 ;;
     esac
-  fi
-  if [[ -n "${OPENCODE:-}" || -n "${OPENCODE_PID:-}" ]]; then
-    printf 'opencode'
-    return 0
   fi
   if [[ -n "${PI_CODING_AGENT_DIR:-}" ]]; then
     printf 'pi'
@@ -402,7 +398,7 @@ sb_recommended_tool_platform_pre_index_commands() {
   host="${host:-$(sb_runtime_host)}"
   case "$tool_id:$host" in
     graphify:claude) printf '%s\n' 'graphify install --project' ;;
-    graphify:codex|graphify:opencode|graphify:hermes)
+    graphify:codex|graphify:hermes)
       printf '%s\n' "graphify install --project --platform ${host}"
       ;;
     graphify:goose) printf '%s\n' 'graphify install --project --platform pi' ;;
@@ -420,15 +416,14 @@ sb_recommended_tool_platform_pre_index_commands() {
     alumnium:codex) printf '%s\n' 'Merge [mcp_servers.alumnium] into ~/.codex/config.toml (see docs/ALUMNIUM.md)' ;;
     rtk:claude) printf '%s\n' 'rtk init -g' ;;
     rtk:codex) printf '%s\n' 'rtk init -g --codex' ;;
-    rtk:opencode|context_mode:opencode|context_mode:claude)
-      [[ "$tool_id:$host" == context_mode:claude ]] \
-        && printf '%s\n' 'npm install -g context-mode'
+    context_mode:claude)
+      printf '%s\n' 'npm install -g context-mode'
       printf '%s\n' "bash $(sb_rt_plugin_script scripts/optimize-rtk-context-mode.sh) --host ${host} --project-root ${root}"
       ;;
     context_mode:codex)
       printf '%s\n' 'Merge the context-mode blocks into ~/.codex/config.toml and hooks.json (see docs/CONTEXT-MODE.md)'
       ;;
-    leanctx:claude|leanctx:codex|leanctx:opencode|leanctx:pi)
+    leanctx:claude|leanctx:codex|leanctx:pi)
       printf '%s\n' "bash $(sb_rt_plugin_script scripts/install-leanctx-sb.sh) --host ${host} --project-root ${root}"
       ;;
   esac
@@ -444,9 +439,6 @@ sb_recommended_tool_platform_post_index_commands() {
     agentmemory:codex) printf '%s\n' 'agentmemory connect codex --with-hooks' ;;
     agentmemory:goose|agentmemory:pi) printf '%s\n' 'agentmemory connect pi' ;;
     agentmemory:hermes) printf '%s\n' 'agentmemory connect hermes' ;;
-    agentmemory:opencode)
-      printf '%s\n' 'Merge the agentmemory MCP server into ~/.config/opencode/opencode.json (manual — see docs/AGENTMEMORY.md)'
-      ;;
     context_mode:claude) printf '%s\n' 'Restart Claude Code after shared MCP configuration changes' ;;
   esac
 }
@@ -456,7 +448,6 @@ sb_graphify_platform_artifact_path() {
   host="${host:-$(sb_runtime_host)}"
   case "$host" in
     codex) printf '%s/.codex/hooks.json' "${project_root%/}" ;;
-    opencode) printf '%s/.config/opencode/opencode.json' "${HOME}" ;;
     pi) printf '%s/extensions/silver-bullet-five-tool-stack/config.json' \
       "${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}" ;;
     goose) printf '%s/.pi/agent/skills/graphify/SKILL.md' "${project_root%/}" ;;

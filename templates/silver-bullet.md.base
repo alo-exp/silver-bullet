@@ -338,9 +338,9 @@ lifts hook blocks until the next init/update retry succeeds.
    substantive work is blocked until the index exists.
 3. After CLI install, run platform registration from the project root in upstream order (detect host via
    `SILVER_BULLET_RUNTIME`, `SB_PLUGIN_ROOT`, or host env vars):
-   - **Pre-index skill:** Host `graphify install --project`; Host `graphify install --project --platform <runtime>`; OpenCode `graphify install --project --platform opencode`; Goose `graphify install --project --platform pi`; Hermes `graphify install --project --platform hermes`; orchestrator-capable hosts: skip pre-index
+   - **Pre-index skill:** Host `graphify install --project`; Host `graphify install --project --platform <runtime>`; Goose `graphify install --project --platform pi`; Hermes `graphify install --project --platform hermes`; orchestrator-capable hosts: skip pre-index
    - **Index:** `graphify update . --no-cluster`
-   - **Post-index always-on:** Host `graphify host install (see install guide) --project`; Host `graphify host install (see install guide) --project`; Host `graphify host install (see install guide)` (writes `host rules path (see install guide) graphify.mdc`); OpenCode/Goose/Hermes use project skill + hooks or `AGENTS.md` (see `docs/GRAPHIFY.md`)
+   - **Post-index always-on:** Host `graphify host install (see install guide) --project`; Host `graphify host install (see install guide) --project`; Host `graphify host install (see install guide)` (writes `host rules path (see install guide) graphify.mdc`); Goose/Hermes use project skill + hooks or `AGENTS.md` (see `docs/GRAPHIFY.md`)
    - **Optional:** `graphify hook install` for auto-rebuild on commit
 
 **When opted out or consent pending:**
@@ -402,9 +402,9 @@ SB recommends **LeanCTX** as a separate opt-in tool (`recommended_tools.leanctx.
 | `sb_pathjail` | LeanCTX |
 | `sb_injection` | LeanCTX |
 
-**Host-neutral global instances:** Claude Code, Codex, OpenCode, and Pi use the same user-global five-tool executable profile at `~/.silver-bullet/five-tool-stack/instances.json`. Their native adapters preserve each host's JSON/TOML/plugin/extension syntax, but SB never selects a host-specific copy of Graphify, agentmemory, Context Mode, LeanCTX, or RTK. Claude's optional native `context-mode@context-mode` plugin is disabled when the stack is optimized so Claude uses the shared Context Mode MCP entry; OpenCode uses its native global `context-mode` plugin as the sole Context Mode owner and removes the legacy `mcp.context-mode` duplicate. Pi's native SB extension and `pi-lean-ctx` bridge read the same manifest. `agentmemory` connects through the one local service at `http://localhost:3111`.
+**Host-neutral global instances:** Claude Code, Codex, and Pi use the same user-global five-tool executable profile at `~/.silver-bullet/five-tool-stack/instances.json`. Their native adapters preserve each host's JSON/TOML/plugin/extension syntax, but SB never selects a host-specific copy of Graphify, agentmemory, Context Mode, LeanCTX, or RTK. Claude's optional native `context-mode@context-mode` plugin is disabled when the stack is optimized so Claude uses the shared Context Mode MCP entry. Pi's native SB extension and `pi-lean-ctx` bridge read the same manifest. `agentmemory` connects through the one local service at `http://localhost:3111`.
 
-**Native host capability:** Codex PreToolUse is deny-only and cannot perform the `updatedInput` AST rewrite; this is a host-platform limitation, not an unsupported `cross_tool` state. Codex still runs the shared wire proxy, ledger, PathJail, injection detection, Graphify, agentmemory, RTK, and Context Mode profile. OpenCode and Pi use native plugin/extension adapters for the same routes.
+**Native host capability:** Codex PreToolUse is deny-only and cannot perform the `updatedInput` AST rewrite; this is a host-platform limitation, not an unsupported `cross_tool` state. Codex still runs the shared wire proxy, ledger, PathJail, injection detection, Graphify, agentmemory, RTK, and Context Mode profile. Pi uses a native extension adapter for the same routes.
 
 Install and wiring: `docs/LEANCTX.md`. Stack optimizer (Phase 2): `bash scripts/optimize-five-tool-stack.sh`.
 
@@ -1057,7 +1057,7 @@ Last updated: 2026-05-06
 
 ## 10. Multi-Agent Coordination (v0.29.0+)
 
-Any number of SB-bearing coding agents (SB-enabled agents, OpenCode-SB, …) may cooperate on the same project folder. The invariant is **one phase = one runtime at a time**.
+Any number of SB-bearing coding agents (SB-enabled agents, …) may cooperate on the same project folder. The invariant is **one phase = one runtime at a time**.
 
 ### Runtime contract for the main agent
 

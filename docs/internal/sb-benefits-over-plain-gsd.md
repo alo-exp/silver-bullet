@@ -567,7 +567,7 @@ Plain GSD's core lifecycle is project-scoped. It does not define SB's cross-runt
 SB defines a phase lock model:
 
 - one phase equals one runtime at a time
-- Claude-SB, Forge-SB, future Codex-SB, and future OpenCode-SB use runtime identity tags
+- Claude-SB, Forge-SB, and future Codex-SB use runtime identity tags
 - locks live in `.planning/.phase-locks.json`
 - phase claims, heartbeats, stale-lock handling, release, and delegation are explicit
 - `/forge-delegate` is the controlled exception for child-runtime work under a parent lock

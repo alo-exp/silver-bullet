@@ -83,7 +83,7 @@ ls ~/.hermes/skills/graphify/.graphify_version 2>/dev/null && cat ~/.hermes/skil
 
 **Pass:** version file present (e.g. `0.8.37`). This confirms the install wrote the skill to the **global** path, not the cwd.
 
-**Warn if missing:** the upstream `graphify hermes install` may have written to `./.hermes/skills/` (cwd) instead of `~/.hermes/skills/` — same upstream bug as `codex install` / `opencode install`. If this happens, move the files:
+**Warn if missing:** the upstream `graphify hermes install` may have written to `./.hermes/skills/` (cwd) instead of `~/.hermes/skills/` — same upstream bug as `codex install`. If this happens, move the files:
 
 ```bash
 mkdir -p ~/.hermes/skills/graphify
@@ -220,5 +220,5 @@ bash scripts/graphify-am-global-setup.sh --host hermes --apply --repo /path/to/p
 - Hermes loads skills on demand from `~/.hermes/skills/`. There is no separate `CLAUDE.md` / `AGENTS.md` "always-on" hook — the skill is the wiring.
 - agentmemory uses **MCP** in Hermes (the `mcp_servers.agentmemory` block in `~/.hermes/config.yaml`). The setup script does not auto-merge for Hermes — see Phase 2.3 for the manual YAML snippet.
 - The `memory.provider: agentmemory` line under the `memory:` key is recommended by `agentmemory connect hermes` so Hermes's built-in memory layer delegates to agentmemory. It's optional but recommended for unified recall.
-- The verification doc mirrors the Claude/Codex/OpenCode verification docs 1:1 except for the skill-loading mechanism (Hermes loads skills, others use rules/plugins) and the manual YAML-merge requirement.
+- The verification doc mirrors the Claude/Codex verification docs 1:1 except for the skill-loading mechanism (Hermes loads skills, others use rules/plugins) and the manual YAML-merge requirement.
 - See `docs/graphify-am/PLATFORM-MATRIX.md` for the canonical install command set and artifact paths.

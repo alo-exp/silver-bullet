@@ -103,8 +103,8 @@ def _write_fixture(tmp: Path) -> Path:
         "## 2. Market Overview\n\n"
         "Primary APO, secondary SDLC plugins, tertiary agentic SaaS.\n\n"
         "**Notable divergences** (disagreements among contributing models / waves / SCRs):\n\n"
-        "- **AI-DLC:** `ocg-deepseek-v4-flash` (deepseek) — weakest APO core seed. "
-        "`ocg-mimo-v2.5` (mimo) — enterprise-grade AWS-backed APO.\n\n"
+        "- **AI-DLC:** `gpt-5.6-luna-medium` (gpt) — weakest APO core seed. "
+        "`gemini-3.5-flash` (gemini) — enterprise-grade AWS-backed APO.\n\n"
         "## 3. Competitive Positioning — Analyst Frameworks\n\n"
         "Charts are generated separately.\n\n"
         "## 5. Vendors\n\n"
@@ -194,8 +194,8 @@ class IndependentPrintHtmlTests(unittest.TestCase):
             self.assertIn("Visual/E2E verification", print_html)
             self.assertIn("Process layer above coding agents", print_html)
             self.assertIn("Notable divergences", print_html)
-            self.assertIn("ocg-deepseek-v4-flash", print_html)
-            self.assertRegex(print_html, r"(?:ocg-|claude-|gemini-|gpt-)[A-Za-z0-9._-]+")
+            self.assertIn("gpt-5.6-luna-medium", print_html)
+            self.assertRegex(print_html, r"(?:claude-|gemini-|gpt-)[A-Za-z0-9._-]+")
             self.assertIn("contributing models", print_html)
             self.assertNotIn("No MQ vs GMQ quadrant disagreements", print_html)
             self.assertNotIn("Renderer:", print_html)
@@ -355,7 +355,7 @@ class IndependentPrintHtmlTests(unittest.TestCase):
                 "markdown": (
                     "# SPA markdown\n\n"
                     "**Notable divergences** (disagreements among contributing models):\n"
-                    "- **Conductor:** `claude-opus-4.8-medium` vs `ocg-qwen3.7-plus` — complementary vs thin wrapper.\n"
+                    "- **Conductor:** `claude-opus-4.8-medium` vs `gemini-3.5-flash` — complementary vs thin wrapper.\n"
                 ),
                 "chart_data": _minimal_chart(),
                 "comparison": {"winner": "alpha", "runner_up": "beta", "rankings": []},

@@ -18,7 +18,7 @@ export ALH_SCRIPT="$TL_TMP/script"
 export ALH_ENV_KEYS="CLAUDE_USE_INTERACTIVE SB_AGENT_CLAUDE_DELEGATE SB_ORCHESTRATOR_WORKER SB_ORCHESTRATOR_PARENT CLAUDE_PERMISSION_MODE CLAUDE_WORK_DIR WORK_DIR SB_ROOT CLAUDE_INTERACTIVE_LOG_FILE CLAUDE_CONFIG_DIR SB_AGENT_IDLE_SEC RTK_DISABLED"
 
 # Host CLIs the code must never reach: they log and fail loudly. Pinned-NI tests use CLAUDE_BIN.
-for cli in claude expect codex opencode pi; do
+for cli in claude expect codex pi; do
   tl_stub "$cli" "printf '%s %s\n' $cli \"\$*\" >>'$TL_TMP/unexpected-cli.log'; exit 99"
 done
 tl_stub sleep "printf '%s\n' \"\$*\" >>'$TL_TMP/sleep.log'; exit 0"

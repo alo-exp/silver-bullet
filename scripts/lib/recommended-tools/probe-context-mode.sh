@@ -16,7 +16,7 @@ rt_probe_context_mode_mcp() {
     codex)
       rt_host_mcp_server_configured "$host" context-mode
       ;;
-    opencode|pi)
+    pi)
       rt_host_mcp_server_configured "$host" context-mode
       ;;
     *) return 1 ;;

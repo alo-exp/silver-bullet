@@ -27,7 +27,6 @@ agent_preflight() {
     printf 'ERROR: Pi CLI not working at %s\n' "$cli" >&2
     return 1
   fi
-  agent_pi_pin_mimo_model_env || return 1
 }
 
 agent_invoke() {
@@ -37,13 +36,12 @@ agent_invoke() {
   local -a args=()
 
   cli="$(agent_cli_path)" || return 1
-  agent_pi_pin_mimo_model_env || return 1
 
   work_dir="${PI_WORK_DIR:-${WORK_DIR:-}}"
   [[ -n "$work_dir" ]] || { printf 'ERROR: PI_WORK_DIR or WORK_DIR required\n' >&2; return 1; }
 
-  provider="${PI_PROVIDER:-opencode-go}"
-  model="${PI_MODEL:-mimo-v2.5}"
+  provider="${PI_PROVIDER:-}"
+  model="${PI_MODEL:-}"
   timeout="${PI_RUN_TIMEOUT:-900}"
   tail_idle="${PI_RUN_TAIL_IDLE_TIMEOUT:-45}"
   log_file="${CLAUDE_INTERACTIVE_LOG_FILE:-${PI_RUN_LOG_FILE:-}}"
@@ -53,12 +51,16 @@ agent_invoke() {
     use_interactive=1
   fi
 
+  # --provider / --model only when the caller set them; otherwise Pi uses its
+  # own configured default.
   if [[ "$use_interactive" -eq 1 ]]; then
-    args=(--provider "$provider" --model "$model")
+    args=()
   else
-    args=(-p --provider "$provider" --model "$model")
-    args+=("$prompt")
+    args=(-p)
   fi
+  [[ -n "$provider" ]] && args+=(--provider "$provider")
+  [[ -n "$model" ]] && args+=(--model "$model")
+  [[ "$use_interactive" -eq 1 ]] || args+=("$prompt")
 
   printf '{"type":"prompt.submitted","provider":"%s","model":"%s","work_dir":"%s"}\n' \
     "$provider" "$model" "$work_dir" >&2
@@ -85,13 +87,20 @@ agent_invoke() {
     fi
   fi
 
+  # Build the child environment as argv words for `env`: assignment words are
+  # recognised before expansion, so ${provider:+PI_PROVIDER=...} would become the
+  # command word when set ("PI_PROVIDER=...: command not found").
+  local -a env_args=(
+    "SB_ORCHESTRATOR_WORKER=${SB_ORCHESTRATOR_WORKER:-}"
+    "SB_ORCHESTRATOR_PARENT=${SB_ORCHESTRATOR_PARENT:-}"
+    "SB_AGENT_PI_DELEGATE=${SB_AGENT_PI_DELEGATE:-}"
+  )
+  [[ -n "$provider" ]] && env_args+=("PI_PROVIDER=$provider")
+  [[ -n "$model" ]] && env_args+=("PI_MODEL=$model")
+
   output="$(
     cd "$work_dir" && \
-      SB_ORCHESTRATOR_WORKER="${SB_ORCHESTRATOR_WORKER:-}" \
-      SB_ORCHESTRATOR_PARENT="${SB_ORCHESTRATOR_PARENT:-}" \
-      SB_AGENT_PI_DELEGATE="${SB_AGENT_PI_DELEGATE:-}" \
-      PI_PROVIDER="$provider" \
-      PI_MODEL="$model" \
+      env "${env_args[@]}" \
       python3 - "$cli" "$timeout" "$tail_idle" "${args[@]}" <<'PY'
 import os
 import select

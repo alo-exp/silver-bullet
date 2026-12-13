@@ -17,7 +17,7 @@ export ALH_COUNT="$TL_TMP/count"
 export ALH_SCRIPT="$TL_TMP/script"
 export ALH_ENV_KEYS="PI_BIN PI_WORK_DIR PI_PROVIDER PI_MODEL PI_USE_INTERACTIVE SB_AGENT_PI_DELEGATE SB_ORCHESTRATOR_WORKER SB_ORCHESTRATOR_PARENT RTK_DISABLED PI_RUN_TIMEOUT PI_RUN_TAIL_IDLE_TIMEOUT WORK_DIR SB_ROOT CLAUDE_INTERACTIVE_LOG_FILE SB_AGENT_IDLE_SEC"
 
-for cli in claude expect codex opencode; do
+for cli in claude expect codex; do
   tl_stub "$cli" "printf '%s %s\n' $cli \"\$*\" >>'$TL_TMP/unexpected-cli.log'; exit 99"
 done
 tl_stub sleep "printf '%s\n' \"\$*\" >>'$TL_TMP/sleep.log'; exit 0"
@@ -101,7 +101,8 @@ tl_run timeout 60 bash "$DELEGATE" --sb-root "$SB" --work-dir "$W" --non-interac
 assert_eq "pinned NI propagates the exec'd CLI status" "7" "$TL_STATUS"
 assert_contains "pinned NI runs in the work dir" "$TL_OUT" "cwd=$W"
 assert_contains "pinned NI runs pi -p" "$TL_OUT" "argv:-p"
-assert_contains "pinned NI pins provider and model" "$TL_OUT" "argv:mimo-v2.5"
+assert_not_contains "pinned NI passes no provider flag when unset" "$TL_OUT" "--provider"
+assert_not_contains "pinned NI passes no model flag when unset" "$TL_OUT" "--model"
 assert_contains "pinned NI passes the prompt last" "$TL_OUT" "argv:pinned prompt"
 assert_eq "pinned NI never reached the adapter" "0" "$(alh_attempts)"
 tl_run timeout 60 env PI_BIN="$TL_TMP/no-such-pi" bash "$DELEGATE" --sb-root "$SB" --work-dir "$W" --non-interactive --prompt p
@@ -125,8 +126,8 @@ run_pd --prompt "do the thing"
 assert_eq "auto NI delegation exits 0" "0" "$TL_STATUS"
 assert_eq "delegation prints the adapter output" "ok-output" "$TL_OUT"
 assert_contains "adapter got mode and prompt" "$(alh_rec)" "invoke n=1 mode=permissive prompt=do the thing"
-assert_eq "provider pinned" "opencode-go" "$(alh_env PI_PROVIDER)"
-assert_eq "model pinned" "mimo-v2.5" "$(alh_env PI_MODEL)"
+assert_eq "no provider default is exported" "<unset>" "$(alh_env PI_PROVIDER)"
+assert_eq "no model default is exported" "<unset>" "$(alh_env PI_MODEL)"
 assert_eq "PI_BIN is the resolved CLI" "$PI" "$(alh_env PI_BIN)"
 assert_eq "PI_WORK_DIR reaches the adapter" "$W" "$(alh_env PI_WORK_DIR)"
 assert_eq "WORK_DIR reaches the adapter" "$W" "$(alh_env WORK_DIR)"
@@ -157,12 +158,12 @@ tl_run timeout 60 env SB_AGENT_PI_LIGHTWEIGHT=0 bash "$DELEGATE" --sb-root "$SB"
 assert_eq "lightweight off still runs" "0" "$TL_STATUS"
 assert_eq "lightweight off does not force the delegate flag" "<unset>" "$(alh_env SB_AGENT_PI_DELEGATE)"
 
-# a drifted provider/model stops the delegation before the CLI runs
+# a caller-chosen provider/model is passed through untouched, never rejected
 alh_script "0|ok"
-tl_run timeout 60 env PI_MODEL=other bash "$DELEGATE" --sb-root "$SB" --skip-preflight --work-dir "$W" --prompt p --no-escalate
-assert_eq "a drifted model fails the delegation" "2" "$TL_STATUS"
-assert_contains "a drifted model is reported" "$TL_ERR" "PI_MODEL must be mimo-v2.5"
-assert_eq "a drifted model never reaches the adapter" "0" "$(alh_attempts)"
+tl_run timeout 60 env PI_PROVIDER=picked-provider PI_MODEL=picked-model bash "$DELEGATE" --sb-root "$SB" --skip-preflight --work-dir "$W" --prompt p --no-escalate
+assert_eq "a caller-chosen provider/model runs" "0" "$TL_STATUS"
+assert_eq "caller provider reaches the adapter" "picked-provider" "$(alh_env PI_PROVIDER)"
+assert_eq "caller model reaches the adapter" "picked-model" "$(alh_env PI_MODEL)"
 
 # ---------------------------------------------------------------- interactive
 alh_script "0|interactive-ok"
@@ -235,7 +236,7 @@ alh_script "0|${big} token=abc123 done"
 run_pd --prompt p --log "$LOG"
 assert_eq "run with a log exits 0" "0" "$TL_STATUS"
 log_text="$(cat "$LOG")"
-assert_contains "log header names the delegate and model" "$log_text" "provider=opencode-go model=mimo-v2.5"
+assert_contains "log header names the delegate and pi default" "$log_text" "provider=pi default"
 assert_contains "log has the adapter output" "$log_text" "$big"
 assert_contains "secrets are redacted in the log" "$log_text" "token=[REDACTED]"
 assert_not_contains "the raw secret is gone from the log" "$log_text" "abc123"

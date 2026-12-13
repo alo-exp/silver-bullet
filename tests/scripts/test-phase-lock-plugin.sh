@@ -72,7 +72,7 @@ SB_PHASE_LOCK_SESSION=sessB pl release 7 claude
 assert_eq "the new owner releases" 0 "$TL_STATUS"
 
 # every runtime Silver Bullet runs under may hold a lock
-for rt in claude codex opencode pi goose hermes; do
+for rt in claude codex pi goose hermes; do
   reset; pl claim 9 "$rt" t
   assert_eq "runtime $rt may claim" 0 "$TL_STATUS"
 done
@@ -196,7 +196,10 @@ mkproj 1800; rm -f "$PRJ/.silver-bullet.json"
 bare() { tl_run env -u SB_PHASE_LOCK_FILE -u SB_DEFAULT_CONFIG SB_PHASE_LOCK_PLUGIN_ROOT="$TL_TMP/bare" bash -c 'cd "$1" && shift && exec "$@"' _ "$PRJ" bash "$SCRIPT" "$@"; }
 bare claim 2 martian t
 assert_eq "no template anywhere: unknown runtime refused" 3 "$TL_STATUS"
-assert_contains "no template anywhere: the built-in tag list" "$TL_ERR" "allowed: claude codex opencode pi goose hermes forge"
+assert_contains "no template anywhere: the built-in tag list" "$TL_ERR" "allowed: claude codex pi goose hermes forge"
+bare claim 2 "retired-backend" t
+assert_eq "no template anywhere: a tag outside the built-in list is refused" 3 "$TL_STATUS"
+assert_contains "no template anywhere: the unknown tag is named as unknown" "$TL_ERR" "unknown runtime tag"
 bare peek 1
 assert_contains "no template anywhere: the default ttl of 1800 s applies" "$TL_OUT" '"expired":true'
 

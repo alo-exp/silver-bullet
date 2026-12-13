@@ -259,7 +259,7 @@ assert_contains "dry-run manage_hooks" "$TL_OUT" "DRY-RUN: lean-ctx config set s
 assert_not_contains "dry-run never changes lean-ctx config" "$(calls)" "config set"
 
 # ---- merge targets per host
-for h in claude codex opencode; do
+for h in claude codex; do
   run_inst --host "$h" --skip-verify
   assert_contains "$h merges via merge-leanctx-mcp-config" "$TL_OUT" "Merging LeanCTX MCP for host=${h} via merge-leanctx-mcp-config.py"
   assert_contains "$h merge helper args" "$(calls)" "merge-mcp --host $h"
@@ -345,7 +345,6 @@ guard_for() { # <host> <path-to-guard> [env...]
   assert_contains "$host: tamper reported" "$TL_ERR" "install modified guarded path: $path"
   rm -f "$path"
 }
-guard_for opencode "$HOME/.config/opencode/AGENTS.md"
 guard_for pi "$HOME/.pi/agent/AGENTS.md"
 guard_for pi "$TL_TMP/pi-agent/AGENTS.md" PI_CODING_AGENT_DIR="$TL_TMP/pi-agent"
 guard_for claude "$HOME/.claude/CLAUDE.md"

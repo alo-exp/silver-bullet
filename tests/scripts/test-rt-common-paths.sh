@@ -57,12 +57,12 @@ assert_eq "suspended tool" "0" "$(rc_of rt_is_suspended graphify)"
 assert_eq "non-suspended tool" "1" "$(rc_of rt_is_suspended rtk)"
 
 # ------------------------------------------------------------------ hosts
-for h in claude codex opencode pi goose hermes; do
+for h in claude codex pi goose hermes; do
   assert_eq "valid host $h" "0" "$(rc_of rt_validate_host "$h")"
 done
 assert_eq "invalid host" "1" "$(rc_of rt_validate_host emacs)"
 assert_eq "empty host invalid" "1" "$(rc_of rt_validate_host "")"
-for h in claude codex opencode pi; do
+for h in claude codex pi; do
   assert_eq "host supported $h" "0" "$(rc_of rt_host_supported "$h")"
   assert_eq "five-tool host supported $h" "0" "$(rc_of rt_five_tool_host_supported "$h")"
 done
@@ -77,7 +77,7 @@ assert_eq "claude mcp path" "$HOME/.claude.json" "$(rt_host_mcp_config_path clau
 assert_eq "codex mcp path via runtime helper" "$(sb_runtime_codex_home)/config.toml" "$(rt_host_mcp_config_path codex)"
 assert_eq "codex mcp path fallback without the runtime helper" "$HOME/.codex/config.toml" \
   "$(unset -f sb_runtime_codex_home; rt_host_mcp_config_path codex)"
-assert_eq "opencode mcp path" "$HOME/.config/opencode/opencode.json" "$(rt_host_mcp_config_path opencode)"
+assert_eq "retired-backend mcp path fails" "1" "$(rc_of rt_host_mcp_config_path retired-backend)"
 assert_eq "pi mcp path default" "$HOME/.pi/agent/extensions/silver-bullet-five-tool-stack/config.json" "$(rt_host_mcp_config_path pi)"
 assert_eq "pi mcp path honours PI_CODING_AGENT_DIR" "/pi/dir/extensions/silver-bullet-five-tool-stack/config.json" \
   "$(PI_CODING_AGENT_DIR=/pi/dir rt_host_mcp_config_path pi)"
@@ -86,24 +86,14 @@ assert_eq "host defaults to RT_HOST" "$HOME/.codex/config.toml" "$(RT_HOST=codex
 assert_eq "host defaults to claude" "$HOME/.claude.json" "$(env -u RT_HOST bash -c 'source "$1/common.sh"; rt_host_mcp_config_path' _ "$RTLIB")"
 
 # server configured?
-mkdir -p "$HOME/.claude" "$HOME/.config/opencode" "$HOME/.pi/agent/extensions/silver-bullet-five-tool-stack"
+mkdir -p "$HOME/.claude" "$HOME/.pi/agent/extensions/silver-bullet-five-tool-stack"
 CODEX_CFG="$(rt_host_mcp_config_path codex)"; mkdir -p "$(dirname "$CODEX_CFG")"
 printf '{"mcpServers":{"graphify":{"command":"g"},"agentmemory":{}}}\n' >"$HOME/.claude.json"
-printf '{"mcp":{"graphify":{}},"plugin":["context-mode@1.2"]}\n' >"$HOME/.config/opencode/opencode.json"
 printf '{"servers":{"context_mode":{"enabled":true},"graphify":{"enabled":false}}}\n' >"$HOME/.pi/agent/extensions/silver-bullet-five-tool-stack/config.json"
 printf '[mcp_servers.graphify]\ncommand = "g"\n[mcp_servers."a.b"]\n[mcp_servers.x.y]\n' >"$CODEX_CFG"
 assert_eq "claude server configured" "0" "$(rc_of rt_host_mcp_server_configured claude graphify)"
 assert_eq "claude server absent" "1" "$(rc_of rt_host_mcp_server_configured claude leanctx)"
 assert_eq "claude server configured" "0" "$(rc_of rt_host_mcp_server_configured claude agentmemory)"
-assert_eq "opencode mcp server configured" "0" "$(rc_of rt_host_mcp_server_configured opencode graphify)"
-assert_eq "opencode mcp server absent" "1" "$(rc_of rt_host_mcp_server_configured opencode agentmemory)"
-assert_eq "opencode context-mode via plugin entry" "0" "$(rc_of rt_host_mcp_server_configured opencode context-mode)"
-printf '{"plugin":["file:///g/build/adapters/opencode/plugin.js"]}\n' >"$HOME/.config/opencode/opencode.json"
-assert_eq "opencode context-mode via plugin path" "0" "$(rc_of rt_host_mcp_server_configured opencode context-mode)"
-printf '{"mcp":{"user-context-mode":{}}}\n' >"$HOME/.config/opencode/opencode.json"
-assert_eq "opencode context-mode via mcp entry" "0" "$(rc_of rt_host_mcp_server_configured opencode context-mode)"
-printf '{"plugin":["other"]}\n' >"$HOME/.config/opencode/opencode.json"
-assert_eq "opencode context-mode absent" "1" "$(rc_of rt_host_mcp_server_configured opencode context-mode)"
 assert_eq "pi context-mode maps to context_mode" "0" "$(rc_of rt_host_mcp_server_configured pi context-mode)"
 assert_eq "pi disabled server" "1" "$(rc_of rt_host_mcp_server_configured pi graphify)"
 assert_eq "codex table configured" "0" "$(rc_of rt_host_mcp_server_configured codex graphify)"
@@ -377,7 +367,7 @@ assert_eq "a registry command runs with its arguments" "graphify claude install 
 assert_eq "shell syntax is refused" "2" "$(rt_run_registry_command "graphify x; touch $PWNED" graphify || echo $?)"
 assert_eq "command substitution is refused" "2" "$(rt_run_registry_command 'graphify $(touch '"$PWNED"')' graphify || echo $?)"
 assert_eq "backticks are refused" "2" "$(rt_run_registry_command 'graphify `touch '"$PWNED"'`' graphify || echo $?)"
-assert_eq "prose lines are refused" "2" "$(rt_run_registry_command "Merge the agentmemory MCP server into ~/.config/opencode/opencode.json (manual)" graphify || echo $?)"
+assert_eq "prose lines are refused" "2" "$(rt_run_registry_command "Merge the agentmemory MCP server into the retired-backend config (manual)" graphify || echo $?)"
 assert_eq "another program is refused" "2" "$(rt_run_registry_command "notallowed now" graphify || echo $?)"
 assert_eq "an empty line is refused" "2" "$(rt_run_registry_command "" graphify || echo $?)"
 assert_eq "a missing program is reported" "3" "$(rt_run_registry_command "graphify-missing-xyz a" graphify-missing-xyz || echo $?)"

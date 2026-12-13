@@ -3,7 +3,7 @@
 # Sourced by: scripts/graphify-am-global-setup.sh
 
 _ga_lib_dir="${BASH_SOURCE[0]%/*}"
-GA_SUPPORTED_HOSTS="claude codex opencode goose hermes"
+GA_SUPPORTED_HOSTS="claude codex goose hermes"
 GA_DEFAULT_PROFILE="synergy_max"
 GA_DEFAULT_EXPORT_FALLBACK="${HOME}/.agentmemory/default-export"
 
@@ -51,7 +51,6 @@ ga_host_config_present() {
   case "$host" in
     claude) [[ -f "${CLAUDE_CONFIG_DIR:-${HOME}}/.claude.json" ]] ;;
     codex) [[ -f "${CODEX_HOME:-${HOME}/.codex}/config.toml" ]] ;;
-    opencode) [[ -f "${HOME}/.config/opencode/opencode.json" ]] ;;
     goose) [[ -f "${HOME}/.config/goose/config.yaml" ]] || [[ -d "${HOME}/.pi/agent" ]] ;;
     hermes) [[ -f "${HOME}/.hermes/config.yaml" ]] || [[ -d "${HOME}/.hermes" ]] ;;
     *) return 1 ;;
@@ -64,7 +63,7 @@ ga_graphify_pre_commands() {
   platform="$(ga_graphify_upstream_platform "$host")"
   case "$host" in
     claude) printf '%s\n' 'graphify install' ;;
-    codex|opencode|hermes|goose)
+    codex|hermes|goose)
       printf '%s\n' "graphify install --platform ${platform}"
       ;;
   esac
@@ -77,7 +76,6 @@ ga_graphify_post_commands() {
   case "$host" in
     claude) printf '%s\n' 'graphify claude install' ;;
     codex) printf '%s\n' 'graphify codex install' ;;
-    opencode) printf '%s\n' 'graphify opencode install' ;;
     hermes) printf '%s\n' 'graphify hermes install' ;;
     goose) printf '%s\n' 'graphify pi install' ;;
   esac
@@ -95,7 +93,6 @@ ga_agentmemory_commands() {
       ;;
     goose) printf '%s\n' 'agentmemory connect pi' ;;
     hermes) printf '%s\n' 'agentmemory connect hermes' ;;
-    opencode) ;;
   esac
 }
 
@@ -104,7 +101,6 @@ ga_graphify_global_artifact_path() {
   case "$host" in
     claude) printf '%s/skills/graphify/SKILL.md' "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}" ;;
     codex) printf '%s/skills/graphify/SKILL.md' "${CODEX_HOME:-${HOME}/.codex}" ;;
-    opencode) printf '%s/.config/opencode/opencode.json' "${HOME}" ;;
     goose) printf '%s/.pi/agent/skills/graphify/SKILL.md' "${HOME}" ;;
     hermes) printf '%s/.hermes/skills/graphify/SKILL.md' "${HOME}" ;;
     *) return 1 ;;
@@ -116,7 +112,6 @@ ga_agentmemory_global_artifact_path() {
   case "$host" in
     claude) printf '%s/.claude.json' "${CLAUDE_CONFIG_DIR:-${HOME}}" ;;
     codex) printf '%s/config.toml' "${CODEX_HOME:-${HOME}/.codex}" ;;
-    opencode) printf '%s/.config/opencode/opencode.json' "${HOME}" ;;
     goose) printf '%s/.config/goose/config.yaml' "${HOME}" ;;
     hermes) printf '%s/.hermes/config.yaml' "${HOME}" ;;
     *) return 1 ;;
@@ -176,19 +171,6 @@ AGENTMEMORY_EXPORT_ROOT=${export_abs}
   fi
   printf '\n%s\n' "$template" >>"$env_file"
   chmod 600 "$env_file" 2>/dev/null || true
-}
-
-# The OpenCode agentmemory entry comes from the shared five-tool manifest (the same writer
-# `sb-doctor --fix` and patch-mcp.py use), so every writer produces one identical entry.
-ga_opencode_merge_agentmemory_mcp() {
-  local cfg="${HOME}/.config/opencode/opencode.json" patch
-  patch="${_ga_lib_dir}/../../scripts/lib/global-toolstack/patch-mcp.py"
-  if ga_dry_run; then
-    printf 'DRY-RUN: merge agentmemory MCP into %s\n' "$cfg"
-    return 0
-  fi
-  command -v python3 >/dev/null 2>&1 && [[ -f "$patch" ]] || return 1
-  RT_HOST=opencode RT_PATCH_AGENTMEMORY=1 python3 "$patch" >/dev/null
 }
 
 ga_launchd_server_plist() {
@@ -421,9 +403,6 @@ ga_apply_agentmemory_host() {
     [[ -n "$cmd" ]] || continue
     ga_run_cmd "$cmd"
   done < <(ga_agentmemory_commands "$host")
-  if [[ "$host" == "opencode" ]]; then
-    ga_opencode_merge_agentmemory_mcp
-  fi
 }
 
 ga_apply_host() {
@@ -487,13 +466,7 @@ ga_verify_host() {
     _ga_check warn graphify-platform "missing $(ga_graphify_global_artifact_path "$host" 2>/dev/null || echo artifact)"
   fi
 
-  if [[ "$host" == "opencode" ]]; then
-    if ga_agentmemory_artifact_present "$host"; then
-      _ga_check pass agentmemory-platform "opencode MCP in opencode.json"
-    else
-      _ga_check warn agentmemory-platform "merge agentmemory MCP — run --apply"
-    fi
-  elif ga_agentmemory_artifact_present "$host"; then
+  if ga_agentmemory_artifact_present "$host"; then
     _ga_check pass agentmemory-platform "${host} config references agentmemory"
   else
     _ga_check warn agentmemory-platform "missing $(ga_agentmemory_global_artifact_path "$host" 2>/dev/null || echo config)"

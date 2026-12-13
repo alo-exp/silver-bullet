@@ -49,7 +49,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         choices=["DR-RETRIEVE", "DR-TRIANGULATE", "DR-CRITIQUE"],
         help="Optional DR prompt preset (default: neutral TASK instructions)",
     )
-    parser.add_argument("--ocg-pool", choices=["none", "lite", "regular"], default="lite")
     parser.add_argument("--cursor-pool", choices=["none", "default"], default="default")
     parser.add_argument("--include-only", action="append", default=[])
     parser.add_argument("--exclude", action="append", default=[])
@@ -84,7 +83,6 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     selection = PoolSelection(
-        ocg_pool=args.ocg_pool,
         cursor_pool=args.cursor_pool,
         include_only=args.include_only,
         exclude=args.exclude,

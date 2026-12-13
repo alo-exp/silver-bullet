@@ -14,7 +14,7 @@ while [[ $# -gt 0 ]]; do
       cat <<'EOF'
 Usage: env.sh [--export]
 
-Clears matrix env and applies on-demand Pi delegation defaults (MiMo V2.5 / opencode-go).
+Clears matrix env and applies on-demand Pi delegation defaults. PI_PROVIDER / PI_MODEL pass through only when set.
 With --export, prints export statements suitable for eval.
 EOF
       exit 0
@@ -32,6 +32,6 @@ if [[ "$EXPORT" -eq 1 ]]; then
   done < <(agent_pi_delegate_env_names)
 else
   printf 'agent-pi env: model=%s provider=%s lightweight=%s worker=%s\n' \
-    "${PI_MODEL}" "${PI_PROVIDER}" \
+    "${PI_MODEL:-}" "${PI_PROVIDER:-}" \
     "${SB_AGENT_PI_LIGHTWEIGHT}" "${SB_ORCHESTRATOR_WORKER}"
 fi

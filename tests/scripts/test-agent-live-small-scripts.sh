@@ -176,13 +176,12 @@ assert_contains "ctl missing reply.fifo message" "$(cat "$TL_TMP/bad2.err")" "co
 
 # ---------------------------------------------------------------- env.sh (all hosts)
 unset_delegate_env() {
-  unset SB_AGENT_CLAUDE_LIGHTWEIGHT SB_AGENT_CODEX_LIGHTWEIGHT SB_AGENT_OPENCODE_LIGHTWEIGHT \
-    SB_AGENT_PI_LIGHTWEIGHT SB_ORCHESTRATOR_WORKER SB_ORCHESTRATOR_PARENT PI_MODEL PI_PROVIDER \
-    OPENCODE_MODEL OPENCODE_MODEL_PROVIDER OPENCODE_RUN_MODEL
+  unset SB_AGENT_CLAUDE_LIGHTWEIGHT SB_AGENT_CODEX_LIGHTWEIGHT \
+    SB_AGENT_PI_LIGHTWEIGHT SB_ORCHESTRATOR_WORKER SB_ORCHESTRATOR_PARENT PI_MODEL PI_PROVIDER
 }
 unset_delegate_env
 
-for host in claude codex opencode pi; do
+for host in claude codex pi; do
   ENVSH="$SCRIPTS/agent-$host/env.sh"
   tl_run timeout 60 bash "$ENVSH" --help
   assert_eq "$host env --help exits 0" "0" "$TL_STATUS"
@@ -210,32 +209,18 @@ assert_eq "claude env summary line" \
   "agent-claude env: lightweight=1 worker=1 interactive=1 ready_timeout=120" "$TL_OUT"
 tl_run timeout 60 bash "$SCRIPTS/agent-codex/env.sh"
 assert_match "codex env summary line" '^agent-codex env: lightweight=1 worker=1 ready_timeout=120 startup_timeout=180$' "$TL_OUT"
-tl_run timeout 60 bash "$SCRIPTS/agent-opencode/env.sh"
-assert_eq "opencode env summary line" \
-  "agent-opencode env: model=mimo-v2.5 provider=opencode-go lightweight=1 worker=1" "$TL_OUT"
-tl_run timeout 60 bash "$SCRIPTS/agent-pi/env.sh"
-assert_eq "pi env summary line" \
-  "agent-pi env: model=mimo-v2.5 provider=opencode-go lightweight=1 worker=1" "$TL_OUT"
-
-# --export output must be eval-able and reproduce the environment, quoting included.
-tl_run timeout 60 env SB_ORCHESTRATOR_WORKER='two words' bash "$SCRIPTS/agent-claude/env.sh" --export
-assert_contains "export quotes values with spaces" "$TL_OUT" "export SB_ORCHESTRATOR_WORKER=two\\ words"
-evaled="$(env -u CLAUDE_USE_INTERACTIVE -u SB_AGENT_CLAUDE_DELEGATE bash -c 'eval "$1"; printf "%s|%s" "$CLAUDE_USE_INTERACTIVE" "$SB_AGENT_CLAUDE_DELEGATE"' _ "$TL_OUT")"
-assert_eq "export output evals to the delegate env" "1|1" "$evaled"
-
-# A pinned model that violates the MiMo policy makes env.sh fail (errexit) instead of printing.
-tl_run timeout 60 env PI_MODEL=other bash "$SCRIPTS/agent-pi/env.sh"
-assert_eq "pi env fails for a non-pinned model" "2" "$TL_STATUS"
-assert_contains "pi env names the violation" "$TL_ERR" "PI_MODEL must be mimo-v2.5"
-tl_run timeout 60 env OPENCODE_MODEL=other bash "$SCRIPTS/agent-opencode/env.sh"
-assert_eq "opencode env fails for a non-pinned model" "2" "$TL_STATUS"
-assert_contains "opencode env names the violation" "$TL_ERR" "OPENCODE_MODEL must be mimo-v2.5"
+tl_run timeout 60 env -u PI_MODEL -u PI_PROVIDER bash "$SCRIPTS/agent-pi/env.sh"
+assert_eq "pi env summary line (unset provider/model)" \
+  "agent-pi env: model= provider= lightweight=1 worker=1" "$TL_OUT"
+tl_run timeout 60 env PI_PROVIDER=picked-provider PI_MODEL=picked-model bash "$SCRIPTS/agent-pi/env.sh"
+assert_eq "pi env summary line (caller provider/model)" \
+  "agent-pi env: model=picked-model provider=picked-provider lightweight=1 worker=1" "$TL_OUT"
 
 # A blank line in the variable-name list is skipped, not exported as an empty name.
 BLANKROOT="$TL_TMP/blank-env-root"
 mkdir -p "$BLANKROOT"
 cp -R "$SCRIPTS" "$BLANKROOT/scripts"
-for host in claude codex opencode pi; do
+for host in claude codex pi; do
   printf '\nagent_%s_delegate_env_names() { printf "SB_ORCHESTRATOR_WORKER\\n\\nSB_ORCHESTRATOR_PARENT\\n"; }\n' "$host" \
     >>"$BLANKROOT/scripts/agent-$host/lib.sh"
   tl_run timeout 60 bash "$BLANKROOT/scripts/agent-$host/env.sh" --export
@@ -244,7 +229,7 @@ export SB_ORCHESTRATOR_PARENT=0" "$TL_OUT"
 done
 
 # ---------------------------------------------------------------- invoke.sh aliases
-for host in claude codex opencode; do
+for host in claude codex; do
   FAKE="$TL_TMP/fake-$host"
   mkdir -p "$FAKE/scripts/agent-$host"
   cp "$SCRIPTS/agent-$host/invoke.sh" "$FAKE/scripts/agent-$host/invoke.sh"

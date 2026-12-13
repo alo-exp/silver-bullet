@@ -172,12 +172,6 @@
             "graphify codex install --project"
           ]
         },
-        "opencode": {
-          "pre_index": [
-            "graphify install --project --platform opencode"
-          ],
-          "post_index": []
-        },
         "goose": {
           "pre_index": [
             "graphify install --project --platform pi"
@@ -191,7 +185,7 @@
           "post_index": []
         }
       },
-      "benefits_summary": "Scoped retrieval saves tokens; team-shared knowledge graph indexes code and docs; portable across Claude, Codex, OpenCode, Goose (Pi), and Hermes agents.",
+      "benefits_summary": "Scoped retrieval saves tokens; team-shared knowledge graph indexes code and docs; portable across Claude, Codex, Goose (Pi), and Hermes agents.",
       "graph_path": "graphify-out/graph.json",
       "query_ttl_seconds": 1800,
       "query_budget": 2000,
@@ -226,12 +220,6 @@
           ],
           "post_index": [
             "agentmemory connect codex --with-hooks"
-          ]
-        },
-        "opencode": {
-          "pre_index": [],
-          "post_index": [
-            "Merge agentmemory MCP into ~/.config/opencode/opencode.json mcp section (manual — no agentmemory connect opencode; see docs/AGENTMEMORY.md)"
           ]
         },
         "goose": {
@@ -412,12 +400,6 @@
           ],
           "post_index": []
         },
-        "opencode": {
-          "pre_index": [
-            "bash scripts/install-leanctx-sb.sh --host opencode --project-root \"$(pwd)\""
-          ],
-          "post_index": []
-        },
         "pi": {
           "pre_index": [
             "bash scripts/install-leanctx-sb.sh --host pi --project-root \"$(pwd)\""
@@ -528,7 +510,6 @@
     "identity_tags": [
       "claude",
       "codex",
-      "opencode",
       "pi",
       "goose",
       "hermes"

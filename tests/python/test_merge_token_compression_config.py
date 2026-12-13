@@ -74,7 +74,6 @@ class Base(unittest.TestCase):
     def make_pkg(self, name="cm-pkg"):
         pkg = self.tmp / name
         (pkg / "configs" / "codex").mkdir(parents=True)
-        (pkg / "configs" / "opencode").mkdir(parents=True)
         os.environ["CONTEXT_MODE_PKG"] = str(pkg)
         return pkg
 
@@ -242,27 +241,6 @@ class FileCopyTest(Base):
         self.assertEqual(self.quiet(f, src, dest, True), "staged")
         self.assertFalse(staged.exists())
         self.assertIn("DRY-RUN: would stage", self.out)
-
-    def test_append_unique_plugin(self):
-        plugins = ["a"]
-        self.assertFalse(mod.append_unique_plugin(plugins, "a"))
-        self.assertTrue(mod.append_unique_plugin(plugins, "b"))
-        self.assertEqual(plugins, ["a", "b"])
-
-    def test_write_opencode_rtk_plugin(self):
-        f = mod.write_opencode_rtk_plugin
-        src = self.write(self.tmp / "rtk.ts", 'const c = "__SB_RTK_COMMAND__";\n')
-        target = self.tmp / "o" / "plugins" / "rtk.ts"
-        self.assertFalse(f(self.tmp / "none.ts", target, "/x/rtk", False))
-        self.assertTrue(self.quiet(f, src, target, "/x/rtk", True))
-        self.assertFalse(target.exists())
-        self.assertTrue(f(src, target, "/x/rtk", False))
-        self.assertEqual(target.read_text(), 'const c = "/x/rtk";\n')
-        self.assertFalse(f(src, target, "/x/rtk", False))
-        self.assertTrue(f(src, target, "/y/rtk", False))
-        self.assertEqual(target.read_text(), 'const c = "/y/rtk";\n')
-        self.assertEqual(Path(str(target) + ".sb-backup").read_text(), 'const c = "/x/rtk";\n')
-
 
 class PackageRootTest(Base):
 
@@ -463,128 +441,6 @@ class TestCodexFrag:
         {"type": "command", "command": "context-mode hook codex sessionstart"}]}]}}
 
 
-class OptimizeOpenCodeTest(Base):
-    def make_repo(self):
-        repo = self.tmp / "repo"
-        self.write(repo / "scripts" / "lib" / "global-toolstack" / "opencode-rtk-plugin.ts",
-                   'run("__SB_RTK_COMMAND__")\n')
-        return repo
-
-    def cfg(self):
-        return self.home / ".config" / "opencode" / "opencode.json"
-
-    def test_fresh_install(self):
-        repo = self.make_repo()
-        res = self.quiet(mod.optimize_opencode, False, repo)
-        self.assertEqual((res["plugin_added"], res["plugin_written"], res["mcp_added"]),
-                         (True, True, False))
-        data = self.read_json(self.cfg())
-        self.assertEqual(data["plugin"], ["context-mode", "./plugins/rtk.ts"])
-        self.assertEqual(data["$schema"], "https://opencode.ai/config.json")
-        self.assertEqual(data["mcp"], {})
-        self.assertEqual((self.cfg().parent / "plugins" / "rtk.ts").read_text(), 'run("/opt/g/rtk")\n')
-        again = self.quiet(mod.optimize_opencode, False, repo)
-        self.assertEqual((again["plugin_added"], again["plugin_written"], again["mcp_added"]),
-                         (False, False, False))
-
-    def test_stale_stack_entries_are_repaired(self):
-        repo = self.make_repo()
-        self.write(self.cfg(), {"plugin": ["context-mode"], "mcp": {
-            "context-mode": {"command": ["npx", "x"]},
-            "user-context-mode": {},
-            "graphify": {"type": "local", "command": ["npx", "graphify"], "enabled": True},
-            "user-agentmemory": {"type": "local", "command": ["npx", "am"], "enabled": True},
-            "lean-ctx": {"type": "local", "command": ["lean-ctx"], "enabled": True}}})
-        res = self.quiet(mod.optimize_opencode, False, repo)
-        self.assertTrue(res["mcp_added"])
-        mcp = self.read_json(self.cfg())["mcp"]
-        self.assertEqual(set(mcp), {"graphify", "agentmemory", "leanctx"})
-        self.assertEqual(mcp["graphify"]["command"], ["/opt/g/graphify", "serve"])
-        self.assertEqual(mcp["agentmemory"]["command"], ["/opt/g/agentmemory", "mcp"])
-        self.assertEqual(mcp["leanctx"]["environment"], mod.LEANCTX_ENV_CM_ACTIVE)
-
-    def test_leanctx_without_context_mode_uses_base_env(self):
-        repo = self.make_repo()
-        self.write(self.cfg(), {"plugin": [], "mcp": {
-            "leanctx": {"type": "local", "command": ["x"], "enabled": True}}})
-        self.quiet(mod.optimize_opencode, False, repo, rtk_only=False, context_mode_only=False)
-        data = self.read_json(self.cfg())
-        # plugin got added, so context mode is plugin-owned and the env is the CM-active one
-        self.assertEqual(data["mcp"]["leanctx"]["environment"], mod.LEANCTX_ENV_CM_ACTIVE)
-        self.write(self.cfg(), {"plugin": [], "mcp": {
-            "leanctx": {"type": "local", "command": ["x"], "enabled": True}}})
-        self.quiet(mod.optimize_opencode, False, repo, rtk_only=True)
-        data = self.read_json(self.cfg())
-        self.assertEqual(data["mcp"]["leanctx"]["command"], ["x"])  # rtk-only: untouched
-        self.write(self.cfg(), {"plugin": ["./plugins/rtk.ts"], "mcp": {
-            "leanctx": {"type": "local", "command": ["x"], "enabled": True}}})
-        res = self.quiet(mod.optimize_opencode, False, repo, rtk_only=True)
-        self.assertEqual(res["mcp_added"], False)
-
-    def test_base_env_when_context_mode_absent(self):
-        repo = self.make_repo()
-        self.write(self.cfg(), {"plugin": [], "mcp": {
-            "leanctx": {"type": "local", "command": ["x"], "enabled": True}}})
-        with mock.patch.object(mod, "opencode_ensure_context_mode_plugin", return_value=False):
-            self.quiet(mod.optimize_opencode, False, repo)
-        data = self.read_json(self.cfg())
-        self.assertEqual(data["mcp"]["leanctx"]["environment"], mod.LEANCTX_ENV_BASE)
-
-    def test_context_mode_only_and_rtk_only(self):
-        repo = self.make_repo()
-        res = self.quiet(mod.optimize_opencode, False, repo, context_mode_only=True)
-        self.assertEqual((res["plugin_added"], res["plugin_written"]), (True, False))
-        self.assertEqual(self.read_json(self.cfg())["plugin"], ["context-mode"])
-        self.assertFalse((self.cfg().parent / "plugins" / "rtk.ts").exists())
-        self.cfg().unlink()
-        res = self.quiet(mod.optimize_opencode, False, repo, rtk_only=True)
-        self.assertEqual(self.read_json(self.cfg())["plugin"], ["./plugins/rtk.ts"])
-        self.assertTrue(res["plugin_written"])
-
-    def test_bad_plugin_and_mcp_containers(self):
-        repo = self.make_repo()
-        for data in ({"plugin": "x"}, {"plugin": [], "mcp": ["y"]}, {"mcp": "z"}):
-            self.write(self.cfg(), data)
-            before = self.cfg().read_bytes()
-            with self.assertRaisesRegex(ValueError, "must be a JSON"):
-                self.quiet(mod.optimize_opencode, False, repo)
-            self.assertEqual(self.cfg().read_bytes(), before)
-            self.assertFalse(Path(str(self.cfg()) + ".sb-backup").exists())
-        self.write(self.cfg(), {"plugin": None, "mcp": []})
-        res = self.quiet(mod.optimize_opencode, False, repo)
-        data = self.read_json(self.cfg())
-        self.assertEqual(data["plugin"], ["context-mode", "./plugins/rtk.ts"])
-        self.assertEqual(data["mcp"], {})
-        self.assertTrue(res["plugin_added"])
-
-    def test_dry_run_writes_nothing(self):
-        repo = self.make_repo()
-        res = self.quiet(mod.optimize_opencode, True, repo)
-        self.assertTrue(res["plugin_added"])
-        self.assertFalse(self.cfg().exists())
-        self.assertIn("DRY-RUN", self.out)
-
-    def test_agents_template(self):
-        repo = self.make_repo()
-        pkg = self.make_pkg()
-        self.write(pkg / "configs" / "opencode" / "AGENTS.md", "oc agents")
-        res = self.quiet(mod.optimize_opencode, False, repo)
-        self.assertEqual((res["agents_copied"], res["agents_template"]), (True, "installed"))
-        self.assertEqual((self.cfg().parent / "AGENTS.md").read_text(), "oc agents")
-        res = self.quiet(mod.optimize_opencode, False, repo)
-        self.assertEqual((res["agents_copied"], res["agents_template"]), (False, "unchanged"))
-
-    def test_missing_rtk_plugin_source_and_existing_config_untouched(self):
-        repo = self.tmp / "norepo"
-        repo.mkdir()
-        self.write(self.cfg(), {"plugin": ["context-mode", "./plugins/rtk.ts"], "mcp": {}})
-        before = self.cfg().read_bytes()
-        res = self.quiet(mod.optimize_opencode, False, repo)
-        self.assertEqual((res["plugin_added"], res["plugin_written"], res["mcp_added"]),
-                         (False, False, False))
-        self.assertEqual(self.cfg().read_bytes(), before)  # nothing changed, nothing rewritten
-
-
 class OtherHostsAndMainTest(Base):
 
     def test_hermes_and_goose(self):
@@ -616,21 +472,14 @@ class OtherHostsAndMainTest(Base):
     def test_main_each_host_and_all(self):
         repo = self.tmp / "repo"
         repo.mkdir()
-        for host in ("codex", "claude", "opencode", "hermes", "goose"):
+        for host in ("codex", "claude", "hermes", "goose"):
             code, out, _ = self.run_main("--host", host, "--repo-root", str(repo), "--dry-run")
             self.assertEqual(code, 0, host)
             self.assertEqual(json.loads(out[out.index('{\n  "status"'):])["results"][0]["host"], host)
         code, out, _ = self.run_main("--host", "all", "--repo-root", str(repo), "--dry-run",
                                      "--rtk-only")
         self.assertEqual([r["host"] for r in json.loads(out[out.index('{\n  "status"'):])["results"]],
-                         ["codex", "claude", "opencode", "hermes", "goose"])
-
-    def test_main_flags_reach_opencode(self):
-        repo = self.tmp / "repo"
-        repo.mkdir()
-        with mock.patch.object(mod, "optimize_opencode", return_value={"host": "opencode"}) as oc:
-            self.run_main("--host", "opencode", "--repo-root", str(repo), "--context-mode-only")
-        oc.assert_called_once_with(False, repo, rtk_only=False, context_mode_only=True)
+                         ["codex", "claude", "hermes", "goose"])
 
     def test_main_mutually_exclusive_flags(self):
         code, _, err = self.run_main("--rtk-only", "--context-mode-only")
@@ -668,24 +517,6 @@ class HooksFileRefusalTest(Refusal):
         for data in ({"hooks": None}, {"hooks": {"Stop": None}}, {"hooks": {"Stop": []}}):
             target = self.write(self.home / "hooks2.json", data)
             self.assertEqual(self.quiet(mod.merge_codex_hooks_file, target, self.CODEX, False), 1)
-
-
-class OpenCodeRefusalTest(Refusal):
-
-    def test_nothing_written_when_config_is_refused(self):
-        repo = self.tmp / "repo"
-        self.write(repo / "scripts" / "lib" / "global-toolstack" / "opencode-rtk-plugin.ts", "x")
-        cfg = self.home / ".config" / "opencode" / "opencode.json"
-        for data in ({"plugin": "x"}, {"mcp": ["y"]}):
-            self.write(cfg, data)
-            self.ensure.reset_mock()
-            before = cfg.read_bytes()
-            with self.assertRaisesRegex(ValueError, "must be a JSON"):
-                self.quiet(mod.optimize_opencode, False, repo)
-            self.assertEqual(cfg.read_bytes(), before)
-            self.ensure.assert_not_called()
-            self.assertFalse((cfg.parent / "plugins").exists())
-            self.assertFalse((cfg.parent / "AGENTS.md").exists())
 
 
 class HermesIndentTest(Base):

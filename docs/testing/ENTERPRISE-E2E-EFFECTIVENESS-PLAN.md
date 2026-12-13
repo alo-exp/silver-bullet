@@ -230,7 +230,7 @@ The enterprise E2E program has delivered real value across three rounds:
 
 | Symptom | Root cause | Misdiagnosis | Correct action |
 |---------|------------|--------------|----------------|
-| Row stuck 600s+ | API 429, Token Plan, OpenCode weekly limit | “Auth failure”, “hung claude” | Wait `SB_E2E_MATRIX_QUOTA_RETRY_INTERVAL=60` (retry environmental); retry same row |
+| Row stuck 600s+ | API 429, Token Plan, provider weekly limit | “Auth failure”, “hung claude” | Wait `SB_E2E_MATRIX_QUOTA_RETRY_INTERVAL=60` (retry environmental); retry same row |
 | ConnectionRefused | Proxy down (`127.0.0.1:15721`) | SB hook bug | Fix proxy; provider restart procedure |
 | Monitor restart loop | Network blip | Matrix logic error | 120–300s backoff per runbook |
 

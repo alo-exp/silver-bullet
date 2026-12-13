@@ -164,7 +164,6 @@ SKILL_TO_FLOW = {
     "silver-incident": "AF-FAST-PATH",
     "silver-agent-codex": "AF-AGENT-DELEGATE",
     "silver-agent-claude": "AF-AGENT-DELEGATE",
-    "silver-agent-opencode": "AF-AGENT-DELEGATE",
     "silver-agent-pi": "AF-AGENT-DELEGATE",
     "silver-agent-worker": "AF-AGENT-DELEGATE",
     "silver-multi-ai-task": "AF-MULTI-AI-TASK",

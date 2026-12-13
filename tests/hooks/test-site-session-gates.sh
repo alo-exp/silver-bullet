@@ -375,7 +375,7 @@ teardown
 
 setup
 mk_session '{active:true,touch_reason:"edit:site/index.html"}'
-jq -n '{active:true,host:"opencode",task_id:"t1",work_dir:"/tmp",ownership_scope:[]}' \
+jq -n '{active:true,host:"unknown-host",task_id:"t1",work_dir:"/tmp",ownership_scope:[]}' \
   >"${SB_TEST_DIR}/agent-delegation-active.json"
 out=$(run_hook "$VISUAL_HOOK" Stop "$(jq -n '{hook_event_name:"Stop"}')")
 assert_block "site work + agent delegation — visual gate still blocks Stop (R9-04)" "$out"
@@ -390,19 +390,19 @@ mk_session '{active:true,touch_reason:"site-intent"}'
 source "$REPO_ROOT/hooks/lib/site-session.sh"
 export SB_RUNTIME_STATE_DIR="$SB_TEST_DIR"
 load_profile
-sb_site_session_record_subagent_spawn '{"description":"silver-agent-opencode pi TUI delegation"}'
+sb_site_session_record_subagent_spawn '{"description":"silver-agent-retired-backend pi TUI delegation"}'
 if [[ -f "${SB_TEST_DIR}/site-session.json" ]] && jq -e '.touch_reason == "site-intent"' "${SB_TEST_DIR}/site-session.json" >/dev/null; then
-  echo "  ok: silver-agent-opencode spawn does not mark site session"
+  echo "  ok: an agent-delegation spawn does not mark site session"
   PASS=$((PASS + 1))
 else
-  echo "  FAIL: silver-agent-opencode spawn marked site session"
+  echo "  FAIL: an agent-delegation spawn marked site session"
   FAIL=$((FAIL + 1))
 fi
 teardown
 
 setup
 mk_session '{active:true,touch_reason:"edit:site/index.html"}'
-run_hook "$RECORD_HOOK" UserPromptSubmit "$(jq -n --arg p 'invoke silver-agent-opencode for pi TUI delegation' '{hook_event_name:"UserPromptSubmit",prompt:$p}')" >/dev/null
+run_hook "$RECORD_HOOK" UserPromptSubmit "$(jq -n --arg p 'invoke silver-agent-retired-backend for pi TUI delegation' '{hook_event_name:"UserPromptSubmit",prompt:$p}')" >/dev/null
 if [[ -f "${SB_TEST_DIR}/site-session.json" ]]; then
   echo "  ok: an agent delegation prompt never wipes the site session (R9-12)"
   PASS=$((PASS + 1))

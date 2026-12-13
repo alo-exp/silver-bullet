@@ -42,7 +42,7 @@ class MergeDelegateCatalogTest(unittest.TestCase):
     def _merge(self, atomic_flows):
         flow_steps = [
             {"id": "FS-DELEGATE-BRIEF", "stale": True},
-            {"id": "FS-SILVER_AGENT_OPENCODE", "reusable_by_flows": ["X"]},
+            {"id": "FS-SILVER_AGENT_PI", "reusable_by_flows": ["X"]},
             {"id": "FS-SILVER_AGENT_PI", "reusable_by_flows": ["X"]},
             {"id": "FS-OTHER"},
         ]
@@ -83,7 +83,7 @@ class MergeDelegateCatalogTest(unittest.TestCase):
             delegate_flow["v_loop"]["evidence_refs"],
             ["EV-AF-AGENT-DELEGATE", "EV-X", "EV-DELEGATE-DEGRADED-FALLBACK"],
         )
-        for sid in ("FS-SILVER_AGENT_OPENCODE", "FS-SILVER_AGENT_PI"):
+        for sid in ("FS-SILVER_AGENT_PI",):
             step = [s for s in steps if s["id"] == sid][0]
             self.assertEqual(step["reusable_by_flows"], ["AF-AGENT-DELEGATE"])
         self.assertEqual(

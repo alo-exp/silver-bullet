@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# agent-{claude,codex,opencode,pi}/lib.sh helper functions: runtime env defaults, delegate env,
+# agent-{claude,codex,pi}/lib.sh helper functions: runtime env defaults, delegate env,
 # folder-trust seeding, ephemeral config dir lifecycle, settings sanitising and plugin-cache checks.
 # Each case runs in a fresh bash with the delegation-related variables unset and the sandbox HOME;
 # no host CLI is launched.
@@ -18,7 +18,7 @@ lib_run() {
   local -a unset_args=()
   while IFS= read -r name; do
     unset_args+=(-u "$name")
-  done < <(compgen -e | grep -E '^(SB_|SILVER_BULLET_|CLAUDE_|CODEX_|OPENCODE_|PI_|RTK_|AGENT_)' | grep -v '^SB_COV_' || true)
+  done < <(compgen -e | grep -E '^(SB_|SILVER_BULLET_|CLAUDE_|CODEX_|PI_|RTK_|AGENT_)' | grep -v '^SB_COV_' || true)
   tl_run timeout 60 env "${unset_args[@]}" HOME="$HOME" PATH="${LIB_PATH:-$PATH}" TMPDIR="$TL_TMP/tmp" "$@" \
     bash -c "source '$lib'; $script"
 }
@@ -344,41 +344,17 @@ cp "$CX" "$NOCOMMON/scripts/agent-codex/lib.sh"
 lib_run "$NOCOMMON/scripts/agent-codex/lib.sh" '_agent_codex_source_common; echo "rc=$?"'
 assert_eq "codex _source_common fails without the shared helper" "rc=1" "$TL_OUT"
 
-# ===================================================================== opencode
-OC="$SCRIPTS/agent-opencode/lib.sh"
-lib_run "$OC" 'agent_opencode_script_dir; agent_opencode_repo_root'
-assert_eq "opencode lib resolves its script dir and repo root" "$SCRIPTS/agent-opencode
-$TL_REPO_ROOT" "$TL_OUT"
-lib_run "$OC" 'agent_opencode_apply_runtime_env; printf "%s|%s|%s|%s" "$RTK_DISABLED" "$OPENCODE_RUN_TIMEOUT" "$OPENCODE_RUN_TAIL_IDLE_TIMEOUT" "$OPENCODE_MODEL"'
-assert_eq "opencode runtime env defaults" "1|900|45|mimo-v2.5" "$TL_OUT"
-lib_run "$OC" 'agent_opencode_apply_runtime_env; echo "rc=$?"' OPENCODE_MODEL=other
-assert_eq "opencode runtime env propagates a model-policy failure" "rc=2" "$TL_OUT"
-assert_contains "opencode model-policy failure message" "$TL_ERR" "OPENCODE_MODEL must be mimo-v2.5"
-lib_run "$OC" 'agent_opencode_apply_runtime_env && echo "after=$RTK_DISABLED"' OPENCODE_MODEL=other
-assert_not_contains "opencode runtime env stops before exporting on failure" "$TL_OUT" "after="
-lib_run "$OC" 'agent_opencode_apply_delegate_env; printf "%s|%s|%s|%s|[%s][%s]" "$SB_AGENT_OPENCODE_DELEGATE" "$SB_AGENT_OPENCODE_LIGHTWEIGHT" "$SB_ORCHESTRATOR_WORKER" "$SB_ORCHESTRATOR_PARENT" "${SB_MULTI_AI_OCG_PROFILE-unset}" "${SB_AGENT_OPENCODE_DELEGATION_MODE-unset}"' \
-  SB_MULTI_AI_OCG_PROFILE=forged SB_AGENT_OPENCODE_DELEGATION_MODE=multi-ai-worker-v1
-assert_eq "opencode delegate env drops inherited multi-ai markers" "1|1|1|0|[unset][unset]" "$TL_OUT"
-lib_run "$OC" 'agent_opencode_delegate_env_names | wc -l | tr -d " "'
-assert_eq "opencode delegate env names" "10" "$TL_OUT"
-NOCOMMON="$TL_TMP/opencode-nocommon"
-mkdir -p "$NOCOMMON/scripts/agent-opencode"
-cp "$OC" "$NOCOMMON/scripts/agent-opencode/lib.sh"
-lib_run "$NOCOMMON/scripts/agent-opencode/lib.sh" '_agent_opencode_source_common; echo "common rc=$?"; _agent_opencode_source_cli; echo "cli rc=$?"'
-assert_eq "opencode source helpers fail without their libraries" "common rc=1
-cli rc=1" "$TL_OUT"
-
 # ===================================================================== pi
 PI="$SCRIPTS/agent-pi/lib.sh"
 lib_run "$PI" 'agent_pi_script_dir; agent_pi_repo_root'
 assert_eq "pi lib resolves its script dir and repo root" "$SCRIPTS/agent-pi
 $TL_REPO_ROOT" "$TL_OUT"
-lib_run "$PI" 'agent_pi_apply_runtime_env; printf "%s|%s|%s|%s|%s" "$RTK_DISABLED" "$PI_RUN_TIMEOUT" "$PI_RUN_TAIL_IDLE_TIMEOUT" "$PI_PROVIDER" "$PI_MODEL"'
-assert_eq "pi runtime env defaults" "1|900|45|opencode-go|mimo-v2.5" "$TL_OUT"
-lib_run "$PI" 'agent_pi_apply_runtime_env; echo "rc=$?"' PI_MODEL=other
-assert_eq "pi runtime env propagates a model-policy failure" "rc=2" "$TL_OUT"
-lib_run "$PI" 'agent_pi_apply_runtime_env && echo "after=$RTK_DISABLED"' PI_PROVIDER=other
-assert_not_contains "pi runtime env stops before exporting on failure" "$TL_OUT" "after="
+lib_run "$PI" 'agent_pi_apply_runtime_env; printf "%s|%s|%s|[%s][%s]" "$RTK_DISABLED" "$PI_RUN_TIMEOUT" "$PI_RUN_TAIL_IDLE_TIMEOUT" "${PI_PROVIDER:-}" "${PI_MODEL:-}"'
+assert_eq "pi runtime env defaults: no provider/model default" "1|900|45|[][]" "$TL_OUT"
+lib_run "$PI" 'agent_pi_apply_runtime_env; printf "%s|%s" "$PI_PROVIDER" "$PI_MODEL"' PI_PROVIDER=picked-provider PI_MODEL=picked-model
+assert_eq "pi runtime env keeps a caller provider/model" "picked-provider|picked-model" "$TL_OUT"
+lib_run "$PI" 'agent_pi_apply_runtime_env && echo "after=$RTK_DISABLED"' PI_PROVIDER=picked-provider
+assert_contains "pi runtime env accepts any caller provider" "$TL_OUT" "after=1"
 lib_run "$PI" 'agent_pi_apply_delegate_env; printf "%s|%s|%s|%s" "$SB_AGENT_PI_DELEGATE" "$SB_AGENT_PI_LIGHTWEIGHT" "$SB_ORCHESTRATOR_WORKER" "$SB_ORCHESTRATOR_PARENT"'
 assert_eq "pi delegate env defaults" "1|1|1|0" "$TL_OUT"
 lib_run "$PI" 'agent_pi_delegate_env_names | wc -l | tr -d " "'

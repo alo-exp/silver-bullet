@@ -502,7 +502,6 @@ Runtime resolution: `hooks/lib/orchestrator-parent.sh` → project copy under `.
 | `FS-SILVER_ADD` | `silver-add` | `AF-PHASE-MANAGE` | `EV-FS-SILVER_ADD` |
 | `FS-SILVER_AGENT_CLAUDE` | `silver-agent-claude` | `AF-AGENT-DELEGATE` | `EV-FS-SILVER_AGENT_CLAUDE` |
 | `FS-SILVER_AGENT_CODEX` | `silver-agent-codex` | `AF-AGENT-DELEGATE` | `EV-FS-SILVER_AGENT_CODEX` |
-| `FS-SILVER_AGENT_OPENCODE` | `silver-agent-opencode` | `AF-AGENT-DELEGATE` | `EV-FS-SILVER_AGENT_OPENCODE` |
 | `FS-SILVER_AGENT_PI` | `silver-agent-pi` | `AF-AGENT-DELEGATE` | `EV-FS-SILVER_AGENT_PI` |
 | `FS-SILVER_BENCHMARK` | `silver-benchmark` | `AF-FAST-PATH` | `EV-FS-SILVER_BENCHMARK` |
 | `FS-SILVER_BLAST_RADIUS` | `silver-blast-radius` | `AF-BLAST-RADIUS` | `EV-FS-SILVER_BLAST_RADIUS` |
@@ -621,7 +620,6 @@ Runtime resolution: `hooks/lib/orchestrator-parent.sh` → project copy under `.
 | `silver-add` | `AF-PHASE-MANAGE` |
 | `silver-agent-claude` | `AF-AGENT-DELEGATE` |
 | `silver-agent-codex` | `AF-AGENT-DELEGATE` |
-| `silver-agent-opencode` | `AF-AGENT-DELEGATE` |
 | `silver-agent-pi` | `AF-AGENT-DELEGATE` |
 | `silver-agent-worker` | `AF-AGENT-DELEGATE` |
 | `silver-benchmark` | `AF-FAST-PATH` |

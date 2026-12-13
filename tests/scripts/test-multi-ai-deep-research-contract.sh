@@ -54,13 +54,12 @@ offline_unittest() {
 offline_unittest skills/silver-multi-ai-task/tests && pass "multi-ai unit tests" || fail "multi-ai unit tests"
 offline_unittest skills/silver-deep-research-multi-ai/tests && pass "dr-multi-ai unit tests" || fail "dr-multi-ai unit tests"
 
-bash tests/scripts/test-multi-ai-opencode-mode.sh && pass "ocg multi-ai-worker mode" || fail "ocg multi-ai-worker mode"
 test -f skills/silver-multi-ai-task/scripts/cursor_host_adapter.py && pass "cursor host adapter stub" || fail "cursor host adapter stub"
 test -f skills/silver-multi-ai-task/schemas/backend-capabilities-v1.schema.json && pass "backend-capabilities schema" || fail "backend-capabilities schema"
 test -f skills/silver-deep-research-multi-ai/scripts/migrate_run_manifest.py && pass "manifest migration script" || fail "manifest migration script"
 
 REG="$REPO_ROOT/skills/silver-multi-ai-task/reference/model-family-registry-v1.json"
-jq -e '(.ocg_lite_pool | length) >= 1 and (.ocg_regular_pool | length) >= 1' "$REG" >/dev/null && pass "ocg registry pools present" || fail "ocg registry pools"
+jq -e '(keys | sort) == ["$schema","aliases","cursor_default_pool","logical_to_family","schema_id","version"] and (.cursor_default_pool | length) >= 1' "$REG" >/dev/null && pass "registry has exactly the expected top-level pool keys" || fail "registry top-level keys"
 
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

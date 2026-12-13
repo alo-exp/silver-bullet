@@ -135,8 +135,8 @@ teardown
 # ── Test 5: conflict exits 2 + stderr block-message ─────────────────────────
 echo "--- T5: another runtime holds lock → exit 2 + stderr names owner ---"
 setup
-# Have opencode claim phase 099 directly via helper
-bash "$HELPER_SRC" claim 099 opencode "simulated-other-runtime" >/dev/null 2>&1
+# Have another runtime claim phase 099 directly via helper
+bash "$HELPER_SRC" claim 099 goose "simulated-other-runtime" >/dev/null 2>&1
 
 json=$(printf '{"hook_event_name":"PreToolUse","tool_name":"Edit","tool_input":{"file_path":".planning/phases/099-test/y.md"},"session_id":"test2-%s"}' "$TEST_RUN_ID")
 set +e
@@ -152,9 +152,9 @@ if grep -q '099 is locked by' <<<"$stderr_capture"; then
 else
   nope "T5: stderr conflict phrasing" "got: $stderr_capture"
 fi
-grep -q 'opencode' <<<"$stderr_capture" \
-  && ok "T5: stderr names owner runtime opencode" \
-  || nope "T5: opencode" "stderr did not mention opencode"
+grep -q 'goose' <<<"$stderr_capture" \
+  && ok "T5: stderr names owner runtime goose" \
+  || nope "T5: goose" "stderr did not mention goose"
 grep -q 'peek' <<<"$stderr_capture" \
   && ok "T5: stderr suggests peek hint" \
   || nope "T5: peek hint" "stderr did not mention peek"
@@ -164,8 +164,8 @@ else
   ok "T5: stdout does NOT contain permissionDecision (CONTEXT.md locks exit-2 path)"
 fi
 
-# Cleanup opencode claim
-bash "$HELPER_SRC" release 099 opencode >/dev/null 2>&1
+# Cleanup the other runtime's claim
+bash "$HELPER_SRC" release 099 goose >/dev/null 2>&1
 teardown
 
 # ── Test 6: jq-missing fail-open (best-effort) ──────────────────────────────

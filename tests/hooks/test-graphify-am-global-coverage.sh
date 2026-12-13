@@ -32,7 +32,9 @@ no_t "dry run default" ga_dry_run
 yes_t "dry run on" env GA_GLOBAL_DRY_RUN=1 bash -c 'source "$1"; ga_dry_run' _ "$LIBF"
 assert_eq "agentmemory home default" "$HOME/.agentmemory" "$(ga_agentmemory_home)"
 assert_eq "agentmemory home override" "/x/am" "$(GA_AGENTMEMORY_HOME=/x/am ga_agentmemory_home)"
-for h in claude codex opencode goose hermes; do yes_t "validate host $h" ga_validate_host "$h"; done
+for h in claude codex goose hermes; do yes_t "validate host $h" ga_validate_host "$h"; done
+assert_eq "supported hosts list" "claude codex goose hermes" "$GA_SUPPORTED_HOSTS"
+no_t "validate retired-backend host" ga_validate_host retired-backend
 no_t "validate host cursor" ga_validate_host cursor
 no_t "validate host empty" ga_validate_host ""
 assert_eq "upstream goose" "pi" "$(ga_graphify_upstream_platform goose)"
@@ -41,7 +43,7 @@ assert_eq "abs export with repo" "/r/p/.agentmemory" "$(ga_abs_export_path /r/p/
 assert_eq "abs export fallback" "$HOME/.agentmemory/default-export" "$(ga_abs_export_path)"
 
 # ---------- host config present ----------
-for h in claude codex opencode goose hermes bogus; do no_t "no config $h" ga_host_config_present "$h"; done
+for h in claude codex goose hermes bogus unknown-host; do no_t "no config $h" ga_host_config_present "$h"; done
 printf '{}' >"$HOME/.claude.json"; yes_t "config claude" ga_host_config_present claude
 mkdir -p "$TL_TMP/gcfg"; : >"$TL_TMP/gcfg/.claude.json"
 yes_t "config claude under CLAUDE_CONFIG_DIR" env CLAUDE_CONFIG_DIR="$TL_TMP/gcfg" bash -c 'source "$1"; ga_host_config_present claude' _ "$LIBF"
@@ -50,13 +52,13 @@ mkdir -p "$TL_TMP/cxh"; : >"$TL_TMP/cxh/config.toml"
 yes_t "config codex under CODEX_HOME" env CODEX_HOME="$TL_TMP/cxh" bash -c 'source "$1"; ga_host_config_present codex' _ "$LIBF"
 no_t "CODEX_HOME without config.toml" env CODEX_HOME="$TL_TMP/empty-cxh" bash -c 'source "$1"; ga_host_config_present codex' _ "$LIBF"
 mkdir -p "$HOME/.codex"; : >"$HOME/.codex/config.toml"; yes_t "config codex" ga_host_config_present codex
-mkdir -p "$HOME/.config/opencode"; : >"$HOME/.config/opencode/opencode.json"; yes_t "config opencode" ga_host_config_present opencode
+no_t "retired-backend host has no config" ga_host_config_present retired-backend
 mkdir -p "$HOME/.config/goose"; : >"$HOME/.config/goose/config.yaml"; yes_t "config goose yaml" ga_host_config_present goose
 rm -rf "$HOME/.config/goose"; no_t "goose gone" ga_host_config_present goose
 mkdir -p "$HOME/.pi/agent"; yes_t "config goose pi dir" ga_host_config_present goose
 mkdir -p "$HOME/.hermes"; yes_t "config hermes dir" ga_host_config_present hermes
 rm -rf "$HOME/.hermes"; mkdir -p "$HOME/.hermes"; : >"$HOME/.hermes/config.yaml"; yes_t "config hermes yaml" ga_host_config_present hermes
-assert_eq "detect configured hosts" "claude codex opencode goose hermes" "$(ga_detect_configured_hosts | tr '\n' ' ' | sed 's/ $//')"
+assert_eq "detect configured hosts" "claude codex goose hermes" "$(ga_detect_configured_hosts | tr '\n' ' ' | sed 's/ $//')"
 rm -rf "$HOME/.claude.json" "$HOME/.codex" "$HOME/.config" "$HOME/.pi" "$HOME/.hermes"
 assert_eq "detect configured hosts none" "" "$(ga_detect_configured_hosts)"
 
@@ -64,12 +66,10 @@ assert_eq "detect configured hosts none" "" "$(ga_detect_configured_hosts)"
 assert_eq "gfy pre claude" "graphify install" "$(ga_graphify_pre_commands claude)"
 assert_eq "gfy pre codex" "graphify install --platform codex" "$(ga_graphify_pre_commands codex)"
 assert_eq "gfy pre goose" "graphify install --platform pi" "$(ga_graphify_pre_commands goose)"
-assert_eq "gfy pre opencode" "graphify install --platform opencode" "$(ga_graphify_pre_commands opencode)"
 assert_eq "gfy pre hermes" "graphify install --platform hermes" "$(ga_graphify_pre_commands hermes)"
 assert_eq "gfy pre unknown" "" "$(ga_graphify_pre_commands nope)"
 assert_eq "gfy post claude" "graphify claude install" "$(ga_graphify_post_commands claude)"
 assert_eq "gfy post codex" "graphify codex install" "$(ga_graphify_post_commands codex)"
-assert_eq "gfy post opencode" "graphify opencode install" "$(ga_graphify_post_commands opencode)"
 assert_eq "gfy post hermes" "graphify hermes install" "$(ga_graphify_post_commands hermes)"
 assert_eq "gfy post goose" "graphify pi install" "$(ga_graphify_post_commands goose)"
 assert_eq "gfy post unknown" "" "$(ga_graphify_post_commands nope)"
@@ -79,12 +79,10 @@ codex plugin add agentmemory@agentmemory
 agentmemory connect codex --with-hooks" "$(ga_agentmemory_commands codex)"
 assert_eq "am cmds goose" "agentmemory connect pi" "$(ga_agentmemory_commands goose)"
 assert_eq "am cmds hermes" "agentmemory connect hermes" "$(ga_agentmemory_commands hermes)"
-assert_eq "am cmds opencode none" "" "$(ga_agentmemory_commands opencode)"
 
 # ---------- artifacts ----------
 assert_eq "gfy artifact claude" "$HOME/.claude/skills/graphify/SKILL.md" "$(ga_graphify_global_artifact_path claude)"
 assert_eq "gfy artifact codex" "$HOME/.codex/skills/graphify/SKILL.md" "$(ga_graphify_global_artifact_path codex)"
-assert_eq "gfy artifact opencode" "$HOME/.config/opencode/opencode.json" "$(ga_graphify_global_artifact_path opencode)"
 assert_eq "gfy artifact goose" "$HOME/.pi/agent/skills/graphify/SKILL.md" "$(ga_graphify_global_artifact_path goose)"
 assert_eq "gfy artifact hermes" "$HOME/.hermes/skills/graphify/SKILL.md" "$(ga_graphify_global_artifact_path hermes)"
 no_t "gfy artifact unknown" ga_graphify_global_artifact_path nope
@@ -92,7 +90,6 @@ assert_eq "gfy artifact claude follows CLAUDE_CONFIG_DIR" "/cfg/skills/graphify/
 assert_eq "gfy artifact codex follows CODEX_HOME" "/ch/skills/graphify/SKILL.md" "$(CODEX_HOME=/ch ga_graphify_global_artifact_path codex)"
 assert_eq "am artifact claude" "$HOME/.claude.json" "$(ga_agentmemory_global_artifact_path claude)"
 assert_eq "am artifact codex" "$HOME/.codex/config.toml" "$(ga_agentmemory_global_artifact_path codex)"
-assert_eq "am artifact opencode" "$HOME/.config/opencode/opencode.json" "$(ga_agentmemory_global_artifact_path opencode)"
 assert_eq "am artifact goose" "$HOME/.config/goose/config.yaml" "$(ga_agentmemory_global_artifact_path goose)"
 assert_eq "am artifact hermes" "$HOME/.hermes/config.yaml" "$(ga_agentmemory_global_artifact_path hermes)"
 no_t "am artifact unknown" ga_agentmemory_global_artifact_path nope
@@ -144,26 +141,6 @@ assert_eq "dry run message" "DRY-RUN: merge $EF (backup .env.bak)" "$(GA_GLOBAL_
 assert_eq "dry run leaves env untouched" "$before" "$(cat "$EF")"
 unset GA_AGENTMEMORY_HOME
 
-# ---------- opencode MCP merge ----------
-OC="$HOME/.config/opencode/opencode.json"
-assert_eq "opencode dry-run message" "DRY-RUN: merge agentmemory MCP into $OC" "$(GA_GLOBAL_DRY_RUN=1 ga_opencode_merge_agentmemory_mcp)"
-assert_file_absent "dry-run does not create config" "$OC"
-ga_opencode_merge_agentmemory_mcp
-assert_eq "new config has the manifest MCP entry (local type, command array)" "local mcp" "$(jq -r '[.mcp.agentmemory.type, .mcp.agentmemory.command[1]] | join(" ")' "$OC")"
-assert_eq "entry carries the AGENTMEMORY_URL environment" "http://localhost:3111" "$(jq -r .mcp.agentmemory.environment.AGENTMEMORY_URL "$OC")"
-printf '{"theme":"dark","mcp":{"other":{"type":"stdio"}}}' >"$OC"
-ga_opencode_merge_agentmemory_mcp
-assert_eq "merge keeps other keys" "dark" "$(jq -r .theme "$OC")"
-assert_eq "merge keeps other MCP" "stdio" "$(jq -r .mcp.other.type "$OC")"
-assert_eq "merge adds agentmemory (no npx stdio form)" "local" "$(jq -r .mcp.agentmemory.type "$OC")"
-assert_eq "merge is idempotent: a second run leaves the entry identical" "$(jq -c .mcp.agentmemory "$OC")" "$(ga_opencode_merge_agentmemory_mcp; jq -c .mcp.agentmemory "$OC")"
-printf '{"theme":"dark"}' >"$OC"
-no_t "merge without python3 fails" env PATH="$PB" bash -c 'source "$1"; ga_opencode_merge_agentmemory_mcp' _ "$LIBF"
-assert_eq "config untouched when python3 is missing" '{"theme":"dark"}' "$(cat "$OC")"
-printf "not json" >"$OC"
-no_t "merge with invalid existing json fails" ga_opencode_merge_agentmemory_mcp 2>/dev/null
-assert_eq "invalid config left untouched" "not json" "$(cat "$OC")"
-rm -f "$OC"
 
 # ---------- launchd plists ----------
 stub_log launchctl; stub_log node; stub_log agentmemory
@@ -373,9 +350,6 @@ stub_log agentmemory; stub_log codex
 ga_apply_agentmemory_host codex
 assert_contains "codex plugin marketplace add" "$(calls)" "codex plugin marketplace add rohitg00/agentmemory"
 assert_contains "agentmemory connect codex" "$(calls)" "agentmemory connect codex --with-hooks"
-ga_apply_agentmemory_host opencode
-assert_file_exists "opencode host merges MCP config" "$HOME/.config/opencode/opencode.json"
-assert_eq "opencode MCP merged from the manifest" "local" "$(jq -r .mcp.agentmemory.type "$HOME/.config/opencode/opencode.json")"
 rm -rf "$HOME/.config"
 
 # ---------- apply host (full) ----------
@@ -433,13 +407,6 @@ assert_contains "verify env pass" "$out" "[x] agentmemory-env: synergy_max flags
 assert_contains "verify index pass" "$out" "[x] graphify-index: index at $VR/graphify-out/graph.json"
 out="$(ga_verify_host claude "")" && rc=0 || rc=$?
 assert_contains "verify without repo omits index check" "$(printf '%s' "$out" | grep -c graphify-index || true)" "0"
-# opencode branches
-mkdir -p "$HOME/.config/opencode"; printf '{"mcp":{"agentmemory":{}}}' >"$HOME/.config/opencode/opencode.json"
-out="$(ga_verify_host opencode "$VR")" && rc=0 || rc=$?
-assert_contains "verify opencode MCP pass" "$out" "[x] agentmemory-platform: opencode MCP in opencode.json"
-printf '{}' >"$HOME/.config/opencode/opencode.json"
-out="$(ga_verify_host opencode "$VR")" && rc=0 || rc=$?
-assert_contains "verify opencode MCP warn" "$out" "[!] agentmemory-platform: merge agentmemory MCP"
 out="$(ga_verify_host bogus "$VR")" && rc=0 || rc=$?
 assert_contains "verify unknown host falls back in messages" "$out" "[!] graphify-platform: missing artifact"
 assert_contains "verify unknown host agentmemory fallback" "$out" "[!] agentmemory-platform: missing config"

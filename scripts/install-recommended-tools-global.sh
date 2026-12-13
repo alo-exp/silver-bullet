@@ -18,7 +18,7 @@ Usage: bash scripts/install-recommended-tools-global.sh --host HOST [--global]
 Syncs global instruction artifacts (rules, AGENTS.md routing) for RTK + Context Mode.
 Does NOT require Silver Bullet. RTK/Codex hooks are applied by optimize-rtk-context-mode.sh.
 
-Hosts: claude | codex | opencode | pi | hermes | goose | all
+Hosts: claude | codex | pi | hermes | goose | all
 
 Options:
   --host HOST   Target agent (required)
@@ -48,19 +48,6 @@ install_agents_file() {
   else
     printf 'WARN: could not write %s\n' "$dest" >&2
     return 1
-  fi
-}
-
-install_opencode_agents() {
-  local dest="${HOME}/.config/opencode/AGENTS.md"
-  local cm_pkg=""
-  if command -v npm >/dev/null 2>&1; then
-    cm_pkg="$(npm root -g 2>/dev/null)/context-mode/configs/opencode/AGENTS.md"
-  fi
-  if [[ -f "$cm_pkg" ]]; then
-    install_agents_file "$cm_pkg" "$dest"
-  else
-    printf 'WARN: context-mode opencode AGENTS.md not found — run npm install -g context-mode\n' >&2
   fi
 }
 
@@ -115,7 +102,6 @@ install_goose_skip() {
 install_host() {
   local h="${1:-}"
   case "$h" in
-    opencode) install_opencode_agents ;;
     pi) install_pi_global ;;
     codex) install_codex_agents ;;
     claude) install_claude_hint ;;

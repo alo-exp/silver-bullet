@@ -88,7 +88,7 @@ test -f ~/.pi/agent/skills/graphify/SKILL.md && grep -q graphify ~/.pi/agent/ski
 
 **Pass:** `OK` — skill file exists and contains graphify content.
 
-> Pi loads skills on demand from `~/.pi/agent/skills/`; no separate `settings.json` "always-on" hook is required. (Contrast with Claude/Codex/OpenCode, which write `CLAUDE.md` / `AGENTS.md` / `plugin` entries for always-on behavior.)
+> Pi loads skills on demand from `~/.pi/agent/skills/`; no separate `settings.json` "always-on" hook is required. (Contrast with Claude/Codex, which write `CLAUDE.md` / `AGENTS.md` / `plugin` entries for always-on behavior.)
 
 **Fail:** `graphify install --platform pi`.
 
@@ -245,5 +245,5 @@ cd <repo> && grep -E '^\!\.agentmemory/(memory|snapshots|profile\.md)' .gitignor
 
 - Goose uses the **Pi** runtime upstream, so Graphify installs via `--platform pi` and writes the skill to `~/.pi/agent/skills/graphify/`. There is no separate "always-on" hook layer beyond the skill itself (Pi loads skills on demand).
 - The agentmemory extension is a **TypeScript module** at `~/.pi/agent/extensions/agentmemory/`, registered via `~/.pi/agent/settings.json`. Pi uses agentmemory's **native REST hooks** at `:3111` — no MCP required.
-- The verification doc mirrors the Claude/Codex/OpenCode verification docs 1:1 except for the skill-loading mechanism (Pi loads skills, others use rules/plugins) and the manual-install requirement for the agentmemory TypeScript extension.
+- The verification doc mirrors the Claude/Codex verification docs 1:1 except for the skill-loading mechanism (Pi loads skills, others use rules/plugins) and the manual-install requirement for the agentmemory TypeScript extension.
 - See `docs/graphify-am/PLATFORM-MATRIX.md` for the canonical install command set and artifact paths.

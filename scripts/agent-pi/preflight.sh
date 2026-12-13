@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Preflight for /sb:agent-pi — CLI, MiMo model pin, auth surface.
+# Preflight for /sb:agent-pi — CLI and auth surface.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,7 +17,7 @@ usage() {
   cat <<'EOF'
 Usage: preflight.sh [--sb-root PATH] [--dry-run]
 
-Checks Pi CLI, MiMo V2.5 / opencode-go model pin, and auth surface.
+Checks Pi CLI and auth surface. PI_PROVIDER / PI_MODEL pass through when set.
 Exit 0 when ready to delegate; non-zero on blocker.
 EOF
 }
@@ -43,16 +43,6 @@ else
   [[ -n "$CLI" ]] || { printf 'ERROR: Pi CLI not found on PATH\n' >&2; exit 1; }
   "$CLI" --version >/dev/null 2>&1 || { printf 'ERROR: Pi CLI not working: %s\n' "$CLI" >&2; exit 1; }
   printf 'OK: Pi CLI %s\n' "$("$CLI" --version 2>/dev/null | head -1)"
-fi
-
-if [[ "$DRY_RUN" != "1" ]]; then
-  if agent_pi_pin_mimo_model_env; then
-    printf 'OK: model pin opencode-go/mimo-v2.5\n'
-  else
-    PREFLIGHT_OK=0
-  fi
-else
-  printf 'SKIP (dry-run): model pin\n'
 fi
 
 if [[ -f "${HOME}/.pi/agent/auth.json" ]]; then

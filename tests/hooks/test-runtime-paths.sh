@@ -25,11 +25,12 @@ assert_eq "Cursor env marker no longer selects a runtime" "claude" "$(rp CURSOR_
 assert_eq "a .cursor plugin root no longer selects a runtime" "claude" "$(rp CLAUDE_PLUGIN_ROOT=/x/.cursor/y -- 'printf %s "$SB_RUNTIME_NAME"')"
 assert_eq "Pi env marker" "pi" "$(rp PI_CODING_AGENT_DIR=/p -- 'printf %s "$SB_RUNTIME_NAME"')"
 assert_eq "Pi home root from env" "/p" "$(rp PI_CODING_AGENT_DIR=/p -- 'printf %s "$SB_RUNTIME_HOME_ROOT"')"
-assert_eq "Opencode env marker" "opencode" "$(rp OPENCODE=1 -- 'printf %s "$SB_RUNTIME_NAME"')"
-assert_eq "Opencode pid marker" "opencode" "$(rp OPENCODE_PID=7 -- 'printf %s "$SB_RUNTIME_NAME"')"
+assert_eq "unknown host env marker selects no runtime" "claude" "$(rp UNKNOWN_HOST=1 -- 'printf %s "$SB_RUNTIME_NAME"')"
+assert_eq "unknown host pid marker selects no runtime" "claude" "$(rp UNKNOWN_HOST_PID=7 -- 'printf %s "$SB_RUNTIME_NAME"')"
+assert_eq "unknown host runtime name falls back to claude" "claude" "$(rp SILVER_BULLET_RUNTIME=unknown-host -- 'printf %s "$SB_RUNTIME_NAME"')"
 assert_eq "explicit runtime wins" "claude" "$(rp SILVER_BULLET_RUNTIME=claude CODEX_CI=1 -- 'printf %s "$SB_RUNTIME_NAME"')"
 assert_eq "unknown runtime coerced to claude" "claude" "$(rp SILVER_BULLET_RUNTIME=emacs -- 'printf %s "$SB_RUNTIME_NAME"')"
-assert_eq "opencode home root" "$H/.config/opencode" "$(rp SILVER_BULLET_RUNTIME=opencode -- 'printf %s "$SB_RUNTIME_HOME_ROOT"')"
+assert_eq "unknown host runtime home root is the claude root" "$H/.claude" "$(rp SILVER_BULLET_RUNTIME=unknown-host -- 'printf %s "$SB_RUNTIME_HOME_ROOT"')"
 assert_eq "pi default home root" "$H/.pi/agent" "$(rp SILVER_BULLET_RUNTIME=pi -- 'printf %s "$SB_RUNTIME_HOME_ROOT"')"
 assert_eq "goose home root" "$H/.config/goose" "$(rp SILVER_BULLET_RUNTIME=goose -- 'printf %s "$SB_RUNTIME_HOME_ROOT"')"
 assert_eq "hermes home root" "$H/.hermes" "$(rp SILVER_BULLET_RUNTIME=hermes -- 'printf %s "$SB_RUNTIME_HOME_ROOT"')"
@@ -50,10 +51,13 @@ assert_eq "a retired cursor runtime is coerced to claude" "claude|$H/.claude/.si
 mkdir -p "$TL_TMP/x/.codex/hooks/lib"
 cp "$LIB" "$TL_TMP/x/.codex/hooks/lib/runtime-paths.sh"
 assert_eq "script path under .codex" "codex" "$(env -i PATH="$PATH" HOME="$H" BASH_ENV="${BASH_ENV:-}" SB_COV_DIR="${SB_COV_DIR:-}" bash -c 'source "$1"; printf %s "$SB_RUNTIME_NAME"' _ "$TL_TMP/x/.codex/hooks/lib/runtime-paths.sh")"
-mkdir -p "$TL_TMP/x/.pi/hooks/lib" "$TL_TMP/x/.config/opencode/hooks/lib"
-for d in .pi .config/opencode; do cp "$LIB" "$TL_TMP/x/$d/hooks/lib/runtime-paths.sh"; done
+mkdir -p "$TL_TMP/x/.pi/hooks/lib" "$TL_TMP/x/retired-backend/hooks/lib"
+for d in .pi retired-backend; do cp "$LIB" "$TL_TMP/x/$d/hooks/lib/runtime-paths.sh"; done
 assert_eq "script path under .pi" "pi" "$(env -i PATH="$PATH" HOME="$H" BASH_ENV="${BASH_ENV:-}" SB_COV_DIR="${SB_COV_DIR:-}" bash -c 'source "$1"; printf %s "$SB_RUNTIME_NAME"' _ "$TL_TMP/x/.pi/hooks/lib/runtime-paths.sh")"
-assert_eq "script path under .config/opencode" "opencode" "$(env -i PATH="$PATH" HOME="$H" BASH_ENV="${BASH_ENV:-}" SB_COV_DIR="${SB_COV_DIR:-}" bash -c 'source "$1"; printf %s "$SB_RUNTIME_NAME"' _ "$TL_TMP/x/.config/opencode/hooks/lib/runtime-paths.sh")"
+mkdir -p "$TL_TMP/x/.config/unknown-host/hooks/lib"
+cp "$LIB" "$TL_TMP/x/.config/unknown-host/hooks/lib/runtime-paths.sh"
+assert_eq "script path under an unknown host config dir" "claude" "$(env -i PATH="$PATH" HOME="$H" BASH_ENV="${BASH_ENV:-}" SB_COV_DIR="${SB_COV_DIR:-}" bash -c 'source "$1"; printf %s "$SB_RUNTIME_NAME"' _ "$TL_TMP/x/.config/unknown-host/hooks/lib/runtime-paths.sh")"
+assert_eq "script path under an unknown host config dir: claude home root" "$H/.claude" "$(env -i PATH="$PATH" HOME="$H" BASH_ENV="${BASH_ENV:-}" SB_COV_DIR="${SB_COV_DIR:-}" bash -c 'source "$1"; printf %s "$SB_RUNTIME_HOME_ROOT"' _ "$TL_TMP/x/.config/unknown-host/hooks/lib/runtime-paths.sh")"
 
 # ---- state scoping ----------------------------------------------------------
 scoped() { rp "${@:1:$#-1}" -- "sb_runtime_path_is_state_scoped \"$(printf '%s' "${!#}")\""; }
@@ -138,7 +142,7 @@ dirs="$(rp SILVER_BULLET_RUNTIME=claude KAY_HOME=/kay PI_CODING_AGENT_DIR=/pi SB
 assert_contains "state dir first" "$(sed -n 1p <<<"$dirs")" "$H/.claude/.silver-bullet/skill-invocations"
 assert_contains "codex dir listed" "$dirs" "$H/.codex/.silver-bullet/skill-invocations"
 assert_contains "kay home dirs listed" "$dirs" "/kay/.claude/.silver-bullet/skill-invocations"
-assert_contains "opencode dir listed" "$dirs" "$H/.config/opencode/.silver-bullet/skill-invocations"
+assert_not_contains "unknown host dir not listed" "$dirs" "$H/.config/unknown-host/.silver-bullet/skill-invocations"
 assert_contains "pi dir from env" "$dirs" "/pi/.silver-bullet/skill-invocations"
 assert_contains "extra root already ending in .silver-bullet" "$dirs" $'\n/e1/.silver-bullet/skill-invocations'
 assert_contains "extra root without the suffix gets it" "$dirs" "/e2/.silver-bullet/skill-invocations"

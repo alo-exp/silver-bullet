@@ -40,7 +40,7 @@
           "model_family_id": { "type": "string" },
           "requested_model_id": { "type": "string" },
           "effective_model_id": { "type": "string" },
-          "backend": { "enum": ["cursor", "codex", "claude", "ocg"] },
+          "backend": { "enum": ["cursor", "codex", "claude"] },
           "model_family_registry_version": { "type": "string" },
           "model_family_registry_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
         },
@@ -56,11 +56,24 @@
           "attempt_id": { "type": "string" },
           "logical_model_id": { "type": "string" },
           "status": {
-            "enum": ["queued", "running", "completed", "fallback", "partial", "failed", "cancelled", "excluded", "budget_stopped"]
+            "enum": ["queued", "running", "completed", "fallback", "partial", "failed", "cancelled", "excluded", "budget_stopped", "skipped"]
           },
           "authoritative": { "type": "boolean" }
         },
         "additionalProperties": true
+      }
+    },
+    "skipped_models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["logical_model_id", "status", "reason"],
+        "properties": {
+          "logical_model_id": { "type": "string" },
+          "status": { "const": "skipped" },
+          "reason": { "type": "string" }
+        },
+        "additionalProperties": false
       }
     },
     "budget": {

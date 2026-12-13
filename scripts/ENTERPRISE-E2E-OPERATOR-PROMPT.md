@@ -132,7 +132,7 @@ When a row fails, record `failure_class` in the ledger matrix table:
 
 | Class | When to use | Examples |
 |-------|-------------|----------|
-| `environmental` | External quota, network, proxy — **retry same row every 60s** | API 429, Token Plan, OpenCode proxy weekly messaging (not auth); do not wait for reset without operator waiver; `ENOTFOUND` |
+| `environmental` | External quota, network, proxy — **retry same row every 60s** | API 429, Token Plan, proxy weekly messaging (not auth); do not wait for reset without operator waiver; `ENOTFOUND` |
 | `harness` | Expect/TUI/ANSI/monitor wiring | Bypass Permissions menu, `claude-interactive-invoke` |
 | `product` | SB hook, router, orchestrator, evidence | Missing artifact, wrong route, hook BLOCK |
 

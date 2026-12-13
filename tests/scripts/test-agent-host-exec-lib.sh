@@ -11,7 +11,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/k-agents-live-2-helpers.sh"
 
 S="$TL_TMP/stage/scripts/lib"
 mkdir -p "$S"
-for f in agent-host-exec.sh codex-cli.sh opencode-cli.sh multi-ai-opencode-worker.sh pi-cli.sh; do
+for f in agent-host-exec.sh codex-cli.sh pi-cli.sh; do
   cp "$TL_REPO_ROOT/scripts/lib/$f" "$S/"
 done
 export FAKE_LOG="$TL_TMP/fake.log"
@@ -59,8 +59,8 @@ argv_str() { printf '%s|' "${AGENT_HOST_ARGV[@]}"; }
 
 # =================== resolve_cli ===================
 STUB_BIN="$TL_TMP/stubs"; mkdir -p "$STUB_BIN"
-for n in claude codex opencode; do printf '#!/bin/sh\nexit 0\n' >"$STUB_BIN/$n"; chmod +x "$STUB_BIN/$n"; done
-NOHOSTS="$(tl_path_without claude codex opencode pi)"
+for n in claude codex; do printf '#!/bin/sh\nexit 0\n' >"$STUB_BIN/$n"; chmod +x "$STUB_BIN/$n"; done
+NOHOSTS="$(tl_path_without claude codex pi)"
 
 assert_eq "claude: CLAUDE_BIN" "$STUB_BIN/claude" "$(CLAUDE_BIN="$STUB_BIN/claude" agent_host_resolve_cli claude)"
 assert_eq "claude: PATH" "$STUB_BIN/claude" "$(PATH="$STUB_BIN:$NOHOSTS" CLAUDE_BIN="" agent_host_resolve_cli claude)"
@@ -73,7 +73,6 @@ rc=0; CLAUDE_BIN="$TL_TMP/not-executable" agent_host_resolve_cli claude >/dev/nu
 assert_eq "claude: non-executable CLAUDE_BIN returns 1" 1 "$rc"
 
 assert_eq "codex: CODEX_BIN" "$STUB_BIN/codex" "$(CODEX_BIN="$STUB_BIN/codex" agent_host_resolve_cli codex)"
-assert_eq "opencode: OPENCODE_BIN" "$STUB_BIN/opencode" "$(OPENCODE_BIN="$STUB_BIN/opencode" agent_host_resolve_cli opencode)"
 assert_eq "pi: PI_BIN" "$TL_BIN/pi" "$(PI_BIN="$TL_BIN/pi" agent_host_resolve_cli pi)"
 rc=0; agent_host_resolve_cli bogus >/dev/null || rc=$?
 assert_eq "unknown host returns 1" 1 "$rc"
@@ -81,20 +80,21 @@ rc=0; PATH="$NOHOSTS" PI_BIN="" HOME="$TL_TMP/nohome" agent_host_resolve_cli pi 
 assert_eq "pi: missing returns 1" 1 "$rc"
 rc=0; PATH="$NOHOSTS" CODEX_BIN="" HOME="$TL_TMP/nohome" agent_host_resolve_cli codex >/dev/null || rc=$?
 assert_eq "codex: missing returns 1" 1 "$rc"
-rc=0; PATH="$NOHOSTS" OPENCODE_BIN="" HOME="$TL_TMP/nohome" agent_host_resolve_cli opencode >/dev/null || rc=$?
-assert_eq "opencode: missing returns 1" 1 "$rc"
+rc=0; agent_host_resolve_cli retired-backend >/dev/null || rc=$?
+assert_eq "unknown host string returns 1" 1 "$rc"
 
 # =================== ni_write_rails_needed ===================
 for m in grok-4 qwen3 claude/opus; do
   agent_host_pi_ni_write_rails_needed "$m" && tl_pass "rails needed for $m" || tl_fail "rails needed for $m"
 done
-agent_host_pi_ni_write_rails_needed mimo-v2.5 && tl_fail "no rails for mimo" || tl_pass "no rails for mimo"
+agent_host_pi_ni_write_rails_needed some-other-model && tl_fail "no rails for an ordinary model" || tl_pass "no rails for an ordinary model"
 
 # =================== build_argv ===================
-export CLAUDE_BIN="$STUB_BIN/claude" CODEX_BIN="$STUB_BIN/codex" OPENCODE_BIN="$STUB_BIN/opencode"
+export CLAUDE_BIN="$STUB_BIN/claude" CODEX_BIN="$STUB_BIN/codex"
 PATH="$STUB_BIN:$PATH"; hash -r
 unset CLAUDE_MODEL CLAUDE_EFFORT CLAUDE_PRINT_VERBOSE CODEX_MODEL SB_LIVE_CODEX_MODEL CODEX_BYPASS_HOOK_TRUST CODEX_AUTO_TRUST_HOOKS \
-  OPENCODE_RUN_MODEL PI_PROVIDER PI_MODEL SB_E2E_ENTERPRISE_MATRIX
+  SB_E2E_ENTERPRISE_MATRIX
+unset PI_PROVIDER PI_MODEL
 
 rc=0; agent_host_build_argv bogus non-interactive /w p || rc=$?
 assert_eq "build: unknown host" 1 "$rc"
@@ -124,19 +124,25 @@ assert_eq "build codex strict: workspace-write, no bypass flags" "$STUB_BIN/code
 CODEX_BYPASS_HOOK_TRUST=1 CODEX_AUTO_TRUST_HOOKS=1 agent_host_build_argv codex non-interactive /w p strict
 assert_eq "build codex strict ignores hook-trust opt-in" "$STUB_BIN/codex|exec|--cd|/w|--sandbox|workspace-write|--color|never|p|" "$(argv_str)"
 
-agent_host_build_argv opencode non-interactive /w p
-assert_eq "build opencode NI" "$STUB_BIN/opencode|run|--dir|/w|-m|opencode-go/mimo-v2.5|--auto|p|" "$(argv_str)"
-OPENCODE_RUN_MODEL=opencode-go/other agent_host_build_argv opencode interactive /w p
-assert_eq "build opencode interactive" "$STUB_BIN/opencode|/w|-m|opencode-go/other|--auto|--prompt|p|" "$(argv_str)"
-agent_host_build_argv opencode non-interactive /w p strict
-assert_eq "build opencode NI strict: no --auto" "$STUB_BIN/opencode|run|--dir|/w|-m|opencode-go/mimo-v2.5|p|" "$(argv_str)"
-OPENCODE_RUN_MODEL=opencode-go/other agent_host_build_argv opencode interactive /w p strict
-assert_eq "build opencode interactive strict: no --auto" "$STUB_BIN/opencode|/w|-m|opencode-go/other|--prompt|p|" "$(argv_str)"
-
+# Pi argv: --provider / --model only when PI_PROVIDER / PI_MODEL are set; otherwise the
+# user's own Pi default configuration applies. All four set/unset combinations.
 agent_host_build_argv pi non-interactive /w p
-assert_eq "build pi NI (no rails for mimo)" "$TL_BIN/pi|-p|--provider|opencode-go|--model|mimo-v2.5|p|" "$(argv_str)"
+assert_eq "build pi NI unset: no provider/model flags" "$TL_BIN/pi|-p|p|" "$(argv_str)"
+PI_PROVIDER=picked-provider PI_MODEL=picked-model agent_host_build_argv pi non-interactive /w p
+assert_eq "build pi NI both set" "$TL_BIN/pi|-p|--provider|picked-provider|--model|picked-model|p|" "$(argv_str)"
+PI_PROVIDER=picked-provider agent_host_build_argv pi non-interactive /w p
+assert_eq "build pi NI provider only" "$TL_BIN/pi|-p|--provider|picked-provider|p|" "$(argv_str)"
+PI_MODEL=picked-model agent_host_build_argv pi non-interactive /w p
+assert_eq "build pi NI model only" "$TL_BIN/pi|-p|--model|picked-model|p|" "$(argv_str)"
 agent_host_build_argv pi interactive /w p
-assert_eq "build pi interactive never passes -p" "$TL_BIN/pi|--provider|opencode-go|--model|mimo-v2.5|" "$(argv_str)"
+assert_eq "build pi interactive unset: no provider/model flags, never -p" "$TL_BIN/pi|" "$(argv_str)"
+PI_PROVIDER=picked-provider PI_MODEL=picked-model agent_host_build_argv pi interactive /w p
+assert_eq "build pi interactive both set, never -p" "$TL_BIN/pi|--provider|picked-provider|--model|picked-model|" "$(argv_str)"
+PI_PROVIDER=picked-provider agent_host_build_argv pi interactive /w p
+assert_eq "build pi interactive provider only" "$TL_BIN/pi|--provider|picked-provider|" "$(argv_str)"
+PI_MODEL=picked-model agent_host_build_argv pi interactive /w p
+assert_eq "build pi interactive model only" "$TL_BIN/pi|--model|picked-model|" "$(argv_str)"
+unset PI_PROVIDER PI_MODEL
 PI_MODEL=qwen3-max PI_PROVIDER=omni agent_host_build_argv pi non-interactive /w p
 assert_contains "build pi NI qwen rails" "$(argv_str)" "--provider|omni|--model|qwen3-max|--thinking|off|--no-context-files|--no-skills|--no-extensions|--tools|read,bash,edit,write|--append-system-prompt|NON-INTERACTIVE:"
 assert_eq "build pi NI prompt last" "p" "${AGENT_HOST_ARGV[$((${#AGENT_HOST_ARGV[@]} - 1))]}"
@@ -215,8 +221,8 @@ unset PI_NI_ZERO_BYTE_IDLE_SEC PI_NI_ZERO_BYTE_IDLE_QWEN_SEC PI_NI_ZERO_BYTE_IDL
 assert_eq "idle: env override wins" "7" "$(PI_NI_ZERO_BYTE_IDLE_SEC=7 agent_host_pi_zero_byte_idle_sec qwen)"
 assert_eq "idle: qwen default" "120" "$(agent_host_pi_zero_byte_idle_sec qwen3)"
 assert_eq "idle: qwen custom" "30" "$(PI_NI_ZERO_BYTE_IDLE_QWEN_SEC=30 agent_host_pi_zero_byte_idle_sec qwen3)"
-assert_eq "idle: non-qwen default" "600" "$(agent_host_pi_zero_byte_idle_sec mimo)"
-assert_eq "idle: non-qwen custom" "45" "$(PI_NI_ZERO_BYTE_IDLE_NON_QWEN_SEC=45 agent_host_pi_zero_byte_idle_sec mimo)"
+assert_eq "idle: non-qwen default" "600" "$(agent_host_pi_zero_byte_idle_sec some-other-model)"
+assert_eq "idle: non-qwen custom" "45" "$(PI_NI_ZERO_BYTE_IDLE_NON_QWEN_SEC=45 agent_host_pi_zero_byte_idle_sec some-other-model)"
 assert_eq "idle: model defaults to PI_MODEL" "120" "$(PI_MODEL=qwen-x agent_host_pi_zero_byte_idle_sec)"
 assert_eq "idle: empty model is non-qwen" "600" "$(agent_host_pi_zero_byte_idle_sec)"
 
@@ -226,7 +232,7 @@ AGENT_HOST_ARGV=(pi -p hello)
 (cd "$TL_TMP" && PI_MODEL=qwen3 PI_RUN_TIMEOUT=33 PI_EXPECT_FILE_MIN_BYTES=7 agent_host_pi_run_argv_zero_byte_guard /e/out.md) >/dev/null
 assert_contains "guard receives idle, hard, expect, min, argv" "$(logged)" "GUARD idle=120 hard=33 expect=/e/out.md min=7 cwd=$TL_TMP argv=pi -p hello"
 reset_log
-(PI_MODEL=mimo PI_EXPECT_FILE_MIN_BYTES=junk agent_host_pi_run_argv_zero_byte_guard) >/dev/null
+(PI_MODEL=some-other-model PI_EXPECT_FILE_MIN_BYTES=junk agent_host_pi_run_argv_zero_byte_guard) >/dev/null
 assert_contains "guard defaults: 600 idle, 900 hard, 2500 min, empty expect" "$(logged)" "GUARD idle=600 hard=900 expect= min=2500"
 rc=0; GUARD_PLAN=5 agent_host_pi_run_argv_zero_byte_guard /e >/dev/null || rc=$?
 assert_eq "guard propagates exit status" 5 "$rc"
@@ -252,11 +258,25 @@ rc=0; GUARD_PLAN="0:3000" GUARD_OUT=guard-said agent_host_pi_fresh_rewrite_for_f
 assert_eq "fresh: success returns 0" 0 "$rc"
 assert_contains "fresh: guard output replayed" "$(cat "$TL_TMP/o")" "guard-said"
 assert_contains "fresh: announces new session dir" "$(cat "$TL_TMP/e")" "[agent-pi] fresh pi -p rewrite (new session dir, not --continue) in ${TMPDIR:-/tmp}/pi-fresh-rewrite."
-assert_contains "fresh: argv has session dir, tools and prompt" "$(logged)" "--provider opencode-go --model mimo-v2.5 --session-dir ${TMPDIR:-/tmp}/pi-fresh-rewrite."
+assert_not_contains "fresh: unset provider/model add no flags" "$(logged)" "--provider"
+assert_not_contains "fresh: unset provider/model add no model flag" "$(logged)" "--model"
+assert_contains "fresh: argv has session dir, tools and prompt" "$(logged)" "--session-dir ${TMPDIR:-/tmp}/pi-fresh-rewrite."
 compgen -G "$W/.pi-fresh-rewrite.*" >/dev/null && tl_fail "fresh: nothing left in the work dir" || tl_pass "fresh: nothing left in the work dir"
 compgen -G "${TMPDIR:-/tmp}/pi-fresh-rewrite.*" >/dev/null && tl_fail "fresh: scratch session dir removed" || tl_pass "fresh: scratch session dir removed"
 assert_contains "fresh: write tools only" "$(logged)" '--tools write,edit,read,bash FRESH SESSION'
-assert_not_contains "fresh: no rails for mimo" "$(logged)" "--thinking off"
+assert_not_contains "fresh: no rails for an ordinary model" "$(logged)" "--thinking off"
+rm -f "$EXP"; reset_log
+rc=0; PI_PROVIDER=picked-provider PI_MODEL=picked-model GUARD_PLAN="0:3000" agent_host_pi_fresh_rewrite_for_file "$EXP" "x" "$W" >/dev/null 2>&1 || rc=$?
+assert_eq "fresh: set provider/model succeed" 0 "$rc"
+assert_contains "fresh: set provider/model reach the argv" "$(logged)" "--provider picked-provider --model picked-model --session-dir "
+rm -f "$EXP"; reset_log
+PI_PROVIDER=picked-provider GUARD_PLAN="0:3000" agent_host_pi_fresh_rewrite_for_file "$EXP" "x" "$W" >/dev/null 2>&1
+assert_contains "fresh: provider-only argv" "$(logged)" "--provider picked-provider --session-dir "
+assert_not_contains "fresh: provider-only adds no model flag" "$(logged)" "--model"
+rm -f "$EXP"; reset_log
+PI_MODEL=picked-model GUARD_PLAN="0:3000" agent_host_pi_fresh_rewrite_for_file "$EXP" "x" "$W" >/dev/null 2>&1
+assert_contains "fresh: model-only argv" "$(logged)" "--model picked-model --session-dir "
+assert_not_contains "fresh: model-only adds no provider flag" "$(logged)" "--provider"
 rm -f "$EXP"; reset_log
 PI_MODEL=qwen3 GUARD_PLAN="0:3000" agent_host_pi_fresh_rewrite_for_file "$EXP" "x" "$W" >/dev/null 2>&1
 assert_contains "fresh: rails for qwen" "$(logged)" "--thinking off --no-context-files --no-skills --no-extensions --append-system-prompt NON-INTERACTIVE:"
@@ -306,7 +326,12 @@ assert_eq "continue: success on hop 1" 0 "$rc"
 assert_contains "continue: hop banner" "$(cat "$TL_TMP/e")" "[agent-pi] --continue hop 1/2 for $EXP"
 assert_contains "continue: hop runs under the zero-byte guard" "$(logged)" "GUARD idle="
 assert_contains "continue: guard wraps the --continue argv" "$(logged)" "argv=$TL_BIN/pi -p --continue"
-assert_contains "continue: argv and custom prompt" "$(logged)" "PI -p --continue --provider opencode-go --model mimo-v2.5 --tools write,edit my continue"
+assert_contains "continue: argv and custom prompt" "$(logged)" "PI -p --continue --tools write,edit my continue"
+assert_not_contains "continue: unset provider/model add no flags" "$(logged)" "--provider"
+rm -f "$EXP" "$TL_TMP/pic"; reset_log
+rc=0; PI_PROVIDER=picked-provider PI_MODEL=picked-model PI_PLAN="0:3000" PI_COUNTER="$TL_TMP/pic" agent_host_pi_continue_for_file "$EXP" "my continue" x "$W" >/dev/null 2>&1 || rc=$?
+assert_eq "continue: set provider/model succeed on hop 1" 0 "$rc"
+assert_contains "continue: set provider/model reach the argv" "$(logged)" "PI -p --continue --provider picked-provider --model picked-model --tools write,edit my continue"
 # hop 2 uses the generated prompt even with a custom first prompt; both hops fail -> fresh rewrite
 rm -f "$EXP" "$TL_TMP/pic"; reset_log
 rc=0; PI_MODEL=grok-4 PI_PLAN="0,0" PI_COUNTER="$TL_TMP/pic" GUARD_PLAN="0:3000" agent_host_pi_continue_for_file "$EXP" "first" orig "$W" >/dev/null 2>&1 || rc=$?
@@ -385,32 +410,38 @@ assert_eq "exec_native: pi failure status propagates via SB_AGENT_EXPECT_FILE" 5
 reset_log
 exec_native FAKE_LOG="$FAKE_LOG" PI_PLAN=0 -- pi "$W" "plain"
 assert_eq "exec_native: pi without expect file execs the CLI" 0 "$TL_STATUS"
-assert_contains "exec_native: direct pi argv" "$(logged)" "PI -p --provider opencode-go --model mimo-v2.5 plain"
+assert_contains "exec_native: direct pi argv (unset provider/model)" "$(logged)" "PI -p plain"
+assert_not_contains "exec_native: unset provider/model add no flags" "$(logged)" "--provider"
 
 # =================== run_pty ===================
 # Interactive hosts only; the child is a stub that exits at once. No timeout kill is exercised.
-printf '#!/usr/bin/env bash\necho "pty-child cwd=$PWD args=$*"\nexit "${PTY_RC:-0}"\n' >"$STUB_BIN/opencode"
-pty() { tl_run env OPENCODE_BIN="$STUB_BIN/opencode" "$@" bash -c 'source "$1"; shift; agent_host_run_pty "$@"' _ "$S/agent-host-exec.sh" opencode "$W" "hi"; }
+# Pi interactive argv mirrors the provider/model rule: flags only when set.
+printf '#!/usr/bin/env bash\necho "pty-child cwd=$PWD args=$*"\nexit "${PTY_RC:-0}"\n' >"$STUB_BIN/pi"
+chmod +x "$STUB_BIN/pi"
+pty() { tl_run env PI_BIN="$STUB_BIN/pi" "$@" bash -c 'source "$1"; shift; agent_host_run_pty "$@"' _ "$S/agent-host-exec.sh" pi "$W" "hi"; }
 pty PTY_RC=0
 assert_eq "pty: child exit 0" 0 "$TL_STATUS"
-assert_contains "pty: output relayed with interactive argv" "$TL_OUT" "pty-child cwd=$W args=$W -m opencode-go/mimo-v2.5 --auto --prompt hi"
+assert_contains "pty: output relayed with bare interactive argv" "$TL_OUT" "pty-child cwd=$W args="
+pty PI_PROVIDER=picked-provider PI_MODEL=picked-model PTY_RC=0
+assert_contains "pty: set provider/model reach interactive argv" "$TL_OUT" "pty-child cwd=$W args=--provider picked-provider --model picked-model"
 pty PTY_RC=4
 assert_eq "pty: child exit code propagated" 4 "$TL_STATUS"
 pty PTY_RC=127
 assert_eq "pty: exit 127 maps to mode-unavailable 3" 3 "$TL_STATUS"
 tl_run env CLAUDE_BIN="$STUB_BIN/claude" bash -c 'source "$1"; shift; agent_host_run_pty "$@"' _ "$S/agent-host-exec.sh" claude "$W" hi
 assert_eq "pty: host without interactive mode returns 2" 2 "$TL_STATUS"
-tl_run env PATH="$NOHOSTS" OPENCODE_BIN="" HOME="$TL_TMP/nohome" bash -c 'source "$1"; shift; agent_host_run_pty "$@"' _ "$S/agent-host-exec.sh" opencode "$W" hi
+tl_run env PATH="$NOHOSTS" PI_BIN="" HOME="$TL_TMP/nohome" bash -c 'source "$1"; shift; agent_host_run_pty "$@"' _ "$S/agent-host-exec.sh" pi "$W" hi
 assert_eq "pty: missing cli returns 1" 1 "$TL_STATUS"
-tl_run env OPENCODE_BIN="$STUB_BIN/opencode" bash -c 'source "$1"; shift; agent_host_run_pty "$@"' _ "$S/agent-host-exec.sh" opencode "$TL_TMP/no-such-dir" hi
+tl_run env PI_BIN="$STUB_BIN/pi" bash -c 'source "$1"; shift; agent_host_run_pty "$@"' _ "$S/agent-host-exec.sh" pi "$TL_TMP/no-such-dir" hi
 assert_eq "pty: chdir failure in child maps to 3" 3 "$TL_STATUS"
 
 
 # R4-21: a hard timeout stops the whole session (TERM, then KILL) in bounded time.
 PIDF="$TL_TMP/pty-grandchild.pid"
-printf '#!/usr/bin/env bash\ntrap "" TERM\n( trap "" TERM; exec sleep 300 ) &\necho $! >"%s"\nwhile :; do sleep 1; done\n' "$PIDF" >"$STUB_BIN/opencode"
+printf '#!/usr/bin/env bash\ntrap "" TERM\n( trap "" TERM; exec sleep 300 ) &\necho $! >"%s"\nwhile :; do sleep 1; done\n' "$PIDF" >"$STUB_BIN/pi"
+chmod +x "$STUB_BIN/pi"
 start=$SECONDS
-tl_run env OPENCODE_BIN="$STUB_BIN/opencode" bash -c 'source "$1"; shift; agent_host_run_pty "$@"' _ "$S/agent-host-exec.sh" opencode "$W" hi permissive 2
+tl_run env PI_BIN="$STUB_BIN/pi" bash -c 'source "$1"; shift; agent_host_run_pty "$@"' _ "$S/agent-host-exec.sh" pi "$W" hi permissive 2
 elapsed=$((SECONDS - start))
 assert_eq "pty: TERM-ignoring child is stopped at the timeout (exit 124)" 124 "$TL_STATUS"
 [[ "$elapsed" -le 14 ]] && tl_pass "pty: returns within the bounded kill window (${elapsed}s)" || tl_fail "pty: returns within the bounded kill window (${elapsed}s)"
@@ -423,9 +454,10 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
 done
 [[ -n "$GC" && "$gone" -eq 1 ]] && tl_pass "pty: descendant of the stopped CLI is gone" || { [[ -n "$GC" ]] && kill -KILL "$GC" 2>/dev/null || true; tl_fail "pty: descendant of the stopped CLI is gone"; }
 # Output ends (all tty fds closed) but the child lingers: bounded by the deadline, then stopped.
-printf '#!/usr/bin/env bash\nexec >&- 2>&- <&-\nexec sleep 300\n' >"$STUB_BIN/opencode"
+printf '#!/usr/bin/env bash\nexec >&- 2>&- <&-\nexec sleep 300\n' >"$STUB_BIN/pi"
+chmod +x "$STUB_BIN/pi"
 start=$SECONDS
-tl_run env OPENCODE_BIN="$STUB_BIN/opencode" bash -c 'source "$1"; shift; agent_host_run_pty "$@"' _ "$S/agent-host-exec.sh" opencode "$W" hi permissive 2
+tl_run env PI_BIN="$STUB_BIN/pi" bash -c 'source "$1"; shift; agent_host_run_pty "$@"' _ "$S/agent-host-exec.sh" pi "$W" hi permissive 2
 elapsed=$((SECONDS - start))
 assert_eq "pty: lingering child after EOF is stopped at the deadline" 124 "$TL_STATUS"
 [[ "$elapsed" -le 14 ]] && tl_pass "pty: EOF-then-linger returns in bounded time (${elapsed}s)" || tl_fail "pty: EOF-then-linger returns in bounded time (${elapsed}s)"

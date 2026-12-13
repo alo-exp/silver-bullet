@@ -18,8 +18,6 @@ rt_probe_leanctx_duplicate_mcp() {
   if [[ "${RT_HOST:-claude}" == "codex" ]]; then
     grep -q '^\[mcp_servers\.leanctx\]$' "$f" 2>/dev/null \
       && grep -q '^\[mcp_servers\.lean-ctx\]$' "$f" 2>/dev/null
-  elif [[ "${RT_HOST:-claude}" == "opencode" ]]; then
-    jq -e '.mcp | has("leanctx") and (has("lean-ctx") or has("lean-ctx-standalone") or has("user-leanctx") or has("user-lean-ctx"))' "$f" >/dev/null 2>&1
   elif [[ "${RT_HOST:-claude}" == "pi" ]]; then
     return 1
   else
@@ -38,7 +36,7 @@ rt_probe_leanctx_mcp() {
         // .mcpServers["user-leanctx"]
         // .mcpServers["user-lean-ctx"]' "$f" >/dev/null 2>&1
       ;;
-    codex|opencode|pi)
+    codex|pi)
       rt_host_mcp_server_configured "$host" leanctx
       ;;
     *) return 1 ;;
@@ -54,10 +52,6 @@ rt_leanctx_mcp_env() {
     block="$(grep -A 12 '^\[mcp_servers\.leanctx\]$' "$f" 2>/dev/null)"
     grep -m1 -E "^${key}[[:space:]]*=[[:space:]]*\"" <<<"$block" \
       | sed -E 's/^[^=]+=[[:space:]]*"([^"]*)".*$/\1/'
-    return 0
-  fi
-  if [[ "$host" == "opencode" ]]; then
-    jq -r --arg k "$key" '.mcp.leanctx.environment[$k] // ""' "$f" 2>/dev/null
     return 0
   fi
   if [[ "$host" == "pi" ]]; then

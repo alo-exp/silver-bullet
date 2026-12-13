@@ -149,12 +149,17 @@ ISO="$TL_TMP/iso"
 mkdir -p "$ISO/.planning/scripts"
 cp "$SCRIPT" "$ISO/.planning/scripts/phase-lock.sh"
 iso() { in_dir "$NOGIT" tl_run env -u SB_DEFAULT_CONFIG bash "$ISO/.planning/scripts/phase-lock.sh" "$@"; }
-iso claim 1 opencode t
-assert_eq "hard fallback accepts opencode" "0" "$TL_STATUS"
+if [[ -n "${PL_SCRIPT:-}" ]]; then _fb_ok="goose"; _fb_list="claude codex pi goose hermes forge"; else _fb_ok="forge"; _fb_list="claude forge codex"; fi
+iso claim 1 "$_fb_ok" t
+assert_eq "hard fallback accepts $_fb_ok" "0" "$TL_STATUS"
 iso claim 2 martian t
 assert_eq "hard fallback rejects unknown tag" "3" "$TL_STATUS"
-if [[ -n "${PL_SCRIPT:-}" ]]; then FALLBACK_TAGS="claude codex opencode pi goose hermes forge"; else FALLBACK_TAGS="claude forge codex opencode"; fi
-assert_contains "hard fallback tag list" "$TL_ERR" "allowed: $FALLBACK_TAGS"
+if [[ -n "${PL_SCRIPT:-}" ]]; then
+  iso claim 3 "retired-backend" t
+  assert_eq "hard fallback rejects a tag outside the built-in list" "3" "$TL_STATUS"
+  assert_contains "hard fallback rejection names the unknown tag" "$TL_ERR" "unknown runtime tag"
+fi
+assert_contains "hard fallback tag list" "$TL_ERR" "allowed: $_fb_list"
 iso peek 1
 assert_eq "hard fallback ttl keeps fresh lock unexpired" "null" "$(jq -r '.expired // "null"' <<<"$TL_OUT")"
 reset

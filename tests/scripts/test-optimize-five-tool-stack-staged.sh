@@ -179,7 +179,7 @@ assert_contains "dry-run reports the default profile as active" "$TL_OUT" "Profi
 
 # ---- all hosts, --force, and a config that is not opted in
 run_opt --host all --project-root "$PROJ" --skip-rtcm --skip-synergy
-for h in claude codex opencode pi; do
+for h in claude codex pi; do
   assert_contains "all: leanctx for $h" "$(calls)" "install-leanctx-sb --host $h --project-root ${PROJ}"
 done
 assert_not_contains "all: synergy host flag omitted" "$(calls)" "sb-optimize-stack"
@@ -189,8 +189,8 @@ assert_not_contains "all: synergy not pinned to a host" "$(calls)" "sb-optimize-
 
 write_cfg '{}'
 sb_test_consent_revoke_all
-run_opt --host opencode --project-root "$PROJ" --force --skip-rtcm --skip-synergy
-assert_eq "--force runs even when not consented" "install-leanctx-sb --host opencode --project-root ${PROJ}" "$(calls)"
+run_opt --host pi --project-root "$PROJ" --force --skip-rtcm --skip-synergy
+assert_eq "--force runs even when not consented" "install-leanctx-sb --host pi --project-root ${PROJ}" "$(calls)"
 assert_eq "--force stamps the profile into a bare config" "five_tool_routed" "$(jq -r '.recommended_tools.leanctx.optimization_profile' "$PROJ/.silver-bullet.json")"
 
 # ---- profile not active -> warning (a dry run does not stamp the profile)
@@ -224,7 +224,6 @@ rmdir "$HOME/.cursor"
 detect CODEX_HOME=/c; assert_eq "detect: CODEX_HOME" "codex" "$TL_OUT"
 mkdir -p "$HOME/.codex"; detect; assert_eq "detect: ~/.codex" "codex" "$TL_OUT"
 rmdir "$HOME/.codex"
-mkdir -p "$HOME/.config/opencode"; detect; assert_eq "detect: opencode config dir" "opencode" "$TL_OUT"
 rm -rf "$HOME/.config"
 detect PI_CODING_AGENT_DIR=/p; assert_eq "detect: PI_CODING_AGENT_DIR" "pi" "$TL_OUT"
 mkdir -p "$HOME/.pi/agent"; detect; assert_eq "detect: ~/.pi/agent" "pi" "$TL_OUT"

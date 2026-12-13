@@ -137,7 +137,7 @@ chmod +x "$STUB"
 for host in claude codex; do
   run_out="$PROJ/$OK_OUT-live-$host"
   tl_run env SB_HOST=$host SB_ORCHESTRATOR_WORKER=1 SB_ORCHESTRATOR_PARENT=0 SB_CURSOR_BIN="$STUB" \
-    python3 "$MAT" --output-root "$run_out" --task-prompt probe --ocg-pool none --cursor-pool none --include-only composer-2.5
+    python3 "$MAT" --output-root "$run_out" --task-prompt probe --cursor-pool none --include-only composer-2.5
   assert_eq "$host: live run through the stub exits 0" 0 "$TL_STATUS"
   assert_eq "$host: the run reports that host" "$([[ $host == claude ]] && echo claude-code || echo codex)" "$(jq -r .host <<<"$TL_OUT")"
   assert_eq "$host: one authoritative worker result" 1 "$(jq -r .authoritative_count <<<"$TL_OUT")"
@@ -147,7 +147,7 @@ done
 
 echo "=== a missing backend CLI is a backend error, not a host error ==="
 tl_run env SB_HOST=claude SB_CURSOR_BIN="$TL_TMP/no-such-cli" python3 "$MAT" --output-root "$PROJ/$OK_OUT-missing" \
-  --task-prompt probe --ocg-pool none --cursor-pool none --include-only composer-2.5
+  --task-prompt probe --cursor-pool none --include-only composer-2.5
 assert_eq "all workers failed: exit 1" 1 "$TL_STATUS"
 assert_contains "names the backend CLI" "$TL_OUT" "cursor CLI not found"
 assert_not_contains "never a host error" "$TL_OUT" "UNSUPPORTED_HOST"

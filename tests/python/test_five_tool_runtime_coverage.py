@@ -164,7 +164,7 @@ class CandidateTests(unittest.TestCase):
         self.assertTrue(runtime._expected_entrypoint("context_mode", "/g/cli.bundle.mjs"))
         self.assertTrue(runtime._expected_entrypoint("agentmemory", "/g/cli.js".replace(".js", "")))
         self.assertFalse(runtime._expected_entrypoint("rtk", "/h/.claude/rtk"))
-        self.assertFalse(runtime._expected_entrypoint("rtk", "/h/.config/opencode/rtk"))
+        self.assertTrue(runtime._expected_entrypoint("rtk", "/h/.config/unknown-host/rtk"))  # only host-scoped dirs (.claude/.codex/.pi) are rejected now
         self.assertFalse(runtime._expected_entrypoint("nope", "/g/rtk"))
         self.assertFalse(runtime._expected_entrypoint("rtk", ""))
         self.assertEqual(runtime._entrypoint_name("C:\\bin\\RTK.EXE"), "rtk")
@@ -416,21 +416,6 @@ class ProjectionTests(unittest.TestCase):
         self.assertNotIn("env", entries["graphify"])
         native = projections.mcp_server_entries(self.manifest, native_context_mode=True)
         self.assertNotIn("context-mode", native)
-
-    def test_opencode_plugin_reference(self):
-        self.assertIsNone(projections.opencode_plugin_reference(self.manifest))
-        m = json.loads(json.dumps(self.manifest))
-        m["tools"]["context_mode"]["command"] = "/g/ctx/cli.bundle.mjs"
-        self.assertEqual(
-            projections.opencode_plugin_reference(m),
-            "file:///g/ctx/build/adapters/opencode/plugin.js",
-        )
-        proj = projections.project_host(m, "opencode")
-        self.assertEqual(proj["plugin"], ["file:///g/ctx/build/adapters/opencode/plugin.js"])
-        self.assertTrue(proj["rules"]["contextModeNative"])
-        self.assertFalse(proj["rules"]["contextModeMcpPresent"])
-        no_plugin = projections.project_host(self.manifest, "opencode")
-        self.assertEqual(no_plugin["plugin"], [])
 
     def test_pi_entries_disable_rtk_and_respect_selection(self):
         entries = projections.pi_server_entries(self.manifest, ["rtk", "graphify"])

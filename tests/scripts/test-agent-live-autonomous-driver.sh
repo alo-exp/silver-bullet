@@ -65,7 +65,7 @@ export INVOKE_RECORD="$TL_TMP/invoke-record"
 # a recording tmux (the real one must never be reached) and fail-loud stand-ins for host CLIs
 TMUX_REC="$TL_TMP/tmux-record"
 tl_stub tmux "printf '%s\n' \"\$*\" >>'$TMUX_REC'; exit 0"
-for cli in claude expect codex opencode pi; do
+for cli in claude expect codex pi; do
   tl_stub "$cli" "printf '%s %s\n' $cli \"\$*\" >>'$TL_TMP/unexpected-cli.log'; exit 99"
 done
 

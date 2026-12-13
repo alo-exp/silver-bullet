@@ -31,19 +31,3 @@ resolve_native_pi_cli_path() {
 
   return 1
 }
-
-# MiMo V2.5 via opencode-go — mandatory for SB delegation (no model drift).
-agent_pi_pin_mimo_model_env() {
-  export PI_PROVIDER="${PI_PROVIDER:-opencode-go}"
-  export PI_MODEL="${PI_MODEL:-mimo-v2.5}"
-
-  if [[ "$PI_PROVIDER" != "opencode-go" ]]; then
-    printf 'ERROR: PI_PROVIDER must be opencode-go (got %s)\n' "$PI_PROVIDER" >&2
-    return 2
-  fi
-  if [[ "$PI_MODEL" != "mimo-v2.5" ]]; then
-    printf 'ERROR: PI_MODEL must be mimo-v2.5 (got %s)\n' "$PI_MODEL" >&2
-    return 2
-  fi
-  return 0
-}

@@ -151,7 +151,7 @@ The hook logs the override to `.planning/orchestrator-override-log.jsonl` and cl
 
 | Group | Files | Role |
 |-------|-------|------|
-| Runtime and plumbing | `runtime-paths.sh`, `hook-bootstrap.sh`, `hook-output.sh`, `tool-input.sh` + `tool-input/*.py`, `hook-subproc-timeout.sh` | Resolve the host runtime (`claude`, `codex`, `opencode`, `pi`, `goose`, `hermes`) and its state dir; shared sourcing for delivery gates; emit host-correct hook JSON; parse tool payloads across hosts |
+| Runtime and plumbing | `runtime-paths.sh`, `hook-bootstrap.sh`, `hook-output.sh`, `tool-input.sh` + `tool-input/*.py`, `hook-subproc-timeout.sh` | Resolve the host runtime (`claude`, `codex`, `pi`, `goose`, `hermes`) and its state dir; shared sourcing for delivery gates; emit host-correct hook JSON; parse tool payloads across hosts |
 | Activation and safety | `sb-project-gate.sh`, `project-active.sh`, `jq-gate.sh`, `trivial-bypass.sh`, `nofollow-guard.sh`, `branch-scope.sh`, `plugin-cache-guard.sh`, `core-rules-integrity.sh` | Stay inert outside SB projects; jq-missing behaviour; legacy trivial bypass; refuse writes through symlinks (SEC-02); branch/worktree scoping; plugin-cache boundary; core-rules integrity pin |
 | Skills and workflows | `required-skills.sh`, `skill-discovery.sh`, `workflow-utils.sh`, `quality-gates-mode.sh` | Default skill lists from the config template; installed-skill discovery; Flow Log row counting (single regex source); quality-gates mode |
 | Delivery gates | `completion-audit/*.sh`, `doc-scheme-gate.sh`, `evidence-schema-gate.sh`, `artifact-substance-gate.sh`, `enterprise-policy.sh`, `github-run-list.sh` | Modules of `completion-audit.sh` (classification, planning tier, deploy tier, change class) and the delivery checks it runs |

@@ -1,6 +1,6 @@
 """Unit tests for scripts/lib/global-toolstack/patch-mcp.py: JSON host merges
 (Claude .claude.json), Graphify handshake, AgentMemory/LeanCTX/Context Mode
-normalisation and the OpenCode projection."""
+normalisation."""
 
 import contextlib
 import copy
@@ -77,7 +77,8 @@ class LoadAndNormalizeTest(McpCase):
         self.assertEqual(pm.normalize_mcp_config(data), data)
         self.assertIsNot(pm.normalize_mcp_config(data), data)
         self.assertEqual(pm.normalize_mcp_config({"mcpServers": []}), {"mcpServers": []})
-        self.assertEqual(pm.normalize_mcp_config({"mcp": {}, "x": 1}), {"x": 1})
+        self.assertEqual(pm.normalize_mcp_config({"mcpServers": {}, "x": 1}), {"x": 1})
+        self.assertEqual(pm.normalize_mcp_config({"mcp": {}, "x": 1}), {"mcp": {}, "x": 1})  # retired-host key is user data now
         self.assertEqual(pm.normalize_mcp_config({"mcp": {"a": {}}}), {"mcp": {"a": {}}})
 
     def test_atomic_writers(self):
@@ -349,144 +350,6 @@ class ContextModeTest(McpCase):
         self.assertEqual(servers, {})
 
 
-class OpencodeMergeTest(McpCase):
-    def merge(self, **flags):
-        path = self.home / ".config" / "opencode" / "opencode.json"
-        kwargs = dict(patch_graphify=False, patch_leanctx=False, patch_agentmemory=False, patch_context_mode=False)
-        kwargs.update(flags)
-        return pm.merge_opencode_mcp(path, manifest=copy.deepcopy(MANIFEST), **kwargs), path
-
-    def read(self, path):
-        return json.loads(path.read_text())
-
-    def test_nothing_to_do_does_not_create_file(self):
-        (changed, msg), path = self.merge()
-        self.assertEqual((changed, msg), (False, "OK: opencode.json unchanged (idempotent)"))
-        self.assertFalse(path.exists())
-
-    def test_agentmemory_and_leanctx_projection(self):
-        (changed, msg), path = self.merge(patch_agentmemory=True, patch_leanctx=True)
-        self.assertEqual((changed, msg), (True, "OK: opencode.json merged atomically"))
-        mcp = self.read(path)["mcp"]
-        self.assertEqual(mcp["agentmemory"]["command"], ["/opt/five/agentmemory", "mcp"])
-        self.assertEqual(mcp["agentmemory"]["environment"], {"AGENTMEMORY_URL": "http://localhost:3111"})
-        self.assertEqual(mcp["leanctx"]["environment"], pm.LEANCTX_ENV_BASE)
-        (changed, msg), _ = self.merge(patch_agentmemory=True, patch_leanctx=True)
-        self.assertEqual((changed, msg), (False, "OK: opencode.json unchanged (idempotent)"))
-
-    def test_context_mode_plugin_added_and_mcp_entry_removed(self):
-        path = self.home / ".config" / "opencode" / "opencode.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"mcp": {"context-mode": {"type": "local"}, "user-context-mode": {}, "other": {"type": "local"}}}))
-        (changed, _), _ = self.merge(patch_context_mode=True, patch_leanctx=True)
-        self.assertTrue(changed)
-        data = self.read(path)
-        self.assertEqual(data["plugin"], ["context-mode"])
-        self.assertEqual(set(data["mcp"]), {"other", "leanctx"})
-        self.assertEqual(data["mcp"]["leanctx"]["environment"], pm.LEANCTX_ENV_CM_ACTIVE)
-
-    def test_existing_plugin_is_canonicalised_without_consent(self):
-        path = self.home / ".config" / "opencode" / "opencode.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"plugin": ["context-mode@1", "context-mode@2", "x"], "mcp": {}}))
-        (changed, _), _ = self.merge(patch_agentmemory=False)
-        self.assertTrue(changed)
-        self.assertEqual(self.read(path)["plugin"], ["context-mode", "x"])
-
-    def test_non_list_plugin_value_untouched_without_consent(self):
-        path = self.home / ".config" / "opencode" / "opencode.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"plugin": "junk", "mcp": {}}))
-        (changed, _), _ = self.merge()
-        self.assertFalse(changed)
-        self.assertEqual(self.read(path)["plugin"], "junk")
-
-    def test_consent_keeps_existing_plugin_list(self):
-        path = self.home / ".config" / "opencode" / "opencode.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"plugin": ["other"], "mcp": {}}))
-        (changed, _), _ = self.merge(patch_context_mode=True)
-        self.assertTrue(changed)
-        self.assertEqual(self.read(path)["plugin"], ["other", "context-mode"])
-
-    def test_mcp_entry_is_the_fallback_when_the_plugin_cannot_be_registered(self):
-        # Defensive path: if the plugin helper leaves OpenCode without the
-        # native plugin, Context Mode is still wired as a local MCP server.
-        with mock.patch.object(pm, "opencode_ensure_context_mode_plugin", return_value=False):
-            (changed, _), path = self.merge(patch_context_mode=True)
-        self.assertTrue(changed)
-        entry = self.read(path)["mcp"]["context-mode"]
-        self.assertEqual(entry["command"], ["/opt/five/context-mode"])
-        self.assertEqual(entry["type"], "local")
-
-    def test_non_list_plugin_value_replaced_with_consent(self):
-        path = self.home / ".config" / "opencode" / "opencode.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"plugin": "junk", "mcp": {}}))
-        (changed, _), _ = self.merge(patch_context_mode=True)
-        self.assertTrue(changed)
-        self.assertEqual(self.read(path)["plugin"], ["context-mode"])
-
-    def test_non_dict_mcp_is_reset(self):
-        path = self.home / ".config" / "opencode" / "opencode.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"mcp": ["junk"]}))
-        (changed, _), _ = self.merge(patch_agentmemory=True)
-        self.assertTrue(changed)
-        self.assertIn("agentmemory", self.read(path)["mcp"])
-
-    def test_context_mode_mcp_entry_when_plugin_absent_but_consented_is_plugin(self):
-        # consent adds the plugin, so no mcp.context-mode entry is created
-        (changed, _), path = self.merge(patch_context_mode=True)
-        self.assertTrue(changed)
-        self.assertNotIn("context-mode", self.read(path)["mcp"])
-
-    def test_legacy_context_mode_server_counts_as_active_for_leanctx_env(self):
-        path = self.home / ".config" / "opencode" / "opencode.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"mcp": {"user-context-mode": {"type": "local"}}}))
-        self.merge(patch_leanctx=True)
-        self.assertEqual(self.read(path)["mcp"]["leanctx"]["environment"], pm.LEANCTX_ENV_CM_ACTIVE)
-
-    def test_graphify_existing_entry_is_repaired(self):
-        path = self.home / ".config" / "opencode" / "opencode.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"mcp": {"graphify": {"type": "local", "command": ["old"], "enabled": True}}}))
-        (changed, _), _ = self.merge(patch_graphify=True)
-        self.assertTrue(changed)
-        self.assertEqual(self.read(path)["mcp"]["graphify"]["command"], ["/opt/five/graphify-mcp", "--stdio"])
-
-    def test_graphify_missing_added_after_handshake(self):
-        with mock.patch.object(pm, "graphify_mcp_handshake", return_value=(True, None)):
-            (changed, _), path = self.merge(patch_graphify=True)
-        self.assertTrue(changed)
-        self.assertIn("graphify", self.read(path)["mcp"])
-
-    def test_graphify_missing_skipped_when_handshake_fails(self):
-        err = io.StringIO()
-        with mock.patch.object(pm, "graphify_mcp_handshake", return_value=(False, "nope")), contextlib.redirect_stderr(err):
-            (changed, _), path = self.merge(patch_graphify=True)
-        self.assertFalse(changed)
-        self.assertIn("WARN: graphify merge skipped: nope", err.getvalue())
-        self.assertFalse(path.exists())
-
-    def test_graphify_handshake_failure_without_reason_is_silent(self):
-        err = io.StringIO()
-        with mock.patch.object(pm, "graphify_mcp_handshake", return_value=(False, None)), contextlib.redirect_stderr(err):
-            (changed, _), _ = self.merge(patch_graphify=True)
-        self.assertFalse(changed)
-        self.assertEqual(err.getvalue(), "")
-
-    def test_legacy_leanctx_aliases_collapse(self):
-        path = self.home / ".config" / "opencode" / "opencode.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"mcp": {"lean-ctx": {"type": "local", "command": ["x"], "enabled": True}, "user-leanctx": {}}}))
-        self.merge(patch_leanctx=True)
-        mcp = self.read(path)["mcp"]
-        self.assertEqual(set(mcp), {"leanctx"})
-        self.assertEqual(mcp["leanctx"]["command"], ["/opt/five/lean-ctx", "serve"])
-
-
 class PiAdapterTest(McpCase):
     def test_installs_through_the_pi_installer(self):
         pi_dir = self.root / "pi-agent"
@@ -628,13 +491,13 @@ class MainJsonHostsTest(McpCase):
         self.assertIn("unsupported host for MCP patching: goose", err)
         self.assertFalse(self.mcp_path("claude").exists())
 
-    def test_opencode_host(self):
-        os.environ["RT_HOST"] = "opencode"
+    def test_retired_host_is_refused_without_writing(self):
+        os.environ["RT_HOST"] = "retired-backend"
         self.flags(agentmemory=True)
-        code, out, _ = self.run_main()
-        self.assertEqual((code, out), (0, "OK: opencode.json merged atomically"))
-        path = self.home / ".config" / "opencode" / "opencode.json"
-        self.assertIn("agentmemory", json.loads(path.read_text())["mcp"])
+        code, out, err = self.run_main()
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("unsupported host for MCP patching: retired-backend", err)
+        self.assertFalse(self.mcp_path("claude").exists())
 
     def test_pi_host_success(self):
         os.environ["RT_HOST"] = "pi"

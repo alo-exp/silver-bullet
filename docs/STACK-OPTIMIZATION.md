@@ -2,7 +2,7 @@
 
 Default profile: **`synergy_max`**.
 
-## Global setup (SB-independent — primary for Claude, Codex, OpenCode, Goose, Hermes)
+## Global setup (SB-independent — primary for Claude, Codex, Pi, Goose, Hermes)
 
 Machine-level wiring does **not** require Silver Bullet, `/sb:init`, `.silver-bullet.json`, or SB hooks:
 
@@ -78,7 +78,6 @@ Warnings (non-blocking): missing git hooks, bridge, gitleaks (when required), la
 |------|----------|-------------|----------------|
 | Claude | `graphify install --project` + `graphify claude install --project` | `agentmemory connect claude-code` | `~/.claude.json` |
 | Codex | `graphify install --project --platform codex` + `graphify codex install --project` | `agentmemory connect codex --with-hooks` | `~/.codex/config.toml` |
-| OpenCode | `graphify install --project --platform opencode` | **Manual MCP** in `~/.config/opencode/opencode.json` | No `connect opencode` subcommand |
 | Goose (Pi) | `graphify install --project --platform pi` | **Manual** `agentmemory connect pi` (TS extension) | `~/.config/goose/config.yaml`, `.pi/agent/` |
 | Hermes | `graphify install --project --platform hermes` | **Manual** `agentmemory connect hermes` (YAML merge) | `~/.hermes/config.yaml`, `AGENTS.md` rules |
 

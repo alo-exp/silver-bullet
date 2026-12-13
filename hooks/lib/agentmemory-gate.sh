@@ -159,7 +159,6 @@ sb_agentmemory_platform_artifact_path() {
   host="${host:-$(sb_runtime_host)}"
   case "$host" in
     codex) printf '%s/config.toml' "${CODEX_HOME:-${HOME}/.codex}" ;;
-    opencode) printf '%s/.config/opencode/opencode.json' "${HOME}" ;;
     goose) printf '%s/.config/goose/config.yaml' "${HOME}" ;;
     hermes) printf '%s/.hermes/config.yaml' "${HOME}" ;;
     pi) printf '%s/extensions/silver-bullet-five-tool-stack/config.json' \

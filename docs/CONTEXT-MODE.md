@@ -63,7 +63,6 @@ runtime. **Restart Claude Code** after installing or changing the shared entry.
 |------|-------|-----------|--------|
 | Claude Code | Use the shared global MCP entry; disable the native plugin if present | `~/.claude.json` | Supported |
 | Codex | Merge `config.toml` + `hooks.json` blocks | `~/.codex/config.toml`, `~/.codex/hooks.json` | Supported |
-| OpenCode | Native `context-mode` plugin in `opencode.json`; omit legacy `mcp.context-mode`; copy `AGENTS.md` | `~/.config/opencode/` | Supported |
 | Pi | Native SB extension plus `pi-lean-ctx` MCP bridge | `~/.pi/agent/extensions/`, `settings.json` | Supported |
 | Hermes | MCP YAML merge only (no official adapter) | `~/.hermes/config.yaml` | Partial |
 | Goose | — | — | **Unsupported** |
@@ -89,13 +88,13 @@ bash scripts/optimize-rtk-context-mode.sh --host claude --project-root "$(pwd)" 
 
 Run `bash scripts/optimize-rtk-context-mode.sh --host claude --project-root "$(pwd)"` after install:
 
-| Step | Claude | Codex | OpenCode | Pi | Hermes | Goose |
-|------|--------|-------|----------|----|--------|-------|
-| CLI / plugin | `npm install -g context-mode` | `npm install -g context-mode` | plugin in `opencode.json` | native SB extension + MCP bridge | MCP YAML | SKIP |
-| MCP / plugin owner | `~/.claude.json` | `[mcp_servers.context-mode]` | native `context-mode` plugin; no `mcp.context-mode` | manifest-backed extension | `mcp_servers` in yaml | — |
-| Hooks | Plugin manifest | 6 events in hooks.json | TS plugin events | `tool_call` + session lifecycle | none official | — |
-| Rules | plugin rules | `AGENTS.md` | `~/.config/opencode/AGENTS.md` | `settings.json` + extension config | — | — |
-| Doctor | `context-mode doctor` | `=codex` | `=opencode` | SKIP | SKIP | SKIP |
+| Step | Claude | Codex | Pi | Hermes | Goose |
+|------|--------|-------|------|--------|-------|
+| CLI / plugin | `npm install -g context-mode` | `npm install -g context-mode` | native SB extension + MCP bridge | MCP YAML | SKIP |
+| MCP / plugin owner | `~/.claude.json` | `[mcp_servers.context-mode]` | manifest-backed extension | `mcp_servers` in yaml | — |
+| Hooks | Plugin manifest | 6 events in hooks.json | `tool_call` + session lifecycle | none official | — |
+| Rules | plugin rules | `AGENTS.md` | `settings.json` + extension config | — | — |
+| Doctor | `context-mode doctor` | `=codex` | SKIP | SKIP | SKIP |
 
 Verification: [docs/rtk-cm/README.md](rtk-cm/README.md) — per-host prompts at `docs/rtk-cm/verification/<host>-verify-rtk-cm.md`.
 

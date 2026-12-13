@@ -35,7 +35,7 @@ assert_file_contains "wrapper sets claude live agent" "$WRAPPER" 'SB_LIVE_AGENT=
 assert_file_contains "wrapper sets claude e2e agent" "$WRAPPER" 'SB_E2E_LIVE_AGENT="${SB_E2E_LIVE_AGENT:-claude}"'
 assert_file_contains "wrapper targets claude runtime for live suite" "$WRAPPER" 'SB_LIVE_RUNTIMES="${SB_LIVE_RUNTIMES:-claude}"'
 assert_file_contains "wrapper targets claude runtime for todo-app suite" "$WRAPPER" 'SB_E2E_LIVE_RUNTIMES="${SB_E2E_LIVE_RUNTIMES:-claude}"'
-assert_file_contains "wrapper skips OpenCode proxy settings export by default" "$WRAPPER" 'SB_E2E_MATRIX_SKIP_SETTINGS_EXPORT="${SB_E2E_MATRIX_SKIP_SETTINGS_EXPORT:-1}"'
+assert_file_contains "wrapper skips proxy settings export by default" "$WRAPPER" 'SB_E2E_MATRIX_SKIP_SETTINGS_EXPORT="${SB_E2E_MATRIX_SKIP_SETTINGS_EXPORT:-1}"'
 assert_file_contains "wrapper runs live agent suite" "$WRAPPER" 'tests/live/run-live-tests.sh'
 assert_file_contains "wrapper runs todo-app suite" "$WRAPPER" 'tests/e2e-live/run-e2e-live-tests.sh'
 

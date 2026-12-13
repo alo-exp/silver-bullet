@@ -125,15 +125,15 @@ teardown
 # ── T5: helper not-owned does not block ─────────────────────────────────────
 echo "--- T5: manifest entry not owned by current runtime → warn but exit 0 ---"
 setup
-# Have opencode claim 098; manifest says we want to heartbeat 098 but don't own it.
-bash "$HELPER_SRC" claim "$PHASE_FOREIGN" opencode "owned-by-opencode" >/dev/null 2>&1
+# Have another runtime claim it; manifest says we want to heartbeat it but don't own it.
+bash "$HELPER_SRC" claim "$PHASE_FOREIGN" goose "owned-by-other" >/dev/null 2>&1
 printf "%s\n" "$PHASE_FOREIGN" > "$MANIFEST"
 rm -f "${SB_TEST_DIR}/heartbeat-${PHASE_FOREIGN}"
 out=$(printf '{"session_id":"test-%s"}' "$TEST_RUN_ID" | bash "$HOOK" 2>&1)
 rc=$?
 [[ "$rc" == "0" ]] && ok "T5: exit 0 even on non-owner" || nope "T5: exit 0" "rc=$rc"
 # Stderr may contain warning — non-blocking is the contract
-bash "$HELPER_SRC" release "$PHASE_FOREIGN" opencode >/dev/null 2>&1
+bash "$HELPER_SRC" release "$PHASE_FOREIGN" goose >/dev/null 2>&1
 teardown
 
 # ── Summary ─────────────────────────────────────────────────────────────────

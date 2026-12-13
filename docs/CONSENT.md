@@ -189,7 +189,7 @@ These scripts run only for tools the user granted, and say how to grant the rest
 | `reconcile-recommended-tools.sh` (apply) and the repairs it runs | `install` for package installs, `wire` for host-config writes | `mutation_not_authorized` / `install_not_consented` / `wire_not_consented` failures ("skipped: no consent (capability wire)"), nothing changed, no restart flag |
 | `optimize-rtk-context-mode.sh` | `wire` per tool (`rtk`, `context_mode`); `install` for `npm install -g context-mode` | the tool is skipped with the grant command |
 | `optimize-five-tool-stack.sh`, `install-leanctx-sb.sh` | `wire` (and `install`, plus `--installer-sha256`, for the lean-ctx installer) for `leanctx` | exits 0 with the grant command; the installer is never piped from the network into a shell |
-| `install-recommended-tools-global.sh --host codex\|opencode` | `wire` for `context_mode` (writes `~/.codex/AGENTS.md` / `~/.config/opencode/AGENTS.md` atomically, previous file in `AGENTS.md.sb-backup`) | skipped with the grant command |
+| `install-recommended-tools-global.sh --host codex` | `wire` for `context_mode` (writes `~/.codex/AGENTS.md` atomically, previous file in `AGENTS.md.sb-backup`) | skipped with the grant command |
 | `sb-optimize-stack.sh`, `sb-verify-synergy.sh` | to be run from a project (or `--project-root`); the plugin directory is refused unless `SB_ALLOW_PLUGIN_ROOT=1` | exit 2 |
 | `graphify-am-global-setup.sh --apply` | `wire` for `graphify` and `agentmemory` | exits 3 with the grant command (`--verify` and `--dry-run` need nothing) |
 | `install-pi.py`, `patch-mcp.py` | the caller passes only consented tools (`--enable-tool`) | nothing is switched on |

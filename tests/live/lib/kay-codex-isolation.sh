@@ -41,6 +41,26 @@ default_kay_isolation_parent() {
   printf '%s\n' "${workspace_root}/.tmp/kay-isolation-${run_id}"
 }
 
+kay_provider_api_key_env_name() {
+  # Neutral per-provider key name (Bash 3.2: no ${x^^}): uppercase the provider id
+  # and map every run of non-alphanumerics to a single underscore, then suffix.
+  local provider="$1" name="" ch upper=""
+  local i
+  for (( i = 0; i < ${#provider}; i++ )); do
+    ch="${provider:i:1}"
+    case "$ch" in
+      [a-z]) upper="$(printf '%s' "$ch" | tr '[:lower:]' '[:upper:]')" ;;
+      *) upper="$ch" ;;
+    esac
+    case "$upper" in
+      [A-Z0-9]) name="${name}${upper}" ;;
+      *) [[ -n "$name" && "${name: -1}" != "_" ]] && name="${name}_" ;;
+    esac
+  done
+  name="${name%_}"
+  printf '%s_API_KEY' "${name:-UNKNOWN}"
+}
+
 setup_kay_shell_profile_bridge() {
   local profile_prelude="${KAY_HOME}/.kay/.silver-bullet/profile-prelude.sh"
   local bash_profile="${KAY_HOME}/.bash_profile"
@@ -507,18 +527,12 @@ PY
     fi
   }
 
-  case "$SB_LIVE_CODEX_MODEL_PROVIDER" in
-    minimax)
-      source_kay_provider_api_key "minimax" "MINIMAX_API_KEY"
-      ;;
-    opencode-go)
-      source_kay_provider_api_key "opencode-go" "OPENCODE_GO_API_KEY"
-      unset MINIMAX_API_KEY
-      ;;
-    *)
-      source_kay_provider_api_key "$SB_LIVE_CODEX_MODEL_PROVIDER" "OPENCODE_GO_API_KEY"
-      ;;
-  esac
+  # Every provider sources its key under its own derived name; the retired
+  # shared fallback variable is never read or written.
+  if [[ "$SB_LIVE_CODEX_MODEL_PROVIDER" != "minimax" ]]; then
+    unset MINIMAX_API_KEY
+  fi
+  source_kay_provider_api_key "$SB_LIVE_CODEX_MODEL_PROVIDER" "$(kay_provider_api_key_env_name "$SB_LIVE_CODEX_MODEL_PROVIDER")" 
 
   # Kay reads ~/.kay/config.toml, so project the installed Codex hook/plugin
   # surface into the isolated Kay home instead of writing a model-only config.

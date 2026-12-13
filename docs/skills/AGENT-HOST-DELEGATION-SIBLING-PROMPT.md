@@ -91,7 +91,7 @@ Replace `<host>`, `<HOST>`, and placeholders below.
 | Auth | OAuth / Keychain via `scripts/lib/claude-matrix-auth.sh` — **no** mid-delegation key rotation |
 | State isolation | Fresh `${SB_RUNTIME_STATE_DIR}` per delegation wave when matrix parity needed (E2E-105) |
 
-### Optional fourth host stub — `<HOST4>` (e.g. `opencode`, `windsurf`, `gemini-cli`)
+### Optional fourth host stub — `<HOST4>` (e.g. `windsurf`, `gemini-cli`)
 
 | Item | Placeholder |
 |------|-------------|

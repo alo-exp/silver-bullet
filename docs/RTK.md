@@ -55,7 +55,6 @@ Run from project root after CLI install. SB stores commands in `recommended_tool
 |------|---------|----------|--------|
 | Claude Code | `rtk init -g` | `~/.claude/settings.json` | Supported |
 | Codex | `rtk init -g --codex` | `~/.codex/AGENTS.md` (awareness layer; no live PreToolUse rewrite on Codex yet) | Supported (prompt-layer) |
-| OpenCode | `bash scripts/optimize-rtk-context-mode.sh --host opencode --project-root "$(pwd)"` | `~/.config/opencode/plugins/rtk.ts` + `opencode.json` | Supported |
 | Pi | `bash scripts/optimize-rtk-context-mode.sh --host pi --project-root "$(pwd)"` | `~/.pi/agent/extensions/silver-bullet-five-tool-stack/` | Supported |
 | Hermes | `rtk init --agent hermes` | `~/.hermes/plugins/rtk-rewrite/` | Partial |
 | Goose | — | — | **Unsupported** upstream |
@@ -76,18 +75,18 @@ bash scripts/optimize-rtk-context-mode.sh --host claude --project-root "$(pwd)" 
 Silver Bullet ships `scripts/optimize-rtk-context-mode.sh` for the **most optimized** global wiring. Run after `/sb:init` or standalone:
 
 ```bash
-bash scripts/optimize-rtk-context-mode.sh --host auto --project-root "$(pwd)"   # detect from ~/.codex, ~/.config/opencode, etc.
+bash scripts/optimize-rtk-context-mode.sh --host auto --project-root "$(pwd)"   # detect from ~/.codex, ~/.claude, etc.
 bash scripts/optimize-rtk-context-mode.sh --host all --project-root "$(pwd)"    # every host (+ goose SKIP)
 ```
 
-| Step | Claude | Codex | OpenCode | Pi | Hermes | Goose |
+| Step | Claude | Codex | Pi | Hermes | Goose |
 |------|--------|--------|-------|----------|----|--------|-------|
-| RTK hook | `rtk init -g` | `rtk init -g --codex` | manifest-backed plugin | native `tool_call` adapter | `rtk init --agent hermes` | SKIP |
-| Verify binary | `rtk gain --help` | same | same | same | same | same | — |
-| Allow-list | N/A | N/A | N/A | N/A | N/A | — |
-| Hook rewrite test | `rtk hook claude` | prompt-only | plugin `tool.execute.before` | extension `tool_call` | `pre_tool_call` plugin | — |
-| CM wiring | Claude plugin | MCP+hooks+rules | MCP+hooks.toml | plugin+MCP | extension+MCP | MCP YAML only | SKIP |
-| Doctor | `CONTEXT_MODE_PLATFORM=claude` | `=codex` | `=opencode` | SKIP | SKIP | SKIP |
+| RTK hook | `rtk init -g` | `rtk init -g --codex` | native `tool_call` adapter | `rtk init --agent hermes` | SKIP |
+| Verify binary | `rtk gain --help` | same | same | same | same |
+| Allow-list | N/A | N/A | N/A | N/A | N/A |
+| Hook rewrite test | `rtk hook claude` | prompt-only | extension `tool_call` | `pre_tool_call` plugin | — |
+| CM wiring | Claude plugin | MCP+hooks+rules | extension+MCP | MCP YAML only | SKIP |
+| Doctor | `CONTEXT_MODE_PLATFORM=claude` | `=codex` | SKIP | SKIP | SKIP |
 
 Verification: [docs/rtk-cm/README.md](rtk-cm/README.md) — per-host prompts at `docs/rtk-cm/verification/<host>-verify-rtk-cm.md`.
 

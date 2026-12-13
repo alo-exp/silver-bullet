@@ -31,8 +31,6 @@
   "lib/recommended-tools/repair-graphify.sh",
   "lib/recommended-tools/session-verify.sh",
   "lib/recommended-tools/vendor-doctor.sh",
-  "opencode-rtk-plugin.ts",
-  "opencode.py",
   "parity-verify.sh",
   "patch-hooks.py",
   "patch-mcp.py",

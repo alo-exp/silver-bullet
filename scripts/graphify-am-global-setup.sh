@@ -18,7 +18,7 @@ Usage: bash scripts/graphify-am-global-setup.sh --host HOST [--apply|--verify] [
 Global (user/machine-level) Graphify + agentmemory setup using synergy_max profile.
 Does NOT require Silver Bullet, /sb:init, .silver-bullet.json, or SB hooks.
 
-Hosts: claude | codex | opencode | goose | hermes | all
+Hosts: claude | codex | goose | hermes | all
 
 Options:
   --host HOST   Target agent host (required unless documenting defaults)
@@ -70,7 +70,7 @@ done
 source "$LIB"
 
 if [[ -z "$HOST" && "$APPLY_ALL" -eq 0 ]]; then
-  echo "Error: --host is required (claude|codex|opencode|goose|hermes|all)" >&2
+  echo "Error: --host is required (claude|codex|goose|hermes|all)" >&2
   usage >&2
   exit 2
 fi

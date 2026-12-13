@@ -19,7 +19,7 @@ rt_probe_rtk_shell_owner() {
       [[ -f "${codex_home}/AGENTS.md" ]] || return 1
       grep -qiE 'rtk|rust token killer' "${codex_home}/AGENTS.md" 2>/dev/null
       ;;
-    opencode|pi)
+    pi)
       sb_rtk_platform_hook_present "${RT_PROJECT_ROOT:-}" "$host"
       ;;
     *) return 1 ;;
@@ -28,7 +28,7 @@ rt_probe_rtk_shell_owner() {
 
 rt_probe_rtk_leanctx_rewrite_absent() {
   case "${RT_HOST:-claude}" in
-    opencode|pi)
+    pi)
       local artifact
       artifact="$(sb_rtk_platform_hook_artifact_path "${RT_PROJECT_ROOT:-}" "${RT_HOST:-}")"
       [[ -f "$artifact" ]] || return 0
@@ -39,10 +39,6 @@ rt_probe_rtk_leanctx_rewrite_absent() {
 }
 
 rt_probe_rtk_before_cm() {
-  if [[ "${RT_HOST:-claude}" == "opencode" ]]; then
-    sb_rtk_platform_hook_present "${RT_PROJECT_ROOT:-}" opencode
-    return $?
-  fi
   if [[ "${RT_HOST:-claude}" == "pi" ]]; then
     local pi_cfg="${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}/extensions/pi-lean-ctx/config.json"
     [[ -f "$pi_cfg" ]] || return 1

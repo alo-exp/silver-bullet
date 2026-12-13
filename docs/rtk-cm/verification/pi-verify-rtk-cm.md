@@ -35,10 +35,10 @@ grep -q 'silver-bullet-five-tool-stack' "${PI_CODING_AGENT_DIR:-${HOME}/.pi/agen
 
 ## Phase 3 — Native tool checks
 
-Run a fresh non-interactive Pi session with the configured provider/model:
+Run a fresh non-interactive Pi session. Pass `--provider $PI_PROVIDER --model $PI_MODEL` only when those variables are set; otherwise Pi uses the user's default Pi model:
 
 ```bash
-pi -p --provider omniroute --model opencode-go/minimax-m3 \
+pi -p ${PI_PROVIDER:+--provider $PI_PROVIDER} ${PI_MODEL:+--model $PI_MODEL} \
   "Call sb_context_execute exactly once with language python and code print('PI_CONTEXT_TOOL_OK'), then reply PI_CONTEXT_TOOL_DONE."
 ```
 
@@ -49,7 +49,7 @@ Then repeat with `sb_graphify_query` and `memory_health`. Use the native `ctx_re
 ## Phase 4 — RTK shell ownership
 
 ```bash
-pi -p --provider omniroute --model opencode-go/minimax-m3 \
+pi -p ${PI_PROVIDER:+--provider $PI_PROVIDER} ${PI_MODEL:+--model $PI_MODEL} \
   "Use the bash tool exactly once with command 'git status'. Then reply PI_RTK_BASH_DONE."
 ```
 
@@ -72,5 +72,5 @@ pi -p --provider omniroute --model opencode-go/minimax-m3 \
 ## Known gaps
 
 - Pi has no native `mcp` subcommand; the SB extension and `pi-lean-ctx` package provide the native bridge.
-- Pi provider names are installation-specific; on this workstation the available route is `--provider omniroute --model opencode-go/minimax-m3`.
+- Pi provider names are installation-specific; pass `--provider $PI_PROVIDER --model $PI_MODEL` only when set, otherwise use the user's default Pi model.
 - Pi's local LeanCTX tools may retain native `ctx_*` names; the `lctx_` prefix applies to the LeanCTX MCP bridge namespace and overlap policy.

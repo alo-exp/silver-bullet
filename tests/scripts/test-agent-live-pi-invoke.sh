@@ -15,9 +15,9 @@ export SB_RFL_RUN_DIR="$TL_TMP/rfl"
 # guard windows far below the 30s budget; the stubs exit immediately anyway
 export PI_NI_ZERO_BYTE_IDLE_SEC=20 PI_RUN_TIMEOUT=25
 export PI_CONTINUE_MAX=1
-unset SB_AGENT_EXPECT_FILE PI_EXPECT_FILE PI_ORIGINAL_PROMPT SB_RFL_QUOTA_HOST SB_RFL_MODEL PI_MODEL
+unset SB_AGENT_EXPECT_FILE PI_EXPECT_FILE PI_ORIGINAL_PROMPT SB_RFL_QUOTA_HOST SB_RFL_MODEL PI_MODEL PI_PROVIDER
 
-for cli in claude expect codex opencode; do
+for cli in claude expect codex; do
   tl_stub "$cli" "printf '%s %s\n' $cli \"\$*\" >>'$TL_TMP/unexpected-cli.log'; exit 99"
 done
 
@@ -132,9 +132,16 @@ reset
 PI_STUB_WHEN=continue PI_STUB_WRITE="$W/out.md" inv --work-dir "$W" --prompt p --expect-file out.md
 assert_eq "a missing expect file after EXIT 0 is recovered with --continue" "0" "$TL_STATUS"
 assert_contains "the continue hop ran" "$TL_ERR" "resuming with --continue: $W/out.md"
-assert_contains "the continue hop used pi -p --continue" "$(cat "$PI_RECORD")" "pi:-p --continue --provider"
+assert_contains "the continue hop used pi -p --continue" "$(cat "$PI_RECORD")" "pi:-p --continue"
+assert_not_contains "no PI_PROVIDER means no --provider on the continue hop" "$(cat "$PI_RECORD")" "--provider"
 assert_contains "the continue hop ran in the work dir" "$(cat "$PI_RECORD")" "pi-cwd:$W"
 assert_file_exists "the expect file now exists" "$W/out.md"
+
+# PI_PROVIDER set for this invocation only: the continue hop passes --provider
+reset
+PI_STUB_WHEN=continue PI_STUB_WRITE="$W/out.md" tl_run timeout 60 env PI_PROVIDER=testprov bash "$INVOKE" --work-dir "$W" --prompt p --expect-file out.md
+assert_eq "a PI_PROVIDER continue scenario recovers the file" "0" "$TL_STATUS"
+assert_contains "PI_PROVIDER reaches the continue hop as --provider" "$(cat "$PI_RECORD")" "pi:-p --continue --provider testprov"
 
 # a stub-sized expect file also triggers recovery
 reset

@@ -373,7 +373,7 @@ _sb_stack_graphify_platform_words() {
   local phase="${1:-}" host="${2:-}"
   case "$phase:$host" in
     pre:claude) printf '%s\n' 'graphify install --project' ;;
-    pre:codex|pre:opencode|pre:hermes) printf '%s\n' "graphify install --project --platform ${host}" ;;
+    pre:codex|pre:hermes) printf '%s\n' "graphify install --project --platform ${host}" ;;
     pre:goose) printf '%s\n' 'graphify install --project --platform pi' ;;
     pre:pi) printf '%s%s\n' 'python3 @PLUGIN@/scripts/lib/global-toolstack/install-pi.py --repo-root @REPO@' "$(sb_consent_pi_enable_words)" ;;
     post:claude) printf '%s\n' 'graphify claude install --project' ;;

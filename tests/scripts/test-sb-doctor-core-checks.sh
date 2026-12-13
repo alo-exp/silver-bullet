@@ -196,9 +196,11 @@ assert_contains "CODEX_HOME config.toml is audited" "$TL_OUT" "PASS: D4 — Code
 rm -f -- "${HOME:?}/.codex/config.toml"
 cx -- "$HD_PROJ"
 assert_contains "codex config.toml missing" "$TL_OUT" "FAIL: D4 — Codex config.toml missing SB hook entries"
-hd_run SILVER_BULLET_RUNTIME=opencode -- "$HD_PROJ"
-assert_contains "unsupported host runtime" "$TL_OUT" "FAIL: D4 — unsupported host runtime: opencode"
-assert_contains "foreign-host checks are N/A" "$TL_OUT" "PASS: D13 — cross-host contamination check N/A (host=opencode)"
+hd_run SILVER_BULLET_RUNTIME=hermes -- "$HD_PROJ"
+assert_contains "unsupported host runtime" "$TL_OUT" "FAIL: D4 — unsupported host runtime: hermes"
+assert_contains "foreign-host checks are N/A" "$TL_OUT" "PASS: D13 — cross-host contamination check N/A (host=hermes)"
+hd_run SILVER_BULLET_RUNTIME=unknown-host -- "$HD_PROJ"
+assert_contains "unknown runtime is audited as claude" "$TL_OUT" "FAIL: D4 — Claude settings.json missing SB hook entries"
 
 # ---------- D5 / D6 / D9: project ----------
 hd_happy claude

@@ -72,7 +72,7 @@ assert_eq "--project-root without value exits 2" "2" "$TL_STATUS"
 assert_contains "--project-root without value explained" "$TL_ERR" "--project-root requires a value"
 run_args --host nope --project-root "$PROJ"
 assert_eq "invalid host exits 2" "2" "$TL_STATUS"
-assert_contains "invalid host message" "$TL_ERR" "Invalid --host: nope (use: auto claude codex opencode pi hermes goose all)"
+assert_contains "invalid host message" "$TL_ERR" "Invalid --host: nope (use: auto claude codex pi hermes goose all)"
 run_args --host claude --project-root "$TL_TMP/does-not-exist" --dry-run
 assert_eq "missing project dir fails" "1" "$TL_STATUS"
 
@@ -81,12 +81,11 @@ detect() {  # env assignments... -> prints the detected host
   run_args --host auto --project-root "$PROJ" --dry-run --skip-rtk-init --skip-cm-doctor
   sed -n 's/^=== RTK + Context Mode optimization (host=\(.*\)) ===$/\1/p' <<<"$TL_OUT"
 }
-rm -rf "$HOME/.codex" "$HOME/.hermes" "$HOME/.pi" "$HOME/.config/opencode" "$HOME/.claude"
+rm -rf "$HOME/.codex" "$HOME/.hermes" "$HOME/.pi" "$HOME/.claude"
 assert_eq "auto: nothing present falls back to claude" "claude" "$(detect)"
 mkdir -p "$HOME/.claude"; assert_eq "auto: only ~/.claude gives claude" "claude" "$(detect)"
 mkdir -p "$HOME/.pi/agent"; assert_eq "auto: pi agent dir beats ~/.claude" "pi" "$(detect)"
 mkdir -p "$HOME/.hermes"; assert_eq "auto: hermes dir" "hermes" "$(detect)"
-mkdir -p "$HOME/.config/opencode"; assert_eq "auto: opencode dir" "opencode" "$(detect)"
 mkdir -p "$HOME/.codex"; assert_eq "auto: codex dir" "codex" "$(detect)"
 mkdir -p "$HOME/.cursor"; assert_eq "auto: a leftover ~/.cursor is not a host" "codex" "$(detect)"
 rm -rf "$HOME/.cursor"
@@ -184,7 +183,7 @@ mk_cm
 run_args --host codex --project-root "$PROJ" --skip-cm-doctor
 assert_not_contains "present context-mode is not reinstalled" "$(logs)" "npm install"
 
-# ---------- codex / opencode / pi / hermes / goose ----------
+# ---------- codex / pi / hermes / goose ----------
 run_args --host codex --project-root "$PROJ" --skip-cm-doctor
 assert_contains "codex rtk init" "$(logs)" "rtk init -g --codex"
 assert_contains "codex merge" "$(logs)" "merge --host codex"
@@ -193,10 +192,6 @@ assert_contains "codex rtk init skipped" "$TL_OUT" "SKIP: rtk init (codex)"
 hr_nobin rtk
 run_args --host codex --project-root "$PROJ" --skip-cm-doctor --dry-run
 assert_contains "codex without rtk" "$TL_OUT" "WARN: rtk-ai/rtk not on PATH — skip rtk init"
-
-run_args --host opencode --project-root "$PROJ" --skip-cm-doctor
-assert_contains "opencode rtk note" "$TL_OUT" "OK: OpenCode RTK is wired by the shared manifest-backed plugin"
-assert_contains "opencode merge" "$(logs)" "merge --host opencode"
 
 run_args --host pi --project-root "$PROJ" --skip-cm-doctor
 assert_contains "pi rtk note" "$TL_OUT" "OK: Pi RTK is wired by the shared native tool_call adapter"
@@ -230,7 +225,7 @@ assert_contains "goose status" "$TL_OUT" "--- host: goose (status: unsupported) 
 # ---------- all hosts ----------
 mk_rtk
 run_args --host all --project-root "$PROJ" --skip-cm-doctor --dry-run
-for h in claude codex opencode pi hermes goose; do
+for h in claude codex pi hermes goose; do
   assert_contains "all: $h visited" "$TL_OUT" "--- host: $h ("
 done
 
@@ -306,9 +301,6 @@ assert_contains "rtk-only: rtk init ran" "$(logs)" "rtk init -g"
 assert_not_contains "rtk-only: no Context Mode merge" "$(logs)" "merge --host claude"
 assert_not_contains "rtk-only: Context Mode was not installed" "$(logs)" "npm install"
 assert_contains "rtk-only: Context Mode skipped with its grant command" "$TL_OUT" "SKIP: Context Mode wiring (claude)"
-run_args --host opencode --project-root "$PROJ" --skip-cm-doctor
-assert_contains "rtk-only opencode: the plugin merge is rtk-only" "$(logs)" "merge --host opencode"
-assert_contains "rtk-only opencode: --rtk-only reaches the merger" "$(logs)" "--rtk-only"
 
 # Context Mode alone: no rtk init; installing the package needs the separate install consent
 sb_test_consent_revoke_all
@@ -322,13 +314,11 @@ assert_contains "cm-only: and how to grant it" "$TL_OUT" "grant context_mode --a
 sb_test_consent_grant context_mode install
 run_args --host claude --project-root "$PROJ" --skip-cm-doctor
 assert_contains "cm-only with install consent: npm install ran" "$(logs)" "npm install -g context-mode"
-run_args --host opencode --project-root "$PROJ" --skip-cm-doctor
-assert_contains "cm-only opencode: --context-mode-only reaches the merger" "$(logs)" "--context-mode-only"
 
 # every host's RTK and Context Mode step is skipped, with the grant command, when only the other tool is consented
 sb_test_consent_revoke_all
 sb_test_consent_grant context_mode wire
-for h in claude codex opencode pi hermes; do
+for h in claude codex pi hermes; do
   run_args --host "$h" --project-root "$PROJ" --skip-cm-doctor
   assert_eq "cm-only $h: exits 0" "0" "$TL_STATUS"
   assert_contains "cm-only $h: RTK is skipped with its grant command" "$TL_OUT" "sb-consent.sh grant rtk --all-projects --capabilities wire"
@@ -336,7 +326,7 @@ for h in claude codex opencode pi hermes; do
 done
 sb_test_consent_revoke_all
 sb_test_consent_grant rtk wire
-for h in claude codex opencode pi hermes; do
+for h in claude codex pi hermes; do
   run_args --host "$h" --project-root "$PROJ" --skip-cm-doctor
   assert_eq "rtk-only $h: exits 0" "0" "$TL_STATUS"
   assert_contains "rtk-only $h: Context Mode is skipped with its grant command" "$TL_OUT" "sb-consent.sh grant context_mode --all-projects --capabilities wire"

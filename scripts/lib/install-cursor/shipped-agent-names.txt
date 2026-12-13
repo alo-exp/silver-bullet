@@ -4,7 +4,6 @@ sb:add
 sb:agent-claude
 sb:agent-codex
 sb:agent-cursor
-sb:agent-opencode
 sb:agent-pi
 sb:agent-worker
 sb:benchmark
@@ -57,7 +56,6 @@ sb:worktree
 silver:agent-claude
 silver:agent-codex
 silver:agent-cursor
-silver:agent-opencode
 silver:agent-pi
 silver:agent-worker
 silver:bootstrap-milestone

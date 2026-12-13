@@ -3,7 +3,7 @@
 # Shipped with the plugin (scripts/phase-lock.sh); the phase-lock hooks run THIS copy, resolved
 # from the plugin root, and never a script found in the project (R3-03). The repository's own
 # .planning/scripts/phase-lock.sh is the older dogfood copy.
-# Shared by all SB-bearing runtimes (claude, forge, codex, opencode).
+# Shared by all SB-bearing runtimes (claude, forge, codex).
 # Atomic via flock(1) on a sidecar lockfile.
 #
 # CLI:
@@ -147,7 +147,7 @@ _pl_config_get_tags() {
     fi
   fi
   if [[ -z "$out" ]]; then
-    out="claude codex opencode pi goose hermes forge"
+    out="claude codex pi goose hermes forge"
   fi
   printf '%s' "$out"
 }

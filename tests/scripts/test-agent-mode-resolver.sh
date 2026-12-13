@@ -140,11 +140,10 @@ assert_eq "tui claude: no claude" no "$(tui claude expect)"
 assert_eq "tui codex: python3+codex" yes "$(tui codex python3 codex)"
 assert_eq "tui codex: no python3" no "$(tui codex codex)"
 assert_eq "tui codex: no codex" no "$(tui codex python3)"
-assert_eq "tui opencode: present" yes "$(tui opencode opencode)"
-assert_eq "tui opencode: absent" no "$(tui opencode)"
 assert_eq "tui pi: present" yes "$(tui pi pi)"
 assert_eq "tui pi: absent" no "$(tui pi)"
-assert_eq "tui unknown host" no "$(tui bogus claude codex opencode pi)"
+assert_eq "tui retired-backend host" no "$(tui retired-backend claude codex pi)"
+assert_eq "tui unknown host" no "$(tui bogus claude codex pi)"
 
 # ---------------- drop_interactive_only_flags ----------------
 fresh
@@ -289,17 +288,19 @@ unset SB_AGENT_CONTROL_DIR
 launch() { # host resolved [extra assignments...] -> prints env lines of interest
   local host="$1" resolved="$2"; shift 2
   (fresh; SB_AM_RESOLVED="$resolved"; SB_AM_REQUESTED=auto; local a; for a in "$@"; do eval "$a"; done
-   unset PI_PROVIDER PI_MODEL
+   [[ -n "${LAUNCH_KEEP_PI_ENV:-}" ]] || unset PI_PROVIDER PI_MODEL
    agent_mode_apply_host_launch_env "$host"
-   env | grep -E '^(SB_AGENT_RESOLVED_MODE|SB_AGENT_REQUESTED_MODE|CLAUDE_USE_INTERACTIVE|SB_LIVE_CODEX_USE_EXEC|CODEX_LAUNCH_MODE|OPENCODE_USE_INTERACTIVE|SB_LIVE_OPENCODE_USE_INTERACTIVE|PI_PROVIDER|PI_MODEL|PI_USE_INTERACTIVE|SB_AGENT_IDLE_SEC)=' | sort | tr '\n' ' ')
+   env | grep -E '^(SB_AGENT_RESOLVED_MODE|SB_AGENT_REQUESTED_MODE|CLAUDE_USE_INTERACTIVE|SB_LIVE_CODEX_USE_EXEC|CODEX_LAUNCH_MODE|PI_PROVIDER|PI_MODEL|PI_USE_INTERACTIVE|SB_AGENT_IDLE_SEC)=' | sort | tr '\n' ' ')
 }
 assert_eq "launch claude NI" "CLAUDE_USE_INTERACTIVE=0 SB_AGENT_REQUESTED_MODE=auto SB_AGENT_RESOLVED_MODE=non-interactive " "$(launch claude non-interactive)"
 assert_contains "launch claude interactive" "$(launch claude interactive)" "CLAUDE_USE_INTERACTIVE=1"
 for kv in CODEX_LAUNCH_MODE=exec SB_LIVE_CODEX_USE_EXEC=1; do assert_contains "launch codex NI $kv" "$(launch codex non-interactive)" "$kv"; done
 for kv in CODEX_LAUNCH_MODE=interactive SB_LIVE_CODEX_USE_EXEC=0; do assert_contains "launch codex interactive $kv" "$(launch codex interactive)" "$kv"; done
-for kv in OPENCODE_USE_INTERACTIVE=1 SB_LIVE_OPENCODE_USE_INTERACTIVE=1; do assert_contains "launch opencode interactive $kv" "$(launch opencode interactive)" "$kv"; done
-assert_contains "launch opencode NI" "$(launch opencode non-interactive)" "OPENCODE_USE_INTERACTIVE=0"
-assert_contains "launch pi NI pins model" "$(launch pi non-interactive)" "PI_MODEL=mimo-v2.5 PI_PROVIDER=opencode-go PI_USE_INTERACTIVE=0"
+assert_contains "launch pi NI sets no provider/model default" "$(launch pi non-interactive)" "PI_USE_INTERACTIVE=0"
+assert_not_contains "launch pi NI exports no provider default" "$(launch pi non-interactive)" "PI_PROVIDER="
+assert_not_contains "launch pi NI exports no model default" "$(launch pi non-interactive)" "PI_MODEL="
+assert_contains "launch pi NI keeps a caller provider" "$(LAUNCH_KEEP_PI_ENV=1 launch pi non-interactive PI_PROVIDER=picked-provider)" "PI_PROVIDER=picked-provider"
+assert_contains "launch pi NI keeps a caller model" "$(LAUNCH_KEEP_PI_ENV=1 launch pi non-interactive PI_MODEL=picked-model)" "PI_MODEL=picked-model"
 assert_contains "launch pi interactive" "$(launch pi interactive)" "PI_USE_INTERACTIVE=1"
 assert_contains "launch idle seconds exported" "$(launch claude non-interactive SB_AM_IDLE_SEC=45)" "SB_AGENT_IDLE_SEC=45"
 assert_not_contains "launch without idle exports none" "$(launch claude non-interactive)" "SB_AGENT_IDLE_SEC"

@@ -54,7 +54,7 @@ Host-aware LeanCTX install for Silver Bullet five-tool routed stack.
 Uses library-mode when upstream supports it; otherwise SB merge-only wiring.
 
 Options:
-  --host <claude|codex|opencode|pi>       Target host (required)
+  --host <claude|codex|pi>       Target host (required)
   --project-root <path>                   Canonical SB project root (required)
   --dry-run                                     Print actions without writes
   --skip-install                                Skip binary install step
@@ -96,10 +96,6 @@ detect_host() {
     printf '%s' "codex"
     return 0
   fi
-  if [[ -d "${HOME}/.config/opencode" ]]; then
-    printf '%s' "opencode"
-    return 0
-  fi
   if [[ -n "${PI_CODING_AGENT_DIR:-}" ]] || [[ -d "${HOME}/.pi/agent" ]]; then
     printf '%s' "pi"
     return 0
@@ -112,9 +108,6 @@ init_guard_paths() {
   case "$HOST" in
     codex)
       GUARD_PATHS+=("${HOME}/.codex/AGENTS.md" "${PROJECT_ROOT}/AGENTS.md")
-      ;;
-    opencode)
-      GUARD_PATHS+=("${HOME}/.config/opencode/AGENTS.md")
       ;;
     pi)
       GUARD_PATHS+=("${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}/AGENTS.md")
@@ -207,10 +200,6 @@ context_mode_configured() {
     codex)
       local mcp="${CODEX_HOME:-${HOME}/.codex}/config.toml"
       [[ -f "$mcp" ]] && grep -q '^\[mcp_servers\.context-mode\]$' "$mcp" 2>/dev/null
-      ;;
-    opencode)
-      local mcp="${HOME}/.config/opencode/opencode.json"
-      [[ -f "$mcp" ]] && jq -e '(.plugin // [] | any(. == "context-mode")) or (.mcp["context-mode"] // .mcp["user-context-mode"] // empty)' "$mcp" >/dev/null 2>&1
       ;;
     pi)
       local mcp="${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}/extensions/silver-bullet-five-tool-stack/config.json"
@@ -311,7 +300,7 @@ merge_mcp_config() {
   fi
   local merge_py="${SCRIPT_DIR}/lib/merge-leanctx-mcp-config.py"
   case "$HOST" in
-    claude|codex|opencode)
+    claude|codex)
       if [[ ! -f "$merge_py" ]]; then
         warn "merge-leanctx-mcp-config helper missing: $merge_py"
         return 1
@@ -339,7 +328,7 @@ merge_mcp_config() {
       fi
       ;;
     *)
-      log "SKIP: MCP merge (host=${HOST}; no merge target implemented — supported: claude, codex, opencode, pi)"
+      log "SKIP: MCP merge (host=${HOST}; no merge target implemented — supported: claude, codex, pi)"
       return 0
       ;;
   esac

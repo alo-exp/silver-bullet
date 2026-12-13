@@ -294,7 +294,7 @@ agent_delegate_validate_work_dir() {
   }
 }
 
-# Resolve --work-dir to an absolute path before any chdir/exec (Codex/OpenCode).
+# Resolve --work-dir to an absolute path before any chdir/exec (Codex/Pi).
 agent_delegate_resolve_work_dir() {
   local work_dir="$1"
   agent_delegate_validate_work_dir "$work_dir" || return $?

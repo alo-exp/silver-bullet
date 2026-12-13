@@ -189,7 +189,7 @@ def merge_delegate_catalog(
         # These legacy host steps remain catalog entities, but still roll up to
         # the sole canonical external-agent delegation atomic flow.
         for step in flow_steps:
-            if step["id"] in {"FS-SILVER_AGENT_OPENCODE", "FS-SILVER_AGENT_PI"}:
+            if step["id"] == "FS-SILVER_AGENT_PI":
                 step["reusable_by_flows"] = ["AF-AGENT-DELEGATE"]
         flow["artifacts"] = ["ART-AGENT-DELEGATE"]
         flow["execution"]["parallelizable"] = False

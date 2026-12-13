@@ -76,8 +76,7 @@ k2_assert_no_stray_processes() {
 k2_stage_agent_lib() {
   local d="$1" f
   mkdir -p "$d/scripts/lib"
-  for f in agent-host-exec.sh agent-mode.sh agent-delegate-common.sh agent-pi-quota-retry.sh codex-cli.sh opencode-cli.sh \
-    multi-ai-opencode-worker.sh pi-cli.sh; do
+  for f in agent-host-exec.sh agent-mode.sh agent-delegate-common.sh agent-pi-quota-retry.sh codex-cli.sh pi-cli.sh; do
     cp "$TL_REPO_ROOT/scripts/lib/$f" "$d/scripts/lib/"
   done
   cp "$TL_REPO_ROOT/scripts/lib/agent_redact.py" "$TL_REPO_ROOT/scripts/lib/agent_fifo.py" "$d/scripts/lib/"

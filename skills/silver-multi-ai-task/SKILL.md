@@ -2,8 +2,8 @@
 name: silver-multi-ai-task
 description: >
   Reusable SB multi-model orchestration primitive (multi-ai-task-v2 spine). Parallel workers,
-  pool algebra, manifests, dispatch ledger, agent and concurrency caps, and result index. Runs on Claude Code and Codex; Cursor is not a host any more and is used only as one backend CLI (cursor-agent) beside the OpenCode-Go pool and the Codex and Claude CLIs.
-argument-hint: "--task-prompt <text> --output-root <dir> [--ocg-pool none|lite|regular] [--cursor-pool none|default] [--dry-run]"
+  pool algebra, manifests, dispatch ledger, agent and concurrency caps, and result index. Runs on Claude Code and Codex; Cursor is not a host any more and is used only as one backend CLI (cursor-agent) beside the Codex and Claude CLIs.
+argument-hint: "--task-prompt <text> --output-root <dir> [--cursor-pool none|default] [--dry-run]"
 version: 1.0.0
 ---
 
@@ -45,7 +45,6 @@ tool (no Cursor Task tool, no `.cursor` directory, no host subagent API):
 | Backend | CLI | Logical models | If the CLI is missing |
 |---------|-----|----------------|-----------------------|
 | `cursor` | `cursor-agent` (or the `cursor` launcher's `agent`), `SB_CURSOR_BIN` to override | the Cursor pool | those workers fail with `cursor CLI not found (...)` |
-| `ocg` | OpenCode through `scripts/agent-opencode-delegate.sh`, `SB_OPENCODE_BIN` to override | the OCG pools | those workers fail with `opencode CLI not found (...)` |
 | `codex` | `codex exec`, `CODEX_BIN` to override | `gpt-5.6-luna-medium` | `codex CLI not found (...)` |
 | `claude` | `claude --print`, `CLAUDE_BIN` to override | `claude-opus-4.8-medium` | `claude CLI not found (...)` |
 
@@ -90,7 +89,6 @@ Plan a run first with `--dry-run` (no workers start and nothing is written: it r
 python3 "${PLUGIN_ROOT}/skills/silver-multi-ai-task/scripts/multi_ai_cli.py" \
   --output-root .planning/multi-ai/<run-id>/ \
   --task-prompt "<task brief>" \
-  --ocg-pool lite \
   --cursor-pool default \
   --dry-run
 ```
@@ -101,7 +99,6 @@ Drop `--dry-run` to dispatch. Flags:
 |------|---------|---------|
 | `--output-root DIR` | — | Required for a live run |
 | `--task-prompt TEXT` | `""` | The task; workers receive it as untrusted data (see below) |
-| `--ocg-pool none\|lite\|regular` | `lite` | OpenCode Go pool |
 | `--cursor-pool none\|default` | `default` | Cursor backend pool (the cursor-agent CLI) |
 | `--include-only ID` / `--exclude ID` | — | Repeatable pool edits |
 | `--cursor-subscription auto\|subscribed\|unsubscribed` | `auto` | GLM-5.2 routing |
@@ -116,8 +113,8 @@ the prompt template; manifests and the result index stay phase-neutral.
 ### Pool algebra
 
 See [`reference/pool-algebra.md`](reference/pool-algebra.md). Valid pools:
-`{none,lite,regular} × {none,default}`. Resolution order:
-expand pools → `--include-only` (replace) → `--exclude` → GLM subscription routing.
+`{none,default}` (Cursor pool only). Resolution order:
+expand pools → `--include-only` (replace) → `--exclude` → GLM subscription routing (unsubscribed GLM-5.2 is recorded as skipped in the manifest, with reason “no available backend”).
 
 ### Budget
 
@@ -135,7 +132,7 @@ with the least privilege a research task needs:
 
 - Each worker starts in a fresh, empty temporary directory that is deleted afterwards —
   never in the Silver Bullet install root or your project.
-- The Cursor backend runs without `--force`/`--yolo`; OpenCode runs without `--auto`. Codex runs directly
+- The Cursor backend runs without `--force`/`--yolo`. Codex runs directly
   as `codex exec --sandbox read-only` and Claude as `claude --print --permission-mode default`,
   both with the prompt on stdin, because the agent-codex / agent-claude delegates map their
   strict mode to `--sandbox danger-full-access` and `acceptEdits`. An inherited
@@ -171,7 +168,7 @@ at least one worker produced an authoritative result; `status` is `completed`, `
 1. `FS-MULTI-AI-RESOLVE` — pool expand, alias normalize, subscription route
 2. `FS-MULTI-AI-CAPABILITY-PROBE` — backend capability spike / cache
 3. `FS-MULTI-AI-RESERVE` — agent-cap check before dispatch
-4. `FS-MULTI-AI-DISPATCH` — backend launch (Cursor CLI / Codex / Claude / OCG)
+4. `FS-MULTI-AI-DISPATCH` — backend launch (Cursor CLI / Codex / Claude)
 5. `FS-MULTI-AI-RECONCILE` — ledger entries, authoritative attempt per agent
 6. `FS-MULTI-AI-INDEX` — stable `multi-ai-result-index-v1`
 

@@ -112,7 +112,6 @@ resolve_silver_alias() {
     sb:agent-codex)         echo "silver-agent-codex" ;;
     sb:agent-cursor)        echo "silver-agent-cursor" ;;
     sb:agent-claude)        echo "silver-agent-claude" ;;
-    sb:agent-opencode)      echo "silver-agent-opencode" ;;
     sb:agent-pi)            echo "silver-agent-pi" ;;
     sb:devops-skill-router) echo "devops-skill-router" ;;
     sb:devops-quality-gates) echo "devops-quality-gates" ;;

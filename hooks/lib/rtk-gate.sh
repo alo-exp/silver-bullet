@@ -83,7 +83,6 @@ sb_rtk_platform_hook_artifact_path() {
   host="${host:-$(sb_runtime_host)}"
   case "$host" in
     codex) printf '%s/AGENTS.md' "${CODEX_HOME:-${HOME}/.codex}" ;;
-    opencode) printf '%s/.config/opencode/plugins/rtk.ts' "${HOME}" ;;
     pi) printf '%s/extensions/silver-bullet-five-tool-stack/config.json' \
       "${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}" ;;
     # rtk init -g wires Claude hooks into ${HOME}/.claude/settings.json.

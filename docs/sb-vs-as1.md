@@ -103,7 +103,7 @@ The stricter goal is that an AS1 user should not lose a feature, capability, or 
     AS1 names semantic search, call-chain tracing, complexity analysis, module detection, duplicate detection, and community detection as optional code-intelligence enhancements. SB uses Graphify retrieval and semantic compression, but the current public/product story is less explicit about available code-intelligence operations.
 
 11. **Platform support is presented as adaptive execution.**
-    AS1 describes Claude Code, Codex, and Cursor support with different execution strategies. SB supports Claude Code, Codex, and Kay testing, but Cursor/opencode adaptation is not a core product surface.
+    AS1 describes Claude Code, Codex, and Cursor support with different execution strategies. SB supports Claude Code, Codex, and Kay testing, but Cursor adaptation is not a core product surface.
 
 12. **Release-to-production continuation is explicit.**
     AS1 connects ship, deploy, canary, release-docs, retro, and incident workflows. SB has stronger release gates and DevOps workflow discipline, but lacks a named post-deploy canary and periodic retrospective command.

@@ -121,7 +121,7 @@ assert_contains "missing common.sh reported" "$TL_ERR" "recommended-tools/common
 # ---------- validation ----------
 run_r X=1 -- "${R_ARGS[@]}" --host nope
 assert_eq "unknown host exits 2" "2" "$TL_STATUS"
-assert_contains "unknown host text" "$TL_ERR" "ERROR: unknown host: nope (allowed: claude|codex|opencode|pi|goose|hermes)"
+assert_contains "unknown host text" "$TL_ERR" "ERROR: unknown host: nope (allowed: claude|codex|pi|goose|hermes)"
 run_r X=1 -- "${R_ARGS[@]}" --host nope --format json
 assert_eq "unknown host json exits 2" "2" "$TL_STATUS"
 assert_eq "unknown host json error" "false" "$(jq -r '.ok' <<<"$TL_OUT")"

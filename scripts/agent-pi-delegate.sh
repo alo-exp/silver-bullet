@@ -18,7 +18,7 @@ Usage: agent-pi-delegate.sh --work-dir PATH (--prompt TEXT | --brief-file PATH |
        [--sb-root PATH] [--attach] [--no-escalate] [--allow-mode-fallback]
 
 Delegates a single task to Pi via scripts/lib/agent-adapters/pi.sh.
-NI: pi -p --provider opencode-go --model mimo-v2.5. Interactive: TUI probe or honest mode-unavailable.
+NI: pi -p (plus --provider/--model only when PI_PROVIDER/PI_MODEL are set). Interactive: TUI probe or honest mode-unavailable.
 EOF
 }
 
@@ -64,7 +64,7 @@ fi
 # Pi has no permission controls to tighten: strict cannot be honoured, so refuse rather than
 # run it unrestricted under a name that promises otherwise (R4-23).
 if [[ "$MODE" == "strict" ]]; then
-  printf 'ERROR: Pi has no strict mode (it has no permission controls). Pass --mode permissive to run Pi explicitly, or delegate to a host that supports strict (claude, codex, opencode).\n' >&2
+  printf 'ERROR: Pi has no strict mode (it has no permission controls). Pass --mode permissive to run Pi explicitly, or delegate to a host that supports strict (claude, codex).\n' >&2
   exit 2
 fi
 agent_delegate_clear_matrix_env
@@ -84,7 +84,7 @@ PROMPT_TEXT="$(agent_delegate_resolve_prompt "$BRIEF_FILE" "$PROMPT_FILE" "$PROM
 agent_mode_run_delegate_resolver "pi" "$WORK_DIR" "$PROMPT_TEXT" || exit $?
 if agent_delegate_is_pinned_ni; then
   # Expect-file NI returns (does not exec). Exit so named models never fall
-  # through to pin_mimo. invoke.sh owns --continue / 401 fail-fast.
+  # through to the adapter path. invoke.sh owns --continue / 401 fail-fast.
   agent_delegate_exec_pinned_ni "pi" "$WORK_DIR" "$PROMPT_TEXT" "$MODE"
   exit $?
 fi
@@ -118,7 +118,6 @@ agent_pi_apply_lightweight_env() {
   export SB_AGENT_PI_DELEGATE=1
   export SB_ORCHESTRATOR_WORKER="${SB_ORCHESTRATOR_WORKER:-1}"
   export SB_ORCHESTRATOR_PARENT="${SB_ORCHESTRATOR_PARENT:-0}"
-  agent_pi_pin_mimo_model_env || return $?
 }
 
 agent_pi_invoke_once() {
@@ -148,7 +147,7 @@ while [[ "$attempt" -le "$quota_retry_max" ]]; do
   if [[ -n "$LOG_FILE" ]]; then
     : >"$LOG_FILE"
     agent_delegate_write_log_header "$LOG_FILE" "agent-pi-delegate" "$WORK_DIR" "$SB_ROOT" "$attempt" \
-      "provider=opencode-go model=mimo-v2.5"
+      "provider=${PI_PROVIDER-pi default} model=${PI_MODEL-pi default}"
   fi
 
   final_exit=0

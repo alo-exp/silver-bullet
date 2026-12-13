@@ -95,20 +95,6 @@ class JsonIoTest(Base):
 
 class PresenceTest(Base):
 
-    def test_opencode(self):
-        p = self.tmp / "o.json"
-        self.assertFalse(mod.context_mode_present_opencode(p))
-        self.write(p, {"plugin": ["context-mode@1.2"]})
-        self.assertTrue(mod.context_mode_present_opencode(p))
-        self.write(p, {"mcp": {"context-mode": {}}})
-        self.assertTrue(mod.context_mode_present_opencode(p))
-        self.write(p, {"mcp": {"user-context-mode": {}}})
-        self.assertTrue(mod.context_mode_present_opencode(p))
-        self.write(p, {"mcp": {"x": {}}})
-        self.assertFalse(mod.context_mode_present_opencode(p))
-        self.write(p, {"mcp": None})
-        self.assertFalse(mod.context_mode_present_opencode(p))
-
     def test_codex(self):
         p = self.tmp / "c.toml"
         self.assertFalse(mod.context_mode_present_codex(p))
@@ -189,102 +175,6 @@ class ClaudeMergeTest(Base):
         self.assertEqual(self.read_json(self.target()), {"mcpServers": None})
         self.merge()
         self.assertEqual(self.read_json(self.target())["mcpServers"]["leanctx"]["command"], "/opt/g/lean-ctx")
-
-class OpenCodeMergeTest(Base):
-    def target(self):
-        return self.home / ".config" / "opencode" / "opencode.json"
-
-    def merge(self, dry_run=False):
-        return self.quiet(mod.merge_opencode_mcp, self.target(), dry_run, MANIFEST)
-
-    def test_creates_scaffold(self):
-        res = self.merge()
-        self.assertEqual(res, {"host": "opencode", "mcp_merged": True, "cm_active": False})
-        data = self.read_json(self.target())
-        self.assertEqual(data["$schema"], "https://opencode.ai/config.json")
-        self.assertEqual(data["plugin"], [])
-        self.assertEqual(data["mcp"]["leanctx"], {
-            "type": "local", "command": ["/opt/g/lean-ctx", "mcp"], "enabled": True,
-            "environment": PREFIX})
-        first = self.target().read_bytes()
-        self.assertFalse(self.merge()["mcp_merged"])
-        self.assertEqual(self.target().read_bytes(), first)
-
-    def test_wrong_typed_mcp_is_refused(self):
-        for bad in (["bad"], "x", [{"name": "mine"}]):
-            self.write(self.target(), {"mcp": bad, "theme": "x"})
-            before = self.target().read_bytes()
-            with self.assertRaisesRegex(ValueError, "mcp must be a JSON object"):
-                self.merge()
-            self.assertEqual(self.target().read_bytes(), before)
-            self.assertFalse(Path(str(self.target()) + ".sb-backup").exists())
-
-    def test_fills_missing_schema_and_replaces_empty_mcp(self):
-        self.write(self.target(), {"mcp": [], "theme": "x"})
-        self.merge()
-        data = self.read_json(self.target())
-        self.assertEqual(data["$schema"], "https://opencode.ai/config.json")
-        self.assertEqual(data["theme"], "x")
-        self.assertIn("leanctx", data["mcp"])
-
-    def test_plugin_owned_context_mode(self):
-        self.write(self.target(), {"plugin": ["context-mode@0.1", "other"], "mcp": {
-            "context-mode": {"command": ["cm"]}, "user-context-mode": {}, "lean-ctx": {}}})
-        res = self.merge()
-        self.assertTrue(res["cm_active"])
-        data = self.read_json(self.target())
-        self.assertEqual(data["plugin"], ["context-mode", "other"])
-        self.assertEqual(set(data["mcp"]), {"leanctx"})
-        self.assertEqual(set(data["mcp"]["leanctx"]["environment"]), set(PREFIX) | CM_ENV_KEYS)
-        self.assertFalse(self.merge()["mcp_merged"])
-
-    def test_mcp_only_context_mode_is_canonicalized(self):
-        self.write(self.target(), {"mcp": {"user-context-mode": {"command": ["old"]}}})
-        res = self.merge()
-        self.assertTrue(res["cm_active"])
-        mcp = self.read_json(self.target())["mcp"]
-        self.assertEqual(set(mcp), {"context-mode", "leanctx"})
-        self.assertEqual(mcp["context-mode"]["command"], ["/opt/g/context-mode", "serve"])
-
-    def test_each_change_flag_alone_triggers_a_write(self):
-        def perturbed(seed, mutate):
-            self.write(self.target(), seed)
-            self.merge()
-            data = self.read_json(self.target())
-            mutate(data)
-            self.write(self.target(), data)
-            res = self.merge()
-            return res, self.read_json(self.target())
-
-        plugin_seed = {"plugin": ["context-mode"], "mcp": {}}
-        res, data = perturbed(plugin_seed, lambda d: d.update(plugin=["context-mode@0.1"]))
-        self.assertTrue(res["mcp_merged"])
-        self.assertEqual(data["plugin"], ["context-mode"])
-        res, data = perturbed(plugin_seed, lambda d: d["mcp"].update({"context-mode": {"command": ["x"]}}))
-        self.assertTrue(res["mcp_merged"])
-        self.assertNotIn("context-mode", data["mcp"])
-        res, data = perturbed(plugin_seed, lambda d: d["mcp"]["leanctx"].update(command=["old"]))
-        self.assertTrue(res["mcp_merged"])
-        self.assertEqual(data["mcp"]["leanctx"]["command"], ["/opt/g/lean-ctx", "mcp"])
-        mcp_seed = {"mcp": {"context-mode": {"command": ["x"]}}}
-        res, data = perturbed(mcp_seed, lambda d: d["mcp"]["context-mode"].update(command=["old"]))
-        self.assertTrue(res["mcp_merged"])
-        self.assertEqual(data["mcp"]["context-mode"]["command"], ["/opt/g/context-mode", "serve"])
-        res, _ = perturbed(mcp_seed, lambda d: None)
-        self.assertFalse(res["mcp_merged"])
-
-    def test_plugin_not_a_list_is_ignored(self):
-        self.write(self.target(), {"plugin": "context-mode", "mcp": {}})
-        res = self.merge()
-        self.assertFalse(res["cm_active"])
-
-    def test_dry_run(self):
-        self.write(self.target(), {"mcp": {}})
-        res = self.merge(dry_run=True)
-        self.assertTrue(res["mcp_merged"])
-        self.assertEqual(self.last_out, f"DRY-RUN: would write {self.target()}\n")
-        self.assertEqual(self.read_json(self.target()), {"mcp": {}})
-
 
 class CodexTomlTest(Base):
     def target(self):
@@ -458,11 +348,12 @@ class OptimizeAndMainTest(Base):
     def test_unsupported_host(self):
         with self.assertRaisesRegex(ValueError, "unsupported host: vim"):
             mod.optimize_host("vim", False, MANIFEST)
+        with self.assertRaisesRegex(ValueError, "unsupported host: retired-backend"):
+            mod.optimize_host("retired-backend", False, MANIFEST)
 
     def test_each_host_writes_its_own_file(self):
         for host, path in (
             ("claude", self.home / ".claude.json"),
-            ("opencode", self.home / ".config" / "opencode" / "opencode.json"),
             ("codex", self.home / ".codex" / "config.toml"),
         ):
             res = self.quiet(mod.optimize_host, host, False, MANIFEST)
@@ -501,7 +392,7 @@ class OptimizeAndMainTest(Base):
         ens.assert_called_once_with(dry_run=True)
         payload = out[out.index("{\n  \"status\""):]
         self.assertEqual([r["host"] for r in json.loads(payload)["results"]],
-                         ["codex", "claude", "opencode"])
+                         ["codex", "claude"])
 
     def test_dunder_main(self):
         out = io.StringIO()

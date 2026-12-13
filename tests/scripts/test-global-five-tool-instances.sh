@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regression tests for one user-global five-tool executable registry shared by
-# Claude, Codex, OpenCode, and Pi adapters.
+# Claude, Codex, and Pi adapters.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -13,15 +13,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
-mkdir -p "$TMP_HOME/.claude" "$TMP_HOME/.codex" "$TMP_HOME/.config/opencode" "$TMP_HOME/.pi/agent"
-
-# Give the OpenCode plugin projection a package root so the test can prove the
-# native plugin is loaded from the same manifest-selected Context Mode install.
+mkdir -p "$TMP_HOME/.claude" "$TMP_HOME/.codex" "$TMP_HOME/.pi/agent"
 TMP_CONTEXT_ROOT="$TMP_BIN_REAL/context-mode-package"
-mkdir -p "$TMP_CONTEXT_ROOT/build/adapters/opencode"
+mkdir -p "$TMP_CONTEXT_ROOT"
 printf '#!/usr/bin/env bash\nexit 0\n' >"$TMP_CONTEXT_ROOT/cli.bundle.mjs"
 chmod +x "$TMP_CONTEXT_ROOT/cli.bundle.mjs"
-printf 'export default {}\n' >"$TMP_CONTEXT_ROOT/build/adapters/opencode/plugin.js"
 
 for tool in graphify-mcp agentmemory context-mode lean-ctx rtk; do
   printf '#!/usr/bin/env bash\nexit 0\n' >"$TMP_BIN/$tool"
@@ -74,16 +70,6 @@ command = "lean-ctx"
 args = []
 ' >"$TMP_HOME/.codex/config.toml"
 
-printf '%s\n' '{
-  "mcp": {
-    "graphify": {"type":"local","command":["old-graphify"]},
-    "agentmemory": {"type":"local","command":["npx","-y","@agentmemory/mcp"],"environment":{"KEEP":"yes"}},
-    "context-mode": {"type":"local","command":["context-mode"]},
-    "user-context-mode": {"type":"local","command":["legacy-context-mode"]},
-    "leanctx": {"type":"local","command":["lean-ctx"]}
-  },
-  "plugin": []
-}' >"$TMP_HOME/.config/opencode/opencode.json"
 
 run_patch() {
   local host="$1"
@@ -108,29 +94,16 @@ jq -e '.servers.leanctx.enabled == false and .servers.graphify.enabled == true' 
   "$NOINST_PI/extensions/silver-bullet-five-tool-stack/config.json" >/dev/null \
   || { printf 'wire-only Pi run enabled leanctx (or lost graphify)\n' >&2; exit 1; }
 
-for host in claude codex opencode pi; do
+for host in claude codex pi; do
   run_patch "$host"
 done
 
-for host in claude codex opencode; do
+for host in claude codex; do
   HOME="$TMP_HOME" CODEX_HOME="$TMP_HOME/.codex" \
     SB_GLOBAL_TOOLSTACK_HOME="$TMP_HOME/.silver-bullet/five-tool-stack" \
     SB_GLOBAL_CONTEXT_MODE_COMMAND="$TMP_CONTEXT_ROOT/cli.bundle.mjs" \
     python3 "$REPO_ROOT/scripts/lib/merge-leanctx-mcp-config.py" --host "$host" >/dev/null
 done
-
-OPENCODE_CONFIG="$TMP_HOME/.config/opencode/opencode.json"
-jq -e --arg graphify "$TMP_BIN_REAL/graphify-mcp" \
-  --arg agentmemory "$TMP_BIN_REAL/agentmemory" \
-  --arg context_plugin "file://$TMP_CONTEXT_ROOT/build/adapters/opencode/plugin.js" \
-  --arg leanctx "$TMP_BIN_REAL/lean-ctx" '
-  .mcp.graphify.command == [$graphify, "--transport", "stdio"]
-  and .mcp.agentmemory.command == [$agentmemory, "mcp"]
-  and .mcp.agentmemory.environment.AGENTMEMORY_URL == "http://localhost:3111"
-  and (.plugin | any(.[]?; . == $context_plugin))
-  and ([.mcp | keys[] | select(test("context-mode"))] | length) == 0
-  and .mcp.leanctx.command == [$leanctx, "mcp"]
-' "$OPENCODE_CONFIG" >/dev/null
 
 PI_CONFIG="$TMP_HOME/.pi/agent/extensions/silver-bullet-five-tool-stack/config.json"
 PI_LEANCTX_CONFIG="$TMP_HOME/.pi/agent/extensions/pi-lean-ctx/config.json"
@@ -216,15 +189,15 @@ grep -Fq "command = \"$TMP_CONTEXT_ROOT/cli.bundle.mjs\"" "$CODEX_CONFIG"
 grep -Fq "command = \"$TMP_BIN_REAL/lean-ctx\"" "$CODEX_CONFIG"
 ! grep -Fq '[mcp_servers.lean-ctx]' "$CODEX_CONFIG"
 
-before="$(shasum -a 256 "$TMP_HOME/.claude.json" "$TMP_HOME/.codex/config.toml" "$OPENCODE_CONFIG" "$PI_CONFIG" "$PI_LEANCTX_CONFIG" "$PI_SETTINGS" "$MANIFEST")"
-for host in claude codex opencode pi; do
+before="$(shasum -a 256 "$TMP_HOME/.claude.json" "$TMP_HOME/.codex/config.toml" "$PI_CONFIG" "$PI_LEANCTX_CONFIG" "$PI_SETTINGS" "$MANIFEST")"
+for host in claude codex pi; do
   run_patch "$host"
 done
-after="$(shasum -a 256 "$TMP_HOME/.claude.json" "$TMP_HOME/.codex/config.toml" "$OPENCODE_CONFIG" "$PI_CONFIG" "$PI_LEANCTX_CONFIG" "$PI_SETTINGS" "$MANIFEST")"
+after="$(shasum -a 256 "$TMP_HOME/.claude.json" "$TMP_HOME/.codex/config.toml" "$PI_CONFIG" "$PI_LEANCTX_CONFIG" "$PI_SETTINGS" "$MANIFEST")"
 [[ "$before" == "$after" ]] || {
   printf 'global five-tool patch is not byte-idempotent\n' >&2
   exit 1
 }
 
-printf 'PASS: global five-tool instances are shared and idempotent across Claude, Codex, OpenCode, and Pi\n'
+printf 'PASS: global five-tool instances are shared and idempotent across Claude, Codex, and Pi\n'
 printf 'Results: 1 passed, 0 failed\n'

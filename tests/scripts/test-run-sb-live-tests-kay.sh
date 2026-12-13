@@ -51,7 +51,7 @@ assert_file_contains "wrapper targets kay runtime for live suite" "$WRAPPER" 'SB
 assert_file_contains "wrapper targets kay runtime for todo-app suite" "$WRAPPER" 'SB_E2E_LIVE_RUNTIMES="${SB_E2E_LIVE_RUNTIMES:-kay}"'
 assert_file_contains "wrapper runs live agent suite" "$WRAPPER" 'tests/live/run-live-tests.sh'
 assert_file_contains "wrapper runs todo-app suite" "$WRAPPER" 'tests/e2e-live/run-e2e-live-tests.sh'
-assert_file_not_contains "wrapper no longer pins OpenCode-Go provider" "$WRAPPER" 'SB_LIVE_CODEX_MODEL_PROVIDER="${SB_LIVE_CODEX_MODEL_PROVIDER:-opencode-go}"'
+assert_file_not_contains "wrapper pins only the MiniMax provider default" "$WRAPPER" 'SB_LIVE_CODEX_MODEL_PROVIDER="${SB_LIVE_CODEX_MODEL_PROVIDER:-retired-provider}"'
 assert_file_not_contains "wrapper no longer pins DeepSeek V4 Flash" "$WRAPPER" 'SB_LIVE_CODEX_MODEL="${SB_LIVE_CODEX_MODEL:-deepseek-v4-flash}"'
 assert_file_not_contains "wrapper has no Forge test toggle" "$WRAPPER" 'SB_DISABLE_FORGE_TESTS'
 

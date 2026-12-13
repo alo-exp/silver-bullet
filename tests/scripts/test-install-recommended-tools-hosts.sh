@@ -42,7 +42,7 @@ assert_eq "global: --host required" "2" "$TL_STATUS"
 assert_contains "global: usage on missing host" "$TL_ERR" "Usage: bash scripts/install-recommended-tools-global.sh --host HOST [--global]"
 tl_run bash "$GLO" --help
 assert_eq "global: --help exits 0" "0" "$TL_STATUS"
-assert_contains "global: help lists hosts" "$TL_OUT" "Hosts: claude | codex | opencode | pi | hermes | goose | all"
+assert_contains "global: help lists hosts" "$TL_OUT" "Hosts: claude | codex | pi | hermes | goose | all"
 tl_run bash "$GLO" -h
 assert_eq "global: -h exits 0" "0" "$TL_STATUS"
 tl_run bash "$GLO" --bogus
@@ -64,16 +64,12 @@ assert_contains "global hermes: note" "$TL_OUT" "Hermes: enable rtk-rewrite in ~
 tl_run bash "$GLO" --host goose
 assert_contains "global goose: skip notice" "$TL_OUT" "SKIP: goose — RTK and Context Mode have no upstream integration"
 
-# opencode / codex via npm root -g
+# codex via npm root -g
 NPMROOT="$TL_TMP/npm-root"
 tl_stub npm 'if [[ "$1 $2" == "root -g" ]]; then echo "'"$NPMROOT"'"; exit 0; fi; exit 1'
-tl_run bash "$GLO" --host opencode
-assert_eq "global opencode: missing package only warns" "0" "$TL_STATUS"
-assert_contains "global opencode: warning" "$TL_ERR" "WARN: context-mode opencode AGENTS.md not found"
 tl_run bash "$GLO" --host codex
 assert_contains "global codex: warning" "$TL_ERR" "WARN: context-mode codex AGENTS.md not found"
-mkdir -p "$NPMROOT/context-mode/configs/opencode" "$NPMROOT/context-mode/configs/codex"
-printf 'OPENCODE-AGENTS\n' >"$NPMROOT/context-mode/configs/opencode/AGENTS.md"
+mkdir -p "$NPMROOT/context-mode/configs/codex"
 printf 'CODEX-AGENTS\n' >"$NPMROOT/context-mode/configs/codex/AGENTS.md"
 # R6-12/13: the user's global instruction files are written only with Context Mode wire consent, with a backup
 mkdir -p "$HOME/.codex"; printf 'MY-CODEX-INSTRUCTIONS\n' >"$HOME/.codex/AGENTS.md"
@@ -85,9 +81,6 @@ tl_run bash "$GLO" --host codex
 assert_eq "global codex: with consent AGENTS.md is replaced" "CODEX-AGENTS" "$(cat "$HOME/.codex/AGENTS.md")"
 assert_eq "global codex: the user's file is kept in AGENTS.md.sb-backup" "MY-CODEX-INSTRUCTIONS" "$(cat "$HOME/.codex/AGENTS.md.sb-backup")"
 rm -rf "$HOME/.codex"
-tl_run bash "$GLO" --host opencode
-assert_eq "global opencode: AGENTS.md copied" "OPENCODE-AGENTS" "$(cat "$HOME/.config/opencode/AGENTS.md")"
-assert_contains "global opencode: OK line" "$TL_OUT" "OK: ${HOME}/.config/opencode/AGENTS.md"
 tl_run bash "$GLO" --host codex
 assert_eq "global codex: AGENTS.md copied" "CODEX-AGENTS" "$(cat "$HOME/.codex/AGENTS.md")"
 # a destination that cannot be written is reported, not hidden
@@ -99,8 +92,6 @@ NONPM="$(tl_path_without npm)"
 rm -f "$TL_BIN/npm"
 tl_run env PATH="$NONPM" bash "$GLO" --host codex
 assert_contains "global codex: no npm means no package" "$TL_ERR" "WARN: context-mode codex AGENTS.md not found"
-tl_run env PATH="$NONPM" bash "$GLO" --host opencode
-assert_contains "global opencode: no npm means no package" "$TL_ERR" "WARN: context-mode opencode AGENTS.md not found"
 
 # pi
 sb_test_consent_sandbox

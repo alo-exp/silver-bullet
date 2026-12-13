@@ -27,19 +27,6 @@
       },
       "doctor_platform": "codex"
     },
-    "opencode": {
-      "status": "supported",
-      "rtk": {
-        "command": "shared manifest-backed OpenCode plugin",
-        "artifacts": ["~/.config/opencode/plugins/rtk.ts", "~/.config/opencode/opencode.json"]
-      },
-      "context_mode": {
-        "command": "native context-mode plugin",
-        "artifacts": ["~/.config/opencode/opencode.json", "~/.config/opencode/AGENTS.md"],
-        "note": "Use the native plugin as the sole Context Mode owner; remove legacy mcp.context-mode entries"
-      },
-      "doctor_platform": "opencode"
-    },
     "pi": {
       "status": "supported",
       "rtk": {

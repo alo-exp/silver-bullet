@@ -350,20 +350,6 @@
     "evidence_note": "Greenfield SENTINEL pass for AF-AGENT-DELEGATE Codex parent skill (v0.50.3)."
   },
   {
-    "skill": "silver-agent-opencode",
-    "path": "skills/silver-agent-opencode/SKILL.md",
-    "sentinel_version": "2.3.0",
-    "audit_report": "docs/audits/sentinel-skills/SENTINEL-audit-silver-agent-opencode.md",
-    "status": "clean",
-    "verdict": "Deploy with monitoring",
-    "audited_at": "2026-07-10",
-    "release_tag": "v0.45.0",
-    "findings_open": 0,
-    "agent_bundles_parity": "verified",
-    "content_sha256": "e842cb1b9e83c955cd545c86c8276128d777edd83f85836f877e79989da0dc92",
-    "evidence_note": "Sentinel row completed for stack-compression recovery PR #243 ship gate."
-  },
-  {
     "skill": "silver-agent-pi",
     "path": "skills/silver-agent-pi/SKILL.md",
     "sentinel_version": "2.3.0",

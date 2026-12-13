@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# receipts.sh rt_apply_host_hooks_batch (opencode / pi hook patchers) and
+# receipts.sh rt_apply_host_hooks_batch (pi hook patcher) and
 # rt_apply_host_mcp_batch (MCP patcher). Patchers are logging stubs in a
 # staged repo; host config files live in the sandboxed HOME.
 set -euo pipefail
@@ -30,19 +30,6 @@ echo '{}' >"$HOME/.claude.json"
 hr_consent "${ALL_ENABLED[@]}"
 : >"$HR_LOG"
 RT_HOST=claude; assert_eq "hooks (claude): not patched" '{"actions":[],"failures":[],"changed":false}' "$(rt_apply_host_hooks_batch | j)"
-RT_HOST=opencode
-: >"$HR_LOG"
-assert_eq "hooks (opencode): both plugins" '{"actions":["opencode_rtk_plugin","opencode_context_mode_plugin"],"failures":[],"changed":true}' "$(rt_apply_host_hooks_batch | j)"
-assert_contains "hooks (opencode): rtk-only merge" "$(log)" "--host opencode --repo-root $HR_STAGE --rtk-only"
-assert_contains "hooks (opencode): context-mode-only merge" "$(log)" "--context-mode-only"
-assert_eq "hooks (opencode): merge failures" '{"actions":[],"failures":["opencode_rtk_plugin_failed","opencode_context_mode_plugin_failed"],"changed":false}' "$(HR_PY_RC_merge_token=1 rt_apply_host_hooks_batch | j)"
-hr_consent rtk=enabled
-assert_eq "hooks (opencode): only rtk consented" '{"actions":["opencode_rtk_plugin"],"failures":[],"changed":true}' "$(rt_apply_host_hooks_batch | j)"
-hr_consent context_mode=enabled
-assert_eq "hooks (opencode): only context-mode consented" '{"actions":["opencode_context_mode_plugin"],"failures":[],"changed":true}' "$(rt_apply_host_hooks_batch | j)"
-mv "$HR_STAGE/scripts/lib/merge-token-compression-config.py" "$HR_STAGE/scripts/lib/merge.off"
-assert_eq "hooks (opencode): merge helper missing" '{"actions":[],"failures":[],"changed":false}' "$(rt_apply_host_hooks_batch | j)"
-mv "$HR_STAGE/scripts/lib/merge.off" "$HR_STAGE/scripts/lib/merge-token-compression-config.py"
 RT_HOST=pi
 hr_consent "${ALL_ENABLED[@]}"
 : >"$HR_LOG"
@@ -85,7 +72,7 @@ mv "$HR_STAGE/scripts/lib/global-toolstack/patch-mcp.off" "$HR_STAGE/scripts/lib
 hr_consent "${ALL_ENABLED[@]}"
 sb_test_consent_reset_mirror "$HR_PROJ/.silver-bullet.json" install
 : >"$HR_LOG"
-for h in opencode pi; do
+for h in pi; do
   RT_HOST=$h
   assert_eq "install-only grant: $h hooks batch writes no host config" '{"actions":[],"failures":[],"changed":false}' "$(rt_apply_host_hooks_batch | j)"
 done

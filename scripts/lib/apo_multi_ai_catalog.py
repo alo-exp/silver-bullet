@@ -22,7 +22,7 @@ MULTI_AI_STEP_DEFS: dict[str, dict[str, str]] = {
     },
     "FS-MULTI-AI-CAPABILITY-PROBE": {
         "skill": "silver-multi-ai-task",
-        "purpose": "Probe Cursor and OCG backends; read/write capability cache with TTL.",
+        "purpose": "Probe Cursor, Codex, and Claude backends; read/write capability cache with TTL.",
         "classification": "atomic-flow-implementation",
     },
     "FS-MULTI-AI-RESERVE": {
@@ -32,7 +32,7 @@ MULTI_AI_STEP_DEFS: dict[str, dict[str, str]] = {
     },
     "FS-MULTI-AI-DISPATCH": {
         "skill": "silver-multi-ai-task",
-        "purpose": "Launch bounded worker lanes via Cursor host adapter or supervised OCG.",
+        "purpose": "Launch bounded worker lanes via the Cursor host adapter and the Codex and Claude CLIs.",
         "classification": "atomic-flow-implementation",
     },
     "FS-MULTI-AI-RECONCILE": {

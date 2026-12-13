@@ -139,7 +139,7 @@ host_parent() { (cd "$PROJ" && sb_orchestrator_is_parent_session && echo yes || 
 assert_eq "claude identifies workers: parent mode on" yes "$(SILVER_BULLET_RUNTIME=claude host_parent)"
 assert_eq "unset runtime defaults to claude" yes "$(env -u SILVER_BULLET_RUNTIME bash -c 'source "$1"; source "$2"; source "$3"; cd "$4"; sb_orchestrator_is_parent_session && echo yes || echo no' _ "$TL_REPO_ROOT/hooks/lib/sb-project-gate.sh" "$TL_REPO_ROOT/hooks/lib/orchestrator-state.sh" "$TL_REPO_ROOT/hooks/lib/orchestrator-parent.sh" "$PROJ")"
 assert_eq "codex cannot identify workers: parent mode inactive" no "$(SILVER_BULLET_RUNTIME=codex host_parent)"
-assert_eq "other hosts: inactive too" no "$(SILVER_BULLET_RUNTIME=opencode host_parent)"
+assert_eq "other hosts: inactive too" no "$(SILVER_BULLET_RUNTIME=goose host_parent)"
 assert_eq "codex with SB_ORCHESTRATOR_PARENT=1: forced on" yes "$(SILVER_BULLET_RUNTIME=codex SB_ORCHESTRATOR_PARENT=1 host_parent)"
 assert_eq "codex with SB_ORCHESTRATOR_PARENT=true: forced on" yes "$(SILVER_BULLET_RUNTIME=codex SB_ORCHESTRATOR_PARENT=true host_parent)"
 
@@ -297,7 +297,7 @@ echo "=== spawn label ==="
 assert_eq "codex label" "spawn_agent (multi_agent_v1.spawn_agent)" "$(SILVER_BULLET_RUNTIME=codex sb_orchestrator_spawn_tool_label)"
 assert_eq "claude label" "Agent (Claude subagent)" "$(SILVER_BULLET_RUNTIME=claude sb_orchestrator_spawn_tool_label)"
 assert_eq "unset runtime defaults to the Claude label" "Agent (Claude subagent)" "$(unset SILVER_BULLET_RUNTIME; sb_orchestrator_spawn_tool_label)"
-assert_eq "other runtimes fall back to Task worker" "Task worker" "$(SILVER_BULLET_RUNTIME=opencode sb_orchestrator_spawn_tool_label)"
+assert_eq "other runtimes fall back to Task worker" "Task worker" "$(SILVER_BULLET_RUNTIME=goose sb_orchestrator_spawn_tool_label)"
 
 echo "=== parent tool allowance ==="
 for t in Task Subagent Agent spawn_agent multi_agent_v1.spawn_agent Read Grep Glob WebSearch WebFetch Skill; do
@@ -351,7 +351,7 @@ d() { sb_orchestrator_parent_delegate_bash_allowed "$1" && echo yes || echo no; 
 assert_eq "empty command" no "$(d "")"
 assert_eq "unrelated command" no "$(d "ls scripts")"
 assert_eq "delegate script without fallback" no "$(d "bash scripts/agent-codex-delegate.sh --task t")"
-for s in "scripts/agent-codex-delegate.sh" "./scripts/agent-pi-delegate.sh x" "/repo/scripts/agent-claude-delegate.sh" "scripts/agent-opencode-delegate.sh" "scripts/agent-pi-delegate.sh" "scripts/agent-codex/invoke.sh x" "scripts/agent-claude/invoke.sh" "scripts/agent-opencode/invoke.sh" "scripts/agent-pi/invoke.sh"; do
+for s in "scripts/agent-codex-delegate.sh" "./scripts/agent-pi-delegate.sh x" "/repo/scripts/agent-claude-delegate.sh" "scripts/agent-pi-delegate.sh" "scripts/agent-codex/invoke.sh x" "scripts/agent-claude/invoke.sh" "scripts/agent-pi/invoke.sh"; do
   assert_eq "fallback allows $s" yes "$(SB_AGENT_DELEGATE_DIRECT_FALLBACK=1 d "bash $s")"
 done
 assert_eq "spoofed substring is not a delegate" no "$(SB_AGENT_DELEGATE_DIRECT_FALLBACK=1 d "echo myscripts/agent-codex-delegate.shx")"
@@ -459,7 +459,7 @@ assert_eq "a script that is not a delegate refused under the fallback" no "$(SB_
 
 echo "=== parent skill allowance ==="
 s() { sb_orchestrator_parent_skill_allowed "$1" && echo yes || echo no; }
-for k in silver silver-orchestrator silver-agent-codex silver-agent-claude silver-agent-opencode silver-agent-pi; do
+for k in silver silver-orchestrator silver-agent-codex silver-agent-claude silver-agent-pi; do
   assert_eq "$k allowed" yes "$(s "$k")"
 done
 assert_eq "flow atom refused" no "$(s silver-plan)"

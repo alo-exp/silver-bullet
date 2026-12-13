@@ -17,7 +17,6 @@ from .runtime import (
 )
 from .projections import (
     mcp_server_entries,
-    opencode_plugin_reference,
     pi_server_entries,
     project_host,
     validate_projection,
@@ -38,7 +37,6 @@ __all__ = [
     "repair_manifest",
     "validate_manifest",
     "mcp_server_entries",
-    "opencode_plugin_reference",
     "pi_server_entries",
     "project_host",
     "validate_projection",

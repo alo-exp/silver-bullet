@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# agent-{claude,codex,opencode,pi}/preflight.sh against staged SB roots and stub host CLIs.
+# agent-{claude,codex,pi}/preflight.sh against staged SB roots and stub host CLIs.
 # Every CLI, installer and validator is a recording stub inside the sandbox: nothing real runs.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
@@ -232,64 +232,6 @@ assert_file_absent "codex preflight dry-run did not call the CLI" "$BINS/codex-o
 tl_run timeout 60 env CODEX_BIN="$BINS/codex-ok/codex" bash "$PF" --sb-root "$BARE"
 assert_eq "codex preflight on a bare root passes (helpers are optional)" "0" "$TL_STATUS"
 
-# ===================================================================== opencode
-PF="$SCRIPTS/agent-opencode/preflight.sh"
-SB="$TL_TMP/sb-opencode"
-mk_sb "$SB"
-mk_cli "$BINS/opencode-ok" opencode
-mk_cli "$BINS/opencode-bad" opencode 5
-mk_cli "$BINS/OpenCode.app/Contents" opencode
-
-tl_run timeout 60 bash "$PF" -h
-assert_eq "opencode preflight -h exits 0" "0" "$TL_STATUS"
-assert_contains "opencode preflight -h usage" "$TL_OUT" "Checks native OpenCode CLI"
-tl_run timeout 60 bash "$PF" --bogus
-assert_eq "opencode preflight unknown arg exits 2" "2" "$TL_STATUS"
-tl_run timeout 60 bash "$PF" --sb-root
-assert_eq "opencode preflight --sb-root without value exits 2" "2" "$TL_STATUS"
-assert_contains "opencode preflight --sb-root without value message" "$TL_ERR" "--sb-root requires a value"
-tl_run timeout 60 bash "$PF" --sb-root "$TL_TMP/nonexistent"
-assert_eq "opencode preflight missing sb root exits 1" "1" "$TL_STATUS"
-
-tl_run timeout 60 env -u SB_ROOT bash "$PF" --dry-run
-assert_eq "opencode preflight default root dry-run exits 0" "0" "$TL_STATUS"
-
-tl_run timeout 60 env OPENCODE_BIN="$BINS/opencode-ok/opencode" bash "$PF" --sb-root "$SB"
-assert_eq "opencode preflight all-green exits 0" "0" "$TL_STATUS"
-assert_contains "opencode preflight reports the CLI version" "$TL_OUT" "OK: OpenCode CLI opencode 9.9.9"
-assert_contains "opencode preflight pins the model" "$TL_OUT" "OK: model pin opencode-go/mimo-v2.5"
-# R8-27: validate-host-install-surface.sh has no opencode host, so the preflight no longer probes it
-assert_not_contains "opencode preflight does not run a dead surface probe" "$TL_OUT$TL_ERR" "install surface"
-assert_file_absent "opencode preflight never called the validator" "$SB/validate.argv"
-
-tl_run timeout 60 bash "$PF" --sb-root "$SB"
-assert_eq "opencode preflight without a CLI exits 1" "1" "$TL_STATUS"
-assert_contains "opencode preflight without a CLI message" "$TL_ERR" "native OpenCode CLI not found"
-tl_run timeout 60 env OPENCODE_BIN="$BINS/OpenCode.app/Contents/opencode" bash "$PF" --sb-root "$SB"
-assert_eq "opencode preflight refuses the Desktop app binary" "1" "$TL_STATUS"
-assert_contains "opencode preflight Desktop app message" "$TL_ERR" "Desktop OpenCode.app is not the automation CLI"
-tl_run timeout 60 env OPENCODE_BIN="$BINS/opencode-bad/opencode" bash "$PF" --sb-root "$SB"
-assert_eq "opencode preflight broken CLI exits 1" "1" "$TL_STATUS"
-assert_contains "opencode preflight broken CLI message" "$TL_ERR" "OpenCode CLI not working"
-
-tl_run timeout 60 env OPENCODE_BIN="$BINS/opencode-ok/opencode" OPENCODE_MODEL=other bash "$PF" --sb-root "$SB"
-assert_eq "opencode preflight a drifted model blocks" "1" "$TL_STATUS"
-assert_contains "opencode preflight a drifted model message" "$TL_ERR" "OPENCODE_MODEL must be mimo-v2.5"
-
-# a failed model pin is an error and never followed by an OK line
-assert_not_contains "opencode failed pin prints no OK: model pin" "$(tl_run timeout 60 env OPENCODE_BIN="$BINS/opencode-ok/opencode" OPENCODE_MODEL=other bash "$PF" --sb-root "$SB" 2>/dev/null; printf '%s' "$TL_OUT")" "OK: model pin"
-
-rm -f "$SB/validate.argv" "$BINS/opencode-ok/opencode.argv"
-tl_run timeout 60 env OPENCODE_BIN="$BINS/opencode-ok/opencode" bash "$PF" --sb-root "$SB" --dry-run
-assert_eq "opencode preflight dry-run exits 0" "0" "$TL_STATUS"
-assert_contains "opencode preflight dry-run skips CLI" "$TL_OUT" "SKIP (dry-run): OpenCode CLI check"
-assert_contains "opencode preflight dry-run skips model pin" "$TL_OUT" "SKIP (dry-run): model pin"
-assert_file_absent "opencode preflight dry-run did not validate" "$SB/validate.argv"
-assert_file_absent "opencode preflight dry-run did not call the CLI" "$BINS/opencode-ok/opencode.argv"
-
-tl_run timeout 60 env OPENCODE_BIN="$BINS/opencode-ok/opencode" bash "$PF" --sb-root "$BARE"
-assert_eq "opencode preflight on a bare root passes" "0" "$TL_STATUS"
-
 # ===================================================================== pi
 PF="$SCRIPTS/agent-pi/preflight.sh"
 SB="$TL_TMP/sb-pi"
@@ -315,7 +257,7 @@ assert_contains "pi preflight dry-run without auth skips the auth check" "$TL_OU
 tl_run timeout 60 env PI_BIN="$BINS/pi-ok/pi" bash "$PF" --sb-root "$SB"
 assert_eq "pi preflight without auth.json still passes" "0" "$TL_STATUS"
 assert_contains "pi preflight reports the CLI version" "$TL_OUT" "OK: Pi CLI pi 9.9.9"
-assert_contains "pi preflight pins the model" "$TL_OUT" "OK: model pin opencode-go/mimo-v2.5"
+assert_not_contains "pi preflight prints no model pin line" "$TL_OUT" "OK: model pin"
 assert_contains "pi preflight warns about missing auth.json" "$TL_ERR" "auth.json missing"
 
 mkdir -p "$HOME/.pi/agent"
@@ -324,25 +266,29 @@ tl_run timeout 60 env PI_BIN="$BINS/pi-ok/pi" bash "$PF" --sb-root "$SB"
 assert_contains "pi preflight sees auth.json" "$TL_OUT" "OK: Pi auth.json present"
 assert_not_contains "pi preflight no auth warning when present" "$TL_ERR" "auth.json missing"
 
-tl_run timeout 60 bash "$PF" --sb-root "$SB"
+# Without a CLI: stage the harness tree with pi-cli's hardcoded install-path
+# fallback redirected, so resolution fails on hosts that have it installed.
+PI_STAGE="$TL_TMP/pi-stage"
+mkdir -p "$PI_STAGE/scripts/agent-pi" "$PI_STAGE/scripts/lib"
+cp "$SCRIPTS/agent-pi/preflight.sh" "$SCRIPTS/agent-pi/lib.sh" "$PI_STAGE/scripts/agent-pi/"
+cp "$SCRIPTS/lib/agent-delegate-common.sh" "$SCRIPTS/lib/agent-mode.sh" "$PI_STAGE/scripts/lib/"
+sed "s|/opt/homebrew/bin/pi|$TL_TMP/nonexistent-bin/pi|" "$SCRIPTS/lib/pi-cli.sh" >"$PI_STAGE/scripts/lib/pi-cli.sh"
+tl_run timeout 60 env PI_BIN= HOME="$TL_TMP/nohome-pi" PATH="$(tl_path_without pi)" bash "$PI_STAGE/scripts/agent-pi/preflight.sh" --sb-root "$SB"
 assert_eq "pi preflight without a CLI exits 1" "1" "$TL_STATUS"
 assert_contains "pi preflight without a CLI message" "$TL_ERR" "Pi CLI not found on PATH"
 tl_run timeout 60 env PI_BIN="$BINS/pi-bad/pi" bash "$PF" --sb-root "$SB"
 assert_eq "pi preflight broken CLI exits 1" "1" "$TL_STATUS"
 assert_contains "pi preflight broken CLI message" "$TL_ERR" "Pi CLI not working"
 
-tl_run timeout 60 env PI_BIN="$BINS/pi-ok/pi" PI_PROVIDER=other bash "$PF" --sb-root "$SB"
-assert_eq "pi preflight a drifted provider blocks" "1" "$TL_STATUS"
-assert_contains "pi preflight a drifted provider message" "$TL_ERR" "PI_PROVIDER must be opencode-go"
-
-tl_run timeout 60 env PI_BIN="$BINS/pi-ok/pi" PI_PROVIDER=other bash "$PF" --sb-root "$SB"
-assert_not_contains "pi failed pin prints no OK: model pin" "$TL_OUT" "OK: model pin"
+tl_run timeout 60 env PI_BIN="$BINS/pi-ok/pi" PI_PROVIDER=picked-provider PI_MODEL=picked-model bash "$PF" --sb-root "$SB"
+assert_eq "pi preflight accepts any caller provider/model" "0" "$TL_STATUS"
+assert_not_contains "pi preflight with a caller provider prints no model pin line" "$TL_OUT" "OK: model pin"
 
 rm -f "$BINS/pi-ok/pi.argv"
 tl_run timeout 60 env PI_BIN="$BINS/pi-ok/pi" bash "$PF" --sb-root "$SB" --dry-run
 assert_eq "pi preflight dry-run exits 0" "0" "$TL_STATUS"
 assert_contains "pi preflight dry-run skips CLI" "$TL_OUT" "SKIP (dry-run): Pi CLI check"
-assert_contains "pi preflight dry-run skips model pin" "$TL_OUT" "SKIP (dry-run): model pin"
+assert_not_contains "pi preflight dry-run has no model pin line" "$TL_OUT" "model pin"
 assert_file_absent "pi preflight dry-run did not call the CLI" "$BINS/pi-ok/pi.argv"
 
 # R8-27: the Claude guide names the file the runtime check looks at

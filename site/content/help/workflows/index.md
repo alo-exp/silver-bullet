@@ -117,7 +117,7 @@ Compares agents, models, prompts or approaches on the same tasks. More in [/sb:b
 | `/sb:handoff` | Writes a handoff for the next session |
 | [`/sb:content`](silver-content.md) | Public content and documentation work |
 | [`/sb:new-workflow`](silver-new-workflow.md) | Creates, converts or audits a workflow |
-| [`/sb:agent-claude`, `/sb:agent-codex`, `/sb:agent-opencode`, `/sb:agent-pi`](silver-agent-delegate.md) | Hands one task to another agent as a supervised worker |
+| [`/sb:agent-claude`, `/sb:agent-codex`, `/sb:agent-pi`](silver-agent-delegate.md) | Hands one task to another agent as a supervised worker |
 | `/sb:review-stats` | Summarises past reviews: pass rates, rounds and common findings |
 | `/sb:clear-stack-state` | Clears a stuck context-compression lock when the optional tool stack blocks tool calls |
 

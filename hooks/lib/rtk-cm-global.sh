@@ -2,9 +2,9 @@
 # RTK + Context Mode global setup — SB-independent apply/verify helpers.
 # Sourced by: scripts/optimize-rtk-context-mode.sh, scripts/install-recommended-tools-global.sh
 
-RTCM_ALL_HOSTS="claude codex opencode pi hermes goose"
+RTCM_ALL_HOSTS="claude codex pi hermes goose"
 # shellcheck disable=SC2034  # consumed by install-recommended-tools-global.sh
-RTCM_SUPPORTED_HOSTS="claude codex opencode pi hermes"
+RTCM_SUPPORTED_HOSTS="claude codex pi hermes"
 # shellcheck disable=SC2034  # consumed by install-recommended-tools-global.sh
 RTCM_UNSUPPORTED_HOSTS="goose"
 
@@ -44,7 +44,6 @@ rtcm_host_config_present() {
   case "$host" in
     claude) [[ -d "${HOME}/.claude" ]] ;;
     codex) [[ -f "${HOME}/.codex/config.toml" ]] || [[ -d "${HOME}/.codex" ]] ;;
-    opencode) [[ -f "${HOME}/.config/opencode/opencode.json" ]] || [[ -d "${HOME}/.config/opencode" ]] ;;
     pi) [[ -f "${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}/settings.json" ]] || [[ -d "${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}" ]] ;;
     hermes) [[ -f "${HOME}/.hermes/config.yaml" ]] || [[ -d "${HOME}/.hermes" ]] ;;
     goose) [[ -f "${HOME}/.config/goose/config.yaml" ]] || [[ -d "${HOME}/.pi/agent" ]] ;;
@@ -62,7 +61,7 @@ rtcm_detect_configured_hosts() {
 rtcm_doctor_platform() {
   local host="${1:-}"
   case "$host" in
-    claude|codex|opencode) printf '%s' "$host" ;;
+    claude|codex) printf '%s' "$host" ;;
     pi) printf '%s' "" ;;
     hermes|goose) printf '%s' "" ;;
     *) printf '%s' "claude" ;;

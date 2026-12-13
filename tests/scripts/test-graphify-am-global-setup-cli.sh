@@ -31,7 +31,7 @@ assert_contains "no host explains requirement" "$TL_ERR" "--host is required"
 
 tl_run bash "$SCRIPT" --host cursor --apply
 assert_eq "unsupported host exits 2" 2 "$TL_STATUS"
-assert_contains "unsupported host lists supported hosts" "$TL_ERR" "Unsupported host: cursor (use: claude codex opencode goose hermes)"
+assert_contains "unsupported host lists supported hosts" "$TL_ERR" "Unsupported host: cursor (use: claude codex goose hermes)"
 
 tl_run bash "$SCRIPT" --host
 assert_eq "--host without value exits 2" 2 "$TL_STATUS"
@@ -82,7 +82,7 @@ tl_run bash "$SCRIPT" --host all --verify
 assert_eq "--host all verify exits 1 (failing hosts)" 1 "$TL_STATUS"
 assert_contains "--host all verifies claude" "$TL_OUT" "== graphify-am verify (host=claude) =="
 assert_contains "--host all verifies codex" "$TL_OUT" "== graphify-am verify (host=codex) =="
-assert_not_contains "--host all skips unconfigured opencode" "$TL_OUT" "host=opencode"
+assert_not_contains "--host all skips unconfigured retired-backend" "$TL_OUT" "host=retired-backend"
 
 tl_run bash "$SCRIPT" --all --apply --dry-run
 assert_eq "--all dry-run apply exits 0" 0 "$TL_STATUS"

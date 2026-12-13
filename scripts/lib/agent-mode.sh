@@ -654,10 +654,6 @@ agent_mode_tui_available() {
       command -v codex >/dev/null 2>&1 || return 1
       return 0
       ;;
-    opencode)
-      command -v opencode >/dev/null 2>&1 || return 1
-      return 0
-      ;;
     pi)
       agent_mode_pi_tui_probe
       return $?
@@ -905,18 +901,8 @@ agent_mode_apply_host_launch_env() {
         export CODEX_LAUNCH_MODE="interactive"
       fi
       ;;
-    opencode)
-      if [[ "$SB_AM_RESOLVED" == "interactive" ]]; then
-        export OPENCODE_USE_INTERACTIVE=1
-        export SB_LIVE_OPENCODE_USE_INTERACTIVE=1
-      else
-        export OPENCODE_USE_INTERACTIVE=0
-        export SB_LIVE_OPENCODE_USE_INTERACTIVE=0
-      fi
-      ;;
     pi)
-      export PI_PROVIDER="${PI_PROVIDER:-opencode-go}"
-      export PI_MODEL="${PI_MODEL:-mimo-v2.5}"
+      # No provider/model default: PI_PROVIDER / PI_MODEL pass through only when set.
       if [[ "$SB_AM_RESOLVED" == "interactive" ]]; then
         export PI_USE_INTERACTIVE=1
       else

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Silver Bullet — phase-ownership lock primitive (LOCK-01..LOCK-04).
-# Shared by all SB-bearing runtimes (claude, forge, codex, opencode).
+# Shared by all SB-bearing runtimes (claude, forge, codex).
 # Atomic via flock(1) on a sidecar lockfile.
 #
 # CLI:
@@ -127,7 +127,7 @@ _pl_config_get_tags() {
     fi
   fi
   if [[ -z "$out" ]]; then
-    out="claude forge codex opencode"
+    out="claude forge codex"
   fi
   printf '%s' "$out"
 }

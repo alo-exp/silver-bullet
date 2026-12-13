@@ -34,8 +34,13 @@ grep -qE '^name: silver-agent-pi$' "$SKILL" && check "frontmatter name silver-ag
 grep -q 'user-invocable: true' "$SKILL" && check "user-invocable" pass || check "user-invocable" fail
 grep -q '/sb:agent-pi' "$SKILL" && check "route documented" pass || check "route documented" fail
 grep -q 'pi -p' "$SKILL" && check "references pi -p harness" pass || check "references pi -p harness" fail
-grep -q 'mimo-v2.5' "$SKILL" && check "documents mimo-v2.5 model policy" pass || check "documents mimo-v2.5 model policy" fail
-grep -q 'opencode-go' "$SKILL" && check "documents opencode-go provider" pass || check "documents opencode-go provider" fail
+if grep -qiE 'retired-provider|retired-model' "$SKILL"; then
+  check "SKILL.md has no retired provider/model pin" fail
+else
+  check "SKILL.md has no retired provider/model pin" pass
+fi
+grep -q 'PI_PROVIDER' "$SKILL" && check "documents PI_PROVIDER pass-through" pass || check "documents PI_PROVIDER pass-through" fail
+grep -q 'PI_MODEL' "$SKILL" && check "documents PI_MODEL pass-through" pass || check "documents PI_MODEL pass-through" fail
 grep -q 'SB_E2E_ENTERPRISE_MATRIX' "$SKILL" && check "excludes matrix env" pass || check "excludes matrix env" fail
 grep -q 'agent-pi-delegate.sh' "$SKILL" && check "references delegate wrapper" pass || check "references delegate wrapper" fail
 grep -q 'agentmemory' "$SKILL" && check "documents agentmemory capture" pass || check "documents agentmemory capture" fail
@@ -53,7 +58,11 @@ grep -q 'AGENT_PI_QUOTA_RETRY' "$WRAPPER" && check "wrapper quota retry env" pas
 grep -q 'SB_AGENT_PI_LIGHTWEIGHT' "$WRAPPER" && check "wrapper lightweight env default" pass || check "wrapper lightweight env default" fail
 grep -q 'SB_ORCHESTRATOR_WORKER' "$WRAPPER" && check "wrapper orchestrator worker bypass" pass || check "wrapper orchestrator worker bypass" fail
 ! grep -q 'SB_E2E_ENTERPRISE_MATRIX' "$WRAPPER" && check "wrapper omits matrix env" pass || check "wrapper omits matrix env" fail
-grep -q 'agent_pi_pin_mimo_model_env' "$WRAPPER" && check "wrapper pins mimo model" pass || check "wrapper pins mimo model" fail
+if grep -qiE 'retired-provider|retired-model' "$WRAPPER"; then
+  check "wrapper has no retired provider/model pin" fail
+else
+  check "wrapper has no retired provider/model pin" pass
+fi
 
 LIB="${REPO_ROOT}/scripts/agent-pi/lib.sh"
 grep -q 'PI_RUN_TIMEOUT' "$LIB" && check "harness run timeout env" pass || check "harness run timeout env" fail
@@ -96,16 +105,16 @@ runtime_out="$(
   bash -c '
     set -euo pipefail
     source "'"${REPO_ROOT}"'/scripts/agent-pi/lib.sh"
-    unset RTK_DISABLED PI_RUN_TIMEOUT PI_RUN_TAIL_IDLE_TIMEOUT
+    unset RTK_DISABLED PI_RUN_TIMEOUT PI_RUN_TAIL_IDLE_TIMEOUT PI_PROVIDER PI_MODEL
     agent_pi_apply_runtime_env
     printf "RTK=%s TIMEOUT=%s TAIL=%s PROVIDER=%s MODEL=%s\n" \
       "${RTK_DISABLED:-}" "${PI_RUN_TIMEOUT:-}" \
-      "${PI_RUN_TAIL_IDLE_TIMEOUT:-}" "${PI_PROVIDER:-}" "${PI_MODEL:-}"
+      "${PI_RUN_TAIL_IDLE_TIMEOUT:-}" "${PI_PROVIDER-<unset>}" "${PI_MODEL-<unset>}"
   '
 )"
 grep -q 'RTK=1' <<<"$runtime_out" && check "direct path RTK_DISABLED=1" pass || check "direct path RTK_DISABLED=1" fail
-grep -q 'PROVIDER=opencode-go' <<<"$runtime_out" && check "direct path provider pin default" pass || check "direct path provider pin default" fail
-grep -q 'MODEL=mimo-v2.5' <<<"$runtime_out" && check "direct path model pin default" pass || check "direct path model pin default" fail
+grep -q 'PROVIDER=<unset>' <<<"$runtime_out" && grep -q 'MODEL=<unset>' <<<"$runtime_out" \
+  && check "direct path sets no provider/model default" pass || check "direct path sets no provider/model default" fail
 grep -q 'agent_pi_apply_runtime_env' "$WRAPPER" \
   && check "delegate calls agent_pi_apply_runtime_env" pass || check "delegate calls agent_pi_apply_runtime_env" fail
 
@@ -117,7 +126,7 @@ if agent_host_pi_is_auth_failure 'ERROR: 401 invalid_api_key Missing API key'; t
 else
   check "401 invalid_api_key is auth failure" fail
 fi
-if agent_host_pi_is_auth_failure 'OpenCode: insufficient balance'; then
+if agent_host_pi_is_auth_failure 'Gateway: insufficient balance'; then
   check "insufficient balance is auth failure" pass
 else
   check "insufficient balance is auth failure" fail
@@ -559,13 +568,13 @@ fi
 ) && check "invoke.sh overwritten stub is file_ok" pass \
   || check "invoke.sh overwritten stub is file_ok" fail
 
-# Qwen/Grok/Claude NI write-first rails (thinking off); MiMo must not get them.
+# Qwen/Grok/Claude NI write-first rails (thinking off); an ordinary model must not get them.
 HOSTBIN="${TMP_PI}/host-bin"
 mkdir -p "$HOSTBIN"
 printf '#!/usr/bin/env bash\nexit 0\n' >"${HOSTBIN}/pi"
 chmod +x "${HOSTBIN}/pi"
 if (
-  export PATH="${HOSTBIN}:$PATH" PI_BIN="${HOSTBIN}/pi" PI_PROVIDER=omniroute PI_MODEL="opencode-go/qwen3.8-max"
+  export PATH="${HOSTBIN}:$PATH" PI_BIN="${HOSTBIN}/pi" PI_PROVIDER=omniroute PI_MODEL="retired-provider/qwen3.8-max"
   unset SB_AGENT_HOST_ARGV_FILE
   agent_host_build_argv pi non-interactive "${TMP_PI}/work" "write review.md" permissive
   grep -x -- '--thinking' >/dev/null <<<"$(printf '%s\n' "${AGENT_HOST_ARGV[@]}")" \
@@ -603,21 +612,21 @@ else
   check "claude/claude-opus-5-high NI argv has thinking-off rails" fail
 fi
 if (
-  export PATH="${HOSTBIN}:$PATH" PI_BIN="${HOSTBIN}/pi" PI_PROVIDER=opencode-go PI_MODEL="mimo-v2.5"
+  export PATH="${HOSTBIN}:$PATH" PI_BIN="${HOSTBIN}/pi" PI_PROVIDER=picked-provider PI_MODEL="some-other-model"
   unset SB_AGENT_HOST_ARGV_FILE
   agent_host_build_argv pi non-interactive "${TMP_PI}/work" "write review.md" permissive
   ! grep -x -- '--thinking' >/dev/null <<<"$(printf '%s\n' "${AGENT_HOST_ARGV[@]}")"
 ); then
-  check "mimo-v2.5 NI argv has no thinking-off rails" pass
+  check "ordinary model NI argv has no thinking-off rails" pass
 else
-  check "mimo-v2.5 NI argv has no thinking-off rails" fail
+  check "ordinary model NI argv has no thinking-off rails" fail
 fi
 
 # Qwen 120s-from-t=0 hang SLA vs Gemini/MiniMax/DeepSeek 600s first-byte window.
 # PI_NI_ZERO_BYTE_IDLE_SEC override still wins (keeps the Qwen 124 cases fast).
 (
   unset PI_NI_ZERO_BYTE_IDLE_SEC PI_NI_ZERO_BYTE_IDLE_QWEN_SEC PI_NI_ZERO_BYTE_IDLE_NON_QWEN_SEC
-  [[ "$(agent_host_pi_zero_byte_idle_sec 'opencode-go/qwen3.8-max')" == "120" ]]
+  [[ "$(agent_host_pi_zero_byte_idle_sec 'retired-provider/qwen3.8-max')" == "120" ]]
 ) && check "qwen first-byte idle default is 120s from t=0" pass \
   || check "qwen first-byte idle default is 120s from t=0" fail
 (
@@ -653,7 +662,7 @@ set +e
 (
   export PATH="${HOSTBIN}:$PATH"
   export PI_BIN="$SLEEP_PI"
-  export PI_MODEL="opencode-go/qwen3.8-max"
+  export PI_MODEL="retired-provider/qwen3.8-max"
   export PI_NI_ZERO_BYTE_IDLE_SEC=2
   export PI_RUN_TIMEOUT=30
   AGENT_HOST_ARGV=("$SLEEP_PI")
@@ -695,7 +704,7 @@ GEMINI_ELAPSED=$(( $(date +%s) - GEMINI_START ))
   && check "gemini silent mock reaches natural exit (not 120s Qwen SLA)" pass \
   || check "gemini silent mock reaches natural exit (not 120s Qwen SLA)" fail
 
-# Named OmniRoute Gemini + --expect-file must not fall through to pin_mimo.
+# Named Gemini + --expect-file runs with the provider/model the caller set.
 GEMINI_PIN_DIR="${TMP_PI}/gemini-pin"
 mkdir -p "${GEMINI_PIN_DIR}/work" "${GEMINI_PIN_DIR}/bin"
 GEMINI_PIN_EXPECT="${GEMINI_PIN_DIR}/work/review.md"
@@ -722,13 +731,13 @@ gemini_pin_out="$(
 )"
 gemini_pin_rc=$?
 set -e
-if grep -q 'PI_PROVIDER must be opencode-go' <<<"$gemini_pin_out"; then
-  check "gemini expect-file does not fall through to pin_mimo" fail
+if grep -q 'PI_PROVIDER must be' <<<"$gemini_pin_out"; then
+  check "gemini expect-file accepts the caller provider" fail
 else
-  check "gemini expect-file does not fall through to pin_mimo" pass
+  check "gemini expect-file accepts the caller provider" pass
 fi
-[[ "$gemini_pin_rc" -ne 2 ]] && check "gemini expect-file invoke is not pin_mimo EXIT 2" pass \
-  || check "gemini expect-file invoke is not pin_mimo EXIT 2" fail
+[[ "$gemini_pin_rc" -ne 2 ]] && check "gemini expect-file invoke is not a pin EXIT 2" pass \
+  || check "gemini expect-file invoke is not a pin EXIT 2" fail
 
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]

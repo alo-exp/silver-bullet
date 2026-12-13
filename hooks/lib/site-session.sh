@@ -110,7 +110,7 @@ sb_site_prompt_is_site_intent() {
 sb_site_text_is_agent_delegation_intent() {
   local text="${1:-}"
   [[ -n "$text" ]] || return 1
-  grep -qiE 'silver-agent-(codex|claude|opencode|pi)|AF-AGENT-DELEGATE|agent.delegat' <<<"$text"
+  grep -qiE 'silver-agent-(codex|claude|pi)|AF-AGENT-DELEGATE|agent.delegat' <<<"$text"
 }
 
 # The session belongs to one project root (a worktree has its own): state left by another project is not this one's.

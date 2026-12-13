@@ -192,7 +192,7 @@ unset SB_AGENTMEMORY_MCP_ARTIFACT
 assert_eq "artifact codex" "$HOME/.codex/config.toml" "$(env -u CODEX_HOME bash -c 'source "$1"; sb_agentmemory_platform_artifact_path /x codex' _ "$LIBF")"
 assert_eq "artifact codex follows CODEX_HOME" "/ch/config.toml" "$(CODEX_HOME=/ch sb_agentmemory_platform_artifact_path "$PR" codex)"
 assert_eq "artifact claude follows CLAUDE_CONFIG_DIR" "/cfg/.claude.json" "$(CLAUDE_CONFIG_DIR=/cfg sb_agentmemory_platform_artifact_path "$PR" claude)"
-assert_eq "artifact opencode" "$HOME/.config/opencode/opencode.json" "$(sb_agentmemory_platform_artifact_path "$PR" opencode)"
+assert_eq "artifact unknown host falls back to claude" "$HOME/.claude.json" "$(sb_agentmemory_platform_artifact_path "$PR" unknown-host)"
 assert_eq "artifact goose" "$HOME/.config/goose/config.yaml" "$(sb_agentmemory_platform_artifact_path "$PR" goose)"
 assert_eq "artifact hermes" "$HOME/.hermes/config.yaml" "$(sb_agentmemory_platform_artifact_path "$PR" hermes)"
 assert_eq "artifact pi env" "/pd/extensions/silver-bullet-five-tool-stack/config.json" "$(PI_CODING_AGENT_DIR=/pd sb_agentmemory_platform_artifact_path "$PR" pi)"
