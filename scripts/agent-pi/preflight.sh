@@ -11,7 +11,6 @@ source "${REPO_ROOT}/scripts/lib/pi-cli.sh"
 
 SB_ROOT="${SB_ROOT:-$REPO_ROOT}"
 DRY_RUN=0
-PREFLIGHT_OK=1
 
 usage() {
   cat <<'EOF'
@@ -57,5 +56,4 @@ _agent_pi_source_common
 agent_delegate_clear_matrix_env
 printf 'OK: matrix env cleared for delegation\n'
 
-[[ "$PREFLIGHT_OK" -eq 1 ]] || exit 1
 exit 0

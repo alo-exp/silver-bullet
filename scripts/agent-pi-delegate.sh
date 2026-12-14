@@ -122,7 +122,7 @@ agent_pi_apply_lightweight_env() {
 
 agent_pi_invoke_once() {
   agent_pi_apply_runtime_env
-  agent_pi_apply_lightweight_env || return $?
+  agent_pi_apply_lightweight_env
   export SB_ROOT
   export WORK_DIR="$WORK_DIR"
   export PI_WORK_DIR="$WORK_DIR"

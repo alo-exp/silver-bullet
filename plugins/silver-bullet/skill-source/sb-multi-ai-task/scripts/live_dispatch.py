@@ -741,7 +741,7 @@ def dispatch_agent(item: dict[str, Any], *, phase_id: str, query: str, run_id: s
         elif backend == "codex":
             m, e = CODEX_DELEGATE_MODEL.get(logical_id, (logical_id, "medium"))
             requested = f"{m}-{e}"
-        elif backend == "claude":
+        else:
             m, e = CLAUDE_DELEGATE_MODEL.get(logical_id, ("sonnet", "low"))
             requested = f"{m}-{e}"
         result.envelope = build_envelope(
