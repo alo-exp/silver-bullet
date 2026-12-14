@@ -80,6 +80,14 @@ assert_eq "install-only grant: no patcher or merger ran" "" "$(log)"
 assert_eq "install-only grant: the batch as a whole changes nothing" '{"actions":[],"failures":[],"restart_required":false,"changed":false,"affected_servers":[]}' "$(rt_apply_host_convergence_batches false 2>/dev/null | j)"
 sb_test_consent_reset_mirror "$HR_PROJ/.silver-bullet.json" wire
 assert_eq "wire-only grant: mcp batch patches" '{"actions":["patch_mcp"],"failures":[],"changed":true}' "$(HR_PY_OUT_patch_mcp=patched HR_PY_HOOK_patch_mcp="$CHANGE_MCP" rt_apply_host_mcp_batch | j)"
+sb_test_consent_reset_mirror "$HR_PROJ/.silver-bullet.json" install,wire,enforce
+
+# convergence caller: the pi hooks batch reports through rt_apply_host_convergence_batches
+hr_consent "${ALL_ENABLED[@]}"
+RT_HOST=pi
+assert_eq "convergence (pi): adapter failure surfaces in failures" '{"actions":[],"failures":["pi_host_adapter_failed"],"restart_required":false,"changed":false,"affected_servers":[]}' "$(HR_PY_RC_install_pi=1 rt_apply_host_convergence_batches false 2>/dev/null | j)"
+assert_eq "convergence (pi): adapter success marks context-mode affected and restart" '{"actions":["pi_host_adapter"],"failures":[],"restart_required":true,"changed":true,"affected_servers":["context-mode"]}' "$(rt_apply_host_convergence_batches false 2>/dev/null | j)"
+RT_HOST=claude
 
 
 tl_results

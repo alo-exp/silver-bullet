@@ -58,6 +58,10 @@ RT_HOST=pi
 echo '{"rtk":true}' >"$HOME/.pi/agent/extensions/silver-bullet-five-tool-stack/config.json"
 rm -f "$HOME/.pi/agent/extensions/pi-lean-ctx/config.json"
 assert_eq "cross: pi with lean-ctx still routing the shell (rtk after context-mode)" "repairable|none|hook_order_rtk_after_cm|true" "$(pct)"
+# the pi five-tool-stack artifact doubles as the rtk shell hook: a lean-ctx rewrite line in it is the rewrite evidence
+echo '{"rtk":true,"shell":"lean-ctx rewrite"}' >"$HOME/.pi/agent/extensions/silver-bullet-five-tool-stack/config.json"
+assert_eq "cross: pi with a lean-ctx shell rewrite in the hook artifact" "repairable|none|leanctx_shell_rewrite|true" "$(pct)"
+echo '{"rtk":true}' >"$HOME/.pi/agent/extensions/silver-bullet-five-tool-stack/config.json"
 RT_HOST=claude
 echo '{"hooks":{"preToolUse":[{"command":"rtk hook claude"},{"command":"context-mode hook claude pretooluse"}]}}' >"$HOME/.claude/settings.json"
 assert_eq "cross: heartbeat absent" "repairable|none|heartbeat_absent_or_invalid|true" "$(pct)"

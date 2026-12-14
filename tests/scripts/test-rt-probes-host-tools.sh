@@ -51,6 +51,12 @@ H claude; rm -f "$CLAUDE_HOOKS"
 assert_eq "rewrite absent: claude without hooks.json" "0" "$(rc_of rt_probe_rtk_leanctx_rewrite_absent)"
 H claude
 assert_eq "rewrite absent: other hosts" "0" "$(rc_of rt_probe_rtk_leanctx_rewrite_absent)"
+H pi; rm -f "$PI_DIR/extensions/silver-bullet-five-tool-stack/config.json"
+assert_eq "rewrite absent (pi): no hook artifact" "0" "$(rc_of rt_probe_rtk_leanctx_rewrite_absent)"
+echo '{"rtk":true,"shell":"leanctx rewrite"}' >"$PI_DIR/extensions/silver-bullet-five-tool-stack/config.json"
+assert_eq "rewrite absent (pi): leanctx rewrite present" "1" "$(rc_of rt_probe_rtk_leanctx_rewrite_absent)"
+echo '{"rtk":true}' >"$PI_DIR/extensions/silver-bullet-five-tool-stack/config.json"
+assert_eq "rewrite absent (pi): plain rtk hook" "0" "$(rc_of rt_probe_rtk_leanctx_rewrite_absent)"
 
 # hook order
 H pi; PI_LEAN="$PI_DIR/extensions/pi-lean-ctx/config.json"
@@ -122,6 +128,9 @@ H pi
 echo '{"rtk":true}' >"$PI_DIR/extensions/silver-bullet-five-tool-stack/config.json"
 rm -f "$PI_DIR/extensions/pi-lean-ctx/config.json"
 assert_eq "rtk: pi without lean-ctx shell routing disabled (hook order)" "repairable|none|hook_order_wrong|true" "$(prtk)"
+echo '{"rtk":true,"shell":"lean-ctx rewrite"}' >"$PI_DIR/extensions/silver-bullet-five-tool-stack/config.json"
+assert_eq "rtk: pi with a lean-ctx shell rewrite in the hook artifact" "repairable|none|leanctx_rewrite_present|true" "$(prtk)"
+echo '{"rtk":true}' >"$PI_DIR/extensions/silver-bullet-five-tool-stack/config.json"
 echo '{"routeShell":false,"disableTools":["ctx_shell"]}' >"$PI_DIR/extensions/pi-lean-ctx/config.json"
 assert_eq "rtk: pi with lean-ctx shell routing disabled is ready" "ready|full|vendor_skip|false" "$(prtk)"
 rm -f "$PI_DIR/extensions/pi-lean-ctx/config.json"
