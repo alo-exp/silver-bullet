@@ -1,4 +1,4 @@
 # Coverage tooling for tests/coverage/run-coverage.sh (pinned for reproducible numbers).
-coverage==7.17.5
+coverage==7.18.0
 tree-sitter==0.27.0
 tree-sitter-bash==0.25.1
