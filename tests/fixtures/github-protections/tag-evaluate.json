@@ -1,0 +1,174 @@
+[
+  {
+    "bypass_actors": [],
+    "conditions": {
+      "ref_name": {
+        "exclude": [],
+        "include": [
+          "~ALL"
+        ]
+      }
+    },
+    "enforcement": "active",
+    "id": 24883105,
+    "name": "Block force-pushes",
+    "rules": [
+      {
+        "type": "non_fast_forward"
+      }
+    ],
+    "source_type": "Repository",
+    "target": "branch"
+  },
+  {
+    "bypass_actors": [],
+    "conditions": {
+      "ref_name": {
+        "exclude": [],
+        "include": [
+          "~DEFAULT_BRANCH"
+        ]
+      }
+    },
+    "enforcement": "active",
+    "id": 24883106,
+    "name": "Protect default branch from deletion",
+    "rules": [
+      {
+        "type": "deletion"
+      }
+    ],
+    "source_type": "Repository",
+    "target": "branch"
+  },
+  {
+    "bypass_actors": [],
+    "conditions": {
+      "ref_name": {
+        "exclude": [],
+        "include": [
+          "~DEFAULT_BRANCH"
+        ]
+      }
+    },
+    "enforcement": "active",
+    "id": 25024093,
+    "name": "Require signed commits",
+    "rules": [
+      {
+        "type": "required_signatures"
+      }
+    ],
+    "source_type": "Repository",
+    "target": "branch"
+  },
+  {
+    "name": "Main: pull request and required checks",
+    "target": "branch",
+    "source_type": "Repository",
+    "enforcement": "active",
+    "bypass_actors": [],
+    "conditions": {
+      "ref_name": {
+        "include": [
+          "~DEFAULT_BRANCH"
+        ],
+        "exclude": []
+      }
+    },
+    "rules": [
+      {
+        "type": "pull_request",
+        "parameters": {
+          "required_approving_review_count": 0,
+          "dismiss_stale_reviews_on_push": false,
+          "require_code_owner_review": false,
+          "require_last_push_approval": false,
+          "required_review_thread_resolution": false
+        }
+      },
+      {
+        "type": "required_status_checks",
+        "parameters": {
+          "strict_required_status_checks_policy": true,
+          "do_not_enforce_on_create": false,
+          "required_status_checks": [
+            {
+              "context": "validate",
+              "integration_id": 15368
+            },
+            {
+              "context": "test (claude)",
+              "integration_id": 15368
+            },
+            {
+              "context": "test (codex)",
+              "integration_id": 15368
+            },
+            {
+              "context": "test-macos",
+              "integration_id": 15368
+            },
+            {
+              "context": "coverage",
+              "integration_id": 15368
+            },
+            {
+              "context": "gitleaks",
+              "integration_id": 15368
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "Release tags: immutable",
+    "target": "tag",
+    "source_type": "Repository",
+    "enforcement": "evaluate",
+    "bypass_actors": [],
+    "conditions": {
+      "ref_name": {
+        "include": [
+          "refs/tags/v*"
+        ],
+        "exclude": []
+      }
+    },
+    "rules": [
+      {
+        "type": "update"
+      },
+      {
+        "type": "deletion"
+      }
+    ]
+  },
+  {
+    "name": "Release tags: creation by admins only",
+    "target": "tag",
+    "source_type": "Repository",
+    "enforcement": "active",
+    "bypass_actors": [
+      {
+        "actor_id": 5,
+        "actor_type": "RepositoryRole",
+        "bypass_mode": "always"
+      }
+    ],
+    "conditions": {
+      "ref_name": {
+        "include": [
+          "refs/tags/v*"
+        ],
+        "exclude": []
+      }
+    },
+    "rules": [
+      {
+        "type": "creation"
+      }
+    ]
+  }
+]

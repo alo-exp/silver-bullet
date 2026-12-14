@@ -1,0 +1,65 @@
+[
+  {
+    "bypass_actors": [],
+    "conditions": {
+      "ref_name": {
+        "exclude": [],
+        "include": [
+          "~ALL"
+        ]
+      }
+    },
+    "enforcement": "active",
+    "id": 24883105,
+    "name": "Block force-pushes",
+    "rules": [
+      {
+        "type": "non_fast_forward"
+      }
+    ],
+    "source_type": "Repository",
+    "target": "branch"
+  },
+  {
+    "bypass_actors": [],
+    "conditions": {
+      "ref_name": {
+        "exclude": [],
+        "include": [
+          "~DEFAULT_BRANCH"
+        ]
+      }
+    },
+    "enforcement": "active",
+    "id": 24883106,
+    "name": "Protect default branch from deletion",
+    "rules": [
+      {
+        "type": "deletion"
+      }
+    ],
+    "source_type": "Repository",
+    "target": "branch"
+  },
+  {
+    "bypass_actors": [],
+    "conditions": {
+      "ref_name": {
+        "exclude": [],
+        "include": [
+          "~DEFAULT_BRANCH"
+        ]
+      }
+    },
+    "enforcement": "active",
+    "id": 25024093,
+    "name": "Require signed commits",
+    "rules": [
+      {
+        "type": "required_signatures"
+      }
+    ],
+    "source_type": "Repository",
+    "target": "branch"
+  }
+]
