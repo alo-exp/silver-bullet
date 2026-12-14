@@ -343,11 +343,16 @@ class CapabilitySpikeTests(HermeticCase):
             self.assertFalse(live["backends"][name]["evidence"]["cancellation_proven"])
 
     def test_validate_profile_against_cursor_pool(self) -> None:
-        capability_spike.validate_profile("composer-2.5", "default")
-        capability_spike.validate_profile("glm-5.2", "default")
+        capability_spike.validate_profile("composer-2.5")
+        capability_spike.validate_profile("glm-5.2")
         with self.assertRaisesRegex(ValueError, "not in allowlisted default registry pool"):
-            capability_spike.validate_profile("kimi-k3", "default")
+            capability_spike.validate_profile("kimi-k3")
         self.assertEqual(sorted(n for n in dir(capability_spike) if n.startswith("validate_")), ["validate_profile"])
+
+    def test_validate_profile_takes_no_pool_argument(self) -> None:
+        # The default pool is the only registry pool; a pool argument is a leftover of a retired backend.
+        with self.assertRaises(TypeError):
+            capability_spike.validate_profile("composer-2.5", "default")
 
     def test_main_writes_output_creating_parents(self) -> None:
         target = self.tmp / "deep" / "dir" / "caps.json"
