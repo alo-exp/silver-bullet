@@ -24,6 +24,8 @@ This page is the single description of how a Silver Bullet plugin release is cut
 
 The `sb:create-release` skill walks through steps 6–9 and waits for green CI before tagging. Nothing reaches the public marketplace before step 8: the marketplace must never advertise a version whose tag does not exist or whose commit is not green.
 
+**Repository protections.** Before any release step, `bash scripts/check-github-protections.sh --repo alo-exp/silver-bullet` must print `OK`. It checks the effective GitHub rulesets: `main` takes changes only through a pull request that is up to date and green on `validate`, `test (claude)`, `test (codex)`, `test-macos`, `coverage` and `gitleaks` from GitHub Actions; commits on `main` are signed; `v*` tags can never be moved or deleted, and only repository admins can create one.
+
 **Never cut a release on red CI.** v0.51.0 shipped while the validate job failed on `tests/hooks/test-completion-audit.sh` (an enterprise-policy block shadowed 44 delivery-gate assertions). That must not recur.
 
 ## 1. Version Bump and Changelog
