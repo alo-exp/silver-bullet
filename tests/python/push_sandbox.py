@@ -30,6 +30,10 @@ def git_env(root, extra=None, plain=False):
     to push to the local bare repositories."""
     env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": os.path.join(root, "home_plain" if plain else "home"),
            "GIT_CONFIG_NOSYSTEM": "1", "LC_ALL": "C", "TMPDIR": os.path.join(root, "tmp")}
+    if not plain:
+        # Commands really run here: keep them inside the sandbox. A command that loses the insteadOf rewrites (a
+        # changed HOME) must fail at once, not dial the hosted URL and wait on a credential prompt.
+        env.update({"GIT_ALLOW_PROTOCOL": "file", "GIT_TERMINAL_PROMPT": "0"})
     env.update(extra or {})
     return env
 
