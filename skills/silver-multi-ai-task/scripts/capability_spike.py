@@ -46,13 +46,11 @@ def build_capabilities_stub(*, live: bool = False) -> dict[str, Any]:
     }
 
 
-def validate_profile(profile_id: str, pool: str = "default") -> None:
+def validate_profile(profile_id: str) -> None:
     """Validate a logical model id against the registry cursor pool."""
-    if pool != "default":
-        raise ValueError(f"profile {profile_id!r} not in allowlisted {pool} registry pool")
     reg = json.loads(REGISTRY.read_text(encoding="utf-8"))
     if profile_id not in reg.get("cursor_default_pool", []):
-        raise ValueError(f"profile {profile_id!r} not in allowlisted {pool} registry pool")
+        raise ValueError(f"profile {profile_id!r} not in allowlisted default registry pool")
 
 
 def main(argv: list[str] | None = None) -> int:
