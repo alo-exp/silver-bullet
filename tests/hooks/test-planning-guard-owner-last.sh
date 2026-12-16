@@ -112,7 +112,7 @@ write_as '"wc"'; if denied; then tl_pass "concurrent worker wc (plan) denied"; e
 echo "--- concurrent tg2_run payloads stay separate ---"
 printf '#!/usr/bin/env bash\nsleep 0.5\ncat\n' >"$TL_TMP/tg2-echo-hook.sh"
 for n in 1 2 3; do
-  ( TG2_REPO="$TL_TMP"; tg2_run tg2-echo-hook.sh "payload-$n"; printf '%s' "$TL_OUT" >"$TL_TMP/tg2-concurrent-$n.out" ) &
+  ( TG2_REPO="$TL_TMP" tg2_run tg2-echo-hook.sh "payload-$n"; printf '%s' "$TL_OUT" >"$TL_TMP/tg2-concurrent-$n.out" ) &
 done
 wait
 for n in 1 2 3; do
