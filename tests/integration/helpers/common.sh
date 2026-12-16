@@ -409,7 +409,11 @@ _run_hook() {
     st=127
     printf 'hook not found: %s/%s\n' "$HOOKS_DIR" "$hook" >"$errf"
   else
-    out="$( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "${HOOKS_DIR}/${hook}" 2>"$errf" )" || st=$?
+    # A file, not a pipe: a hook can exit on a pre-read guard (missing prelude or
+    # jq, not an SB project) without reading stdin; a piped printf would then die
+    # of SIGPIPE and the recorded status would read 141 instead of the hook exit.
+    printf '%s' "$input" >"$meta/input.pending"
+    out="$( cd "$TMPDIR_TEST" && bash "${HOOKS_DIR}/${hook}" <"$meta/input.pending" 2>"$errf" )" || st=$?
   fi
   key="$(printf '%s' "$out" | cksum | cut -d' ' -f1)"
   echo "$st" >"$meta/status.$key"
