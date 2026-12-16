@@ -400,7 +400,10 @@ for h in "${HOOKS[@]}"; do
   FARM="$TL_TMP/farm-$h"; rm -rf "$FARM"; mkdir -p "$FARM/hooks/lib"
   ln -s "$TL_REPO_ROOT/hooks/$h.sh" "$FARM/hooks/$h.sh"
   for f in "$LIBDIR"/*; do [[ "${f##*/}" == opt-in-gate.sh ]] || ln -s "$f" "$FARM/hooks/lib/${f##*/}"; done
-  out="$(printf '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}' | bash "$FARM/hooks/$h.sh" 2>&1)" && rc=0 || rc=$?
+  # A file, not a pipe: without the prelude the hook exits before reading stdin,
+  # so a piped printf can die of SIGPIPE and pipefail would report 141.
+  printf '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}' >"$FARM/in.json"
+  out="$(bash "$FARM/hooks/$h.sh" <"$FARM/in.json" 2>&1)" && rc=0 || rc=$?
   assert_eq "$h: exit status without the shared prelude" "0" "$rc"
   assert_eq "$h: no output without the shared prelude" "" "$out"
 done
