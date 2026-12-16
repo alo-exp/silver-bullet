@@ -28,9 +28,9 @@ assert_contains "invalid CI payload" "$(message)" "payload for commit"
 run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE='[]'
 assert_contains "no CI runs for the commit" "$(message)" "No GitHub Actions runs were found"
 SHA="$(git -C "$PROJ" rev-parse HEAD)"
-run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="[{\"workflowName\":\"CI\",\"status\":\"in_progress\",\"conclusion\":\"\",\"headSha\":\"$SHA\",\"createdAt\":\"2026-05-07T00:00:01Z\"}]"
-assert_contains "running CI is listed" "$(message)" "• CI — status=in_progress"
-run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="[{\"workflowName\":\"\",\"status\":\"\",\"conclusion\":\"\",\"headSha\":\"$SHA\",\"createdAt\":\"\"}]"
+run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="[{\"id\":101,\"name\":\"CI\",\"path\":\".github/workflows/ci.yml\",\"event\":\"push\",\"status\":\"in_progress\",\"conclusion\":null,\"head_branch\":\"main\",\"head_sha\":\"$SHA\",\"created_at\":\"2026-05-07T00:00:01Z\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}}]"
+assert_contains "running CI is listed" "$(message)" ".github/workflows/ci.yml [push@main]: pending"
+run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="[{\"id\":101,\"name\":\"\",\"path\":\".github/workflows/ci.yml\",\"event\":\"push\",\"status\":\"\",\"conclusion\":null,\"head_branch\":\"main\",\"head_sha\":\"$SHA\",\"created_at\":\"\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}}]"
 assert_contains "run with an empty name is blocked without crashing" "$(message)" "still running or not green"
 
 # release without any commit
@@ -178,7 +178,7 @@ run_ca PreToolUse "$REL"; assert_eq "malformed commit= (not a sha) is rejected" 
 printf 'matrix=inline-full-surface\ncommit=%s\n' "${OLD_SHA:0:12}" >"$INL"
 run_ca PreToolUse "$REL"; assert_eq "abbreviated commit= is rejected" "deny" "$(decision)"
 printf 'matrix=inline-full-surface\ncommit=%s\n' "$OLD_SHA" >"$INL"
-green() { printf '[{"workflowName":"CI","status":"completed","conclusion":"success","headSha":"%s","createdAt":"1"}]' "$(git -C "$PROJ" rev-parse HEAD)"; }
+green() { printf '[{"id":101,"name":"CI","path":".github/workflows/ci.yml","event":"push","status":"completed","conclusion":"success","head_branch":"%s","head_sha":"%s","created_at":"1","run_attempt":1,"repository":{"full_name":"o/r"}}]' "$(git -C "$PROJ" symbolic-ref --short HEAD 2>/dev/null || echo main)" "$(git -C "$PROJ" rev-parse HEAD)"; }
 run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="$(green)"; assert_eq "commit= equal to the released commit is accepted" "allow" "$(decision)"
 # variant NAME EXPECT SETUP: a release commit on a throw-away branch from the matrix commit, judged by the real gate
 # The branch name is a counter, never $RANDOM: 15 random bits collide among 20 variants about once in 170 runs
@@ -270,11 +270,11 @@ set_matrix claude-only claude-only inline-full-surface
 set_matrix claude-only claude-only inline-full-surface
 set_matrix claude-only claude-only inline-full-surface
 SHA="$(git -C "$PROJ" rev-parse HEAD)"
-run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="[{\"workflowName\":\"CI\",\"status\":\"in_progress\",\"headSha\":\"$SHA\",\"createdAt\":\"1\"},{\"workflowName\":\"Lint\",\"status\":\"completed\",\"conclusion\":\"failure\",\"headSha\":\"$SHA\",\"createdAt\":\"2\"},{\"workflowName\":\"Old\",\"status\":\"completed\",\"conclusion\":\"failure\",\"headSha\":\"other\",\"createdAt\":\"3\"}]"
-assert_contains "several non-green workflows are all listed" "$(message)" "• Lint — status=completed conclusion=failure"
-assert_contains "first non-green workflow listed" "$(message)" "• CI — status=in_progress"
+run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="[{\"id\":101,\"name\":\"CI\",\"path\":\".github/workflows/ci.yml\",\"event\":\"push\",\"status\":\"in_progress\",\"conclusion\":null,\"head_branch\":\"main\",\"head_sha\":\"$SHA\",\"created_at\":\"1\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}},{\"id\":102,\"name\":\"Lint\",\"path\":\".github/workflows/lint.yml\",\"event\":\"push\",\"status\":\"completed\",\"conclusion\":\"failure\",\"head_branch\":\"main\",\"head_sha\":\"$SHA\",\"created_at\":\"2\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}},{\"id\":103,\"name\":\"Old\",\"path\":\".github/workflows/old.yml\",\"event\":\"push\",\"status\":\"completed\",\"conclusion\":\"failure\",\"head_branch\":\"main\",\"head_sha\":\"other\",\"created_at\":\"3\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}}]"
+assert_contains "several non-green workflows are all listed" "$(message)" ".github/workflows/lint.yml [push@main]: red"
+assert_contains "first non-green workflow listed" "$(message)" ".github/workflows/ci.yml [push@main]: pending"
 assert_not_contains "runs for other commits are ignored" "$(message)" "• Old"
-run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="[{\"workflowName\":\"CI\",\"status\":\"completed\",\"conclusion\":\"failure\",\"headSha\":\"$SHA\",\"createdAt\":\"1\"},{\"workflowName\":\"CI\",\"status\":\"completed\",\"conclusion\":\"success\",\"headSha\":\"$SHA\",\"createdAt\":\"2\"}]"
+run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="[{\"id\":101,\"name\":\"CI\",\"path\":\".github/workflows/ci.yml\",\"event\":\"push\",\"status\":\"completed\",\"conclusion\":\"failure\",\"head_branch\":\"main\",\"head_sha\":\"$SHA\",\"created_at\":\"1\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}},{\"id\":102,\"name\":\"CI\",\"path\":\".github/workflows/ci.yml\",\"event\":\"push\",\"status\":\"completed\",\"conclusion\":\"success\",\"head_branch\":\"main\",\"head_sha\":\"$SHA\",\"created_at\":\"2\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}}]"
 assert_eq "only the latest run per workflow counts" "allow" "$(decision)"
 
 

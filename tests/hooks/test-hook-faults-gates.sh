@@ -10,7 +10,7 @@ unset GH_STATUS_OVERRIDE
 ec_project
 SD="${SB_RUNTIME_STATE_DIR:?}"
 R="$TL_REPO_ROOT/hooks"
-RED='{"conclusion":"failure","status":"completed"}'
+RED="$(jq -cn '[{id:1,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"failure",head_branch:"feature/test",head_sha:"testsha123",created_at:"2026-05-07T00:00:01Z",run_attempt:1,repository:{full_name:"o/r"}}]')"
 
 hook() { # script cwd payload [path-to-hook-copy]
   tl_run_stdin "$3" bash -c 'cd "$1" && exec bash "$2"' _ "$2" "${4:-$R/$1}"
@@ -22,58 +22,60 @@ ec_stage_hooks "$TL_TMP/noti" tool-input.sh
 
 # ======== ci-status-check ======================================================
 ec_cfg '{"config_version":"0.40.0","sb_initiated":true}'
-GH_STATUS_OVERRIDE="$RED" hook ci-status-check.sh "$EC_PROJ" "$(pre 'ls')" "$TL_TMP/nolib/hooks/ci-status-check.sh"
+GH_STATUS_OVERRIDE="$RED" SB_CI_TEST_SHA="testsha123" hook ci-status-check.sh "$EC_PROJ" "$(pre 'ls')" "$TL_TMP/nolib/hooks/ci-status-check.sh"
 assert_eq "ci: no lib dir, unrelated command: silent allow" "0:" "$TL_STATUS:$TL_OUT"
 
 ec_fail jq '*".tool_name"*'
-GH_STATUS_OVERRIDE="$RED" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')" "$TL_TMP/noti/hooks/ci-status-check.sh"
+GH_STATUS_OVERRIDE="$RED" SB_CI_TEST_SHA="testsha123" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')" "$TL_TMP/noti/hooks/ci-status-check.sh"
 assert_contains "ci: tool name extraction failing is tolerated" "$TL_OUT" "CI FAILURE DETECTED"
 ec_unfail jq
 ec_fail jq '*".tool_name"*'
-GH_STATUS_OVERRIDE="$RED" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
+GH_STATUS_OVERRIDE="$RED" SB_CI_TEST_SHA="testsha123" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
 ec_unfail jq
 assert_contains "ci: tool name extraction failing, libraries present: the helper still reads the call" "$TL_OUT" "CI FAILURE DETECTED"
-GH_STATUS_OVERRIDE="$RED" hook ci-status-check.sh "$EC_PROJ" '{"hook_event_name":"PreToolUse","tool_name":"Custom","tool_input":{"command":"git push"}}' "$TL_TMP/noti/hooks/ci-status-check.sh"
+GH_STATUS_OVERRIDE="$RED" SB_CI_TEST_SHA="testsha123" hook ci-status-check.sh "$EC_PROJ" '{"hook_event_name":"PreToolUse","tool_name":"Custom","tool_input":{"command":"git push"}}' "$TL_TMP/noti/hooks/ci-status-check.sh"
 assert_contains "ci: without the tool-input library any named tool is treated as a shell call" "$TL_OUT" "CI FAILURE DETECTED"
 ec_fail jq '*".tool_input.command"*'
-GH_STATUS_OVERRIDE="$RED" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')" "$TL_TMP/noti/hooks/ci-status-check.sh"
+GH_STATUS_OVERRIDE="$RED" SB_CI_TEST_SHA="testsha123" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')" "$TL_TMP/noti/hooks/ci-status-check.sh"
 assert_eq "ci: command extraction failing means nothing to check" "" "$TL_OUT"
 ec_unfail jq
 
 # project cached, cwd outside any project: the hook's own walk finds nothing
 sb_proj_cache() { printf '%s\n' "$EC_PROJ" >"$SD/project-root"; }
 sb_proj_cache
-GH_STATUS_OVERRIDE="$RED" hook ci-status-check.sh "$TL_TMP/plain" "$(pre 'git push')"
+GH_STATUS_OVERRIDE="$RED" SB_CI_TEST_SHA="testsha123" hook ci-status-check.sh "$TL_TMP/plain" "$(pre 'git push')"
 assert_eq "ci: cached project but no config on the walk: silent" "" "$TL_OUT"
 # initiated check that passes for the gate but fails for the hook
 sb_project_active_or_exit() { return 0; }
 export -f sb_project_active_or_exit
 ec_flaky_fn sb_project_active 1
 sb_proj_cache
-GH_STATUS_OVERRIDE="$RED" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
+GH_STATUS_OVERRIDE="$RED" SB_CI_TEST_SHA="testsha123" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
 unset -f sb_project_active sb_project_active_or_exit
 assert_eq "ci: project check failing the second time: silent" "" "$TL_OUT"
 
 ec_fail jq '*"state.trivial_file"*'
-GH_STATUS_OVERRIDE="$RED" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
+GH_STATUS_OVERRIDE="$RED" SB_CI_TEST_SHA="testsha123" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
 assert_contains "ci: unreadable trivial_file config falls back to the default" "$TL_OUT" "CI FAILURE DETECTED"
 ec_unfail jq
-ec_fail jq '*".conclusion"*'
-GH_STATUS_OVERRIDE="$RED" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
+ec_fail jq '*"conclusion"*'
+GH_STATUS_OVERRIDE="$RED" SB_CI_TEST_SHA="testsha123" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
 assert_eq "ci: unreadable conclusion is not red" "" "$TL_OUT"
 ec_unfail jq
-ec_fail jq '*".status"*'
-GH_STATUS_OVERRIDE="$RED" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
+ec_fail jq '*"status"*'
+GH_STATUS_OVERRIDE="$RED" SB_CI_TEST_SHA="testsha123" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
 assert_contains "ci: unreadable status still blocks on a red conclusion" "$TL_OUT" "CI FAILURE DETECTED"
 ec_unfail jq
 
-tl_stub gh 'printf "%s\n" "$*" >>"$TL_TMP_GHLOG"; printf "[{\"conclusion\":\"failure\",\"status\":\"completed\"}]"'
+tl_stub gh 'printf "%s\n" "$*" >>"$TL_TMP_GHLOG"; printf "%s" "$TL_TMP_GHOUT"'
 export TL_TMP_GHLOG="$TL_TMP/gh.log"
+: >"$TL_TMP_GHLOG"
+export TL_TMP_GHOUT='{"total_count":1,"workflow_runs":[{"id":1,"name":"CI","path":".github/workflows/ci.yml","event":"push","status":"completed","conclusion":"failure","head_branch":"feature/test","head_sha":"testsha123","created_at":"2026-05-07T00:00:01Z","run_attempt":1,"repository":{"full_name":"o/r"}}]}'
 : >"$TL_TMP_GHLOG"
 ec_fail git '*"branch --show-current"*'
 hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
 ec_unfail git
-assert_not_contains "ci: unknown branch means an unscoped lookup" "$(cat "$TL_TMP_GHLOG")" "--branch"
+assert_not_contains "ci: unknown branch means an unscoped lookup" "$(cat "$TL_TMP_GHLOG")" "branch="
 assert_contains "ci: still blocks on red" "$TL_OUT" "CI FAILURE DETECTED"
 ec_fail jq '*".[0]"*'
 hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
@@ -88,7 +90,7 @@ git -C "$EC_PROJ" config branch.feature/test.remote origin
 git -C "$EC_PROJ" config branch.feature/test.merge refs/heads/feature/test
 git -C "$EC_PROJ" update-ref refs/remotes/origin/feature/test "$(git -C "$EC_PROJ" rev-parse HEAD~1)"
 ec_fail git '*"diff"*'
-GH_STATUS_OVERRIDE="$RED" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
+GH_STATUS_OVERRIDE="$RED" SB_CI_TEST_SHA="testsha123" hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
 ec_unfail git
 assert_contains "ci: failing git diff means no ci-fix bypass" "$TL_OUT" "CI FAILURE DETECTED"
 git -C "$EC_PROJ" config --unset branch.feature/test.remote

@@ -39,18 +39,19 @@ fi
 integration_teardown
 
 # Scenario 2: CI status check detects failure after push
-# ci-status-check.sh reads GH_STATUS_OVERRIDE directly as run_json (line 40-41).
-# On conclusion=failure it calls emit_block with "CI FAILURE DETECTED" (line 67-74).
+# ci-status-check.sh takes GH_STATUS_OVERRIDE as an API workflow_runs array for the SHA its
+# branch-first read supplies; the shared evaluator blocks on a red group.
 # The test MUST assert the specific block output — no fallback pass allowed.
 echo "--- Scenario 2: CI failure blocks subsequent push ---"
 integration_setup
 write_default_config
 
-export GH_STATUS_OVERRIDE='{"conclusion":"failure","status":"completed","name":"CI","headBranch":"feature/test"}'
+export GH_STATUS_OVERRIDE='[{"id":1,"name":"CI","path":".github/workflows/ci.yml","event":"push","status":"completed","conclusion":"failure","head_branch":"feature/test","head_sha":"testsha123","created_at":"2026-05-07T00:00:01Z","run_attempt":1,"repository":{"full_name":"o/r"}}]'
+export SB_CI_TEST_SHA="testsha123"
 out=$(run_ci_status_check "PostToolUse" "git push origin feature/test")
 assert_blocked "S2.1: CI failure produces block decision" "$out"
 assert_contains "S2.2: CI failure output contains CI FAILURE DETECTED" "$out" "CI FAILURE DETECTED"
-unset GH_STATUS_OVERRIDE
+unset GH_STATUS_OVERRIDE SB_CI_TEST_SHA
 
 integration_teardown
 
@@ -59,11 +60,12 @@ echo "--- Scenario 3: CI success silent ---"
 integration_setup
 write_default_config
 
-export GH_STATUS_OVERRIDE='{"conclusion":"success","status":"completed","name":"CI","headBranch":"feature/test"}'
+export GH_STATUS_OVERRIDE='[{"id":1,"name":"CI","path":".github/workflows/ci.yml","event":"push","status":"completed","conclusion":"success","head_branch":"feature/test","head_sha":"testsha123","created_at":"2026-05-07T00:00:01Z","run_attempt":1,"repository":{"full_name":"o/r"}}]'
+export SB_CI_TEST_SHA="testsha123"
 out=$(run_ci_status_check "PostToolUse" "git push origin feature/test")
 # Should be empty or non-blocking
 assert_allowed "S3.1: CI success does not block" "$out"
-unset GH_STATUS_OVERRIDE
+unset GH_STATUS_OVERRIDE SB_CI_TEST_SHA
 
 integration_teardown
 
@@ -72,10 +74,11 @@ echo "--- Scenario 4: Non-push command ignored by CI check ---"
 integration_setup
 write_default_config
 
-export GH_STATUS_OVERRIDE='{"conclusion":"failure","status":"completed"}'
+export GH_STATUS_OVERRIDE='[{"id":1,"name":"CI","path":".github/workflows/ci.yml","event":"push","status":"completed","conclusion":"failure","head_branch":"feature/test","head_sha":"testsha123","created_at":"2026-05-07T00:00:01Z","run_attempt":1,"repository":{"full_name":"o/r"}}]'
+export SB_CI_TEST_SHA="testsha123"
 out=$(run_ci_status_check "PostToolUse" "npm test")
 assert_allowed "S4.1: npm test not affected by CI check" "$out"
-unset GH_STATUS_OVERRIDE
+unset GH_STATUS_OVERRIDE SB_CI_TEST_SHA
 
 integration_teardown
 

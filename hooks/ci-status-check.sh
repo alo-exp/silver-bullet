@@ -165,57 +165,110 @@ if [[ -f "$_lib_dir/trivial-bypass.sh" ]]; then
   sb_trivial_bypass "$_bypass_trivial"
 fi
 
-# gh CLI required for real runs; test override bypasses it (sandbox only: GH_STATUS_OVERRIDE would
-# otherwise let an environment variable replace CI status, R1-36)
+# gh CLI required for real runs; test overrides feed the same evaluator (sandbox only:
+# GH_STATUS_OVERRIDE would otherwise let an environment variable replace CI status, R1-36)
 # shellcheck source=lib/github-run-list.sh
 source "$_lib_dir/github-run-list.sh"
-if [[ -n "${GH_STATUS_OVERRIDE:-}" ]] && sb_github_overrides_allowed; then
-  run_json="$GH_STATUS_OVERRIDE"
+# shellcheck source=lib/ci-decision.sh
+if [[ -f "$_lib_dir/ci-decision.sh" ]]; then
+  # shellcheck disable=SC1091
+  source "$_lib_dir/ci-decision.sh"
+fi
+# Evaluate with the one shared evaluator (generic mode): the SHA is the newest run's on the
+# current branch (today's behaviour), then a single bounded read decides. Failures are
+# classified (transient/denied/invalid) and reported, never blocked on here.
+_ci_decision="missing"
+_ci_detail=""
+_ci_red_lines=""
+_ci_conclusion=""
+_ci_status_note=""
+if ! declare -f sb_ci_decide >/dev/null 2>&1; then
+  _ci_decision="invalid"
+  _ci_detail="invalid"
+elif [[ -n "${GH_STATUS_OVERRIDE:-}" || -n "${SB_CI_TEST_SHA:-}" || -n "${SB_CI_TEST_CLASS:-}" ]] && sb_github_overrides_allowed; then
+  _ci_tmp="$(mktemp -d "${TMPDIR:-/tmp}/sb-ci-runs.XXXXXX")"
+  if [[ -n "${SB_CI_TEST_CLASS:-}" ]]; then
+    _ci_decision="$SB_CI_TEST_CLASS"
+    _ci_detail="$SB_CI_TEST_CLASS"
+  else
+    printf '%s' "${GH_STATUS_OVERRIDE:-[]}" >"$_ci_tmp/runs.json"
+    _ci_out="$(sb_ci_decide generic "${SB_CI_TEST_SHA:-}" "{owner}/{repo}" "" "$_ci_tmp/runs.json" 2>/dev/null || true)"
+    _ci_decision="$(printf '%s' "$_ci_out" | head -n 1 | cut -d= -f2)"
+    [[ -n "$_ci_decision" ]] || _ci_decision="invalid"
+    _ci_detail="$_ci_decision"
+    _ci_red_lines="$(printf '%s\n' "$_ci_out" | tail -n +2)"
+  fi
+  rm -rf -- "$_ci_tmp"
 else
   if ! command -v gh >/dev/null 2>&1; then
     printf '{"hookSpecificOutput":{"message":"ℹ️ ci-status-check: the gh CLI is not installed, so CI status was not checked for this command."}}'
     exit 0
   fi
   current_branch=$(git branch --show-current 2>/dev/null || echo "")
-  branch_args=()
-  [[ -n "$current_branch" ]] && branch_args=(--branch "$current_branch")
-  # The newest commit's runs, one per workflow (latest attempt): a red workflow is not hidden behind a
-  # later green run of another workflow (R1-21c). Bounded by the gh timeout; "cannot determine" is said out loud.
-  _ci_tmp="$(mktemp -d "${TMPDIR:-/tmp}/sb-ci-status.XXXXXX")"
+  _ci_tmp="$(mktemp -d "${TMPDIR:-/tmp}/sb-ci-runs.XXXXXX")"
+  # First read: the newest run on this branch names the SHA (one bounded call, as today).
+  _ci_url="repos/{owner}/{repo}/actions/runs?per_page=30"
+  [[ -n "$current_branch" ]] && _ci_url="${_ci_url}&branch=${current_branch}"
   _ci_rc=0
-  sb_run_hooked_command "${SB_GH_TIMEOUT_SECONDS:-8}" /dev/null "$_ci_tmp/out" "$_ci_tmp/err" \
-    gh run list --limit 30 ${branch_args[@]+"${branch_args[@]}"} --json status,conclusion,name,headBranch,headSha,createdAt || _ci_rc=$?
-  run_json=""
+  _ci_sha=""
+  sb_run_hooked_command "${SB_GH_TIMEOUT_SECONDS:-8}" /dev/null "$_ci_tmp/branch.json" "$_ci_tmp/branch.err"     gh api "$_ci_url" || _ci_rc=$?
   if [[ "$_ci_rc" -eq 0 ]]; then
-    run_json=$(jq -r '
-      (.[0].headSha // "") as $sha
-      | [.[] | select((.headSha // "") == $sha)]
-      | group_by(.name) | map(max_by(.createdAt // ""))
-      | ((map(select(.conclusion == "failure" or .conclusion == "cancelled")) | .[0])
-         // (map(select(.status == "in_progress")) | .[0])
-         // .[0] // empty)' "$_ci_tmp/out" 2>/dev/null) || true
+    _ci_sha="$(jq -r '.workflow_runs // [] | .[0].head_sha // ""' "$_ci_tmp/branch.json" 2>/dev/null || true)"
   fi
-  rm -rf -- "$_ci_tmp"
-  if [[ "$_ci_rc" -ne 0 ]]; then
-    printf '{"hookSpecificOutput":{"message":"ℹ️ ci-status-check: CI status could not be determined (gh failed or timed out), so it was not checked for this command."}}'
+  if [[ -z "$_ci_sha" ]]; then
+    if [[ "$_ci_rc" -ne 0 ]]; then
+      _ci_class="$(_sb_ci_classify "$_ci_rc" "$_ci_tmp/branch.err" 2>/dev/null || echo transient)"
+      printf '{"hookSpecificOutput":{"message":"ℹ️ ci-status-check: CI status could not be determined (%s), so it was not checked for this command."}}' "$_ci_class"
+      exit 0
+    fi
+    rm -rf -- "$_ci_tmp"
     exit 0
   fi
+  # Second read: every run for that SHA, decided by the shared evaluator (generic mode).
+  _ci_fetch_rc=0
+  sb_ci_fetch_runs "{owner}/{repo}" "$_ci_sha" "$_ci_tmp/runs.json" "$_ci_tmp/fetch.err" || _ci_fetch_rc=$?
+  if [[ "$_ci_fetch_rc" -ne 0 ]]; then
+    _ci_class="$(cat "$_ci_tmp/fetch.err" 2>/dev/null || echo transient)"
+    case "$_ci_class" in transient|denied|invalid) ;; *) _ci_class="transient" ;; esac
+    printf '{"hookSpecificOutput":{"message":"ℹ️ ci-status-check: CI status could not be determined (%s), so it was not checked for this command."}}' "$_ci_class"
+    rm -rf -- "$_ci_tmp"
+    exit 0
+  fi
+  _ci_out="$(sb_ci_decide generic "$_ci_sha" "{owner}/{repo}" "$current_branch" "$_ci_tmp/runs.json" 2>/dev/null || true)"
+  _ci_decision="$(printf '%s' "$_ci_out" | head -n 1 | cut -d= -f2)"
+  [[ -n "$_ci_decision" ]] || _ci_decision="invalid"
+  _ci_detail="$_ci_decision"
+  _ci_red_lines="$(printf '%s\n' "$_ci_out" | tail -n +2)"
+  rm -rf -- "$_ci_tmp"
+  # Back-compat handles for the message below.
+  _ci_branch_for_msg="$current_branch"
 fi
 
-[[ -z "${run_json:-}" ]] && exit 0
+[[ "$_ci_decision" == "missing" ]] && exit 0
 
-conclusion=$(printf '%s' "$run_json" | jq -r '.conclusion // ""' 2>/dev/null) || true
-status=$(printf '%s' "$run_json"    | jq -r '.status // ""'     2>/dev/null) || true
+if [[ "$_ci_decision" == "transient" || "$_ci_decision" == "denied" || "$_ci_decision" == "invalid" ]]; then
+  printf '{"hookSpecificOutput":{"message":"ℹ️ ci-status-check: CI status could not be determined (%s), so it was not checked for this command."}}' "$_ci_detail"
+  exit 0
+fi
 
-# Validate extracted values against known-good sets (defense-in-depth)
-case "$conclusion" in
-  success|failure|cancelled|skipped|"") ;;
-  *) conclusion="unknown" ;;
-esac
-case "$status" in
-  completed|in_progress|queued|waiting|"") ;;
-  *) status="unknown" ;;
-esac
+# The first red/pending diagnostic drives the message, One line names the
+# workflow path, its event/branch, and the run that decided it. The evaluator already
+# stripped control characters and capped names.
+_ci_diag=""
+if [[ -n "$_ci_red_lines" ]]; then
+  _ci_diag="$(printf '%s\n' "$_ci_red_lines" | grep -E ': (red|pending)( |$)' | head -n 1 || true)"
+fi
+conclusion=""
+status=""
+if [[ "$_ci_decision" == "red" ]]; then
+  conclusion="failure"
+  case "$_ci_diag" in
+    *conclusion=cancelled*) conclusion="cancelled" ;;
+    *) conclusion="failure" ;;
+  esac
+elif [[ "$_ci_decision" == "pending" ]]; then
+  status="in_progress"
+fi
 
 if [[ "$conclusion" == "failure" ]] || [[ "$conclusion" == "cancelled" ]]; then
   # ── CI-fix bypass (issue #95): allow pushes that ARE the fix ─────────────
@@ -231,6 +284,8 @@ if [[ "$conclusion" == "failure" ]] || [[ "$conclusion" == "cancelled" ]]; then
     fi
   fi
   msg="🛑 CI FAILURE DETECTED — conclusion=${conclusion}.
+
+${_ci_diag}
 
 STOP all other work immediately. Do NOT proceed to any other step.
 Invoke /sb:debug now to investigate the failing CI run before continuing.

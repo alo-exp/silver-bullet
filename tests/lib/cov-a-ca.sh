@@ -13,7 +13,7 @@ _ca_tpl() {
     _CA_TPL="$TL_TMP/.tpl"
     tl_git_repo "$_CA_TPL"
     _CA_SHA="$(git -C "$_CA_TPL" rev-parse HEAD)"
-    GH_OK="$(jq -cn --arg sha "$_CA_SHA" '[{workflowName:"CI",status:"completed",conclusion:"success",headSha:$sha,createdAt:"2026-05-07T00:00:01Z"}]')"
+    GH_OK="$(jq -cn --arg sha "$_CA_SHA" '[{id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:01Z",run_attempt:1,repository:{full_name:"o/r"}}]')"
   fi
 }
 mkproj() {

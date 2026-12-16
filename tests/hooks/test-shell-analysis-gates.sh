@@ -27,7 +27,7 @@ printf '# Silver Bullet\n' >"$PROJ/silver-bullet.md"
 jq -n --arg v "$CFG_VERSION" '{config_version:$v, sb_initiated:true, project:{active_workflow:"full-dev-cycle"},
   skills:{required_planning:["inst-a"], required_deploy:["inst-a","inst-b"]}}' >"$PROJ/.silver-bullet.json"
 GH_RUN_LIST_OVERRIDE="$(jq -cn --arg sha "$(git -C "$PROJ" rev-parse HEAD)" \
-  '[{workflowName:"CI",status:"completed",conclusion:"success",headSha:$sha,createdAt:"2026-05-07T00:00:01Z"}]')"
+  '[{id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:01Z",run_attempt:1,repository:{full_name:"o/r"}}]')"
 export GH_RUN_LIST_OVERRIDE
 
 state() { printf '%s\n' "$@" >"$STATE"; }

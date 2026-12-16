@@ -98,7 +98,7 @@ After pushing the release commit, wait for GitHub Actions:
 GITHUB_REPOSITORY=alo-exp/silver-bullet bash scripts/verify-release-commit-ci.sh
 ```
 
-It polls until the `CI` and `Secret Scan` workflows for `HEAD` have finished green. `completion-audit.sh` independently blocks `gh release create` until it can confirm the release commit is green.
+One shared evaluator (`hooks/lib/ci-decision.sh`) decides "is CI green for this commit?" for this script, the announcement script, the `ci-status-check.sh` hook and the `gh release create` gate. Matching is by workflow **path**, event and branch — never by display name: the requirement set is `.github/workflows/ci.yml` (`push` on `main`, jobs `validate`, `test (claude)`, `test (codex)`, `test-macos`, `coverage`) and `.github/workflows/secret-scan.yml` (`push` on `main`, job `gitleaks`). The newest run wins; a terminal failure stops at once instead of polling to the deadline, and `denied`/`invalid` fetch failures exit 3 at once (a permission or payload problem will not fix itself by waiting). Green is re-read once more fresh before exit 0, so a rerun started after the first green read is caught. Exit codes: `0` green, `1` red or deadline, `2` usage, `3` denied/invalid. `completion-audit.sh` independently blocks `gh release create` until it can confirm the release commit is non-red under the generic (downstream) acceptance.
 
 ## 7. Tag and Release
 
