@@ -300,15 +300,13 @@ cell2 STUB_CLOBBER_CONFIG=1 -- --host codex --mode fresh --scope rc
 assert_eq "fresh config clobber fails" 1 "$TL_STATUS"
 assert_contains "fresh settings FAIL line" "$TL_OUT" "(settings not preserved)"
 # a prior tag whose tree has no readable version fails before seeding
-mkdir -p "$TL_TMP/badtag-tree"
-git -C "$TL_TMP/badtag-tree" init -q -b main
-git -C "$TL_TMP/badtag-tree" config user.email t@example.com; git -C "$TL_TMP/badtag-tree" config user.name T; git -C "$TL_TMP/badtag-tree" config commit.gpgsign false
-printf '{"name":"x"}\n' >"$TL_TMP/badtag-tree/package.json"
-cp "$WT2/scripts/install-codex.sh" "$TL_TMP/badtag-tree/install-codex.sh" 2>/dev/null || true
-git -C "$TL_TMP/badtag-tree" add -A; git -C "$TL_TMP/badtag-tree" commit -q -m bad; git -C "$TL_TMP/badtag-tree" tag v0.0.1
+printf '{"name":"x"}\n' >"$WT2/package.json"
+git -C "$WT2" add -A; git -C "$WT2" commit -q -m badprior; git -C "$WT2" tag v0.0.1
 cell2 SB_RC_PREVIOUS_TAG=v0.0.1 -- --host codex --mode upgrade --scope rc
 assert_eq "prior tree without a version fails the cell" 1 "$TL_STATUS"
 assert_contains "prior version unknown FAIL line" "$TL_OUT" "(prior payload version unknown: v0.0.1)"
+printf '{"version":"2.0.0"}\n' >"$WT2/package.json"
+git -C "$WT2" add -A; git -C "$WT2" commit -q -m restore-version
 # an upgrade whose payload vanishes before verification fails as missing
 cell2 SB_RC_PREVIOUS_TAG=v1.0.1 STUB_REMOVE_PAYLOAD_ON_CALL=2 -- --host codex --mode upgrade --scope rc
 assert_eq "vanishing upgrade payload fails the cell" 1 "$TL_STATUS"

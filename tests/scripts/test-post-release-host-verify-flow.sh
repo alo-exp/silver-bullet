@@ -78,9 +78,8 @@ fi
 if [[ "\${STUB_REMOVE_PAYLOAD_ON_CALL:-}" == "\$n" ]]; then
   rm -rf "\$cache_root"; rm -f "\$plugins_dir/installed_plugins.json"
 fi
-if [[ "\${STUB_SAME_PATH_AS_PRIOR:-}" == "1" && "\$n" -gt 1 && -f "\$HOME/.sb-stub-prior-version" ]]; then
-  prior="\$(cat "\$HOME/.sb-stub-prior-version")"
-  rm -rf "\$cache_root/\$install_ver"; ln -s "\$prior" "\$cache_root/\$install_ver"
+if [[ "\${STUB_SAME_PATH_AS_PRIOR:-}" == "1" ]]; then
+  rm -rf "\$cache_root/\$install_ver"; ln -s "current" "\$cache_root/\$install_ver"
 fi
 exit 0
 EOS
