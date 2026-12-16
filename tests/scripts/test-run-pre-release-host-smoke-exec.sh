@@ -160,9 +160,12 @@ assert_eq "operator HOME byte-identical afterwards" "$OP_BEFORE" "$OP_AFTER"
 # with no inherited state dir the marker copy resolves it from runtime-paths
 restore_rp="$T/hooks/lib/runtime-paths.sh"
 if [[ ! -f "$restore_rp" ]]; then cp "$TL_REPO_ROOT/hooks/lib/runtime-paths.sh" "$restore_rp"; fi
+# the expected dir follows the active runtime (CI runs this file as claude and as codex)
+RESOLVED_STATE_DIR="$(env -u SB_RUNTIME_STATE_DIR bash -c 'source "$1" >/dev/null 2>&1; printf "%s" "$SB_RUNTIME_STATE_DIR"' _ "$restore_rp")"
+assert_contains "resolved state dir is under the sandbox HOME" "$RESOLVED_STATE_DIR" "${HOME}/."
 smoke env -u SB_RUNTIME_STATE_DIR X=1 --
 assert_eq "resolved state dir run exits 0" 0 "$TL_STATUS"
-assert_contains "marker copied to the resolved state dir" "$TL_OUT" "Copied marker to ${HOME}/.claude/.silver-bullet/pre-release-host-smoke"
-assert_file_exists "resolved marker persisted" "${HOME}/.claude/.silver-bullet/pre-release-host-smoke"
+assert_contains "marker copied to the resolved state dir" "$TL_OUT" "Copied marker to ${RESOLVED_STATE_DIR}/pre-release-host-smoke"
+assert_file_exists "resolved marker persisted" "${RESOLVED_STATE_DIR}/pre-release-host-smoke"
 
 tl_results
