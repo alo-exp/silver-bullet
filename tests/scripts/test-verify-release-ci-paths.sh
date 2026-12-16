@@ -84,9 +84,9 @@ tl_stub sleep 'echo "$*" >>"'"$TL_TMP"'/sleep.calls"'
 # ---- shared behaviours, once per script ------------------------------------
 for which in commit announce; do
   if [[ $which == commit ]]; then
-    script="$COMMIT"; args=("$SHA"); pfx=RELEASE_CI; envmode=""
+    script="$COMMIT"; args=("$SHA"); pfx=RELEASE_CI
   else
-    script="$ANNOUNCE"; args=(v1.0.0); pfx=ANNOUNCE_CI; envmode=""
+    script="$ANNOUNCE"; args=(v1.0.0); pfx=ANNOUNCE_CI
   fi
   export RELEASE_COMMIT_SHA_OVERRIDE="$SHA"
   export "${pfx}_TIMEOUT_SECONDS=0"

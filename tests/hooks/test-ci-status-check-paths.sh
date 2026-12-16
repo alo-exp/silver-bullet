@@ -187,10 +187,11 @@ git -C "$EC_PROJ" config --unset branch.feature/test.merge
 
 # ---- real gh lookups --------------------------------------------------------
 tl_stub gh 'printf "%s\n" "$*" >>"$TL_TMP_GHLOG"; printf "%s" "$TL_TMP_GHOUT"'
+export TL_TMP_GHOUT=''
 export TL_TMP_GHLOG="$TL_TMP/gh.log"
 reset
 branch_runs() { jq -cn '{total_count:1,workflow_runs:[{id:1,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"failure",head_branch:"feature/test",head_sha:"testsha123",created_at:"2026-05-07T00:00:01Z",run_attempt:1,repository:{full_name:"o/r"}}]}'; }
-export TL_TMP_GHOUT="$(branch_runs)"
+TL_TMP_GHOUT="$(branch_runs)"
 : >"$TL_TMP_GHLOG"
 run_ci "$(pre 'git push')"
 assert_contains "gh runs result used" "$TL_OUT" "CI FAILURE DETECTED"
@@ -205,18 +206,18 @@ export TL_TMP_GHOUT='{"total_count":1,"workflow_runs":[]}'
 run_ci "$(pre 'git push')"
 assert_eq "gh output that is not JSON: silent" "" "$TL_OUT"
 # R1-21c: one run per workflow of the newest commit; a green run of another workflow does not hide a red one
-export TL_TMP_GHOUT="$(jq -cn '{total_count:3,workflow_runs:[
+TL_TMP_GHOUT="$(jq -cn '{total_count:3,workflow_runs:[
   {id:1,name:"lint",path:".github/workflows/lint.yml",event:"push",status:"completed",conclusion:"success",head_branch:"feature/test",head_sha:"aaa",created_at:"2026-01-02T00:00:00Z",run_attempt:1,repository:{full_name:"o/r"}},
   {id:2,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"failure",head_branch:"feature/test",head_sha:"aaa",created_at:"2026-01-01T00:00:00Z",run_attempt:1,repository:{full_name:"o/r"}},
   {id:3,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"failure",head_branch:"feature/test",head_sha:"old",created_at:"2025-01-01T00:00:00Z",run_attempt:1,repository:{full_name:"o/r"}}]}')"
 run_ci "$(pre 'git push')"
 assert_contains "a red workflow is not hidden behind a later green workflow" "$TL_OUT" "CI FAILURE DETECTED"
-export TL_TMP_GHOUT="$(jq -cn '{total_count:2,workflow_runs:[
+TL_TMP_GHOUT="$(jq -cn '{total_count:2,workflow_runs:[
   {id:1,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"success",head_branch:"feature/test",head_sha:"aaa",created_at:"2026-01-02T00:00:00Z",run_attempt:1,repository:{full_name:"o/r"}},
   {id:2,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"failure",head_branch:"feature/test",head_sha:"aaa",created_at:"2026-01-01T00:00:00Z",run_attempt:1,repository:{full_name:"o/r"}}]}')"
 run_ci "$(pre 'git push')"
 assert_eq "a green re-run of the same workflow clears an earlier failure" "" "$TL_OUT"
-export TL_TMP_GHOUT="$(jq -cn '{total_count:2,workflow_runs:[
+TL_TMP_GHOUT="$(jq -cn '{total_count:2,workflow_runs:[
   {id:1,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"in_progress",conclusion:null,head_branch:"feature/test",head_sha:"aaa",created_at:"2026-01-02T00:00:00Z",run_attempt:1,repository:{full_name:"o/r"}},
   {id:2,name:"lint",path:".github/workflows/lint.yml",event:"push",status:"completed",conclusion:"success",head_branch:"feature/test",head_sha:"aaa",created_at:"2026-01-02T00:00:00Z",run_attempt:1,repository:{full_name:"o/r"}}]}')"
 run_ci "$(pre 'git push')"
@@ -228,8 +229,9 @@ tl_stub gh 'sleep 5'
 SB_GH_TIMEOUT_SECONDS=1 run_ci "$(pre 'git push')"
 assert_contains "a hung gh times out and is said out loud" "$TL_OUT" "could not be determined"
 tl_stub gh 'printf "%s\n" "$*" >>"$TL_TMP_GHLOG"; printf "%s" "$TL_TMP_GHOUT"'
+export TL_TMP_GHOUT=''
 git -C "$EC_PROJ" checkout -q --detach
-export TL_TMP_GHOUT="$(jq -cn '{total_count:1,workflow_runs:[{id:1,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"failure",head_branch:"feature/test",head_sha:"detached9",created_at:"2026-05-07T00:00:01Z",run_attempt:1,repository:{full_name:"o/r"}}]}')"
+TL_TMP_GHOUT="$(jq -cn '{total_count:1,workflow_runs:[{id:1,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"failure",head_branch:"feature/test",head_sha:"detached9",created_at:"2026-05-07T00:00:01Z",run_attempt:1,repository:{full_name:"o/r"}}]}')"
 : >"$TL_TMP_GHLOG"
 run_ci "$(pre 'git push')"
 assert_not_contains "detached HEAD: lookup is not branch-scoped" "$(cat "$TL_TMP_GHLOG")" "branch="

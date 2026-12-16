@@ -13,7 +13,7 @@ assert_file_exists "the ci-decision library exists" "$LIB"
 source "$LIB"
 
 SHA=deadbeefcafe
-RUNS="$TL_TMP/runs.json"; JOBS="$TL_TMP/jobs.json"; ERRF="$TL_TMP/err"; OUTF="$TL_TMP/out.json"
+RUNS="$TL_TMP/runs.json"; ERRF="$TL_TMP/err"; OUTF="$TL_TMP/out.json"
 REQS="$TL_TMP/reqs.txt"
 
 # sb_requirements writes TSV rows: path <TAB> event <TAB> branch <TAB> jobs(","-separated, may be empty)
