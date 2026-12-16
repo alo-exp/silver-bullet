@@ -353,4 +353,136 @@ assert_eq "launch: unknown arg exits 2" 2 "$TL_STATUS"
 tl_run bash "$G" --bogus
 assert_eq "generator: unknown arg exits 2" 2 "$TL_STATUS"
 
+
+# === coverage: early-exit and fallback branches ===============================
+# Missing-value arguments exit 2 with a named message.
+for spec in "validate-sentinel-skills-manifest.sh --manifest" "validate-sentinel-skills-manifest.sh --project-root" "validate-sentinel-skills-manifest.sh --expected-count" "validate-sentinel-skills-manifest.sh --release-tag" "validate-launch-review.sh --file" "validate-launch-review.sh --project-root" "generate-sentinel-skills-manifest.sh --out-dir" "generate-sentinel-skills-manifest.sh --project-root" "generate-sentinel-skills-manifest.sh --release-tag"; do
+  # word-split is intentional: script name + flag, no spaces inside either
+  tl_run bash $S/$spec
+  assert_eq "coverage: $spec without value exits 2" 2 "$TL_STATUS"
+  assert_contains "coverage: $spec without value message" "$TL_ERR" "requires a value"
+done
+
+# --report-only on fresh evidence reports OK (evidence is current).
+P="$(proj rofresh)"; mkdir -p "$P"; make_project "$P"
+write_report "$P" beta "$CUR_POLICY" "$CUR_SENTINEL" clean
+manifest_row "$P" beta clean
+tl_run bash "$V" --project-root "$P" --report-only
+assert_eq "coverage: sentinel report-only fresh exits 0" 0 "$TL_STATUS"
+assert_contains "coverage: sentinel report-only fresh message" "$TL_OUT" "evidence is current"
+
+# Installed-copy derivation: run the plugin validator from a different cwd
+# against a project manifest (no --project-root): the project derives from
+# the manifest path.
+tl_run bash "$INST/plugin/scripts/validate-sentinel-skills-manifest.sh" --manifest "$P/docs/audits/sentinel-skills/manifest.json"
+assert_eq "coverage: sentinel manifest-derived project passes" 0 "$TL_STATUS"
+
+# Generator policy fallback: a script-dir copy without its policy sibling
+# falls back to the project policy file.
+GENONLY="$(proj genonly)"; mkdir -p "$GENONLY/plugin/scripts" "$GENONLY/proj/skills/alpha" "$GENONLY/proj/scripts"
+cp "$G" "$GENONLY/plugin/scripts/generate-sentinel-skills-manifest.sh"
+printf '# Alpha\n' >"$GENONLY/proj/skills/alpha/SKILL.md"
+cp "$POLICY_FIXTURE" "$GENONLY/proj/scripts/sentinel-audit-policy.json"
+tl_run bash "$GENONLY/plugin/scripts/generate-sentinel-skills-manifest.sh" --project-root "$GENONLY/proj" --out-dir "$GENONLY/proj/docs/audits/sentinel-skills"
+assert_eq "coverage: generator project-policy fallback runs" 0 "$TL_STATUS"
+
+# Generator missing policy everywhere fails with a named message.
+GENNOP="$(proj gennop)"; mkdir -p "$GENNOP/plugin/scripts" "$GENNOP/proj/skills/alpha"
+cp "$G" "$GENNOP/plugin/scripts/generate-sentinel-skills-manifest.sh"
+printf '# Alpha\n' >"$GENNOP/proj/skills/alpha/SKILL.md"
+tl_run bash "$GENNOP/plugin/scripts/generate-sentinel-skills-manifest.sh" --project-root "$GENNOP/proj"
+assert_eq "coverage: generator missing policy exits 1" 1 "$TL_STATUS"
+assert_contains "coverage: generator missing policy message" "$TL_ERR" "missing audit policy file"
+
+# Validator missing policy everywhere fails with a named message.
+VALNOP="$(proj valnop)"; mkdir -p "$VALNOP/plugin/scripts" "$VALNOP/proj/skills/alpha" "$VALNOP/proj/docs/audits/sentinel-skills"
+cp "$V" "$VALNOP/plugin/scripts/validate-sentinel-skills-manifest.sh"
+printf '# Alpha\n' >"$VALNOP/proj/skills/alpha/SKILL.md"
+printf '[]\n' >"$VALNOP/proj/docs/audits/sentinel-skills/manifest.json"
+tl_run bash "$VALNOP/plugin/scripts/validate-sentinel-skills-manifest.sh" --project-root "$VALNOP/proj"
+assert_eq "coverage: validator missing policy exits 1" 1 "$TL_STATUS"
+assert_contains "coverage: validator missing policy message" "$TL_ERR" "missing audit policy file"
+
+# Launch --report-only on fresh evidence reports OK.
+LP="$(proj launch-ro)"; mkdir -p "$LP"; make_launch_project "$LP"; write_launch "$LP" valid
+tl_run bash "$L" --project-root "$LP" --report-only
+assert_eq "coverage: launch report-only fresh exits 0" 0 "$TL_STATUS"
+assert_contains "coverage: launch report-only fresh message" "$TL_OUT" "evidence is current"
+
+# === coverage: missing tools, invalid JSON, cwd-derived project root =========
+# Sentinel: jq missing, python3 missing, invalid manifest JSON, invalid
+# policy JSON (covered via the temp project below).
+NOPY2="$(tl_path_without python3)"
+tl_run env PATH="$(tl_path_without jq)" bash "$V" --project-root "$P"
+assert_eq "coverage: sentinel without jq exits 1" 1 "$TL_STATUS"
+assert_contains "coverage: sentinel jq message" "$TL_ERR" "jq required"
+tl_run env PATH="$NOPY2" bash "$V" --project-root "$P"
+assert_eq "coverage: sentinel without python3 exits 1" 1 "$TL_STATUS"
+assert_contains "coverage: sentinel python3 message" "$TL_ERR" "python3 required"
+
+BADJSON="$(proj badjson)"; mkdir -p "$BADJSON"
+printf '{broken\n' >"$BADJSON/manifest.json"
+tl_run bash "$V" --manifest "$BADJSON/manifest.json"
+assert_eq "coverage: sentinel invalid manifest JSON exits 1" 1 "$TL_STATUS"
+assert_contains "coverage: sentinel invalid manifest message" "$TL_ERR" "invalid JSON in $BADJSON/manifest.json"
+
+BADPOL="$(proj badpol)"; mkdir -p "$BADPOL/plugin/scripts" "$BADPOL/proj/skills/alpha" "$BADPOL/proj/docs/audits/sentinel-skills"
+cp "$V" "$BADPOL/plugin/scripts/validate-sentinel-skills-manifest.sh"
+printf '# Alpha\n' >"$BADPOL/proj/skills/alpha/SKILL.md"
+printf '[]\n' >"$BADPOL/proj/docs/audits/sentinel-skills/manifest.json"
+printf '{broken\n' >"$BADPOL/plugin/scripts/sentinel-audit-policy.json"
+tl_run bash "$BADPOL/plugin/scripts/validate-sentinel-skills-manifest.sh" --project-root "$BADPOL/proj"
+assert_eq "coverage: sentinel invalid policy JSON exits 1" 1 "$TL_STATUS"
+assert_contains "coverage: sentinel invalid policy message" "$TL_ERR" "invalid JSON in $BADPOL/plugin/scripts/sentinel-audit-policy.json"
+
+# Generator: python3 missing.
+tl_run env PATH="$NOPY2" bash "$G" --project-root "$P" --out-dir "$TL_TMP/gen-nopy-out"
+assert_eq "coverage: generator without python3 exits 1" 1 "$TL_STATUS"
+assert_contains "coverage: generator python3 message" "$TL_ERR" "python3 required"
+
+# cwd-derived project root: run each script from inside a project directory
+# (no --project-root); the scripts must take the cwd as the project.
+CWDPROJ="$(proj cwdproj)"; mkdir -p "$CWDPROJ"; make_project "$CWDPROJ"
+write_report "$CWDPROJ" beta "$CUR_POLICY" "$CUR_SENTINEL" clean
+manifest_row "$CWDPROJ" beta clean
+tl_run bash -c "cd '$CWDPROJ' && bash '$V'"
+assert_eq "coverage: sentinel cwd-derived root passes" 0 "$TL_STATUS"
+tl_run bash -c "cd '$CWDPROJ' && bash '$G' --list-stale"
+assert_eq "coverage: generator cwd-derived root runs" 0 "$TL_STATUS"
+assert_contains "coverage: generator cwd-derived all fresh" "$TL_OUT" "all skills fresh"
+
+# === coverage: help, report-only arg, missing manifest, cwd fallback ========
+tl_run bash "$V" -h
+assert_eq "coverage: sentinel help exits 0" 0 "$TL_STATUS"
+assert_contains "coverage: sentinel help prints header" "$TL_OUT" "#!/usr/bin/env bash"
+tl_run bash "$V" --project-root "$P" --report-only
+assert_eq "coverage: sentinel report-only arg exits 0" 0 "$TL_STATUS"
+
+MISSINGPROJ="$(proj missingproj)"; mkdir -p "$MISSINGPROJ"
+tl_run bash "$V" --project-root "$MISSINGPROJ"
+assert_eq "coverage: sentinel missing manifest exits 1" 1 "$TL_STATUS"
+assert_contains "coverage: sentinel missing manifest message" "$TL_ERR" "missing $MISSINGPROJ/docs/audits/sentinel-skills/manifest.json"
+
+# Script-parent fallback: run from an unrelated cwd without --project-root;
+# the validator must derive the project from its own location (the repo),
+# where the strict check fails on the stale shipped evidence.
+tl_run bash -c "cd '$TL_TMP' && bash '$V'"
+assert_eq "coverage: sentinel script-parent fallback fails strict on live repo" 1 "$TL_STATUS"
+tl_run bash -c "cd '$TL_TMP' && bash '$V' --release-tag v0.45.0 --expected-count 95"
+assert_eq "coverage: sentinel release-tag + expected-count args consumed" 1 "$TL_STATUS"
+tl_run bash -c "cd '$TL_TMP' && bash '$G' --list-stale"
+assert_eq "coverage: generator script-parent fallback runs" 0 "$TL_STATUS"
+tl_run bash -c "cd '$TL_TMP' && bash '$L'"
+assert_eq "coverage: launch script-parent fallback fails strict on live repo" 1 "$TL_STATUS"
+# Launch help / missing file / missing python3 (coverage of early exits).
+tl_run bash "$L" -h
+assert_eq "coverage: launch help exits 0" 0 "$TL_STATUS"
+assert_contains "coverage: launch help prints header" "$TL_OUT" "#!/usr/bin/env bash"
+tl_run bash "$L" --project-root "$LP" --file "$TL_TMP/nope-launch.md"
+assert_eq "coverage: launch missing file exits 1" 1 "$TL_STATUS"
+assert_contains "coverage: launch missing file message" "$TL_ERR" "missing $TL_TMP/nope-launch.md"
+tl_run env PATH="$NOPY2" bash "$L" --project-root "$LP"
+assert_eq "coverage: launch without python3 exits 1" 1 "$TL_STATUS"
+assert_contains "coverage: launch python3 message" "$TL_ERR" "validate-launch-review: python3 required"
+
 tl_results

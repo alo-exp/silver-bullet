@@ -27,6 +27,7 @@ fi
 out_dir=""
 release_tag=""
 list_stale=0
+py_status=0
 today="$(date -u +%Y-%m-%d)"
 
 while [[ $# -gt 0 ]]; do
@@ -111,8 +112,8 @@ cur_sentinel_probe="$(jq -r .sentinel_version "$policy_file")"
 cur_policy_probe="$(jq -r .audit_policy_version "$policy_file")"
 
 if [[ "$list_stale" -eq 1 ]]; then
-  py_status=0
-  python3 - "$project_root" "$policy_file" "$existing" "$skills_json" <<'PY' || py_status=$?
+  set +e
+  python3 - "$project_root" "$policy_file" "$existing" "$skills_json" <<'PY'
 import hashlib
 import json
 import re
@@ -167,6 +168,8 @@ else:
     for name, reason in stale:
         print(f"stale: {name} ({reason})")
 PY
+  py_status=$?
+  set -e
   exit "$py_status"
 fi
 
