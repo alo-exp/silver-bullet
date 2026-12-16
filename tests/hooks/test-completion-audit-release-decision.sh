@@ -35,12 +35,19 @@ gh_stub() {
     printf '#!/usr/bin/env bash\n'
     printf 'printf "%%s\\n" "$*" >>%q\n' "$GHLOG"
     printf 'if [[ -f %q && " $* " == *" "*$(cat %q)*" "* ]]; then printf "gh stubbed failure\\n" >&2; exit 1; fi\n' "$GHFAIL"
-    printf 'if [[ "$*" == *"actions/runs"* ]]; then printf "%%s" "${GH_RUN_LIST_OVERRIDE:-[]}" > /dev/null; cat %q; exit 0; fi\n' "$TL_TMP/gh-runs.json"
+    printf 'if [[ "$*" == *"releases/tags/"* ]]; then cat %q; exit 0; fi\n' "$TL_TMP/gh-release.json"
+    printf 'if [[ "$*" == *"actions/runs"* ]]; then python3 "$TL_TMP/gh-runs.py" %q; exit 0; fi\n' "$TL_TMP/gh-runs.json"
     printf 'exit 7\n'
   } >"$TL_BIN/gh"
   chmod +x "$TL_BIN/gh"
 }
 gh_stub
+cat >"$TL_TMP/gh-runs.py" <<'PYEOF'
+import json, sys
+d = json.load(open(sys.argv[1]))
+r = d if isinstance(d, list) else d.get("workflow_runs", [])
+print(json.dumps({"total_count": len(r), "workflow_runs": r}))
+PYEOF
 
 PROJ="$TL_TMP/proj"
 BARE="$TL_TMP/bare.git"
@@ -49,6 +56,13 @@ git -C "$PROJ" init -q -b main
 git -C "$PROJ" config user.email "t@e.x"; git -C "$PROJ" config user.name "T"; git -C "$PROJ" config commit.gpgsign false
 printf '# SB\n' >"$PROJ/silver-bullet.md"
 printf 'x\n' >"$PROJ/code.txt"
+mkdir -p "$PROJ/.planning/phases/launch-readiness-adversarial-review" "$PROJ/docs/audits/sentinel-skills" "$PROJ/site" "$PROJ/tests/scripts" "$PROJ/scripts"
+printf -- '---\nstatus: clean\ndiscovery_clean_streak: 2\nmanifest_completion: "1/1"\ngit_clean: true\n---\nbody\n' >"$PROJ/.planning/phases/launch-readiness-adversarial-review/LAUNCH-REVIEW.md"
+printf '{"audit-skill":{"status":"clean","findings_open":0}}\n' >"$PROJ/docs/audits/sentinel-skills/manifest.json"
+printf 'security audit clean\n' >"$PROJ/.planning/pre-release-SECURITY.md"
+printf 'site\n' >"$PROJ/site/landing.html"
+for f in tests/scripts/test-site-content-freshness.sh tests/scripts/test-site-doc-freshness.sh scripts/validate-launch-review.sh scripts/validate-sentinel-skills-manifest.sh; do printf '#!/usr/bin/env bash\nexit 0\n' >"$PROJ/$f"; chmod +x "$PROJ/$f"; done
+printf '{"version":"0.1.0"}\n' >"$PROJ/package.json"
 jq -n --arg v "$CFG_VERSION" '{config_version:$v, sb_initiated:true,
   project:{active_workflow:"full-dev-cycle"},
   release:{require_pre_release_quality_gate:true, require_plugin_runtime_matrix:true, require_rc_matrix:true},
@@ -64,8 +78,20 @@ git -C "$PROJ" remote add origin "$BARE"
 git -C "$PROJ" push -q origin main "$TAGV"
 git -C "$PROJ" update-ref refs/remotes/origin/main "$SHA"
 git -C "$PROJ" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
-git -C "$PROJ" config remote.origin.url "https://github.com/acme/app.git"
+# Origin stays the bare path: the decision reads the remote tag from origin (git ls-remote).
 printf 'verified\n' >"$VT"
+GIT_REAL="$(command -v git)"
+{
+  printf '#!/usr/bin/env bash
+'
+  printf 'printf "git %%s\n" "$*" >>%q
+' "$GHLOG"
+  printf 'if [[ "$*" == *"ls-remote"* ]]; then exec %q "$@"
+' "$GIT_REAL"
+  printf 'exec %q "$@"
+' "$GIT_REAL"
+} >"$TL_BIN/git"
+chmod +x "$TL_BIN/git"
 
 state() { printf '%s\n' "$@" >"$STATE"; }
 full_state() { state inst-a inst-b verify-tests silver-create-release; }
@@ -81,6 +107,36 @@ decision() {
          elif .decision then .decision else "allow" end' <<<"$TL_OUT" 2>/dev/null || echo invalid
 }
 message() { jq -r '.reason // .hookSpecificOutput.permissionDecisionReason // .hookSpecificOutput.message // ""' <<<"$TL_OUT"; }
+# Seed a real quality-gate ledger through the recorder (the decision verifies with
+# sb_quality_gate_verify; hand-written markers alone must NOT satisfy it).
+rec_bash() {
+  local json
+  json="$(jq -cn --arg c "$1" --argjson ec "$2" --arg s "$3" --arg cwd "$PROJ" '{hook_event_name:"PostToolUse",tool_name:"Bash",session_id:$s,cwd:$cwd,tool_input:{command:$c},tool_response:{exit_code:$ec,stdout:"ok"}}')"
+  tl_run_stdin "$json" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$TL_REPO_ROOT/hooks/record-quality-gate.sh"
+}
+rec_skill() {
+  local json
+  json="$(jq -cn --arg s "$1" --arg cwd "$PROJ" '{hook_event_name:"PostToolUse",tool_name:"Skill",session_id:$s,cwd:$cwd,tool_input:{skill:"security"},tool_response:{exit_code:0}}')"
+  printf '%s\n' security >"$SD/state"
+  tl_run_stdin "$json" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$TL_REPO_ROOT/hooks/record-quality-gate.sh"
+}
+rec_approve() {
+  local json
+  json="$(jq -cn --arg p "$1" --arg s "$2" --arg cwd "$PROJ" '{hook_event_name:"UserPromptSubmit",tool_name:"",session_id:$s,prompt:$p,cwd:$cwd}')"
+  tl_run_stdin "$json" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$TL_REPO_ROOT/hooks/record-quality-gate.sh"
+}
+seed_ledger() {
+  rm -f "$SD/quality-gate-ledger.jsonl" "$SD/quality-gate-ledger.key" "$SD/quality-gate-pending-4a-content" "$SD/quality-gate-pending-4a-doc"
+  rec_bash 'bash scripts/validate-launch-review.sh' 0 sess-a
+  rec_bash 'bash scripts/validate-sentinel-skills-manifest.sh' 0 sess-a
+  rec_skill sess-a
+  rec_bash 'bash tests/scripts/test-site-content-freshness.sh' 0 sess-a
+  rec_bash 'bash tests/scripts/test-site-doc-freshness.sh' 0 sess-a
+  local p7="${SHA:0:7}"
+  rec_approve "SB APPROVE 4a $p7" sess-owner
+  rec_approve "SB APPROVE manual-review $p7" sess-owner
+  rec_bash 'bash tests/run-all-tests.sh' 0 sess-a
+}
 setup_gates() {
   full_state
   printf 'matrix=claude-only\n' >"$SD/release-live-matrix"
@@ -107,6 +163,7 @@ reset_remote_tag() { # $1 = sha the remote tag should peel to (default: unchange
     git -C "$BARE" update-ref "refs/tags/$TAGV" "$TAGREF_V1"
   fi
 }
+seed_ledger
 setup_gates
 approve
 
@@ -156,6 +213,7 @@ jq -cn --arg sha "$SHA" '[{id:101,name:"CI",path:".github/workflows/ci.yml",even
 check_block "tag push red CI" "$TP" "CI"
 check_block "release create red CI" "$REL" "CI"
 check_block "AP publish red CI" "$AP" "CI"
+seed_ledger
 setup_gates
 approve
 # missing matrix / rc markers
@@ -163,18 +221,20 @@ rm -f "$SD/release-live-matrix"
 check_block "tag push missing matrix" "$TP" "matrix"
 check_block "release create missing matrix" "$REL" "matrix"
 check_block "AP publish missing matrix" "$AP" "matrix"
+seed_ledger
 setup_gates
 approve
 rm -rf "$SD/rc-validation"
 check_block "tag push missing RC matrix" "$TP" "RC"
 check_block "release create missing RC matrix" "$REL" "RC"
 check_block "AP publish missing RC matrix" "$AP" "RC"
+seed_ledger
 setup_gates
 approve
 
 # ── stage-appropriate inputs ────────────────────────────────────────────────
 # remote tag differs from local tag
-git -C "$PROJ" commit -q --allow-empty -m second
+git -C "$PROJ" -c user.email=t@e.x -c user.name=T commit -q --allow-empty -m second
 SHA2="$(git -C "$PROJ" rev-parse HEAD)"
 git -C "$PROJ" push -q origin "$SHA2:refs/heads/tmp-$SHA2" && git -C "$BARE" update-ref "refs/tags/$TAGV" "$SHA2"
 check_block "tag push local/remote tag differ" "$TP" "differ"
@@ -182,11 +242,12 @@ check_block "release create local/remote tag differ" "$REL" "differ"
 check_block "AP publish local/remote tag differ" "$AP" "differ"
 reset_remote_tag
 # foreign origin: refuses (canonical slug comes from the catalog when present, else origin)
-git -C "$PROJ" config remote.origin.url "https://github.com/evil/fork.git"
+FOREIGN="$TL_TMP/foreign.git"; git init -q --bare "$FOREIGN"
+git -C "$PROJ" remote set-url origin "$FOREIGN"
 check_block "tag push foreign origin" "$TP" "origin"
 check_block "release create foreign origin" "$REL" "origin"
 check_block "AP publish foreign origin" "$AP" "origin"
-git -C "$PROJ" config remote.origin.url "https://github.com/acme/app.git"
+git -C "$PROJ" remote set-url origin "$BARE"
 # release creation needs the remote tag at that sha: tag only local
 git -C "$BARE" update-ref -d "refs/tags/$TAGV"
 check_block "release create without remote tag" "$REL" "remote tag"
