@@ -130,6 +130,8 @@ export CHECK_GH_LOG="$TL_TMP/gh.log"
 tl_stub gh '
 printf "%s\n" "$*" >>"$CHECK_GH_LOG"
 case "$*" in
+  *"api repos/owner/repo --jq .default_branch"*)
+    printf "main\n" ;;
   *"api repos/owner/repo/rulesets?includes_parents=true&per_page=100"*)
     jq -r ".[].id" "$CHECK_GH_FIXTURE" ;;
   *"api repos/owner/repo/rulesets/"*)
@@ -145,16 +147,24 @@ esac
 run_script --repo owner/repo
 assert_eq "--repo with the desired rulesets passes" 0 "$TL_STATUS"
 assert_contains "--repo desired rulesets report OK" "$TL_OUT" "OK"
+assert_contains "gh read the default branch" "$(cat "$CHECK_GH_LOG")" "api repos/owner/repo --jq .default_branch"
 assert_contains "gh listed the rulesets" "$(cat "$CHECK_GH_LOG")" "api repos/owner/repo/rulesets?includes_parents=true&per_page=100 --jq .[].id"
 assert_contains "gh fetched a ruleset by id" "$(cat "$CHECK_GH_LOG")" "api repos/owner/repo/rulesets/24883105"
 
-tl_stub gh 'echo "gh list failed" >&2; exit 1'
+tl_stub gh '
+case "$*" in
+  *"api repos/owner/repo --jq .default_branch"*) printf "main\n" ;;
+  *"?includes_parents=true"*) echo "gh list failed" >&2; exit 1 ;;
+  *) echo "unexpected gh args: $*" >&2; exit 1 ;;
+esac
+'
 run_script --repo owner/repo
 assert_eq "a failing ruleset list is a usage error" 2 "$TL_STATUS"
 assert_contains "list failure message" "$TL_OUT" "ERROR: cannot list rulesets for owner/repo"
 
 tl_stub gh '
 case "$*" in
+  *"api repos/owner/repo --jq .default_branch"*) printf "main\n" ;;
   *"?includes_parents=true"*) jq -r ".[].id" "$CHECK_GH_FIXTURE" ;;
   *) echo "gh detail failed" >&2; exit 1 ;;
 esac
@@ -162,6 +172,16 @@ esac
 run_script --repo owner/repo
 assert_eq "a failing ruleset detail fetch is a usage error" 2 "$TL_STATUS"
 assert_contains "detail failure names the ruleset" "$TL_OUT" "ERROR: cannot read ruleset 24883105"
+
+tl_stub gh '
+case "$*" in
+  *"api repos/owner/repo --jq .default_branch"*) echo "gh default branch failed" >&2; exit 1 ;;
+  *) echo "unexpected gh args: $*" >&2; exit 1 ;;
+esac
+'
+run_script --repo owner/repo
+assert_eq "a failing default-branch read is a usage error" 2 "$TL_STATUS"
+assert_contains "default-branch failure message" "$TL_OUT" "ERROR: cannot read the default branch of owner/repo"
 
 rm -f "$TL_BIN/gh"
 TL_STATUS=0
