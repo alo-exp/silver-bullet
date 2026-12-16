@@ -55,6 +55,15 @@ if [[ -d "$skills_src" ]]; then
   mkdir -p "$work/pkg/agents/claude"
   rsync -a "$skills_src/" "$work/pkg/agents/claude/"
 fi
+# Optional broken-package variants for fail-closed installer tests:
+# SB_THIN_OMIT_SKILL_SOURCE=1 drops skill-source/; SB_THIN_ESCAPING_LINK=1
+# plants a symlink that escapes the installed tree.
+if [[ "${SB_THIN_OMIT_SKILL_SOURCE:-0}" == "1" ]]; then
+  rm -rf "$work/pkg/skill-source"
+fi
+if [[ "${SB_THIN_ESCAPING_LINK:-0}" == "1" ]]; then
+  ln -s /etc/hosts "$work/pkg/hooks/escape-link"
+fi
 # A stale, obviously-wrong version dir must never be reused: drop any leftover.
 rm -rf "$work/pkg/0.0.0-test"
 

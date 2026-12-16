@@ -55,11 +55,11 @@ case "$1 $2" in
     entry="$(jq -c ".plugins[] | select(.name==\"silver-bullet\")" "$mkt")"
     echo "$entry" >"'"$TL_TMP"'/claude-entry.json"
     ref="$(jq -r ".source.ref" <<<"$entry")"; ver="$(jq -r ".version" <<<"$entry")"
-    url="file://'"$SB_BARE"'"
+    url="$(jq -r ".source.url" <<<"$entry")"; [[ -n "$url" ]] || url="file://'"$SB_BARE"'"
     d="${HOME}/.claude/plugins/cache/alo-labs/silver-bullet/$ver"
     mkdir -p "$(dirname "$d.rclone")"
     git clone -q --branch "$ref" "$url" "$d.rclone" 2>/dev/null || exit 1
-    mkdir -p "$d"; rsync -aL "$d.rclone/plugins/silver-bullet/" "$d/"; rm -rf "$d.rclone"
+    mkdir -p "$d"; rsync -a "$d.rclone/plugins/silver-bullet/" "$d/"; rm -rf "$d.rclone"
     exit 0 ;;
   "plugin list") echo "[]"; exit 0 ;;
   "plugin uninstall") exit 0 ;;
@@ -82,7 +82,7 @@ if [[ "$1 $2" == "plugin add" ]]; then
   d="${HOME}/.codex/plugins/cache/alo-labs-codex/silver-bullet/$ver"
   mkdir -p "$(dirname "$d.rclone")"
   git clone -q --branch "$ref" "$url" "$d.rclone" 2>/dev/null || exit 1
-  mkdir -p "$d"; rsync -aL "$d.rclone/$p/" "$d/"; rm -rf "$d.rclone"
+  mkdir -p "$d"; rsync -a "$d.rclone/$p/" "$d/"; rm -rf "$d.rclone"
 elif [[ "$1 $2" == "plugin marketplace" ]]; then
   exit 0
 fi
@@ -218,5 +218,56 @@ tl_run env HOME="$FORGED_HOME2" CODEX_BIN="$TL_BIN/codex" CODEX_MARKETPLACE_SOUR
   bash "$TL_REPO_ROOT/scripts/install-codex.sh" --public-release
 assert_eq "codex public: forged sha refused (non-zero)" 1 "$TL_STATUS"
 assert_file_absent "codex public: forged sha leaves no versioned cache entry" "$FORGED_HOME2/.codex/plugins/cache/alo-labs-codex/silver-bullet/$VERSION/.codex-plugin/plugin.json"
+
+# (d) public Claude install must not leave an escaping-link cache behind ----
+# The snapshot carries a symlink escaping the tree; the public path must
+# fail closed (non-zero) instead of keeping the invalid cache.
+read -r SB_BARE3 TAG3 SHA3 _v3 <<<"$(SB_THIN_ESCAPING_LINK=1 bash "$FIXTURES/build-thin-snapshot.sh" "$TL_REPO_ROOT" "$TL_TMP/thin-escape" "$VERSION")"
+MP_BARE3="$(bash "$FIXTURES/build-marketplace.sh" "$TL_TMP/thin-escape" "$SB_BARE3" "$TAG3" "$SHA3" "$VERSION")"
+# The forged snapshot must actually carry the escaping link (guard against
+# a fixture-builder regression silently making this case vacuous).
+if [[ -L "$TL_TMP/thin-escape/work/repo/plugins/silver-bullet/hooks/escape-link" ]]; \
+   then tl_pass "claude public: escaping-link fixture carries the link"; \
+   else tl_fail "claude public: escaping-link fixture carries the link"; fi
+ESCAPE_HOME="$TL_TMP/home-escape-claude"; mkdir -p "$ESCAPE_HOME"
+pushd "$WORKDIR" >/dev/null
+tl_run env HOME="$ESCAPE_HOME" CLAUDE_BIN="$TL_BIN/claude" CLAUDE_SB_PUBLIC_MARKETPLACE_SOURCE="file://$MP_BARE3" \
+  bash "$TL_REPO_ROOT/scripts/install-claude.sh" --public-release
+popd >/dev/null
+assert_not_contains "claude public: escaping-link install fails closed" "$TL_STATUS" "0"
+assert_file_absent "claude public: escaping-link leaves no versioned cache" "$ESCAPE_HOME/.claude/plugins/cache/alo-labs/silver-bullet/$VERSION/.claude-plugin/plugin.json"
+
+# (e) Codex public install of a broken package (no skill-source) fails closed
+read -r SB_BARE4 TAG4 SHA4 _v4 <<<"$(SB_THIN_OMIT_SKILL_SOURCE=1 bash "$FIXTURES/build-thin-snapshot.sh" "$TL_REPO_ROOT" "$TL_TMP/thin-broken" "$VERSION")"
+MP_BARE4="$(bash "$FIXTURES/build-marketplace.sh" "$TL_TMP/thin-broken" "$SB_BARE4" "$TAG4" "$SHA4" "$VERSION")"
+BROKEN_HOME="$TL_TMP/home-broken-codex"; mkdir -p "$BROKEN_HOME"
+pushd "$WORKDIR" >/dev/null
+tl_run env HOME="$BROKEN_HOME" CODEX_BIN="$TL_BIN/codex" CODEX_MARKETPLACE_SOURCE="file://$MP_BARE4" \
+  bash "$TL_REPO_ROOT/scripts/install-codex.sh" --public-release
+popd >/dev/null
+assert_not_contains "codex public: broken package refused (non-zero)" "$TL_STATUS" "0"
+assert_contains "codex public: broken package names skill-source" "$TL_ERR$TL_OUT" "skill-source"
+
+# (f) Codex thin LOCAL source: agents/* pruned, links materialised -----------
+# A marketplace manifest with source_type=local must get the same prune +
+# materialise treatment as the url path; otherwise agents/claude (and any
+# future agents/*) bleeds into the Codex cache and committed symlinks dangle.
+LOCAL_MP="$TL_TMP/thin-local/marketplace"
+mkdir -p "$LOCAL_MP/.agents/plugins" "$LOCAL_MP/plugins"
+rsync -aL "$TL_TMP/thin/work/repo/plugins/silver-bullet/" "$LOCAL_MP/plugins/silver-bullet/"
+jq -n --arg v "$VERSION" '{name: "alo-labs-codex", plugins: [{name: "silver-bullet", source: {source: "local", path: "plugins/silver-bullet"}, version: $v, policy: {installation: "AVAILABLE", authentication: "ON_INSTALL"}}]}' >"$LOCAL_MP/.agents/plugins/marketplace.json"
+LOCAL_HOME="$TL_TMP/home-local-codex"; mkdir -p "$LOCAL_HOME"
+mkdir -p "$LOCAL_HOME/.codex/.tmp/marketplaces/alo-labs-codex"
+rsync -a "$LOCAL_MP/" "$LOCAL_HOME/.codex/.tmp/marketplaces/alo-labs-codex/"
+pushd "$WORKDIR" >/dev/null
+tl_run env HOME="$LOCAL_HOME" CODEX_BIN="$TL_BIN/codex" SB_CODEX_LOCAL_MARKETPLACE_SOURCE="$LOCAL_HOME/.codex/.tmp/marketplaces/alo-labs-codex" bash "$TL_REPO_ROOT/scripts/install-codex.sh"
+popd >/dev/null
+assert_eq "codex local thin: installs" 0 "$TL_STATUS"
+LOCAL_CACHE="$LOCAL_HOME/.codex/plugins/cache/alo-labs-codex/silver-bullet/current"
+assert_file_absent "codex local thin: no agents/ bleed" "$LOCAL_CACHE/agents/claude"
+assert_file_absent "codex local thin: no host-bundles bleed" "$LOCAL_CACHE/host-bundles"
+if [[ -n "$LOCAL_CACHE" && -d "$LOCAL_CACHE" ]]; then
+  if resolve_check "$LOCAL_CACHE" codex 2>/dev/null; then tl_pass "codex local thin: all paths resolve inside install"; else tl_fail "codex local thin: all paths resolve inside install"; fi
+fi
 
 tl_results
