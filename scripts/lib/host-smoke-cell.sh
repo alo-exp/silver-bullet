@@ -77,10 +77,9 @@ installed_payload() {
       registry="${HOME}/.claude/plugins/installed_plugins.json"
       plugin_id="silver-bullet@alo-labs"
       cache_root="${HOME}/.claude/plugins/cache/alo-labs/silver-bullet" ;;
-    *) return 1 ;;
   esac
   if [[ -f "$registry" ]]; then
-    version="$(jq -r --arg id "$plugin_id" '.plugins[$id][0].version // empty' "$registry" 2>/dev/null )"
+    version="$(jq -r --arg id "$plugin_id" '.plugins[$id][0].version // empty' "$registry" 2>/dev/null || true)"
   fi
   alias="${cache_root}/current"
   if [[ -L "$alias" ]] && [[ -d "$alias" ]]; then
@@ -96,7 +95,8 @@ installed_payload() {
   # left on disk reports the right version, but it is not the reinstall's).
   stamp_file="$exe"
   [[ -f "$registry" ]] && stamp_file="$registry"
-  # GNU stat first (%y carries nanoseconds); BSD stat has no -c and needs %Fm.
+  # GNU stat format (%y carries nanoseconds) first, then BSD %Fm; the
+  # fallback echoes 0 so an unreadable stamp never masks a real install.
   stamp="$(stat -c %y "$stamp_file" 2>/dev/null || stat -f %Fm "$stamp_file" 2>/dev/null || echo 0)"
   printf '%s\t%s\t%s\n' "$version" "$exe" "$stamp"
 }
@@ -108,11 +108,11 @@ repo_version() {
     *) plugin="${root}/plugins/silver-bullet/.codex-plugin/plugin.json" ;;
   esac
   if [[ -f "$plugin" ]]; then
-    jq -r '.version // empty' "$plugin" 2>/dev/null
+    jq -r '.version // empty' "$plugin"
     return 0
   fi
   if [[ -f "${root}/package.json" ]]; then
-    jq -r '.version // empty' "${root}/package.json" 2>/dev/null
+    jq -r '.version // empty' "${root}/package.json"
     return 0
   fi
   return 1
@@ -135,7 +135,6 @@ setting_preserved() {
   case "$host" in
     codex) grep -qxF 'name = "operator-keep"' "${HOME}/.codex/config.toml" 2>/dev/null ;;
     claude) grep -qxF '{"theme":"operator-keep"}' "${HOME}/.claude/settings.json" 2>/dev/null ;;
-    *) return 1 ;;
   esac
 }
 

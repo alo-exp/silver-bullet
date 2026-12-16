@@ -197,7 +197,6 @@ pr_installed_payload() {
     claude)
       registry="${HOME}/.claude/plugins/installed_plugins.json"; plugin_id="silver-bullet@alo-labs"
       cache_root="${HOME}/.claude/plugins/cache/alo-labs/silver-bullet" ;;
-    *) return 1 ;;
   esac
   if [[ -f "$registry" ]]; then
     version="$(jq -r --arg id "$plugin_id" '.plugins[$id][0].version // empty' "$registry" 2>/dev/null || true)"
@@ -224,7 +223,6 @@ pr_setting_preserved() {
   case "$host" in
     codex) grep -qxF 'name = "operator-keep"' "${HOME}/.codex/config.toml" 2>/dev/null ;;
     claude) grep -qxF '{"theme":"operator-keep"}' "${HOME}/.claude/settings.json" 2>/dev/null ;;
-    *) return 1 ;;
   esac
 }
 
@@ -232,7 +230,6 @@ pr_host_bin() { case "$1" in codex) printf '%s\n' "${CODEX_BIN:-codex}" ;; claud
 
 pr_cli_present() {
   local bin; bin="$(pr_host_bin "$1")"
-  [[ -n "$bin" ]] || return 1
   if [[ "$bin" == /* ]]; then [[ -x "$bin" ]]; else command -v "$bin" >/dev/null 2>&1; fi
 }
 
@@ -287,7 +284,7 @@ verify_host() {
     return 1
   fi
 
-  local install_exit=0 payload="" expected="${VERSION#v}"
+  local install_exit=0 payload="" expected="${VERSION#v}" prior_exe=""
   run_fresh_install "$host" || install_exit=$?
   if [[ "$install_exit" -ne 0 ]]; then
     printf 'FAIL: post-release-verify %s (install failed with exit %s)\n' "$host" "$install_exit"
@@ -305,6 +302,14 @@ verify_host() {
     return 1
   fi
   if [[ "${payload%%$'\t'*}" != "$expected" ]]; then
+    printf 'FAIL: post-release-verify %s (installed payload is stale (expected %s, got %s))\n' "$host" "$expected" "${payload%%$'\t'*}"
+    write_marker "$host" fail "version-mismatch"
+    printf 'host=%s uninstall=%s install=%s diag=%s rc=%s result=%s\n' \
+      "$host" "$uninstall_ok" "FAIL" "$diag_ok" "$rc_ok" "$final"
+    return 1
+  fi
+  prior_exe="${payload#*$'\t'}"; prior_exe="${prior_exe%%$'\t'*}"
+  if [[ "$prior_exe" == */current/* ]]; then
     printf 'FAIL: post-release-verify %s (installed payload is stale (expected %s, got %s))\n' "$host" "$expected" "${payload%%$'\t'*}"
     write_marker "$host" fail "version-mismatch"
     printf 'host=%s uninstall=%s install=%s diag=%s rc=%s result=%s\n' \

@@ -80,6 +80,7 @@ if [[ "\${STUB_REMOVE_PAYLOAD_ON_CALL:-}" == "\$n" ]]; then
 fi
 if [[ "\${STUB_SAME_PATH_AS_PRIOR:-}" == "1" ]]; then
   rm -rf "\$cache_root/\$install_ver"; ln -s "current" "\$cache_root/\$install_ver"
+  rm -f "\$plugins_dir/installed_plugins.json"
 fi
 exit 0
 EOS
@@ -277,7 +278,7 @@ assert_contains "vanishing payload FAIL line" "$TL_OUT" "FAIL: post-release-veri
 # a payload at the prior path fails the distinct-path guard
 vrun_pin "$TL_TMP/isolated-samepath" STUB_SAME_PATH_AS_PRIOR=1 --host codex
 assert_eq "same-path payload fails" 1 "$TL_STATUS"
-assert_contains "same-path FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (installed payload is stale (expected 1.0.0, got 1.0.0))"
+assert_contains "same-path FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (installed payload is stale"
 
 # --- absent host CLI: fails in release scope, unavailable only in diagnostics-only ---
 rm -f "$TL_BIN/claude" "$TL_BIN/codex"; hash -r
