@@ -11,6 +11,23 @@ SNAP="$(sb_repo_snapshot --git "$TL_REPO_ROOT" "$TL_TMP/repo")"
 SCRIPT="$SNAP/scripts/sync-marketplace-version.sh"
 # CI is green for the tagged commit (the real gate queries GitHub).
 printf '#!/usr/bin/env bash\nexit 0\n' >"$SNAP/scripts/verify-release-commit-ci.sh"
+# P7: the marketplace remote is the canonical AP checkout, and a stub gh answers the
+# public-release lookup. The remote here is a local bare repo, so AGENT_PLUGINS_REPO_URL
+# names it as the expected canonical URL for the policy checks.
+cat >"$TL_TMP/gh" <<'GHSTUB'
+#!/usr/bin/env bash
+if [[ "${GH_STUB_NOT_FOUND:-0}" == "1" ]]; then
+  echo "gh: Not Found (HTTP 404)" >&2
+  exit 1
+fi
+tag=""
+for a in "$@"; do tag="$a"; done
+printf '{"tag_name":"%s","target_commitish":"%s","draft":%s,"prerelease":%s}\n' \
+  "${tag##*/}" "${GH_STUB_TARGET:-}" "${GH_STUB_DRAFT:-false}" "${GH_STUB_PRERELEASE:-false}"
+GHSTUB
+chmod +x "$TL_TMP/gh"
+export PATH="$TL_TMP:$PATH"
+export AGENT_PLUGINS_REPO_URL="$REMOTE"
 cd "$TL_TMP"
 
 sb_version() { jq -r '.plugins[] | select(.name=="silver-bullet") | .version' "$1"; }
@@ -61,10 +78,42 @@ tl_run env AGENT_PLUGINS_REPO_ROOT="$MARKETPLACE" timeout 120 bash "$SCRIPT" --p
 assert_eq "publish with a local-only tag exits 1" 1 "$TL_STATUS"
 assert_contains "local-only tag explained" "$TL_ERR" "is not on origin"
 snap_git push -q origin "v$plugin_v"
+GH_STUB_TARGET="$(snap_git rev-parse "v$plugin_v^{commit}")"; export GH_STUB_TARGET
 tl_run env AGENT_PLUGINS_REPO_ROOT="$MARKETPLACE" timeout 60 bash "$SCRIPT" --publish "$plugin_v"
 assert_eq "publish exits 0" 0 "$TL_STATUS"
 assert_eq "remote Claude marketplace version bumped" "$plugin_v" "$(sb_version "$MARKETPLACE/.claude-plugin/marketplace.json")"
 assert_eq "bump pushed to the remote" "$plugin_v" "$(git -C "$REMOTE" show main:.claude-plugin/marketplace.json | jq -r '.plugins[] | select(.name=="silver-bullet") | .version')"
 assert_eq "the real checkout is untouched" "$REAL_BEFORE" "$(git -C "$TL_REPO_ROOT" status --porcelain --untracked-files=all -- .claude-plugin)"
+
+# P7: an entry that already has the right version/ref but a dead sha is repaired, not a no-op.
+release_commit="$(snap_git rev-parse "v$plugin_v^{commit}")"
+export GH_STUB_TARGET="$release_commit"
+dead="1111111111111111111111111111111111111111"
+jq --arg dead "$dead" '(.plugins[] | select(.name=="silver-bullet") | .source.sha) = $dead' \
+  "$MARKETPLACE/.claude-plugin/marketplace.json" > "$TL_TMP/dead.json"
+cp "$TL_TMP/dead.json" "$MARKETPLACE/.claude-plugin/marketplace.json"
+git -C "$MARKETPLACE" -c user.name=Tests -c user.email=tests@example.invalid add .claude-plugin/marketplace.json
+git -C "$MARKETPLACE" -c user.name=Tests -c user.email=tests@example.invalid commit -q -m "dead sha row"
+git -C "$MARKETPLACE" push -q origin HEAD:main
+tl_run env AGENT_PLUGINS_REPO_ROOT="$MARKETPLACE" timeout 60 bash "$SCRIPT" --publish "$plugin_v"
+assert_eq "dead-sha equal row is repaired, not a no-op" "$release_commit" \
+  "$(jq -r '.plugins[] | select(.name=="silver-bullet") | .source.sha' "$MARKETPLACE/.claude-plugin/marketplace.json")"
+assert_eq "repair pushed" "$release_commit" \
+  "$(git -C "$REMOTE" show main:.claude-plugin/marketplace.json | jq -r '.plugins[] | select(.name=="silver-bullet") | .source.sha')"
+
+# A tag with no public GitHub Release is refused by the central policy.
+jq --arg dead "$dead" '(.plugins[] | select(.name=="silver-bullet") | .source.sha) = $dead' \
+  "$MARKETPLACE/.claude-plugin/marketplace.json" > "$TL_TMP/dead2.json"
+cp "$TL_TMP/dead2.json" "$MARKETPLACE/.claude-plugin/marketplace.json"
+git -C "$MARKETPLACE" -c user.name=Tests -c user.email=tests@example.invalid add .claude-plugin/marketplace.json
+git -C "$MARKETPLACE" -c user.name=Tests -c user.email=tests@example.invalid commit -q -m "dead sha row again"
+git -C "$MARKETPLACE" push -q origin HEAD:main
+remote_before="$(git -C "$REMOTE" rev-parse main)"
+tl_run env GH_STUB_NOT_FOUND=1 AGENT_PLUGINS_REPO_ROOT="$MARKETPLACE" timeout 60 bash "$SCRIPT" --publish "$plugin_v"
+assert_eq "tag without a public Release exits 1" 1 "$TL_STATUS"
+assert_contains "no Release explained" "$TL_ERR" "no public GitHub Release"
+assert_eq "no Release: dead sha untouched" "$dead" \
+  "$(jq -r '.plugins[] | select(.name=="silver-bullet") | .source.sha' "$MARKETPLACE/.claude-plugin/marketplace.json")"
+assert_eq "no Release: nothing pushed" "$remote_before" "$(git -C "$REMOTE" rev-parse main)"
 
 tl_results

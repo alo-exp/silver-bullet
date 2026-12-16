@@ -48,6 +48,23 @@ REPO_ROOT="$(sb_repo_snapshot --git "$SOURCE_REPO_ROOT" "$TMP/repo")"
 SCRIPT="$REPO_ROOT/scripts/sync-codex-marketplace-version.sh"
 # CI is green for the tagged commit (the real gate queries GitHub).
 printf '#!/usr/bin/env bash\nexit 0\n' >"$REPO_ROOT/scripts/verify-release-commit-ci.sh"
+# P7: the marketplace remote is the canonical AP checkout, and a stub gh answers the
+# public-release lookup. The remote here is a local bare repo, so AGENT_PLUGINS_REPO_URL
+# names it as the expected canonical URL for the policy checks.
+cat >"$TMP/gh" <<'GHSTUB'
+#!/usr/bin/env bash
+if [[ "${GH_STUB_NOT_FOUND:-0}" == "1" ]]; then
+  echo "gh: Not Found (HTTP 404)" >&2
+  exit 1
+fi
+tag=""
+for a in "$@"; do tag="$a"; done
+printf '{"tag_name":"%s","target_commitish":"%s","draft":%s,"prerelease":%s}\n' \
+  "${tag##*/}" "${GH_STUB_TARGET:-}" "${GH_STUB_DRAFT:-false}" "${GH_STUB_PRERELEASE:-false}"
+GHSTUB
+chmod +x "$TMP/gh"
+export PATH="$TMP:$PATH"
+export AGENT_PLUGINS_REPO_URL="$REMOTE"
 
 MARKETPLACE="$TMP/marketplace"
 REMOTE="$TMP/remote.git"
@@ -90,7 +107,39 @@ local_only_rc=0
 AGENT_PLUGINS_REPO_ROOT="$MARKETPLACE" bash "$SCRIPT" --publish >/dev/null 2>&1 || local_only_rc=$?
 assert_equal "publish with a local-only tag is refused" "1" "$local_only_rc"
 snap_git push -q origin "v$plugin_v"
+GH_STUB_TARGET="$(snap_git rev-parse "v$plugin_v^{commit}")"; export GH_STUB_TARGET
 AGENT_PLUGINS_REPO_ROOT="$MARKETPLACE" bash "$SCRIPT" --publish >/dev/null
+
+# P7 (the regression named in the plan row): an entry that already has the right ref and
+# version but a dead sha is repaired, not treated as a no-op.
+release_commit="$(snap_git rev-parse "v$plugin_v^{commit}")"
+export GH_STUB_TARGET="$release_commit"
+dead="1111111111111111111111111111111111111111"
+jq --arg dead "$dead" '(.plugins[] | select(.name=="silver-bullet") | .source.sha) = $dead' \
+  "$MARKETPLACE/.agents/plugins/marketplace.json" > "$TMP/dead.json"
+cp "$TMP/dead.json" "$MARKETPLACE/.agents/plugins/marketplace.json"
+git -C "$MARKETPLACE" -c user.name=Tests -c user.email=tests@example.invalid add .agents/plugins/marketplace.json
+git -C "$MARKETPLACE" -c user.name=Tests -c user.email=tests@example.invalid commit -q -m "dead sha row"
+git -C "$MARKETPLACE" push -q origin HEAD:main
+AGENT_PLUGINS_REPO_ROOT="$MARKETPLACE" bash "$SCRIPT" --publish >/dev/null
+assert_equal "dead-sha equal row is repaired, not a no-op" "$release_commit" \
+  "$(jq -r '.plugins[] | select(.name=="silver-bullet") | .source.sha' "$MARKETPLACE/.agents/plugins/marketplace.json")"
+
+# A tag with no public GitHub Release is refused by the central policy, leaving the
+# dead sha and the remote untouched.
+jq --arg dead "$dead" '(.plugins[] | select(.name=="silver-bullet") | .source.sha) = $dead' \
+  "$MARKETPLACE/.agents/plugins/marketplace.json" > "$TMP/dead2.json"
+cp "$TMP/dead2.json" "$MARKETPLACE/.agents/plugins/marketplace.json"
+git -C "$MARKETPLACE" -c user.name=Tests -c user.email=tests@example.invalid add .agents/plugins/marketplace.json
+git -C "$MARKETPLACE" -c user.name=Tests -c user.email=tests@example.invalid commit -q -m "dead sha row again"
+git -C "$MARKETPLACE" push -q origin HEAD:main
+remote_before="$(git -C "$REMOTE" rev-parse main)"
+rc=0
+GH_STUB_NOT_FOUND=1 AGENT_PLUGINS_REPO_ROOT="$MARKETPLACE" bash "$SCRIPT" --publish 2>/dev/null || rc=$?
+assert_equal "tag without a public Release exits 1" "1" "$rc"
+assert_equal "no Release: dead sha untouched" "$dead" \
+  "$(jq -r '.plugins[] | select(.name=="silver-bullet") | .source.sha' "$MARKETPLACE/.agents/plugins/marketplace.json")"
+assert_equal "no Release: nothing pushed" "$remote_before" "$(git -C "$REMOTE" rev-parse main)"
 
 manifest_v="$(jq -r '.plugins[] | select(.name=="silver-bullet") | .version' "$MARKETPLACE/.agents/plugins/marketplace.json")"
 manifest_ref="$(jq -r '.plugins[] | select(.name=="silver-bullet") | .source.ref' "$MARKETPLACE/.agents/plugins/marketplace.json")"

@@ -60,11 +60,30 @@ prepared_tree() {
   new_tree
   sync_run bash "$SCRIPT" >/dev/null
   git -C "$T" commit -q -am "align manifests"
-  [[ -z "${1:-}" ]] || { git -C "$T" tag -a "$1" -m release; push_tag "$1"; }
+  [[ -z "${1:-}" ]] || { git -C "$T" tag -a "$1" -m release; push_tag "$1"; GH_STUB_TARGET="$(git -C "$T" rev-parse "${1}^{commit}")"; export GH_STUB_TARGET; }
   : >"$PKG_LOG"
 }
+# P7: a stub gh answers the central policy's public-release lookup from GH_STUB_*
+# env vars (throwaway bare remotes stand in for GitHub); GH_STUB_TARGET is exported by
+# prepared_tree/release_tree with the fixture tree's tag commit.
+mkdir -p "$TL_TMP/bin2"
+cat >"$TL_TMP/bin2/gh" <<'GHSTUB'
+#!/usr/bin/env bash
+if [[ "${GH_STUB_NOT_FOUND:-0}" == "1" ]]; then
+  echo "gh: Not Found (HTTP 404)" >&2
+  exit 1
+fi
+tag=""
+for a in "$@"; do tag="$a"; done
+printf '{"tag_name":"%s","target_commitish":"%s","draft":%s,"prerelease":%s}\n' \
+  "${tag##*/}" "${GH_STUB_TARGET:-}" "${GH_STUB_DRAFT:-false}" "${GH_STUB_PRERELEASE:-false}"
+GHSTUB
+chmod +x "$TL_TMP/bin2/gh"
+export PATH="$TL_TMP/bin2:$PATH"
 SCRIPT="$T/scripts/sync-codex-marketplace-version.sh"
-sync_run() { tl_run env -u AGENT_PLUGINS_REPO_ROOT -u CODEX_MARKETPLACE_REPO_ROOT -u AGENT_PLUGINS_REPO_URL -u CODEX_MARKETPLACE_REPO_URL -u AGENT_PLUGINS_SKIP_PUSH timeout 60 "$@"; }
+# AGENT_PLUGINS_REPO_URL names the current fixture remote as the canonical AP URL for
+# the central policy; per-call env assignments still win.
+sync_run() { tl_run env -u AGENT_PLUGINS_REPO_ROOT -u CODEX_MARKETPLACE_REPO_ROOT -u CODEX_MARKETPLACE_REPO_URL -u AGENT_PLUGINS_SKIP_PUSH "AGENT_PLUGINS_REPO_URL=${J_REMOTE:-}" timeout 60 "$@"; }
 remote_field() { j_remote_show "$MF" | jq -r --arg k "$1" '.plugins[] | select(.name=="silver-bullet") | getpath($k | split("."))'; }
 
 # --- default mode: this repository only ----------------------------------------------------
@@ -232,5 +251,60 @@ assert_contains "invalid remote JSON named as such" "$TL_ERR" "workjs/$MF is not
 assert_not_contains "invalid JSON is not reported as a missing entry" "$TL_ERR" "no silver-bullet entry"
 assert_eq "nothing pushed for invalid remote JSON" "$remote_head" "$(git -C "$J_REMOTE" rev-parse main)"
 assert_eq "invalid remote file byte-identical" '{"plugins": [' "$(<"$TL_TMP/workjs/$MF")"
+
+# --- P7: dead sha on an equal row is repaired; the central policy gates --publish ----------------
+P7_DEAD="1111111111111111111111111111111111111111"
+
+# Equal ref/version with a dead sha: the publish repairs the sha instead of a no-op.
+prepared_tree v2.0.0
+P7_M="$(git -C "$T" rev-parse 'v2.0.0^{commit}')"
+export GH_STUB_TARGET="$P7_M"
+j_make_remote "$TL_TMP/p7mk"
+j_clone_remote "$TL_TMP/p7work"
+jq --arg dead "$P7_DEAD" \
+  '(.plugins[] | select(.name=="silver-bullet")) |= (.version = "2.0.0" | .source.ref = "v2.0.0" | .source.sha = $dead)' \
+  "$TL_TMP/p7work/$MF" >"$TL_TMP/p7dead.json" && cp "$TL_TMP/p7dead.json" "$TL_TMP/p7work/$MF"
+git -C "$TL_TMP/p7work" commit -q -am "dead sha row" && git -C "$TL_TMP/p7work" push -q origin main
+sync_run env AGENT_PLUGINS_REPO_ROOT="$TL_TMP/p7work" timeout 60 bash "$SCRIPT" --publish 2.0.0
+assert_eq "dead-sha publish exits 0" 0 "$TL_STATUS"
+assert_contains "dead-sha publish repairs rather than no-ops" "$TL_OUT" "Updated Codex marketplace manifest: 2.0.0 → 2.0.0"
+assert_eq "dead sha repaired to the release commit" "$P7_M" "$(remote_field source.sha)"
+assert_eq "repair pushed" "$P7_M" "$(j_remote_show "$MF" | jq -r '.plugins[] | select(.name=="silver-bullet") | .source.sha')"
+
+# A live but stale-other sha on an equal row is repaired too.
+P7_OTHER="$(git -C "$T" rev-parse HEAD)"
+jq --arg other "$P7_OTHER" \
+  '(.plugins[] | select(.name=="silver-bullet") | .source.sha) = $other' \
+  "$TL_TMP/p7work/$MF" >"$TL_TMP/p7other.json" && cp "$TL_TMP/p7other.json" "$TL_TMP/p7work/$MF"
+git -C "$TL_TMP/p7work" commit -q -am "other sha row" && git -C "$TL_TMP/p7work" push -q origin main
+sync_run env AGENT_PLUGINS_REPO_ROOT="$TL_TMP/p7work" timeout 60 bash "$SCRIPT" --publish 2.0.0
+assert_eq "stale-other sha publish exits 0" 0 "$TL_STATUS"
+assert_eq "stale-other sha repaired" "$P7_M" "$(j_remote_show "$MF" | jq -r '.plugins[] | select(.name=="silver-bullet") | .source.sha')"
+
+# Tag exists but there is no public GitHub Release: refused, nothing repaired or pushed.
+jq --arg dead "$P7_DEAD" \
+  '(.plugins[] | select(.name=="silver-bullet") | .source.sha) = $dead' \
+  "$TL_TMP/p7work/$MF" >"$TL_TMP/p7dead2.json" && cp "$TL_TMP/p7dead2.json" "$TL_TMP/p7work/$MF"
+git -C "$TL_TMP/p7work" commit -q -am "dead sha again" && git -C "$TL_TMP/p7work" push -q origin main
+p7_remote="$(git -C "$J_REMOTE" rev-parse main)"
+sync_run env GH_STUB_NOT_FOUND=1 AGENT_PLUGINS_REPO_ROOT="$TL_TMP/p7work" timeout 60 bash "$SCRIPT" --publish 2.0.0
+assert_eq "no Release: publish exits 1" 1 "$TL_STATUS"
+assert_contains "no Release explained" "$TL_ERR" "no public GitHub Release"
+assert_eq "no Release: dead sha left untouched" "$P7_DEAD" \
+  "$(jq -r '.plugins[] | select(.name=="silver-bullet") | .source.sha' "$TL_TMP/p7work/$MF")"
+assert_eq "no Release: nothing pushed" "$p7_remote" "$(git -C "$J_REMOTE" rev-parse main)"
+unset GH_STUB_NOT_FOUND
+
+# A different (non-canonical) checkout is refused by the central policy.
+git -C "$TL_TMP/p7work" remote set-url origin "$TL_TMP/does-not-exist.git"
+sync_run env AGENT_PLUGINS_REPO_ROOT="$TL_TMP/p7work" timeout 60 bash "$SCRIPT" --publish 2.0.0
+assert_eq "different checkout exits 1" 1 "$TL_STATUS"
+assert_contains "different checkout explained" "$TL_ERR" "not the canonical"
+git -C "$TL_TMP/p7work" remote set-url origin "$J_REMOTE"
+sync_run env GH_STUB_TARGET="3333333333333333333333333333333333333333" \
+  AGENT_PLUGINS_REPO_ROOT="$TL_TMP/p7work" timeout 60 bash "$SCRIPT" --publish 2.0.0
+assert_eq "Release for another commit exits 1" 1 "$TL_STATUS"
+assert_contains "Release for another commit explained" "$TL_ERR" "target_commitish"
+export GH_STUB_TARGET="$P7_M"
 
 tl_results
