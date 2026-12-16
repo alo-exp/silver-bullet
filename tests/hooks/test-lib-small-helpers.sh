@@ -94,17 +94,20 @@ tilde_path="~"/x
 assert_eq "home expanded" "$HOME/x" "$(sb_canonical_path "$tilde_path")"
 assert_eq "python missing: symlink still resolved (pure Bash)" "$TL_TMP/real" "$(PATH="$NOJQPY" bash -c 'source "$1"; sb_canonical_path "$2"' _ "$LIB/path-canonical.sh" "$TL_TMP/link")"
 
-# ---- github-run-list -----------------------------------------------------
-# shellcheck source=../../hooks/lib/github-run-list.sh
-source "$LIB/github-run-list.sh"
-assert_eq "override cmd" '[{"n":1}]' "$(GH_RUN_LIST_OVERRIDE_CMD="echo '[{\"n\":1}]'" sb_github_run_list_json abc)"
-assert_eq "override json" '[]' "$(GH_RUN_LIST_OVERRIDE='[]' sb_github_run_list_json abc)"
-if PATH="$(tl_path_without gh)" sb_github_run_list_json abc >/dev/null; then tl_fail "no gh fails"; else tl_pass "no gh fails"; fi
-tl_stub gh 'echo "gh $*"'
-assert_contains "gh with commit" "$(sb_github_run_list_json abc)" "gh run list --commit abc --json"
-out="$(sb_github_run_list_json)"
-assert_contains "gh without commit" "$out" "gh run list --json"
-assert_not_contains "gh without commit has no --commit" "$out" "--commit"
+# ---- ci fetchers (hooks/lib/ci-decision.sh, reached through github-run-list.sh) ----
+# shellcheck source=../../hooks/lib/ci-decision.sh
+source "$LIB/ci-decision.sh"
+fetched="$TL_TMP/fetched.json"; fetch_err="$TL_TMP/fetch.err"
+sb_ci_fetch_runs "o/r" abc "$fetched" "$fetch_err"; assert_eq "sandbox override feeds the fetcher" "[]" "$(cat "$fetched")"
+GH_RUN_LIST_OVERRIDE='[{"n":1}]' sb_ci_fetch_runs "o/r" abc "$fetched" "$fetch_err"; assert_eq "override JSON becomes the fetched runs" '[{"n":1}]' "$(cat "$fetched")"
+GH_RUN_LIST_OVERRIDE_CMD="echo '[{\"n\":2}]'" sb_ci_fetch_runs "o/r" abc "$fetched" "$fetch_err"; assert_eq "override command feeds the fetcher" '[{"n":2}]' "$(cat "$fetched")"
+if PATH="$(tl_path_without gh)" sb_ci_fetch_runs "o/r" abc "$fetched" "$fetch_err" >/dev/null; then tl_fail "no gh fails"; else tl_pass "no gh fails"; fi
+rm -f "$TL_BIN/gh"
+tl_stub gh 'printf "gh %s\n" "$*" >>"$TL_TMP/gh.log"; printf "{\"total_count\":0,\"workflow_runs\":[]}"'
+export TL_TMP_GHLOG="$TL_TMP/gh.log"; : >"$TL_TMP_GHLOG"
+sb_ci_fetch_runs "o/r" abc "$fetched" "$fetch_err"; assert_eq "gh api answers are collected as one array" "[]" "$(cat "$fetched")"
+assert_contains "the runs endpoint is asked by head_sha and paged" "$(cat "$TL_TMP_GHLOG")" "api repos/o/r/actions/runs?head_sha=abc&per_page=100&page=1"
+rm -f "$TL_BIN/gh"
 
 # ---- hook-subproc-timeout ------------------------------------------------
 # shellcheck source=../../hooks/lib/hook-subproc-timeout.sh

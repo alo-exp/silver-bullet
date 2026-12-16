@@ -14,7 +14,7 @@ export SB_ENTERPRISE_HUMAN_DEPLOY_APPROVAL=1
 mkproj budgets
 git -C "$PROJ" add -A >/dev/null 2>&1 && git -C "$PROJ" commit -qm init >/dev/null 2>&1 || true
 GH_RUN_LIST_OVERRIDE="$(jq -cn --arg sha "$(git -C "$PROJ" rev-parse HEAD)" \
-  '[{workflowName:"CI",status:"completed",conclusion:"success",headSha:$sha,createdAt:"2026-05-07T00:00:01Z"}]')"
+  '[{id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:01Z",run_attempt:1,repository:{full_name:"o/r"}}]')"
 export GH_RUN_LIST_OVERRIDE
 
 # timed <hook> <command>: run the hook on a Bash command under the host's 15 s limit.

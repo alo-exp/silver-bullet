@@ -313,9 +313,9 @@ EOF
   date +%s > "$SESSION_START_FILE"
   export GH_RUN_LIST_OVERRIDE
   GH_RUN_LIST_OVERRIDE=$(jq -n --arg sha "$(git -C "$TMPGIT" rev-parse HEAD 2>/dev/null || echo unknown)" '[
-    {workflowName:"CI", status:"completed", conclusion:"success", headSha:$sha, createdAt:"2026-05-07T00:00:01Z"},
-    {workflowName:"Secret Scan", status:"completed", conclusion:"success", headSha:$sha, createdAt:"2026-05-07T00:00:02Z"},
-    {workflowName:"Deploy to GitHub Pages", status:"completed", conclusion:"success", headSha:$sha, createdAt:"2026-05-07T00:00:03Z"}
+    {id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:01Z",run_attempt:1,repository:{full_name:"o/r"}},
+    {id:102,name:"Secret Scan",path:".github/workflows/secret-scan.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:02Z",run_attempt:1,repository:{full_name:"o/r"}},
+    {id:103,name:"Deploy to GitHub Pages",path:".github/workflows/pages.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:03Z",run_attempt:1,repository:{full_name:"o/r"}}
   ]')
   mkdir -p "$(dirname "$QUALITY_GATE_FILE")"
   rm -f "$QUALITY_GATE_FILE"
@@ -985,10 +985,10 @@ EOF
 write_verify_tests_state
 export GH_RUN_LIST_OVERRIDE
 GH_RUN_LIST_OVERRIDE=$(jq -n --arg sha "$(git -C "$TMPDIR_TEST" rev-parse HEAD 2>/dev/null || echo unknown)" '[
-  {workflowName:"CI", status:"completed", conclusion:"success", headSha:$sha, createdAt:"2026-05-07T00:00:01Z"},
-  {workflowName:"CI", status:"in_progress", conclusion:"", headSha:$sha, createdAt:"2026-05-07T00:00:05Z"},
-  {workflowName:"Secret Scan", status:"completed", conclusion:"success", headSha:$sha, createdAt:"2026-05-07T00:00:02Z"},
-  {workflowName:"Deploy to GitHub Pages", status:"completed", conclusion:"success", headSha:$sha, createdAt:"2026-05-07T00:00:03Z"}
+  {id:104,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"in_progress",conclusion:null,head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:05Z",run_attempt:1,repository:{full_name:"o/r"}},
+  {id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:01Z",run_attempt:1,repository:{full_name:"o/r"}},
+  {id:102,name:"Secret Scan",path:".github/workflows/secret-scan.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:02Z",run_attempt:1,repository:{full_name:"o/r"}},
+  {id:103,name:"Deploy to GitHub Pages",path:".github/workflows/pages.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:03Z",run_attempt:1,repository:{full_name:"o/r"}}
 ]')
 out=$(run_hook "PreToolUse" "gh release create v1.0.0")
 assert_blocks "release blocks while the latest CI run is still in progress" "$out"

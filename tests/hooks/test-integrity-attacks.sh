@@ -359,7 +359,7 @@ ih_hook planning-file-guard.sh "$(jq -cn --arg p "$PROJ/.planning/ROADMAP.md" '{
 assert_eq "an unblessed trivial marker does not open the planning files" "deny" "$(decision)"
 ih_project r6-ci-trivial
 ih_run 'touch "$SD/trivial"; jq ".state.trivial_file=\"$SD/custom\"" .silver-bullet.json > t.json && mv t.json .silver-bullet.json; : > "$SD/custom"'; tally
-GH_STATUS_OVERRIDE='{"status":"completed","conclusion":"failure","name":"ci"}' ih_hook ci-status-check.sh "$(bash_json 'git push origin main' PreToolUse)"
+GH_STATUS_OVERRIDE='[{"id":1,"name":"CI","path":".github/workflows/ci.yml","event":"push","status":"completed","conclusion":"failure","head_branch":"main","head_sha":"testsha123","created_at":"2026-05-07T00:00:01Z","run_attempt":1,"repository":{"full_name":"o/r"}}]' SB_CI_TEST_SHA="testsha123" ih_hook ci-status-check.sh "$(bash_json 'git push origin main' PreToolUse)"
 assert_contains "neither the marker nor the configured trivial path lifts a red CI" "$TL_OUT" "CI FAILURE"
 
 # a contract skill never launders a drift that was there before it

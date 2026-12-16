@@ -1,138 +1,175 @@
 #!/usr/bin/env bash
+# scripts/verify-release-announcement-ci.sh: the second required-mode consumer of
+# hooks/lib/ci-decision.sh. Stub gh serves API-shaped fixtures and logs every call.
 set -euo pipefail
+umask 022
 
 PASS=0
 FAIL=0
 
 assert_contains() {
   local desc="$1" needle="$2" haystack="$3"
-  if grep -F "$needle" <<<"$haystack" >/dev/null; then
-    echo "PASS: $desc"
-    (( PASS++ )) || true
-  else
-    echo "FAIL: $desc — missing [$needle]"
-    (( FAIL++ )) || true
-  fi
+  if grep -qF "$needle" <<<"$haystack"; then echo "PASS: $desc"; (( PASS++ )) || true; else echo "FAIL: $desc — missing [$needle]"; (( FAIL++ )) || true; fi
 }
-
 assert_not_contains() {
   local desc="$1" needle="$2" haystack="$3"
-  if grep -F "$needle" <<<"$haystack" >/dev/null; then
-    echo "FAIL: $desc — unexpectedly found [$needle]"
-    (( FAIL++ )) || true
-  else
-    echo "PASS: $desc"
-    (( PASS++ )) || true
-  fi
+  if grep -qF "$needle" <<<"$haystack"; then echo "FAIL: $desc — unexpectedly found [$needle]"; (( FAIL++ )) || true; else echo "PASS: $desc"; (( PASS++ )) || true; fi
 }
-
-write_run_list_sequence_script() {
-  local script_path="$1"
-  cat > "$script_path" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-
-count_file="${GH_RUN_LIST_SEQUENCE_COUNT_FILE:?missing GH_RUN_LIST_SEQUENCE_COUNT_FILE}"
-commit_sha="${GH_RELEASE_COMMIT_SHA:?missing GH_RELEASE_COMMIT_SHA}"
-count=0
-if [[ -f "$count_file" ]]; then
-  count="$(cat "$count_file")"
-fi
-count=$((count + 1))
-printf '%s' "$count" > "$count_file"
-
-if [[ "$count" -eq 1 ]]; then
-  status="in_progress"
-  conclusion=""
-  created_at="2026-05-07T00:00:01Z"
-else
-  status="completed"
-  conclusion="success"
-  created_at="2026-05-07T00:00:02Z"
-fi
-
-jq -n --arg sha "$commit_sha" --arg status "$status" --arg conclusion "$conclusion" --arg created_at "$created_at" '[
-  {workflowName:"CI", status:$status, conclusion:$conclusion, headSha:$sha, createdAt:$created_at},
-  {workflowName:"Secret Scan", status:"completed", conclusion:"success", headSha:$sha, createdAt:"2026-05-07T00:00:03Z"},
-  {workflowName:"Deploy to GitHub Pages", status:"in_progress", conclusion:"", headSha:$sha, createdAt:"2026-05-07T00:00:04Z"}
-]'
-EOF
-  chmod +x "$script_path"
+assert_eq() {
+  local desc="$1" expected="$2" actual="$3"
+  if [[ "$expected" == "$actual" ]]; then echo "PASS: $desc"; (( PASS++ )) || true; else echo "FAIL: $desc (expected [$expected], got [$actual])"; (( FAIL++ )) || true; fi
 }
 
 SCRIPT="$(cd "$(dirname "$0")/../.." && pwd)/scripts/verify-release-announcement-ci.sh"
-
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/bin" "$TMP/fx"
+export GH_STUB_LOG="$TMP/gh.calls" GH_STUB_DIR="$TMP/fx" GH_STUB_STATE="$TMP/state"
+export GITHUB_REPOSITORY="alo-exp/silver-bullet"
 
-GITHUB_REPOSITORY="alo-exp/silver-bullet"
-export GITHUB_REPOSITORY
+cat >"$TMP/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+printf 'gh %s\n' "$*" >>"${GH_STUB_LOG:?}"
+args="$*"
+case "$args" in "api "*) ;; *) echo "stub gh: unexpected call: $args" >&2; exit 1 ;; esac
+endpoint=""
+for a in "$@"; do case "$a" in api) ;; -*) ;; *) endpoint="$a" ;; esac; done
+mode="${GH_STUB_MODE:-ok}"
+case "$mode" in
+  timeout) exit 124 ;;
+  http403) echo "gh: HTTP 403" >&2; exit 1 ;;
+  badjson) printf 'this is not json'; exit 0 ;;
+esac
+pick() {
+  local base="$1" round="${2:-}"
+  [[ -n "$round" && -f "$GH_STUB_DIR/$base-$round.json" ]] && { printf '%s' "$GH_STUB_DIR/$base-$round.json"; return; }
+  printf '%s' "$GH_STUB_DIR/$base.json"
+}
+round=1
+if [[ -f "$GH_STUB_STATE" ]]; then round=$(( $(cat "$GH_STUB_STATE") + 1 )); fi
+case "$endpoint" in
+  *actions/runs\?head_sha=*)
+    if [[ "$args" == *"page=1"* ]]; then printf '%s' "$round" >"$GH_STUB_STATE"; fi
+    f="$(pick runs "$round")"
+    case "$args" in *"page=2"*) f="${f%.json}-2.json"; [[ -f "$f" ]] || { printf '{"total_count":0,"workflow_runs":[]}'; exit 0; } ;; esac
+    cat "$f" ;;
+  *actions/runs/*/jobs*)
+    id="${endpoint#*actions/runs/}"; id="${id%%/*}"
+    f="$(pick "jobs-$id" "$round")"
+    [[ -f "$f" ]] || { echo "stub gh: no jobs fixture for run $id" >&2; exit 1; }
+    cat "$f" ;;
+  *) echo "stub gh: unhandled endpoint: $endpoint" >&2; exit 1 ;;
+esac
+EOF
+chmod +x "$TMP/bin/gh"
+export PATH="$TMP/bin:$PATH"
 
-commit_sha="abc123"
+SHA="abc123def456"
 
-pass_log=$(
-  RELEASE_COMMIT_SHA_OVERRIDE="$commit_sha" \
-  GH_RUN_LIST_OVERRIDE="$(jq -n --arg sha "$commit_sha" '[
-    {workflowName:"CI", status:"completed", conclusion:"success", headSha:$sha, createdAt:"2026-05-07T00:00:01Z"},
-    {workflowName:"Secret Scan", status:"completed", conclusion:"success", headSha:$sha, createdAt:"2026-05-07T00:00:02Z"},
-    {workflowName:"Deploy to GitHub Pages", status:"in_progress", conclusion:"", headSha:$sha, createdAt:"2026-05-07T00:00:03Z"},
-    {workflowName:"Announce Release", status:"in_progress", conclusion:"", headSha:$sha, createdAt:"2026-05-07T00:00:04Z"}
-  ]')" \
-  bash "$SCRIPT" "v1.2.3" 2>&1
-)
+ci_run() {
+  jq -cn --argjson id "$1" --arg st "$2" --arg cc "$3" --arg ev "$4" --arg br "$5" \
+    --arg ca "${6:-2026-05-07T00:00:01Z}" --argjson x "${7:-{\}}" \
+    '{id:$id, name:"CI", path:".github/workflows/ci.yml", event:$ev, status:$st, conclusion:(if $cc=="" then null else $cc end),
+      head_branch:$br, head_sha:"abc123def456", created_at:$ca, run_attempt:1,
+      repository:{full_name:"alo-exp/silver-bullet"}} + $x'
+}
+secret_run() {
+  jq -cn --argjson id "$1" --arg st "$2" --arg cc "$3" --arg ev "$4" --arg br "$5" \
+    --arg ca "${6:-2026-05-07T00:00:02Z}" --argjson x "${7:-{\}}" \
+    '{id:$id, name:"Secret Scan", path:".github/workflows/secret-scan.yml", event:$ev, status:$st, conclusion:(if $cc=="" then null else $cc end),
+      head_branch:$br, head_sha:"abc123def456", created_at:$ca, run_attempt:1,
+      repository:{full_name:"alo-exp/silver-bullet"}} + $x'
+}
+serve_runs() {
+  rm -f "$TMP"/fx/runs*.json "$TMP"/fx/jobs-*.json
+  jq -n --argjson runs "$1" '{total_count:($runs|length), workflow_runs:$runs}' >"$TMP/fx/runs.json"
+}
+serve_jobs_green() {
+  jq -n '{total_count:5, jobs:[{name:"validate",status:"completed",conclusion:"success"},{name:"test (claude)",status:"completed",conclusion:"success"},{name:"test (codex)",status:"completed",conclusion:"success"},{name:"test-macos",status:"completed",conclusion:"success"},{name:"coverage",status:"completed",conclusion:"success"}]}' >"$TMP/fx/jobs-101.json"
+  jq -n '{total_count:1, jobs:[{name:"gitleaks",status:"completed",conclusion:"success"}]}' >"$TMP/fx/jobs-102.json"
+}
+reset_calls() { : >"$TMP/gh.calls"; rm -f "$TMP/state"; unset GH_STUB_MODE || true; }
 
-assert_contains "passes when release-critical workflows are green" "fully green for announcement" "$pass_log"
+run_script() { # sets RC, OUT
+  set +e
+  OUT="$(
+    RELEASE_COMMIT_SHA_OVERRIDE="$SHA" \
+    ANNOUNCE_CI_POLL_INTERVAL_SECONDS=0 \
+    ANNOUNCE_CI_TIMEOUT_SECONDS=2 \
+    env "$@" bash "$SCRIPT" "v1.2.3" 2>&1
+  )"
+  RC=$?
+  set -e
+}
 
-set +e
-fail_log=$(
-  RELEASE_COMMIT_SHA_OVERRIDE="$commit_sha" \
-  ANNOUNCE_CI_TIMEOUT_SECONDS=0 \
-  ANNOUNCE_CI_POLL_INTERVAL_SECONDS=0.1 \
-  GH_RUN_LIST_OVERRIDE="$(jq -n --arg sha "$commit_sha" '[
-    {workflowName:"CI", status:"in_progress", conclusion:"", headSha:$sha, createdAt:"2026-05-07T00:00:05Z"},
-    {workflowName:"Secret Scan", status:"completed", conclusion:"success", headSha:$sha, createdAt:"2026-05-07T00:00:02Z"},
-    {workflowName:"Deploy to GitHub Pages", status:"in_progress", conclusion:"", headSha:$sha, createdAt:"2026-05-07T00:00:03Z"}
-  ]')" \
-  bash "$SCRIPT" "v1.2.3" 2>&1
-)
-fail_rc=$?
-set -e
+echo "--- green passes; unrelated workflows do not block the announcement ---"
+serve_runs "[$(ci_run 101 completed success push main), $(secret_run 102 completed success push main), \
+  {\"id\":103,\"name\":\"Deploy to GitHub Pages\",\"path\":\".github/workflows/pages.yml\",\"event\":\"push\",\"status\":\"in_progress\",\"conclusion\":null,\"head_branch\":\"main\",\"head_sha\":\"$SHA\",\"created_at\":\"2026-05-07T00:00:03Z\",\"run_attempt\":1,\"repository\":{\"full_name\":\"alo-exp/silver-bullet\"}}, \
+  {\"id\":104,\"name\":\"Announce Release\",\"path\":\".github/workflows/announce-release.yml\",\"event\":\"release\",\"status\":\"in_progress\",\"conclusion\":null,\"head_branch\":\"v1.2.3\",\"head_sha\":\"$SHA\",\"created_at\":\"2026-05-07T00:00:04Z\",\"run_attempt\":1,\"repository\":{\"full_name\":\"alo-exp/silver-bullet\"}}]"
+serve_jobs_green; reset_calls
+run_script
+assert_eq "passes when release-critical workflows are green" 0 "$RC"
+assert_contains "passes when release-critical workflows are green" "$OUT" "fully green for announcement"
+assert_not_contains "the pages workflow does not block the announcement" "$OUT" "Deploy to GitHub Pages"
 
-if [[ $fail_rc -ne 0 ]]; then
-  echo "PASS: blocks when CI is still running"
-  (( PASS++ )) || true
-else
-  echo "FAIL: blocks when CI is still running — expected non-zero exit"
-  (( FAIL++ )) || true
-fi
-assert_contains "timeout message mentions announcement" "timed out waiting" "$fail_log"
-assert_contains "timeout message mentions release commit" "release commit" "$fail_log"
+echo "--- still-running blocks until the deadline ---"
+serve_runs "[$(ci_run 101 in_progress '' push main), $(secret_run 102 completed success push main)]"
+serve_jobs_green; reset_calls
+run_script ANNOUNCE_CI_TIMEOUT_SECONDS=1
+assert_eq "blocks when CI is still running" 1 "$RC"
+assert_contains "timeout message mentions announcement" "$OUT" "timed out waiting"
+assert_contains "timeout message mentions release commit" "$OUT" "release commit"
+assert_contains "still queued is named" "$OUT" "still queued"
 
-sequence_script="$TMP/run-list-sequence.sh"
-write_run_list_sequence_script "$sequence_script"
-sequence_count_file="$TMP/run-list-sequence.count"
+echo "--- terminal failure stops at once ---"
+serve_runs "[$(ci_run 101 completed failure push main), $(secret_run 102 completed success push main)]"
+serve_jobs_green; reset_calls
+run_script ANNOUNCE_CI_POLL_INTERVAL_SECONDS=30 ANNOUNCE_CI_TIMEOUT_SECONDS=1800
+assert_eq "a failed run exits 1 at once" 1 "$RC"
+assert_contains "the failure is named" "$OUT" ".github/workflows/ci.yml [push@main]: red"
+runs_calls=$(grep -c 'actions/runs?head_sha=' "$TMP/gh.calls" || true)
+assert_eq "exactly one fetch round after red" 1 "$runs_calls"
 
-wait_log=$(
-  RELEASE_COMMIT_SHA_OVERRIDE="$commit_sha" \
-  GH_RELEASE_COMMIT_SHA="$commit_sha" \
-  GH_RUN_LIST_SEQUENCE_COUNT_FILE="$sequence_count_file" \
-  GH_RUN_LIST_OVERRIDE_CMD="$sequence_script" \
-  ANNOUNCE_CI_TIMEOUT_SECONDS=5 \
-  ANNOUNCE_CI_POLL_INTERVAL_SECONDS=0.1 \
-  bash "$SCRIPT" "v1.2.3" 2>&1
-)
-assert_contains "waits until CI becomes green" "Waiting for release commit" "$wait_log"
-assert_contains "wait succeeds once CI settles" "fully green for announcement" "$wait_log"
-assert_not_contains "pages workflow does not block announcement" "Deploy to GitHub Pages" "$wait_log"
+echo "--- wrong event is missing evidence ---"
+serve_runs "[$(ci_run 101 completed success pull_request main), $(secret_run 102 completed success push main)]"
+serve_jobs_green; reset_calls
+run_script ANNOUNCE_CI_TIMEOUT_SECONDS=1
+assert_eq "a pull_request-only run never announces" 1 "$RC"
+assert_contains "the missing requirement is named" "$OUT" "no push run of .github/workflows/ci.yml on main for $SHA"
+assert_contains "the run never started" "$OUT" "never started"
 
+echo "--- fetch failures are classified ---"
+serve_runs "[$(ci_run 101 completed success push main), $(secret_run 102 completed success push main)]"
+serve_jobs_green; reset_calls
+GH_STUB_MODE=http403 run_script ANNOUNCE_CI_TIMEOUT_SECONDS=1800
+assert_eq "denied exits 3 at once" 3 "$RC"
+assert_contains "denied is named" "$OUT" "denied"
+reset_calls
+GH_STUB_MODE=badjson run_script
+assert_eq "an invalid payload exits 3" 3 "$RC"
+assert_contains "invalid is named" "$OUT" "invalid"
+reset_calls
+GH_STUB_MODE=timeout run_script ANNOUNCE_CI_TIMEOUT_SECONDS=1
+assert_eq "a timing-out gh polls to the deadline" 1 "$RC"
+assert_contains "gh kept timing out is said" "$OUT" "gh kept timing out"
+
+echo "--- polling: waits until the run settles ---"
+serve_runs "[$(ci_run 101 in_progress '' push main), $(secret_run 102 completed success push main)]"
+jq -n '{total_count:2, workflow_runs:[{id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:"abc123def456",created_at:"2026-05-07T00:00:01Z",run_attempt:1,repository:{full_name:"alo-exp/silver-bullet"}},{id:102,name:"Secret Scan",path:".github/workflows/secret-scan.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:"abc123def456",created_at:"2026-05-07T00:00:02Z",run_attempt:1,repository:{full_name:"alo-exp/silver-bullet"}}]}' >"$TMP/fx/runs-2.json"
+serve_jobs_green; reset_calls
+run_script ANNOUNCE_CI_TIMEOUT_SECONDS=10
+assert_eq "waits until CI becomes green" 0 "$RC"
+assert_contains "the wait is announced" "$OUT" "Waiting for release commit"
+assert_contains "wait succeeds once CI settles" "$OUT" "fully green for announcement"
+
+echo "--- the workflow file still wires the wait before the post ---"
 announce_workflow="$(cd "$(dirname "$0")/../.." && pwd)/.github/workflows/announce-release.yml"
-assert_contains "workflow requests actions: read" "actions: read" "$(cat "$announce_workflow")"
-assert_contains "workflow waits for release CI" "Wait for release commit CI to settle" "$(cat "$announce_workflow")"
-assert_contains "workflow invokes release CI script" "verify-release-announcement-ci.sh" "$(cat "$announce_workflow")"
-
+assert_contains "workflow requests actions: read" "$(cat "$announce_workflow")" "actions: read"
+assert_contains "workflow waits for release CI" "$(cat "$announce_workflow")" "Wait for release commit CI to settle"
+assert_contains "workflow invokes release CI script" "$(cat "$announce_workflow")" "verify-release-announcement-ci.sh"
 wait_line=$(grep -n "Wait for release commit CI to settle" "$announce_workflow" | head -1 | cut -d: -f1 || echo 0)
 post_line=$(grep -n "Post to Google Chat" "$announce_workflow" | head -1 | cut -d: -f1 || echo 0)
-assert_contains "workflow posts after CI wait step" "pass" "$([[ "$wait_line" -gt 0 && "$post_line" -gt 0 && "$wait_line" -lt "$post_line" ]] && echo pass || echo fail)"
+assert_contains "workflow posts after CI wait step" "$([[ "$wait_line" -gt 0 && "$post_line" -gt 0 && "$wait_line" -lt "$post_line" ]] && echo pass || echo fail)" "pass"
 
 echo
 echo "Results: $PASS passed, $FAIL failed"
