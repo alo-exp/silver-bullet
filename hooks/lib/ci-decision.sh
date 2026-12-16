@@ -246,13 +246,13 @@ _sb_ci_path_matches() {
 
 _sb_ci_decide_required() {
   local sha="$1" repo="$2" runs_file="$3" reqs_file="$4" jobfiles_file="${5:-}"
-  local all_runs winner_id winner_req_states="[]" diagnostics="" states=""
+  local all_runs diagnostics="" states=""
   all_runs="$(cat "$runs_file")"
   if [[ -z "$reqs_file" || ! -f "$reqs_file" ]]; then
     printf 'DECISION=invalid\n:- [-]: invalid - requirements file is missing (run -, attempt -)\n'
     return 0
   fi
-  local any_jobs_invalid=0 req_index=0
+  local req_index=0
   while IFS=$'\t' read -r req_path req_event req_branch req_jobs; do
     req_index=$((req_index + 1))
     [[ -n "$req_path" ]] || continue
@@ -275,9 +275,9 @@ _sb_ci_decide_required() {
       states+=" missing"
       continue
     fi
-    local win row_wf_id row_attempt row_created row_status row_conclusion row_name
+    local win row_wf_id row_attempt row_status row_conclusion row_name
     win="$(_sb_ci_winner "$cands")"
-    IFS=$'\t' read -r row_wf_id row_attempt row_created row_status row_conclusion row_name <<<"$win"
+    IFS=$'\t' read -r row_wf_id row_attempt _ row_status row_conclusion row_name <<<"$win"
     local clean_name
     clean_name="$(_sb_ci_clean "$row_name")"
     if [[ "$row_status" != "completed" ]]; then
@@ -294,7 +294,6 @@ _sb_ci_decide_required() {
     if [[ -z "$jobfiles_file" || ! -f "$jobfiles_file" ]]; then
       diagnostics+="${diagnostics:+$'\n'}${label}: invalid - no jobs file for run ${row_wf_id} (run ${row_wf_id}, attempt ${row_attempt})"
       states+=" invalid"
-      any_jobs_invalid=1
       continue
     fi
     local jobs_file=""
@@ -323,7 +322,6 @@ _sb_ci_decide_required() {
     if [[ -z "$jobs_file" || ! -f "$jobs_file" ]] || ! jq -e 'type == "array" or type == "object"' "$jobs_file" >/dev/null 2>&1; then
       diagnostics+="${diagnostics:+$'\n'}${label}: invalid - jobs payload for run ${row_wf_id} is missing or unparsable (run ${row_wf_id}, attempt ${row_attempt})"
       states+=" invalid"
-      any_jobs_invalid=1
       continue
     fi
     local job_state="green" job_detail=""
@@ -397,9 +395,9 @@ _sb_ci_decide_generic() {
     gpath="$(printf '%s' "$grp" | jq -r '.[0].path // ""')"
     gevent="$(printf '%s' "$grp" | jq -r '.[0].event // ""')"
     gbranch="$(printf '%s' "$grp" | jq -r '.[0].head_branch // ""')"
-    local win row_wf_id row_attempt row_status row_conclusion row_name row_created
+    local win row_wf_id row_attempt row_status row_conclusion row_name
     win="$(_sb_ci_winner "$grp")"
-    IFS=$'\t' read -r row_wf_id row_attempt row_created row_status row_conclusion row_name <<<"$win"
+    IFS=$'\t' read -r row_wf_id row_attempt _ row_status row_conclusion row_name <<<"$win"
     local clean_name label
     clean_name="$(_sb_ci_clean "$row_name")"
     label="${gpath} [${gevent}@${gbranch}]"

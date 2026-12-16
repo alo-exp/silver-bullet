@@ -115,13 +115,11 @@ evaluate_once() {
 }
 
 green_confirmed=0
-last_lines=""
 while true; do
   # shellcheck disable=SC2119
   output="$(evaluate_once)"
   decision="$(printf '%s\n' "$output" | head -n 1 | cut -d= -f2)"
   diag_lines="$(printf '%s\n' "$output" | tail -n +2)"
-  last_lines="$diag_lines"
   case "$decision" in
     green)
       if [[ "$green_confirmed" -eq 1 ]]; then
