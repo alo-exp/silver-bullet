@@ -70,10 +70,15 @@ skill_payload() {
   jq -cn --arg sk "$1" --arg s "${2:-sess-a}" --arg cwd "$PROJ" \
     '{hook_event_name:"PostToolUse",tool_name:"Skill",session_id:$s,cwd:$cwd,tool_input:{skill:$sk},tool_response:{exit_code:0}}'
 }
-# UserPromptSubmit payload: $1 first line (+ rest), $2 session_id
+# UserPromptSubmit payload: $1 first line (+ rest), $2 session_id, $3 extra JSON object (default {})
 ups_payload() {
-  jq -cn --arg p "$1" --arg s "${2:-sess-a}" \
-    '{hook_event_name:"UserPromptSubmit",tool_name:"",session_id:$s,prompt:$p,cwd:"'"$PROJ"'"}'
+  jq -cn --arg p "$1" --arg s "${2-sess-a}" --argjson x "${3:-{}}" \
+    '{hook_event_name:"UserPromptSubmit",tool_name:"",session_id:$s,prompt:$p,cwd:"'"$PROJ"'"} + $x'
+}
+# Skill payload with an exit code: $1 skill, $2 session_id, $3 exit_code
+skill_payload_ec() {
+  jq -cn --arg sk "$1" --arg s "${2:-sess-a}" --argjson ec "$3" --arg cwd "$PROJ" \
+    '{hook_event_name:"PostToolUse",tool_name:"Skill",session_id:$s,cwd:$cwd,tool_input:{skill:$sk},tool_response:{exit_code:$ec}}'
 }
 # Run the recorder in $PROJ with $1 payload; captures TL_OUT/TL_STATUS.
 rec_bash() { tl_run_stdin "$1" bash -c 'cd "$1" && shift && exec bash "$@"' _ "$PROJ" "$TL_REPO_ROOT/hooks/record-quality-gate.sh"; }
@@ -150,15 +155,18 @@ rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner")"
 assert_contains "owner approval for 4a recorded" "$TL_OUT" "SB APPROVE"
 approval="$([[ -f "$LEDGER" ]] && jq -r 'select(.type=="approval" and .stage=="4a") | .approve_sha' "$LEDGER" 2>/dev/null | head -1 || true)"
 assert_eq "approval binds the full sha" "$SHA" "$approval"
+rec_bash "$(ups_payload "SB APPROVE manual-review ${first7}" "sess-owner")"
+assert_contains "manual-review approval recorded" "$TL_OUT" "SB APPROVE"
 rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle ok')"
 assert_contains "stage 4b message" "$TL_OUT" "stage 4b"
-assert_eq "bundle contains exactly 6 entries (5 stages + approval; halves are pending files)" "6" "$(ledger_lines)"
+assert_eq "bundle contains exactly 7 entries (5 stages + 2 approvals; halves are pending files)" "7" "$(ledger_lines)"
 verify "$SHA"
 assert_eq "ordered completion verifies" "0" "$TL_STATUS"
 assert_contains "verifier names the sha" "$TL_OUT" "$SHA"
 st="$(status_of "$SHA")"
 assert_contains "status reports stage 1 done" "$st" "stage 1: done"
 assert_contains "status reports approval done" "$st" "approval 4a: done"
+assert_contains "status reports manual-review done" "$st" "approval manual-review: done"
 assert_contains "status reports complete" "$st" "complete"
 
 # ── Out of order: 4b before 4a approval must not verify ───────────────────────
@@ -229,6 +237,7 @@ rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 '
 rec_bash "$(skill_payload security)"
 for t in test-site-content-freshness test-site-doc-freshness; do rec_bash "$(bash_payload "bash tests/scripts/${t}.sh" 0 ok)"; done
 rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner")"
+rec_bash "$(ups_payload "SB APPROVE manual-review ${first7}" "sess-owner")"
 rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle')"
 verify "$SHA"
 assert_eq "fresh completion verifies before expiry" "0" "$TL_STATUS"
@@ -260,6 +269,7 @@ rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 '
 rec_bash "$(skill_payload security)"
 for t in test-site-content-freshness test-site-doc-freshness; do rec_bash "$(bash_payload "bash tests/scripts/${t}.sh" 0 'fresh ok')"; done
 rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner")"
+rec_bash "$(ups_payload "SB APPROVE manual-review ${first7}" "sess-owner")"
 rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle fresh')"
 verify "$SHA"
 assert_eq "full renewal verifies again (later entry replaces expired)" "0" "$TL_STATUS"
@@ -271,6 +281,7 @@ rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 '
 rec_bash "$(skill_payload security sess-b)"
 for t in test-site-content-freshness test-site-doc-freshness; do rec_bash "$(bash_payload "bash tests/scripts/${t}.sh" 0 ok sess-a)"; done
 rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner")"
+rec_bash "$(ups_payload "SB APPROVE manual-review ${first7}" "sess-owner")"
 rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle' sess-b)"
 verify "$SHA"
 assert_eq "two performers (nested sessions) verify together" "0" "$TL_STATUS"
@@ -279,7 +290,7 @@ assert_contains "owner approval performer is recorded too" "$([[ -f "$LEDGER" ]]
 
 # ── Restart does not clear; session-start leaves the ledger alone ─────────────
 before="$(ledger_lines)"
-assert_eq "ledger survives across recorder invocations (restart)" "6" "$before"
+assert_eq "ledger survives across recorder invocations (restart)" "7" "$before"
 # approval text inside a quoted/mention context is not an approval (first line only)
 reset_ledger
 rec_bash "$(ups_payload "please run SB APPROVE 4a ${first7} now" "sess-owner")"
@@ -328,5 +339,57 @@ rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
 rec_bash "$(ups_payload "SB APPROVE manual-review ${first7}" "sess-owner")"
 assert_contains "manual-review approval recorded" "$TL_OUT" "SB APPROVE"
 assert_eq "manual-review approval entry" "manual-review" "$([[ -f "$LEDGER" ]] && jq -r 'select(.type=="approval") | .stage' "$LEDGER" 2>/dev/null | head -1 || true)"
+
+# RED additions: manual-review required, SB APPROVE provenance, ordering
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2')"
+rec_bash "$(skill_payload security)"
+for t in test-site-content-freshness test-site-doc-freshness; do rec_bash "$(bash_payload "bash tests/scripts/${t}.sh" 0 ok)"; done
+rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner")"
+rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle')"
+verify "$SHA"
+assert_eq "missing manual-review approval blocks verification" "1" "$TL_STATUS"
+assert_contains "verifier names the missing manual-review approval" "$TL_OUT" "manual-review"
+reset_ledger
+rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "")"
+assert_eq "SB APPROVE without session_id records nothing" "0" "$(ledger_lines)"
+assert_contains "no-session approval is refused audibly" "$TL_OUT" "session_id"
+reset_ledger
+rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner" '{"agent_id":"worker-1"}')"
+assert_eq "worker SB APPROVE records nothing" "0" "$(ledger_lines)"
+reset_ledger
+rec_bash "$(ups_payload "SB APPROVE 4a-site-scan ${first7}" "sess-owner")"
+assert_eq "4a-site-scan alias records canonical 4a approval" "4a" "$([[ -f "$LEDGER" ]] && jq -r 'select(.type=="approval") | .stage' "$LEDGER" 2>/dev/null | head -1 || true)"
+reset_ledger
+rec_bash "$(ups_payload "SB APPROVE site-scan ${first7}" "sess-owner")"
+assert_eq "site-scan alias records canonical 4a approval" "4a" "$([[ -f "$LEDGER" ]] && jq -r 'select(.type=="approval") | .stage' "$LEDGER" 2>/dev/null | head -1 || true)"
+reset_ledger
+rec_bash "$(ups_payload "SB APPROVE adversarial ${first7}" "sess-owner")"
+assert_eq "adversarial alias records canonical manual-review approval" "manual-review" "$([[ -f "$LEDGER" ]] && jq -r 'select(.type=="approval") | .stage' "$LEDGER" 2>/dev/null | head -1 || true)"
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2')"
+rec_bash "$(skill_payload security)"
+for t in test-site-content-freshness test-site-doc-freshness; do rec_bash "$(bash_payload "bash tests/scripts/${t}.sh" 0 ok)"; done
+rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner")"
+_lines_before_bundle="$(ledger_lines)"
+rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle')"
+assert_eq "4b before manual-review approval records nothing" "$_lines_before_bundle" "$(ledger_lines)"
+assert_contains "4b refusal names manual-review" "$TL_OUT" "manual-review"
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2')"
+rec_bash "$(skill_payload security)"
+for t in test-site-content-freshness test-site-doc-freshness; do rec_bash "$(bash_payload "bash tests/scripts/${t}.sh" 0 ok)"; done
+rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner")"
+rec_bash "$(ups_payload "SB APPROVE manual-review ${first7}" "sess-owner")"
+rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle')"
+verify "$SHA"
+assert_eq "in-order completion verifies before disorder" "0" "$TL_STATUS"
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1 again')"
+verify "$SHA"
+assert_eq "out-of-order latest entries do not verify" "1" "$TL_STATUS"
+assert_contains "order failure is named" "$TL_OUT" "order"
 
 tl_results
