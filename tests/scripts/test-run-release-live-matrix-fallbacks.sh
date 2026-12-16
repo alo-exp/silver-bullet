@@ -48,7 +48,7 @@ S1="$TL_TMP/s1"; stage "$S1"
 mkdir -p "$S1/tests/live"
 cat >"$S1/scripts/release-live-matrix.sh" <<EOS
 #!/usr/bin/env bash
-echo "override ran in \$PWD" >>'$TL_TMP/dispatch.log'
+echo "override ran in \$PWD args=[\$*]" >>'$TL_TMP/dispatch.log'
 rm -f '$(marker)'
 exit 0
 EOS
@@ -62,9 +62,21 @@ write_marker
 run_matrix "$S1" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD=
 assert_eq "override script exits 0" 0 "$TL_STATUS"
 assert_contains "override script announced" "$TL_OUT" "Running repo-local override script: $S1/scripts/release-live-matrix.sh"
-assert_eq "only the override ran" "override ran in $S1" "$(cat "$TL_TMP/dispatch.log")"
+assert_contains "only the override ran" "$(cat "$TL_TMP/dispatch.log")" "override ran in $S1"
 assert_file_exists "marker restored after override deleted it" "$(marker)"
 assert_eq "marker content restored" "verified_at=x" "$(cat "$(marker)")"
+# override receives --sha/--results forwarding when given
+rm -f "$TL_TMP/dispatch.log"
+printf 'x\n' >"$(marker)"
+git -C "$S1" init -q 2>/dev/null || true; git -C "$S1" config user.email t@example.com; git -C "$S1" config user.name t; git -C "$S1" add -A >/dev/null 2>&1 || true; git -C "$S1" commit -qm ovrseed >/dev/null 2>&1 || true
+_ovr_head="$(git -C "$S1" rev-parse HEAD 2>/dev/null || true)"
+run_matrix "$S1" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD= -- --sha "$_ovr_head" --results "$TL_TMP/rel-ovr.json"
+assert_eq "P10 override-with-args exits 0" 0 "$TL_STATUS"
+assert_contains "P10 override receives sha and results args" "$(cat "$TL_TMP/dispatch.log" 2>/dev/null)" "--sha $_ovr_head"
+assert_contains "P10 override receives results arg" "$(cat "$TL_TMP/dispatch.log" 2>/dev/null)" "--results $TL_TMP/rel-ovr.json"
+
+
+
 
 # 2. no override: bundled live matrix runs
 rm -f "$S1/scripts/release-live-matrix.sh" "$TL_TMP/dispatch.log"
@@ -73,7 +85,6 @@ run_matrix "$S1" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_
 assert_eq "bundled matrix exits 0" 0 "$TL_STATUS"
 assert_contains "bundled matrix announced" "$TL_OUT" "Running bundled live matrix: $S1/tests/live/run-live-tests.sh"
 assert_eq "only bundled ran" "bundled ran" "$(cat "$TL_TMP/dispatch.log")"
-
 # 3. nothing configured: error, exit 1, marker still restored
 S2="$TL_TMP/s2"; stage "$S2"
 write_marker

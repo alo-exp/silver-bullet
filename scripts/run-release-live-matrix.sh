@@ -38,7 +38,7 @@ write_results() { # <status> <exit_code_hint>
   local status="$1"
   [[ -n "$RESULTS_FILE" ]] || return 0
   mkdir -p "$(dirname "$RESULTS_FILE")"
-  python3 - "$RESULTS_FILE" "$COMMIT_M" "$EXPECTED_SHA" "$status" "$REQUIRE_LIVE" "${HOSTNAME:-}" <<'PY' || true
+  python3 - "$RESULTS_FILE" "$COMMIT_M" "$EXPECTED_SHA" "$status" "$REQUIRE_LIVE" "${HOSTNAME:-}" <<'PY'
 import json, sys
 path, commit, expected, status, require_live = sys.argv[1:6]
 host = sys.argv[6] if len(sys.argv) > 6 else ""
@@ -92,16 +92,24 @@ run_in_repo() {
 }
 
 status=0
+MATRIX_DESC=""
+MATRIX_CMD=()
 if [[ -n "${SB_RELEASE_LIVE_MATRIX_CMD:-}" ]]; then
-  SB_RC_MATRIX_EXPECTED_SHA="$EXPECTED_SHA" SB_RC_MATRIX_RESULTS="$RESULTS_FILE" \
-    run_in_repo "Running configured command: ${SB_RELEASE_LIVE_MATRIX_CMD}" \
-    bash -lc "${SB_RELEASE_LIVE_MATRIX_CMD}" || status=$?
+  MATRIX_DESC="Running configured command: ${SB_RELEASE_LIVE_MATRIX_CMD}"
+  MATRIX_CMD=(bash -lc "${SB_RELEASE_LIVE_MATRIX_CMD}")
 elif [[ -x "${REPO_ROOT}/scripts/release-live-matrix.sh" ]]; then
-  run_in_repo "Running repo-local override script: ${REPO_ROOT}/scripts/release-live-matrix.sh" \
-    bash "${REPO_ROOT}/scripts/release-live-matrix.sh" ${EXPECTED_SHA:+--sha "$EXPECTED_SHA"} ${RESULTS_FILE:+--results "$RESULTS_FILE"} || status=$?
+  MATRIX_DESC="Running repo-local override script: ${REPO_ROOT}/scripts/release-live-matrix.sh"
+  MATRIX_CMD=(bash "${REPO_ROOT}/scripts/release-live-matrix.sh")
+  if [[ -n "$EXPECTED_SHA" ]]; then MATRIX_CMD+=(--sha "$EXPECTED_SHA"); fi
+  if [[ -n "$RESULTS_FILE" ]]; then MATRIX_CMD+=(--results "$RESULTS_FILE"); fi
 elif [[ -x "${REPO_ROOT}/tests/live/run-live-tests.sh" ]]; then
-  run_in_repo "Running bundled live matrix: ${REPO_ROOT}/tests/live/run-live-tests.sh" \
-    bash "${REPO_ROOT}/tests/live/run-live-tests.sh" || status=$?
+  MATRIX_DESC="Running bundled live matrix: ${REPO_ROOT}/tests/live/run-live-tests.sh"
+  MATRIX_CMD=(bash "${REPO_ROOT}/tests/live/run-live-tests.sh")
+fi
+if [[ -n "$MATRIX_DESC" ]]; then
+  export SB_RC_MATRIX_EXPECTED_SHA="$EXPECTED_SHA"
+  export SB_RC_MATRIX_RESULTS="$RESULTS_FILE"
+  run_in_repo "$MATRIX_DESC" "${MATRIX_CMD[@]}" || status=$?
 else
   printf 'ERROR: No release live matrix command is configured. Set SB_RELEASE_LIVE_MATRIX_CMD, add scripts/release-live-matrix.sh, or provide tests/live/run-live-tests.sh.\n' >&2
   write_results "not-configured"

@@ -245,13 +245,17 @@ printf '#!/usr/bin/env bash\necho stub-tool\n' >"$_e2e_bin/git-stub-marker"
 # (git is real; only host CLIs are stubbed/absent below)
 _e2e_run() { # <label> <expected_status> <PATH> <env...>
   local label="$1" expect="$2" pathv="$3"; shift 3
-  if SB_RUNTIME_STATE_DIR="$_e2e_tmp/state" PATH="$pathv" "$@" >"$_e2e_tmp/out" 2>"$_e2e_tmp/err"; then _rc=0; else _rc=$?; fi
+  if env -u BASH_ENV SB_RUNTIME_STATE_DIR="$_e2e_tmp/state" PATH="$pathv" "$@" >"$_e2e_tmp/out" 2>"$_e2e_tmp/err"; then _rc=0; else _rc=$?; fi
   assert_text_contains "$label (status $expect)" "$(printf 'rc=%s' "$_rc")" "rc=$expect"
 }
 # --require-live with no claude CLI on PATH: unavailable, results written, exit 1
 _no_cli_path="$_e2e_tmp/nocli"; mkdir -p "$_no_cli_path"
 for _d in /usr/bin /bin; do [[ -d "$_d" ]] && ln -s "$_d"/* "$_no_cli_path"/ 2>/dev/null || true; done
 rm -f "$_no_cli_path/claude" "$_no_cli_path/codex" "$_no_cli_path/kay"
+# Coverage runs export BASH_ENV (tracer) and may add dirs chaining it; drop it
+# for these child runs so the stub PATH is hermetic (same reason tl_path_without works).
+export -n BASH_ENV 2>/dev/null || true
+unset BASH_ENV
 _e2e_run "P10 e2e require-live no CLI fails" 1 "$_no_cli_path" bash "${SCRIPT_DIR}/run-e2e-live-tests.sh" --require-live --results "$_e2e_tmp/res-nocli.json"
 assert_exists "P10 e2e require-live no CLI writes results" "$_e2e_tmp/res-nocli.json"
 assert_file_contains "P10 e2e require-live no CLI status unavailable" "$_e2e_tmp/res-nocli.json" 'unavailable'

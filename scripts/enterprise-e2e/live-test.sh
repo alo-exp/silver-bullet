@@ -119,11 +119,10 @@ fi
 # --- P10 acceptance binding: exact commit M + sanitised results before cleanup ---
 export SB_E2E_EXPECTED_SHA SB_E2E_RESULTS_FILE SB_E2E_REQUIRE_LIVE
 SB_E2E_COMMIT_M="$(git -C "$SB_ROOT" rev-parse HEAD 2>/dev/null || true)"
-sb_e2e_write_live_results() { # <status> <acceptance:true|false>
+sb_e2e_write_live_results() { # <status> <acceptance:true|false> (caller ensures results file set)
   local status="$1" acceptance="$2"
-  [[ -n "${SB_E2E_RESULTS_FILE:-}" ]] || return 0
-  mkdir -p "$(dirname "$SB_E2E_RESULTS_FILE")" 2>/dev/null || true
-  python3 - "$SB_E2E_RESULTS_FILE" "${SB_E2E_COMMIT_M:-}" "${SB_E2E_EXPECTED_SHA:-}" "$status" "${SB_E2E_REQUIRE_LIVE:-0}" "$acceptance" "${MATRIX_HOST:-}" "${MATRIX_ARGS[*]:-}" <<'PYEOF' || true
+  mkdir -p "$(dirname "$SB_E2E_RESULTS_FILE")"
+  python3 - "$SB_E2E_RESULTS_FILE" "${SB_E2E_COMMIT_M:-}" "${SB_E2E_EXPECTED_SHA:-}" "$status" "${SB_E2E_REQUIRE_LIVE:-0}" "$acceptance" "${MATRIX_HOST:-}" "${MATRIX_ARGS[*]:-}" <<'PYEOF'
 import json, sys
 path, commit, expected, status, require_live, acceptance, host, rows = sys.argv[1:9]
 cells = [{"id": "row-" + r, "status": "pass" if status == "pass" else status} for r in rows.split() if r]
@@ -136,16 +135,12 @@ PYEOF
 }
 # A stale results file must never mask this run: truncate before doing work.
 if [[ -n "${SB_E2E_RESULTS_FILE:-}" ]]; then
-  mkdir -p "$(dirname "$SB_E2E_RESULTS_FILE")" 2>/dev/null || true
-  : >"$SB_E2E_RESULTS_FILE" 2>/dev/null || true
+  mkdir -p "$(dirname "$SB_E2E_RESULTS_FILE")"
+  : >"$SB_E2E_RESULTS_FILE"
 fi
 if [[ -n "${SB_E2E_EXPECTED_SHA:-}" && -n "${SB_E2E_COMMIT_M:-}" && "${SB_E2E_EXPECTED_SHA}" != "${SB_E2E_COMMIT_M}" ]]; then
-  if [[ "${SB_E2E_REQUIRE_LIVE:-0}" == "1" ]]; then
-    printf 'ERROR: enterprise e2e live-test sha mismatch: expected %s, HEAD is %s\n' "$SB_E2E_EXPECTED_SHA" "$SB_E2E_COMMIT_M" >&2
-  else
-    printf 'WARN: enterprise e2e live-test sha mismatch: expected %s, HEAD is %s\n' "$SB_E2E_EXPECTED_SHA" "$SB_E2E_COMMIT_M" >&2
-  fi
-  sb_e2e_write_live_results "sha-mismatch" false
+  printf 'ERROR: enterprise e2e live-test sha mismatch: expected %s, HEAD is %s\n' "$SB_E2E_EXPECTED_SHA" "$SB_E2E_COMMIT_M" >&2
+  [[ -n "${SB_E2E_RESULTS_FILE:-}" ]] && sb_e2e_write_live_results "sha-mismatch" false
   if [[ "${SB_E2E_REQUIRE_LIVE:-0}" == "1" ]]; then
     exit 1
   fi
@@ -359,7 +354,9 @@ if [[ "${SB_E2E_REQUIRE_CONSECUTIVE_ROUNDS:-}" == "1" ]]; then
 fi
 
 # Results survive cleanup: written before the round-gate checklist / locks release.
-sb_e2e_write_live_results "pass" "$([[ "${SB_E2E_REQUIRE_LIVE:-0}" == "1" ]] && printf 'true' || printf 'false')"
+sb_e2e_acceptance=false
+[[ "${SB_E2E_REQUIRE_LIVE:-0}" == "1" ]] && sb_e2e_acceptance=true
+[[ -n "${SB_E2E_RESULTS_FILE:-}" ]] && sb_e2e_write_live_results "pass" "$sb_e2e_acceptance"
 
 echo ""
 echo "--- Round gate checklist (manual before release) ---"
