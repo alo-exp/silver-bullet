@@ -345,6 +345,7 @@ tl_stub curl "$(cat <<'STUB'
 cat "$CAPTURE_SRC/site.html"
 STUB
 )"
+cp "$TL_BIN/gh" "$TL_BIN/gh.good"
 CAPTURE_DIR="$TL_TMP/captured"
 run_verifier --capture "$CAPTURE_DIR" --version 0.54.0
 assert_eq "capture: exit 0" 0 "$TL_STATUS"
@@ -372,6 +373,70 @@ run_verifier --capture "$CAPTURE_DIR2" --version 0.54.0
 assert_eq "capture with every endpoint missing: incident" 1 "$TL_STATUS"
 assert_contains "capture with every endpoint missing: repo FAIL" "$TL_OUT" "FAIL:"
 assert_file_absent "capture with every endpoint missing: no tag-ref" "$CAPTURE_DIR2/tag-ref.json"
+
+# ---- edge cases (coverage) -------------------------------------------------
+run_verifier --version
+assert_eq "option without a value: exit 2" 2 "$TL_STATUS"
+run_verifier --help
+assert_eq "--help: exit 0" 0 "$TL_STATUS"
+assert_contains "--help: prints usage" "$TL_OUT" "Usage:"
+run_verifier --version 0.54.0 --marketplace noslash --snapshot "$GOOD"
+assert_eq "malformed --marketplace: exit 2" 2 "$TL_STATUS"
+
+case_dir="$(fresh_copy tag-peels-tree)"
+rewrite "$case_dir/tag-object.json" '.object.type = "tree"'
+run_verifier --version 0.54.0 --snapshot "$case_dir"
+assert_eq "tag peels to a tree: exit 1" 1 "$TL_STATUS"
+assert_contains "tag peels to a tree: named" "$TL_OUT" "does not peel to a commit"
+
+case_dir="$(fresh_copy release-other-tag)"
+rewrite "$case_dir/release.json" '.tag_name = "v0.53.0"'
+run_verifier --version 0.54.0 --snapshot "$case_dir"
+assert_eq "release names another tag: exit 1" 1 "$TL_STATUS"
+assert_contains "release names another tag: named" "$TL_OUT" "names another tag"
+
+case_dir="$(fresh_copy no-source-sha)"
+rewrite "$case_dir/marketplace-claude.json" \
+  '(.plugins[] | select(.name == "silver-bullet") | .source) |= del(.sha)'
+run_verifier --version 0.54.0 --snapshot "$case_dir"
+assert_eq "manifest without source.sha: exit 1" 1 "$TL_STATUS"
+assert_contains "manifest without source.sha: named" "$TL_OUT" "has no source.sha"
+
+# A manifest pinned to a real commit that is not the tag's commit.
+case_dir="$(fresh_copy sha-not-tag)"
+cp "$case_dir/commit-$GOOD_SHA.json" "$case_dir/commit-$OTHER_SHA.json"
+rewrite "$case_dir/marketplace-codex.json" --arg sha "$OTHER_SHA" \
+  '(.plugins[] | select(.name == "silver-bullet") | .source.sha) = $sha'
+run_verifier --version 0.54.0 --now "$NOW_EPOCH" --snapshot "$case_dir"
+assert_eq "manifest sha is another commit: exit 1" 1 "$TL_STATUS"
+assert_contains "manifest sha is another commit: named" "$TL_OUT" "is not v0.54.0"
+
+# An unparseable publication time cannot open a pending window.
+case_dir="$(fresh_copy bad-published-at)"
+rewrite "$case_dir/release.json" '.published_at = "not-a-date"'
+sed -i.bak 's/data-version="0.54.0"/data-version="0.53.0"/' "$case_dir/site.html"
+rm -f "$case_dir/site.html.bak"
+run_verifier --version 0.54.0 --now "$NOW_EPOCH" --snapshot "$case_dir"
+assert_eq "unparseable published_at: incident" 1 "$TL_STATUS"
+assert_not_contains "unparseable published_at: no PENDING" "$TL_OUT" "PENDING:"
+
+# Live mode with no --capture works in a temporary directory it removes.
+cp "$TL_BIN/gh.good" "$TL_BIN/gh"
+run_verifier --version 0.54.0
+assert_eq "live mode: exit 0" 0 "$TL_STATUS"
+assert_contains "live mode: OK" "$TL_OUT" "OK: v0.54.0"
+
+run_verifier --version 0.54.0 --site-url https://example.invalid/sb/ --now "$NOW_EPOCH" \
+  --snapshot "$(fresh_copy site-url)"
+assert_eq "--site-url: exit 0" 0 "$TL_STATUS"
+
+# The site cannot be fetched.
+tl_stub curl 'exit 22'
+CAPTURE_DIR3="$TL_TMP/captured-nosite"
+run_verifier --capture "$CAPTURE_DIR3" --version 0.54.0 --now "$NOW_EPOCH"
+assert_eq "site unreachable: incident" 1 "$TL_STATUS"
+assert_contains "site unreachable: named" "$TL_OUT" "could not be read"
+assert_file_absent "site unreachable: no partial page" "$CAPTURE_DIR3/site.html.part"
 
 # ---- the daily workflow ----------------------------------------------------
 if python3 -c 'import yaml' >/dev/null 2>&1; then
