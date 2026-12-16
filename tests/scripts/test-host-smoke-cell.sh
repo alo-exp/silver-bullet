@@ -21,6 +21,7 @@ cell() { # [env...] -- args  : run the cell, clear the log first
   tl_run env "${envs[@]}" bash "$CELL" "$@"
   LOG="$(cat "$STUB_LOG")"
 }
+install_count() { grep -c '^install codex' <<<"$LOG" || true; }
 
 # ---- argument errors ----
 cell X=1 -- --bogus
@@ -34,7 +35,7 @@ assert_eq "missing --host exits 2" 2 "$TL_STATUS"
 cell X=1 -- --host codex --mode fresh --scope rc
 assert_eq "codex fresh rc exits 0" 0 "$TL_STATUS"
 assert_contains "pass line" "$TL_OUT" "PASS: host-smoke-cell codex fresh"
-assert_match "codex install ran once under isolated HOME" '^install codex repo='"$T"' home=.*/codex' "$(sed -n 1p <<<"$LOG")"
+assert_match "codex install ran once under isolated HOME" '^install codex repo='"$T"' tree='"$T"' home=.*/codex' "$(sed -n 1p <<<"$LOG")"
 assert_eq "diagnostics second" "diagnostics runtime=codex smoke=1" "$(sed -n 2p <<<"$LOG")"
 assert_eq "claims audit last with RTK disabled" "claims rtk=1" "$(sed -n 3p <<<"$LOG")"
 assert_eq "three stub calls total" 3 "$(wc -l <<<"$LOG" | tr -d ' ')"
@@ -46,20 +47,32 @@ cell X=1 -- --host codex --mode fresh
 assert_eq "default scope exits 0" 0 "$TL_STATUS"
 assert_not_contains "default scope skips claims audit" "$LOG" "claims"
 
-# ---- failures abort the cell ----
+# ---- failures abort the cell; diagnostics must not print green after an install failure ----
 cell STUB_FAIL_INSTALL=1 -- --host codex --mode fresh --scope rc
 assert_eq "install failure exits 1" 1 "$TL_STATUS"
 assert_not_contains "no pass line on install failure" "$TL_OUT" "PASS:"
+assert_not_contains "diagnostics green not printed after install failure" "$TL_OUT" "diagnostics: PASS"
+assert_contains "install failure FAIL line" "$TL_OUT" "FAIL: host-smoke-cell codex fresh (install failed)"
 cell STUB_FAIL_DIAG=1 -- --host codex --mode fresh --scope rc
 assert_eq "diagnostics failure exits 1" 1 "$TL_STATUS"
+assert_not_contains "no pass line on diagnostics failure" "$TL_OUT" "PASS: host-smoke-cell"
 cell STUB_FAIL_CLAIMS=1 -- --host codex --mode fresh --scope rc
 assert_eq "claims failure exits 1" 1 "$TL_STATUS"
+assert_not_contains "no pass line on claims failure" "$TL_OUT" "PASS:"
 
-# ---- claude without the CLI is a skip (the runner hides claude from PATH) ----
-cell PATH="$(tl_path_without claude)" -- --host claude --mode fresh
-assert_eq "claude without cli exits 0" 0 "$TL_STATUS"
-assert_contains "claude skip message" "$TL_OUT" "SKIP: claude (CLI unavailable)"
-assert_eq "claude skip runs nothing" "" "$LOG"
+# ---- absent host CLI fails in release scope; only diagnostics-only may report unavailable ----
+cell PATH="$(tl_path_without claude)" -- --host claude --mode fresh --scope rc
+assert_eq "claude without cli in rc scope exits 1" 1 "$TL_STATUS"
+assert_contains "claude unavailable FAIL line in rc scope" "$TL_OUT" "FAIL: host-smoke-cell claude fresh (host CLI unavailable: claude)"
+assert_not_contains "no pass line for unavailable claude in rc scope" "$TL_OUT" "PASS:"
+assert_eq "claude unavailable runs nothing" "" "$LOG"
+cell PATH="$(tl_path_without codex)" -- --host codex --mode fresh --scope rc
+assert_eq "codex without cli in rc scope exits 1" 1 "$TL_STATUS"
+assert_contains "codex unavailable FAIL line in rc scope" "$TL_OUT" "FAIL: host-smoke-cell codex fresh (host CLI unavailable: codex)"
+cell PATH="$(tl_path_without claude codex)" -- --host claude --mode fresh --scope diagnostics-only
+assert_eq "diagnostics-only unavailable exits 0" 0 "$TL_STATUS"
+assert_contains "diagnostics-only unavailable reported" "$TL_OUT" "SKIP: host-smoke-cell claude fresh (host CLI unavailable)"
+assert_not_contains "diagnostics-only unavailable never prints PASS" "$TL_OUT" "PASS: host-smoke-cell"
 # ... with a stub claude CLI the install cell runs
 tl_stub claude 'exit 0'
 hash -r
@@ -69,46 +82,115 @@ assert_contains "claude installed" "$LOG" "install claude"
 assert_contains "claude diagnostics runtime" "$LOG" "diagnostics runtime=claude"
 rm -f "$TL_BIN/claude"; hash -r
 
-# ---- upgrade: previous tag checkout is installed first, then the current tree twice ----
+# ---- upgrade: prior tag seeded first, versions/paths verified, reinstall is mandatory ----
+printf '{"version":"2.0.0"}\n' >"$T/package.json"
 git -C "$T" init -q -b main
 git -C "$T" config user.email t@example.com; git -C "$T" config user.name T; git -C "$T" config commit.gpgsign false
 git -C "$T" config gc.auto 0
 git -C "$T" add -A; git -C "$T" commit -q -m one; git -C "$T" tag v1.0.0
+# Prior payload must report the PRIOR version (1.0.0), never the current tree's.
+sed -i.bak 's/"version":"2.0.0"/"version":"1.0.0"/' "$T/package.json"; rm -f "$T/package.json.bak"
+git -C "$T" add -A; git -C "$T" commit -q -m prior; git -C "$T" tag v1.0.1
+printf '{"version":"2.0.0"}\n' >"$T/package.json"
 echo two >"$T/two.txt"; git -C "$T" add -A; git -C "$T" commit -q -m two; git -C "$T" tag v2.0.0
+
 cell X=1 -- --host codex --mode upgrade --scope rc
 assert_eq "upgrade exits 0" 0 "$TL_STATUS"
-assert_eq "upgrade installs: seed, install, re-install" 3 "$(grep -c '^install codex' <<<"$LOG")"
+assert_contains "upgrade pass line" "$TL_OUT" "PASS: host-smoke-cell codex upgrade"
+assert_eq "upgrade installs: seed, install, re-install" 3 "$(install_count)"
 assert_match "seed install runs against the prior tag checkout" '^install codex repo=.*/prior-tag ' "$(sed -n 1p <<<"$LOG")"
 assert_match "second install uses the current tree" '^install codex repo='"$T"' ' "$(sed -n 2p <<<"$LOG")"
-# a failing re-install after a successful install is tolerated
-cat >"$T/scripts/install-codex.sh" <<EOS
-#!/usr/bin/env bash
-n=\$(cat "$TL_TMP/inst.count" 2>/dev/null || echo 0); echo \$((n+1)) >"$TL_TMP/inst.count"
-echo "install codex call \$((n+1))" >>"\${STUB_LOG:?}"
-[[ \$((n+1)) -ge 3 ]] && exit 1
-exit 0
-EOS
-rm -f "$TL_TMP/inst.count"
-cell X=1 -- --host codex --mode upgrade --scope rc
-assert_eq "failing re-install does not fail the cell" 0 "$TL_STATUS"
-assert_contains "third install was attempted" "$LOG" "install codex call 3"
-k2_stub_script "$T/scripts/install-codex.sh" "install codex repo=\${SB_PRE_RELEASE_REPO_ROOT:-} home=\$HOME" STUB_FAIL_INSTALL
-# explicit previous tag, and a tag that does not exist (checkout fails, still succeeds)
+assert_contains "upgrade reports prior payload version" "$TL_OUT" "prior version=1.0.1"
+assert_contains "upgrade reports new payload version" "$TL_OUT" "new version=2.0.0"
+prior_path="$(sed -n 's/.*prior version=1.0.1 path=\([^ ]*\).*/\1/p' <<<"$TL_OUT")"
+new_path="$(sed -n 's/.*new version=2.0.0 path=\([^ ]*\).*/\1/p' <<<"$TL_OUT")"
+assert_eq "prior payload lives at its versioned cache path" "yes" "$([[ "$prior_path" == *"/1.0.1/scripts/silver-bullet" ]] && echo yes || echo no)"
+assert_eq "new payload lives at its versioned cache path" "yes" "$([[ "$new_path" == *"/2.0.0/scripts/silver-bullet" ]] && echo yes || echo no)"
+assert_eq "prior and new executable paths are distinct" "yes" "$([[ -n "$prior_path" && -n "$new_path" && "$prior_path" != "$new_path" ]] && echo yes || echo no)"
+
+# A failing re-install after a successful install FAILS the cell (inverted expectation).
+cell STUB_FAIL_ON_CALL=3 -- --host codex --mode upgrade --scope rc
+assert_eq "failing re-install fails the cell" 1 "$TL_STATUS"
+assert_contains "re-install failure FAIL line" "$TL_OUT" "FAIL: host-smoke-cell codex upgrade (re-install failed)"
+assert_not_contains "no pass line on re-install failure" "$TL_OUT" "PASS: host-smoke-cell"
+assert_contains "third install was attempted" "$LOG" "install codex"
+assert_eq "re-install failure attempted three installs" 3 "$(install_count)"
+# A failing upgrade install and a failing seed install likewise fail.
+cell STUB_FAIL_ON_CALL=2 -- --host codex --mode upgrade --scope rc
+assert_eq "failing upgrade install fails the cell" 1 "$TL_STATUS"
+assert_contains "upgrade install failure FAIL line" "$TL_OUT" "FAIL: host-smoke-cell codex upgrade (install failed)"
+cell STUB_FAIL_ON_CALL=1 -- --host codex --mode upgrade --scope rc
+assert_eq "failing seed install fails the cell" 1 "$TL_STATUS"
+assert_contains "seed failure FAIL line" "$TL_OUT" "FAIL: host-smoke-cell codex upgrade (seed install failed)"
+# Seeding from the current tree (same version) is detected and fails.
+printf '{"version":"9.9.9"}\n' >"$TL_TMP/wrong-version.json"
+cell STUB_VERSION_FROM_FILE="$TL_TMP/wrong-version.json" -- --host codex --mode upgrade --scope rc
+assert_eq "current-tree seed (wrong reported version) fails the cell" 1 "$TL_STATUS"
+assert_contains "prior version mismatch FAIL line" "$TL_OUT" "FAIL: host-smoke-cell codex upgrade (prior payload version mismatch"
+
+# Explicit previous tag works; an unknown tag FAILS (no silent fallback) — inverted expectations.
 cell SB_RC_PREVIOUS_TAG=v1.0.0 -- --host codex --mode upgrade
 assert_eq "upgrade with explicit tag exits 0" 0 "$TL_STATUS"
+assert_contains "explicit tag prior version reported" "$TL_OUT" "prior version=1.0.0"
 cell SB_RC_PREVIOUS_TAG=no-such-tag -- --host codex --mode upgrade
-assert_eq "upgrade with unknown tag still exits 0" 0 "$TL_STATUS"
-assert_eq "unknown tag: no seed install, then install and re-install" 2 "$(grep -c '^install codex' <<<"$LOG")"
-# no .git: previous tag unresolvable -> plain install as seed
+assert_eq "upgrade with unknown tag exits 1" 1 "$TL_STATUS"
+assert_contains "unknown tag FAIL line" "$TL_OUT" "FAIL: host-smoke-cell codex upgrade (previous tag unresolvable: no-such-tag)"
+assert_eq "unknown tag: no install at all" 0 "$(install_count)"
+# Missing checkout/history also fails instead of seeding from the current tree.
 rm -rf "$T/.git"
 cell X=1 -- --host codex --mode upgrade
-assert_eq "upgrade without git history exits 0" 0 "$TL_STATUS"
-assert_eq "no git: seed, install, re-install" 3 "$(grep -c '^install codex' <<<"$LOG")"
-assert_not_contains "no git: seed uses the current tree" "$(sed -n 1p <<<"$LOG")" "prior-tag"
+assert_eq "upgrade without git history exits 1" 1 "$TL_STATUS"
+assert_contains "missing history FAIL line" "$TL_OUT" "FAIL: host-smoke-cell codex upgrade (previous tag unresolvable"
+assert_eq "missing history: no install at all" 0 "$(install_count)"
 cell STUB_FAIL_INSTALL=1 -- --host codex --mode upgrade
-assert_eq "upgrade install failure exits 1" 1 "$TL_STATUS"
+assert_eq "upgrade without history still fails before install" 1 "$TL_STATUS"
+
+# ---- linked worktree: .git is a file; history resolves via --git-common-dir ----
+WT="$TL_TMP/wt-tree"
+k2_stage_smoke_tree "$WT"
+printf '{"version":"2.0.0"}\n' >"$WT/package.json"
+git -C "$WT" init -q -b main
+git -C "$WT" config user.email t@example.com; git -C "$WT" config user.name T; git -C "$WT" config commit.gpgsign false
+git -C "$WT" config gc.auto 0
+git -C "$WT" add -A; git -C "$WT" commit -q -m one; git -C "$WT" tag v1.0.0
+sed -i.bak 's/"version":"2.0.0"/"version":"1.0.0"/' "$WT/package.json"; rm -f "$WT/package.json.bak"
+git -C "$WT" add -A; git -C "$WT" commit -q -m prior; git -C "$WT" tag v1.0.1
+printf '{"version":"2.0.0"}\n' >"$WT/package.json"
+echo wt >"$WT/wt.txt"; git -C "$WT" add -A; git -C "$WT" commit -q -m two; git -C "$WT" tag v2.0.0
+git -C "$WT" worktree add -q -b feature-wt "$TL_TMP/wt-link" HEAD >/dev/null 2>&1
+assert_eq "worktree .git is a file" "file" "$([[ -f "$TL_TMP/wt-link/.git" ]] && echo file || echo other)"
+# Run the worktree's own cell copy (a linked worktree of the staged tree):
+: >"$STUB_LOG"
+tl_run env X=1 bash "$TL_TMP/wt-link/scripts/lib/host-smoke-cell.sh" --host codex --mode upgrade --scope rc
+LOG="$(cat "$STUB_LOG")"
+assert_eq "linked worktree upgrade exits 0" 0 "$TL_STATUS"
+assert_contains "worktree upgrade pass line" "$TL_OUT" "PASS: host-smoke-cell codex upgrade"
+assert_contains "worktree prior version" "$TL_OUT" "prior version=1.0.1"
+
+# ---- settings preservation: a user setting survives upgrade and reinstall ----
+OP="$TL_TMP/operator-home"; mkdir -p "$OP/.codex" "$OP/.claude"
+printf '[model]\nname = "operator-keep"\n' >"$OP/.codex/config.toml"
+printf '{"theme":"operator-keep"}\n' >"$OP/.claude/settings.json"
+printf 'sentinel-operator\n' >"$OP/sentinel.txt"
+OP_BEFORE="$(cd "$OP" && find . -type f -exec sh -c 'for f; do printf "%s " "$f"; cat "$f"; done' _ {} + | sort)"
+cell SMOKE_KEEP="$TL_TMP/keep" HOME="$OP" CODEX_HOME_ROOT="$OP" CLAUDE_HOME="$OP/.claude" CLAUDE_CONFIG_DIR="$OP/.claude" CODEX_HOME="$OP/.codex" -- --host codex --mode upgrade --scope rc
+assert_eq "upgrade with operator HOME set exits 0" 0 "$TL_STATUS"
+OP_AFTER="$(cd "$OP" && find . -type f -exec sh -c 'for f; do printf "%s " "$f"; cat "$f"; done' _ {} + | sort)"
+assert_eq "operator HOME byte-identical after hosted cell" "$OP_BEFORE" "$OP_AFTER"
+KEPT="$TL_TMP/keep"
+assert_contains "settings setting survived upgrade/reinstall (in isolated home)" "$(cat "$KEPT/codex/.codex/config.toml" 2>/dev/null || true)" "operator-keep"
+# clobbering installer must fail the cell
+cell SMOKE_KEEP="$TL_TMP/keep2" STUB_CLOBBER_CONFIG=1 -- --host codex --mode upgrade --scope rc
+assert_eq "config-clobbering install fails the cell" 1 "$TL_STATUS"
+assert_contains "settings preservation FAIL line" "$TL_OUT" "FAIL: host-smoke-cell codex upgrade (settings not preserved)"
+
+# ---- stale cache: a cached older plugin left current by install fails fresh ----
+cell STUB_STALE_BEFORE_INSTALL=0.1.0 STUB_PAYLOAD_MODE=bare -- --host codex --mode fresh --scope rc
+assert_eq "stale cache fails the fresh cell" 1 "$TL_STATUS"
+assert_contains "stale cache FAIL line" "$TL_OUT" "FAIL: host-smoke-cell codex fresh (installed payload is stale"
 
 # ---- structural-only runs the three validators with --repo-root ----
+# Restore a git repo so earlier cases do not matter; structural-only needs no git.
 cell X=1 -- --host codex --mode structural-only
 assert_eq "structural-only exits 0" 0 "$TL_STATUS"
 assert_eq "validators called in order" "validate-host-agnostic-core args=--repo-root $T
@@ -121,5 +203,7 @@ assert_eq "failing validator stops the cell" 1 "$TL_STATUS"
 # unknown mode falls through without running anything but still reports
 cell X=1 -- --host codex --mode bogus
 assert_eq "unknown mode runs nothing" "" "$LOG"
+assert_eq "unknown mode exits 1" 1 "$TL_STATUS"
+assert_contains "unknown mode FAIL line" "$TL_OUT" "FAIL: host-smoke-cell codex bogus (unknown mode)"
 
 tl_results

@@ -194,4 +194,18 @@ ln -s "$MD/rc-validation/codex-upgrade" "$MD/rc-validation/codex-fresh"
 assert_eq "markers incomplete (symlinked marker)" 1 "$(complete)"
 
 : "$REAL_HOME"
+
+
+# --- linked worktree: .git is a file; previous tag resolves via --git-common-dir (P6) ---
+WT_MAIN="$TL_TMP/wtmain"; tl_git_repo "$WT_MAIN"
+printf '{"version":"1.1.0"}\n' >"$WT_MAIN/package.json"
+git -C "$WT_MAIN" add package.json; git -C "$WT_MAIN" commit -qm pkg
+git -C "$WT_MAIN" tag v1.0.0
+echo wt >"$WT_MAIN/wt.txt"; git -C "$WT_MAIN" add wt.txt; git -C "$WT_MAIN" commit -qm wt; git -C "$WT_MAIN" tag v1.1.0
+git -C "$WT_MAIN" worktree add -q -b wtbranch "$TL_TMP/wtlink" HEAD >/dev/null 2>&1
+assert_eq "worktree: .git is a file" "file" "$([[ -f "$TL_TMP/wtlink/.git" ]] && echo file || echo other)"
+assert_eq "previous tag resolves in a linked worktree" "v1.0.0" "$(SB_PRE_RELEASE_REPO_ROOT="$TL_TMP/wtlink" sub 'sb_smoke_resolve_previous_tag')"
+WTCO="$TL_TMP/wtco"
+assert_eq "checkout at tag works from a linked worktree" "yes" "$(SB_PRE_RELEASE_REPO_ROOT="$TL_TMP/wtlink" sub "sb_smoke_checkout_at_tag v1.0.0 '$WTCO' >/dev/null 2>&1 && [[ -f '$WTCO/package.json' ]] && echo yes || echo no")"
+
 tl_results
