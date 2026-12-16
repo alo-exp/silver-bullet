@@ -9,8 +9,13 @@ PASS=0
 FAIL=0
 
 run_hook() {
-  local payload="$1"
-  ( cd "$REPO_ROOT" && printf '%s' "$payload" | bash "$HOOK" 2>/dev/null )
+  local payload="$1" in_file
+  in_file="$(mktemp)"
+  # A file, not a pipe: the hook exits on its jq gate before reading stdin, so a
+  # piped printf can die of SIGPIPE and pipefail would report 141.
+  printf '%s' "$payload" >"$in_file"
+  ( cd "$REPO_ROOT" && bash "$HOOK" <"$in_file" 2>/dev/null )
+  rm -f "$in_file"
 }
 
 is_blocked() {
