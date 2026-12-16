@@ -70,6 +70,8 @@ Opt-in additions: `SB_ENTERPRISE_E2E_LIVE=1` adds `tests/enterprise-e2e-live/`.
 
 `/verify-tests` (`bash scripts/verify-tests.sh`) runs the project's `verify_commands` from `.silver-bullet.json`, or a stack default (`bash tests/run-all-tests.sh` when that file exists, then `npm test --if-present`, `pytest`, `cargo test`, `go test ./...`). On success it writes `${SB_RUNTIME_HOME_ROOT}/.silver-bullet/verify-tests-state`. `dev-cycle-check.sh` deletes that marker whenever a source edit lands, and `completion-audit.sh` blocks final delivery when `verify-tests` was recorded but the marker is missing. Run it after the last source change and before `gh pr create`, deploy or `gh release create`.
 
+An authorised GitHub mode (`bash scripts/verify-tests.sh --github`, or `"verify": {"mode": "github"}` in `.silver-bullet.json`; `--repo OWNER/REPO` and `--max-age MINUTES` refine it, default 360) runs **no** local test command: it observes the required workflows (CI and Secret Scan by default) on GitHub for the unchanged HEAD commit and records the observation itself. The tree must be clean (untracked files count), HEAD must not move during the check, the origin remote must match `--repo` when given, and each required workflow must be completed with conclusion `success` for exactly that SHA with every job `success`; push-event runs count, so the first pull request does not depend on a not-yet-open PR check. The marker it writes records the SHA, repo, run IDs, and observation time; `completion-audit.sh` treats a GitHub-mode marker older than its recorded age or for another SHA as stale. The default stays local for downstream projects.
+
 ## Writing Tests
 
 Conventions every test file follows:

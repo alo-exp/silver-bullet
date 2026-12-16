@@ -15,6 +15,10 @@ Silver Bullet uses GitHub Actions. The workflows live in `.github/workflows/`; t
 
 `scripts/verify-release-commit-ci.sh` waits for **CI** and **Secret Scan** to pass on the release commit before a tag is created; runs for `main`, `release-*` and tags are never cancelled by a newer push.
 
+Concurrency groups (CI and Secret Scan) keep every run that must complete: pushes to `main`, `release-*` branches and tags are keyed by `github.sha`, so three rapid main pushes keep three independent runs; pull-request runs are keyed by the base repo (`github.event.pull_request.base.repo.full_name`) plus the PR number, so two PRs from forks with the same branch name never share a group (and a superseded push of the same PR still cancels the older run); pushes to any other branch keep one cancellable group per branch. `tests/scripts/test-workflow-concurrency.sh` evaluates the group expressions for these cases.
+
+`/verify-tests --github` (see [TESTING.md](TESTING.md#the-verify-tests-gate)) can observe these full GitHub results on the unchanged candidate commit instead of running the suite locally; it records the SHA, repo, run IDs, and observation time in the freshness marker, which the delivery hooks treat as expired once it is older than its recorded window (default 360 minutes) or names another SHA.
+
 Every workflow declares least-privilege `permissions`, checks out with `persist-credentials: false`, sets `timeout-minutes` on every job and `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24`, and passes event text (tags, inputs, release bodies) to scripts only through `env`; `check-repo-invariants.sh` (`workflow-hardening`) fails when a workflow drops any of these, uses `continue-on-error`, `@latest` or `npx --yes`. `.github/dependabot.yml` proposes updates to the actions, the pinned Python test packages and `package.json`.
 
 ## What `ci.yml` checks

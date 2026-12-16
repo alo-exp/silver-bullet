@@ -32,7 +32,7 @@ assert_contains() {
   local label="$1"
   local output="$2"
   local needle="$3"
-  if grep -q "$needle" <<<"$output"; then
+  if grep -q -e "$needle" <<<"$output"; then
     echo "  ✅ $label"
     PASS=$((PASS + 1))
   else
@@ -203,7 +203,7 @@ assert_contains_file() {
   local label="$1"
   local path="$2"
   local needle="$3"
-  if [[ -f "$path" ]] && grep -q "$needle" "$path"; then
+  if [[ -f "$path" ]] && grep -q -e "$needle" "$path"; then
     echo "  ✅ $label"
     PASS=$((PASS + 1))
   else
@@ -276,7 +276,8 @@ if [[ "${1:-}" == "api" ]]; then
           if [[ "$ep" == *"page=2"* ]]; then
             printf '%s' "${GH_RUNS_OK}"
           else
-            printf '%s' '{"total_count":101,"workflow_runs":[]}'
+            # a full page of inert runs, so the script must fetch page 2
+            jq -cn '{total_count:101, workflow_runs: [range(100) | {id:(1000+.), name:"Other", head_sha:"0000000000000000000000000000000000000000", event:"push", status:"completed", conclusion:"success"}]}'
           fi
           ;;
         *)
@@ -541,16 +542,24 @@ assert_eq "custom workflow list naming a missing workflow exits non-zero" "1" "$
 assert_file_missing "missing custom workflow writes no marker" "$GH_MARKER"
 
 echo "--- GitHub mode: no gh on PATH refused ---"
-# GH_BIN still holds the stub above, so use a PATH without any gh at all:
+# A PATH with every tool the script needs except gh (this file predates
+# tests/lib/testlib.sh, so build it inline rather than via tl_path_without).
+NOGH_BIN="$(mktemp -d)"
+for _tool in bash jq git date mkdir dirname printf cat head sed awk; do
+  _src="$(command -v "$_tool" 2>/dev/null || true)"
+  [[ -n "$_src" ]] && ln -s "$_src" "$NOGH_BIN/$_tool"
+done
+unset _tool _src
 set +e
 HOOK_OUTPUT=$(
   cd "$GH_REPO" &&
-  PATH="$(tl_path_without gh)" \
+  PATH="$NOGH_BIN" \
   SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$GH_MARKER" \
     bash "$HOOK" --github 2>&1
 )
 HOOK_EXIT=$?
 set -e
+rm -rf "$NOGH_BIN"
 assert_eq "no gh exits non-zero" "1" "$HOOK_EXIT"
 assert_contains "no gh message names gh" "$HOOK_OUTPUT" "gh"
 assert_file_missing "no gh writes no marker" "$GH_MARKER"
