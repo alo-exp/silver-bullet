@@ -131,7 +131,7 @@ printf 'verified_at=x\n' >"$(marker)"
 rm -f "$TL_TMP/rel-results.json"
 run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD='exit 4' -- --sha "$HEAD6" --results "$TL_TMP/rel-results.json"
 assert_eq "P10 release-live failure status propagates" 4 "$TL_STATUS"
-assert_contains "P10 release-live failure results recorded" "$(cat "$TL_TMP/rel-results.json")" 'fail' 
+assert_contains "P10 release-live failure results recorded" "$(cat "$TL_TMP/rel-results.json")" 'fail'
 
 printf 'verified_at=x\n' >"$(marker)"
 rm -f "$TL_TMP/rel-results.json"
