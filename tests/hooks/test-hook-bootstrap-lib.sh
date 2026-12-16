@@ -41,7 +41,7 @@ tl_run bash -c '_lib_dir="$1/hooks/lib"; source "$1/hooks/lib/hook-bootstrap.sh"
 assert_contains "real github-run-list lib is sourced" "$TL_OUT" "sb_github_run_list_json"
 tl_run bash -c '_lib_dir="$1/hooks/lib"; source "$1/hooks/lib/hook-bootstrap.sh"; declare -f sb_ci_decide | head -1' _ "$TL_REPO_ROOT"
 assert_contains "real ci-decision lib is sourced" "$TL_OUT" "sb_ci_decide"
-tl_run bash -c '_lib_dir="$1/hooks/lib"; source "$1/hooks/lib/hook-bootstrap.sh"; declare -f sb_github_run_list_json' _ "$TL_REPO_ROOT"
+tl_run bash -c '_lib_dir="$1/hooks/lib"; source "$1/hooks/lib/hook-bootstrap.sh"; declare -f sb_ci_fetch_runs' _ "$TL_REPO_ROOT"
 assert_contains "real implementation calls gh, not the failing stub" "$TL_OUT" "gh"
 
 # Cert-run bypass: exits the calling hook with 0 when active, continues otherwise.
