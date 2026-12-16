@@ -13,6 +13,9 @@ k2_stage_smoke_tree "$T"
 CELL="$T/scripts/lib/host-smoke-cell.sh"
 export STUB_LOG="$TL_TMP/stub.log"
 
+tl_stub codex 'exit 0'
+hash -r
+
 cell() { # [env...] -- args  : run the cell, clear the log first
   local envs=()
   while [[ "$1" != "--" ]]; do envs+=("$1"); shift; done
@@ -83,13 +86,13 @@ assert_contains "claude diagnostics runtime" "$LOG" "diagnostics runtime=claude"
 rm -f "$TL_BIN/claude"; hash -r
 
 # ---- upgrade: prior tag seeded first, versions/paths verified, reinstall is mandatory ----
-printf '{"version":"2.0.0"}\n' >"$T/package.json"
+printf '{"version":"1.0.0"}\n' >"$T/package.json"
 git -C "$T" init -q -b main
 git -C "$T" config user.email t@example.com; git -C "$T" config user.name T; git -C "$T" config commit.gpgsign false
 git -C "$T" config gc.auto 0
 git -C "$T" add -A; git -C "$T" commit -q -m one; git -C "$T" tag v1.0.0
-# Prior payload must report the PRIOR version (1.0.0), never the current tree's.
-sed -i.bak 's/"version":"2.0.0"/"version":"1.0.0"/' "$T/package.json"; rm -f "$T/package.json.bak"
+# Prior payload must report the PRIOR version (1.0.1), never the current tree's.
+sed -i.bak 's/"version":"1.0.0"/"version":"1.0.1"/' "$T/package.json"; rm -f "$T/package.json.bak"
 git -C "$T" add -A; git -C "$T" commit -q -m prior; git -C "$T" tag v1.0.1
 printf '{"version":"2.0.0"}\n' >"$T/package.json"
 echo two >"$T/two.txt"; git -C "$T" add -A; git -C "$T" commit -q -m two; git -C "$T" tag v2.0.0
@@ -153,7 +156,7 @@ git -C "$WT" init -q -b main
 git -C "$WT" config user.email t@example.com; git -C "$WT" config user.name T; git -C "$WT" config commit.gpgsign false
 git -C "$WT" config gc.auto 0
 git -C "$WT" add -A; git -C "$WT" commit -q -m one; git -C "$WT" tag v1.0.0
-sed -i.bak 's/"version":"2.0.0"/"version":"1.0.0"/' "$WT/package.json"; rm -f "$WT/package.json.bak"
+sed -i.bak 's/"version":"2.0.0"/"version":"1.0.1"/' "$WT/package.json"; rm -f "$WT/package.json.bak"
 git -C "$WT" add -A; git -C "$WT" commit -q -m prior; git -C "$WT" tag v1.0.1
 printf '{"version":"2.0.0"}\n' >"$WT/package.json"
 echo wt >"$WT/wt.txt"; git -C "$WT" add -A; git -C "$WT" commit -q -m two; git -C "$WT" tag v2.0.0
@@ -173,14 +176,18 @@ printf '[model]\nname = "operator-keep"\n' >"$OP/.codex/config.toml"
 printf '{"theme":"operator-keep"}\n' >"$OP/.claude/settings.json"
 printf 'sentinel-operator\n' >"$OP/sentinel.txt"
 OP_BEFORE="$(cd "$OP" && find . -type f -exec sh -c 'for f; do printf "%s " "$f"; cat "$f"; done' _ {} + | sort)"
-cell SMOKE_KEEP="$TL_TMP/keep" HOME="$OP" CODEX_HOME_ROOT="$OP" CLAUDE_HOME="$OP/.claude" CLAUDE_CONFIG_DIR="$OP/.claude" CODEX_HOME="$OP/.codex" -- --host codex --mode upgrade --scope rc
+: >"$STUB_LOG"
+tl_run env SMOKE_KEEP="$TL_TMP/keep" HOME="$OP" CODEX_HOME_ROOT="$OP" CLAUDE_HOME="$OP/.claude" CLAUDE_CONFIG_DIR="$OP/.claude" CODEX_HOME="$OP/.codex" bash "$TL_TMP/wt-link/scripts/lib/host-smoke-cell.sh" --host codex --mode upgrade --scope rc
+LOG="$(cat "$STUB_LOG")"
 assert_eq "upgrade with operator HOME set exits 0" 0 "$TL_STATUS"
 OP_AFTER="$(cd "$OP" && find . -type f -exec sh -c 'for f; do printf "%s " "$f"; cat "$f"; done' _ {} + | sort)"
 assert_eq "operator HOME byte-identical after hosted cell" "$OP_BEFORE" "$OP_AFTER"
 KEPT="$TL_TMP/keep"
 assert_contains "settings setting survived upgrade/reinstall (in isolated home)" "$(cat "$KEPT/codex/.codex/config.toml" 2>/dev/null || true)" "operator-keep"
 # clobbering installer must fail the cell
-cell SMOKE_KEEP="$TL_TMP/keep2" STUB_CLOBBER_CONFIG=1 -- --host codex --mode upgrade --scope rc
+: >"$STUB_LOG"
+tl_run env SMOKE_KEEP="$TL_TMP/keep2" STUB_CLOBBER_CONFIG=1 bash "$TL_TMP/wt-link/scripts/lib/host-smoke-cell.sh" --host codex --mode upgrade --scope rc
+LOG="$(cat "$STUB_LOG")"
 assert_eq "config-clobbering install fails the cell" 1 "$TL_STATUS"
 assert_contains "settings preservation FAIL line" "$TL_OUT" "FAIL: host-smoke-cell codex upgrade (settings not preserved)"
 

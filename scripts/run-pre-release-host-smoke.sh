@@ -11,7 +11,10 @@
 #   RTK_DISABLED=1 bash scripts/run-pre-release-host-smoke.sh
 #   RTK_DISABLED=1 bash scripts/run-pre-release-host-smoke.sh --host codex
 #
-# Claude host is skipped only when claude CLI is unavailable (first-class when present).
+# An absent host CLI fails the run in release scope. Only the explicit
+# diagnostics-only scope (SB_DIAGNOSTICS_ONLY=1) may report it as unavailable,
+# and a diagnostics-only run never writes the persistent marker, so it can
+# never satisfy release acceptance.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,12 +36,17 @@ sb_smoke_init_root
 # HOME: the success marker is the one thing this run writes there, at the end.
 OPERATOR_STATE_DIR=""
 if [[ -f "${REPO_ROOT}/hooks/lib/runtime-paths.sh" ]]; then
-  OPERATOR_STATE_DIR="$(
-    # shellcheck source=hooks/lib/runtime-paths.sh
-    source "${REPO_ROOT}/hooks/lib/runtime-paths.sh" >/dev/null 2>&1
-    printf '%s' "${SB_RUNTIME_STATE_DIR:-}"
-  )"
+  if [[ -n "${SB_RUNTIME_STATE_DIR:-}" ]]; then
+    OPERATOR_STATE_DIR="$SB_RUNTIME_STATE_DIR"
+  else
+    OPERATOR_STATE_DIR="$(
+      # shellcheck source=hooks/lib/runtime-paths.sh
+      source "${REPO_ROOT}/hooks/lib/runtime-paths.sh" >/dev/null 2>&1
+      printf '%s' "${SB_RUNTIME_STATE_DIR:-}"
+    )"
+  fi
 fi
+DIAGNOSTICS_ONLY="${SB_DIAGNOSTICS_ONLY:-0}"
 
 HOST_FILTER="${1:-all}"
 if [[ "$HOST_FILTER" == --host ]]; then
@@ -84,6 +92,17 @@ smoke_codex() {
   printf '\n=== Codex host smoke (isolated) ===\n'
   sb_smoke_begin_codex
   assert_invoke_route "codex" "$(sb_agent_bundle_root "$REPO_ROOT" codex)"
+
+  local codex_bin="${CODEX_BIN:-$(command -v codex 2>/dev/null || true)}"
+  if [[ -z "$codex_bin" || ! -x "$codex_bin" ]]; then
+    if [[ "$DIAGNOSTICS_ONLY" == "1" ]]; then
+      smoke_skip "codex: CLI not available — install codex CLI or set CODEX_BIN"
+    else
+      smoke_fail "codex: CLI not available — install codex CLI or set CODEX_BIN"
+    fi
+    return
+  fi
+
   local root
   root="$(sb_smoke_host_root codex)"
   printf '  isolated root: %s\n' "$root"
@@ -108,7 +127,11 @@ smoke_claude() {
 
   local claude_bin="${CLAUDE_BIN:-$(command -v claude 2>/dev/null || true)}"
   if [[ -z "$claude_bin" || ! -x "$claude_bin" ]]; then
-    smoke_skip "claude: CLI not available — install claude CLI or set CLAUDE_BIN"
+    if [[ "$DIAGNOSTICS_ONLY" == "1" ]]; then
+      smoke_skip "claude: CLI not available — install claude CLI or set CLAUDE_BIN"
+    else
+      smoke_fail "claude: CLI not available — install claude CLI or set CLAUDE_BIN"
+    fi
     return
   fi
 
@@ -172,7 +195,7 @@ total=$((PASS + FAIL + SKIP))
 printf '\nPre-release host smoke: %s passed, %s failed, %s skipped (%s checks)\n' \
   "$PASS" "$FAIL" "$SKIP" "$total"
 
-if [[ "$FAIL" -eq 0 ]]; then
+if [[ "$FAIL" -eq 0 && "$SKIP" -eq 0 ]]; then
   # The marker is evidence for the release (docs/internal/pre-release-quality-gate.md):
   # it must outlive the smoke root, so it goes to the operator's state dir resolved
   # at startup. A run with no resolvable state dir keeps it in the (removed) root.
@@ -182,11 +205,15 @@ if [[ "$FAIL" -eq 0 ]]; then
   printf 'hosts=codex,claude\nstructural=validate-host-skill-surface\n' >"$marker_file"
   printf 'Wrote isolated marker %s\n' "$marker_file"
 
-  if [[ -n "$OPERATOR_STATE_DIR" ]]; then
+  if [[ "$DIAGNOSTICS_ONLY" == "1" ]]; then
+    printf 'diagnostics-only: persistent marker not written (never satisfies release acceptance)\n'
+  elif [[ -n "$OPERATOR_STATE_DIR" ]]; then
     mkdir -p "$OPERATOR_STATE_DIR"
     cp "$marker_file" "${OPERATOR_STATE_DIR}/pre-release-host-smoke"
     printf 'Copied marker to %s\n' "${OPERATOR_STATE_DIR}/pre-release-host-smoke"
   fi
+elif [[ "$FAIL" -eq 0 && "$SKIP" -gt 0 ]]; then
+  printf 'No marker written: %s stage(s) unavailable (diagnostics-only reporting never satisfies release acceptance)\n' "$SKIP"
 fi
 
 [[ "$FAIL" -eq 0 ]]

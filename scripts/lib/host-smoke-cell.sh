@@ -1,5 +1,16 @@
 #!/usr/bin/env bash
 # Shared host smoke cell — fresh | upgrade | structural-only.
+#
+# Release-scope cells fail on every real failure: an unresolvable or
+# uncheckoutable previous tag, any install exit != 0 (seed, upgrade or
+# reinstall), a payload that does not report the expected version at a
+# versioned executable path, loss of a seeded user setting, a stale
+# cached payload, a skipped mandatory stage, or diagnostics/claims
+# failure. An absent host CLI is "unavailable" only in the explicit
+# diagnostics-only scope, which never prints PASS and so can never
+# satisfy release acceptance. All installs run under an isolated HOME
+# the script creates; the operator's HOME is never read for config and
+# never written.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,6 +44,11 @@ SB_PRE_RELEASE_SMOKE_ROOT="$(sb_smoke_root)"
 export SB_PRE_RELEASE_SMOKE_ROOT
 trap sb_smoke_cleanup EXIT
 
+host_bin() { case "$1" in
+  codex) printf '%s\n' "${CODEX_BIN:-codex}" ;;
+  claude) printf '%s\n' "${CLAUDE_BIN:-claude}" ;;
+esac; }
+
 host_install() { case "$1" in
   codex) bash "${REPO_ROOT}/scripts/install-codex.sh" ;;
   claude) bash "${REPO_ROOT}/scripts/install-claude.sh" ;;
@@ -43,45 +59,230 @@ begin_host() { case "$1" in
   claude) sb_smoke_begin_claude ;;
 esac; }
 
-seed_upgrade() {
-  local tag checkout
-  tag="$(sb_smoke_resolve_previous_tag)" || tag=""
-  if [[ -n "$tag" ]]; then
-    checkout="$(sb_smoke_root)/prior-tag"
-    rm -rf "$checkout"
-    sb_smoke_checkout_at_tag "$tag" "$checkout" && SB_PRE_RELEASE_REPO_ROOT="$checkout" host_install "$1" >/dev/null 2>&1
-    export SB_PRE_RELEASE_REPO_ROOT="$REPO_ROOT"
+# Installed-payload identity for a host under the isolated HOME ($HOME):
+# prints "version<TAB>executable-path". Version prefers the registry
+# record (installed_plugins.json) and falls back to the versioned cache
+# directory the `current` alias resolves to. The executable is the
+# versioned cache copy's scripts/silver-bullet, so distinct versions
+# live at distinct paths; a stale `current` alias reports the stale
+# version and path.
+installed_payload() {
+  local host="$1" registry="" plugin_id="" cache_root="" version="" exe="" alias=""
+  case "$host" in
+    codex)
+      registry="${HOME}/.codex/plugins/installed_plugins.json"
+      plugin_id="silver-bullet@alo-labs-codex"
+      cache_root="${HOME}/.codex/plugins/cache/alo-labs-codex/silver-bullet" ;;
+    claude)
+      registry="${HOME}/.claude/plugins/installed_plugins.json"
+      plugin_id="silver-bullet@alo-labs"
+      cache_root="${HOME}/.claude/plugins/cache/alo-labs/silver-bullet" ;;
+    *) return 1 ;;
+  esac
+  if [[ -f "$registry" ]]; then
+    version="$(jq -r --arg id "$plugin_id" '.plugins[$id][0].version // empty' "$registry" 2>/dev/null || true)"
+  fi
+  alias="${cache_root}/current"
+  if [[ -L "$alias" ]] && [[ -d "$alias" ]]; then
+    exe="$(cd "$alias" 2>/dev/null && pwd -P)/scripts/silver-bullet"
+    if [[ -z "$version" ]]; then
+      version="$(cd "$alias" 2>/dev/null && pwd -P)"; version="${version##*/}"
+    fi
+  fi
+  [[ -n "$version" && -n "$exe" && -x "$exe" ]] || return 1
+  printf '%s\t%s\n' "$version" "$exe"
+}
+
+repo_version() {
+  local root="$1" plugin=""
+  case "$HOST" in
+    claude) plugin="${root}/.claude-plugin/plugin.json" ;;
+    *) plugin="${root}/plugins/silver-bullet/.codex-plugin/plugin.json" ;;
+  esac
+  if [[ -f "$plugin" ]]; then
+    jq -r '.version // empty' "$plugin" 2>/dev/null
     return 0
   fi
-  host_install "$1" >/dev/null 2>&1
+  if [[ -f "${root}/package.json" ]]; then
+    jq -r '.version // empty' "${root}/package.json" 2>/dev/null
+    return 0
+  fi
+  return 1
+}
+
+seed_setting() {
+  local host="$1"
+  case "$host" in
+    codex)
+      mkdir -p "${HOME}/.codex"
+      printf '[model]\nname = "operator-keep"\n' >"${HOME}/.codex/config.toml" ;;
+    claude)
+      mkdir -p "${HOME}/.claude"
+      printf '{"theme":"operator-keep"}\n' >"${HOME}/.claude/settings.json" ;;
+  esac
+}
+
+setting_preserved() {
+  local host="$1"
+  case "$host" in
+    codex) grep -qxF 'name = "operator-keep"' "${HOME}/.codex/config.toml" 2>/dev/null ;;
+    claude) grep -qxF '{"theme":"operator-keep"}' "${HOME}/.claude/settings.json" 2>/dev/null ;;
+    *) return 1 ;;
+  esac
+}
+
+cell_fail() {
+  printf 'FAIL: host-smoke-cell %s %s (%s)\n' "$HOST" "$MODE" "$1"
+  exit 1
 }
 
 run_install_cell() {
-  local host="$1" mode="$2"
+  local host="$1" mode="$2" tag="" checkout="" prior_version="" prior_exe=""
+  local new_version="" new_exe="" payload="" rc=0
   begin_host "$host"
+  seed_setting "$host"
+
   if [[ "$mode" == "upgrade" ]]; then
-    seed_upgrade "$host" || true
+    tag="$(sb_smoke_resolve_previous_tag 2>/dev/null || true)"
+    if [[ -z "$tag" ]]; then
+      tag="${SB_RC_PREVIOUS_TAG:-}"
+      if [[ -n "$tag" ]]; then
+        cell_fail "previous tag unresolvable: ${tag}"
+      fi
+      cell_fail "previous tag unresolvable"
+    fi
+    checkout="$(sb_smoke_root)/prior-tag"
+    rm -rf "$checkout"
+    if ! sb_smoke_checkout_at_tag "$tag" "$checkout" >/dev/null 2>&1; then
+      # An explicit tag that does not resolve/check out is named in the failure.
+      if [[ "${SB_RC_PREVIOUS_TAG:-}" == "$tag" ]]; then
+        cell_fail "previous tag unresolvable: ${tag}"
+      fi
+      cell_fail "previous tag checkout failed: ${tag}"
+    fi
+    prior_version="$(repo_version "$checkout" || true)"
+    if [[ -z "$prior_version" ]]; then
+      cell_fail "prior payload version unknown: ${tag}"
+    fi
+    rc=0
+    case "$host" in
+      codex) SB_PRE_RELEASE_REPO_ROOT="$checkout" bash "${checkout}/scripts/install-codex.sh" >/dev/null 2>&1 || rc=$? ;;
+      claude) SB_PRE_RELEASE_REPO_ROOT="$checkout" bash "${checkout}/scripts/install-claude.sh" >/dev/null 2>&1 || rc=$? ;;
+      *) rc=1 ;;
+    esac
+    export SB_PRE_RELEASE_REPO_ROOT="$REPO_ROOT"
+    if [[ "$rc" -ne 0 ]]; then
+      cell_fail "seed install failed"
+    fi
+    payload="$(installed_payload "$host" || true)"
+    if [[ -z "$payload" ]]; then
+      cell_fail "prior payload missing after seed install"
+    fi
+    prior_exe="${payload#*$'\t'}"
+    if [[ "${payload%%$'\t'*}" != "$prior_version" ]]; then
+      cell_fail "prior payload version mismatch (expected ${prior_version}, got ${payload%%$'\t'*})"
+    fi
+    printf 'prior version=%s path=%s\n' "$prior_version" "$prior_exe"
+    if ! setting_preserved "$host"; then
+      cell_fail "settings not preserved"
+    fi
   fi
-  host_install "$host" >/dev/null 2>&1 || return 1
+
+  rc=0
+  host_install "$host" >/dev/null 2>&1 || rc=$?
+  if [[ "$rc" -ne 0 ]]; then
+    cell_fail "install failed"
+  fi
+
   if [[ "$mode" == "upgrade" ]]; then
-    host_install "$host" >/dev/null 2>&1 || true
+    new_version="$(repo_version "$REPO_ROOT" || true)"
+    if [[ -z "$new_version" ]]; then
+      cell_fail "new payload version unknown"
+    fi
+    payload="$(installed_payload "$host" || true)"
+    if [[ -z "$payload" ]]; then
+      cell_fail "new payload missing after upgrade install"
+    fi
+    new_exe="${payload#*$'\t'}"
+    if [[ "${payload%%$'\t'*}" != "$new_version" ]]; then
+      if [[ "${payload%%$'\t'*}" == "$prior_version" ]]; then
+        cell_fail "installed payload is stale (expected ${new_version}, got ${payload%%$'\t'*})"
+      fi
+      cell_fail "new payload version mismatch (expected ${new_version}, got ${payload%%$'\t'*})"
+    fi
+    if [[ "$new_exe" == "$prior_exe" && "$new_version" != "$prior_version" ]]; then
+      cell_fail "new payload path is not distinct from prior payload path"
+    fi
+    printf 'new version=%s path=%s\n' "$new_version" "$new_exe"
+    if ! setting_preserved "$host"; then
+      cell_fail "settings not preserved"
+    fi
+    rc=0
+    host_install "$host" >/dev/null 2>&1 || rc=$?
+    if [[ "$rc" -ne 0 ]]; then
+      cell_fail "re-install failed"
+    fi
+    payload="$(installed_payload "$host" || true)"
+    if [[ -z "$payload" || "${payload%%$'\t'*}" != "$new_version" ]]; then
+      cell_fail "new payload version mismatch after re-install"
+    fi
+    if ! setting_preserved "$host"; then
+      cell_fail "settings not preserved"
+    fi
+  else
+    # Fresh: the installed payload must be this tree's version, not a stale cache.
+    new_version="$(repo_version "$REPO_ROOT" || true)"
+    payload="$(installed_payload "$host" || true)"
+    if [[ -z "$payload" ]]; then
+      cell_fail "installed payload is stale (none installed)"
+    fi
+    if [[ -n "$new_version" && "${payload%%$'\t'*}" != "$new_version" ]]; then
+      cell_fail "installed payload is stale (expected ${new_version}, got ${payload%%$'\t'*})"
+    fi
+    if ! setting_preserved "$host"; then
+      cell_fail "settings not preserved"
+    fi
   fi
-  SB_DIAG_SMOKE=1 SILVER_BULLET_RUNTIME="$host" bash "${REPO_ROOT}/scripts/sb-diagnostics.sh" >/dev/null 2>&1 || return 1
+
+  rc=0
+  SB_DIAG_SMOKE=1 SILVER_BULLET_RUNTIME="$host" bash "${REPO_ROOT}/scripts/sb-diagnostics.sh" >/dev/null 2>&1 || rc=$?
+  if [[ "$rc" -ne 0 ]]; then
+    cell_fail "diagnostics failed"
+  fi
+  printf 'diagnostics: PASS\n'
   if [[ "$RUN_CLAIMS" -eq 1 ]]; then
-    RTK_DISABLED=1 bash "${REPO_ROOT}/scripts/claims-audit.sh" >/dev/null 2>&1
+    rc=0
+    RTK_DISABLED=1 bash "${REPO_ROOT}/scripts/claims-audit.sh" >/dev/null 2>&1 || rc=$?
+    if [[ "$rc" -ne 0 ]]; then
+      cell_fail "claims audit failed"
+    fi
   fi
 }
 
 case "$MODE" in
   fresh|upgrade)
-    if [[ "$HOST" == "claude" ]] && ! command -v claude >/dev/null 2>&1; then
-      echo "SKIP: claude (CLI unavailable)"
-      exit 0
+    bin="$(host_bin "$HOST")"
+    present=0
+    if [[ -n "$bin" ]]; then
+      if [[ "$bin" == /* ]]; then
+        [[ -x "$bin" ]] && present=1
+      else
+        command -v "$bin" >/dev/null 2>&1 && present=1
+      fi
     fi
-    run_install_cell "$HOST" "$MODE" || exit 1 ;;
+    if [[ "$present" -ne 1 ]]; then
+      if [[ "$SCOPE" == "diagnostics-only" ]]; then
+        echo "SKIP: host-smoke-cell ${HOST} ${MODE} (host CLI unavailable)"
+        exit 0
+      fi
+      cell_fail "host CLI unavailable: ${HOST}"
+    fi
+    run_install_cell "$HOST" "$MODE" ;;
   structural-only)
     bash "${REPO_ROOT}/scripts/validate-host-agnostic-core.sh" --repo-root "$REPO_ROOT"
     bash "${REPO_ROOT}/scripts/validate-host-install-surface.sh" --repo-root "$REPO_ROOT"
     bash "${REPO_ROOT}/scripts/validate-host-skill-surface.sh" --repo-root "$REPO_ROOT" ;;
+  *)
+    cell_fail "unknown mode" ;;
 esac
 printf 'PASS: host-smoke-cell %s %s\n' "$HOST" "$MODE"

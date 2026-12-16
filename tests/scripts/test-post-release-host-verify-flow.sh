@@ -96,18 +96,28 @@ echo released >"$REL/code.txt"
 
 vrun() { local -a envs=(); while [[ $# -gt 0 && "$1" == *=* ]]; do envs+=("$1"); shift; done
          : >"$LOG"; rm -rf "$HOME/.claude" "$HOME/.codex" "$HOME/.claude"
-         tl_run env -u SB_POST_RELEASE_VERSION -u SB_POST_RELEASE_ISOLATED_ROOT -u SB_DIAGNOSTICS_ONLY TMPDIR="$TL_TMP/tmpdir" "${envs[@]}" bash "$V" "$@"; }
+         tl_run env -u SB_POST_RELEASE_VERSION -u SB_POST_RELEASE_ISOLATED_ROOT -u SB_DIAGNOSTICS_ONLY TMPDIR="$TL_TMP/tmpdir" "${envs[@]}" bash "$V" "$@"
+         capture_isolated_root; }
 # Markers now live under the isolated root; resolve them through the script's own
 # SB_POST_RELEASE_ISOLATED_ROOT when set, else the sandbox HOME layout.
+# The verify script creates (and removes) its own isolated root per run and
+# announces it on stdout; markers are read back from that announced root.
+LAST_ISOLATED_ROOT=""
+capture_isolated_root() {
+  LAST_ISOLATED_ROOT="$(sed -n 's/^SB_POST_RELEASE_ISOLATED_ROOT=//p' <<<"$TL_OUT" | head -n 1)"
+}
 marker_path() {
-  # $1 host: print marker file path of the last run (isolated root if exported, else sandbox HOME)
-  local root="${SB_POST_RELEASE_ISOLATED_ROOT:-$HOME}"
-  if [[ -f "${root}/.$1/.silver-bullet/post-release-verify/$1" ]]; then
-    printf '%s\n' "${root}/.$1/.silver-bullet/post-release-verify/$1"; return
-  fi
+  # $1 host: print marker file path of the last run
+  local root="${LAST_ISOLATED_ROOT:-${SB_POST_RELEASE_ISOLATED_ROOT:-$HOME}}"
   printf '%s\n' "${root}/.$1/.silver-bullet/post-release-verify/$1"
 }
-marker() { cat "$(marker_path "$1")"; }
+marker() { cat "$(marker_path "$1")" 2>/dev/null || true; }
+# vrun_pin <root> [env...] -- args: like vrun but pins SB_POST_RELEASE_ISOLATED_ROOT
+vrun_pin() {
+  local root="$1"; shift
+  vrun SB_POST_RELEASE_ISOLATED_ROOT="$root" "$@"
+  LAST_ISOLATED_ROOT="$root"
+}
 mfield() { marker "$1" 2>/dev/null | sed -n "s/^$2=//p"; }
 install_src() { sed -n "s/^install $1 .* from=\\(.*\\) code=.*/\\1/p" "$LOG"; }
 TAG_TREE_RE='/tmpdir/sb-post-release-install\.[A-Za-z0-9]+/silver-bullet$'
@@ -135,8 +145,10 @@ git -C "$REL" tag v1.0.0
 # --- happy path, version from git describe ---------------------------------------------------------------
 # Stub host CLIs so the CLI-presence gate passes hermetically.
 tl_stub claude 'exit 0'; tl_stub codex 'exit 0'; hash -r
-vrun
+vrun SB_POST_RELEASE_ISOLATED_ROOT="$TL_TMP/isolated-happy"
 assert_eq "all hosts pass" 0 "$TL_STATUS"
+assert_contains "isolated root pinned by caller is announced" "$TL_OUT" "SB_POST_RELEASE_ISOLATED_ROOT=$TL_TMP/isolated-happy"
+LAST_ISOLATED_ROOT="$TL_TMP/isolated-happy"
 assert_contains "version from git describe" "$TL_OUT" "Post-release host verify: 2 passed, 0 failed (version v1.0.0)"
 assert_contains "claude result line" "$TL_OUT" "host=claude uninstall=PASS install=PASS diag=PASS rc=PASS result=PASS"
 assert_contains "section header" "$TL_OUT" "[post-release-verify] === codex (v1.0.0) ==="
@@ -157,9 +169,21 @@ for h in codex claude; do
   assert_match "$h marker timestamp" '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$' "$(mfield "$h" timestamp)"
 done
 assert_contains "isolated root announced" "$TL_OUT" "SB_POST_RELEASE_ISOLATED_ROOT="
-assert_contains "installs ran under isolated HOME (not operator HOME)" "$calls" "home=$SB_POST_RELEASE_ISOLATED_ROOT"
+assert_contains "installs ran under isolated HOME (not operator HOME)" "$calls" "home=$LAST_ISOLATED_ROOT"
 assert_not_contains "no install ran with operator HOME" "$calls" "home=$HOME args"
 assert_eq "tag checkout removed on exit" "" "$(ls -A "$TL_TMP/tmpdir")"
+vrun --host codex
+assert_eq "unpinned run passes" 0 "$TL_STATUS"
+CREATED_ROOT="$(sed -n 's/^SB_POST_RELEASE_ISOLATED_ROOT=//p' <<<"$TL_OUT" | head -n 1)"
+assert_eq "script-created isolated root removed on exit" "absent" "$([[ -e "$CREATED_ROOT" ]] && echo present || echo absent)"
+LAST_ISOLATED_ROOT="$TL_TMP/isolated-happy"
+# A caller-pinned root is kept so markers stay inspectable after the run.
+PINNED_ROOT="$TL_TMP/pinned-isolated"
+vrun SB_POST_RELEASE_ISOLATED_ROOT="$PINNED_ROOT" --host codex
+assert_eq "pinned isolated root run passes" 0 "$TL_STATUS"
+assert_eq "pinned isolated root kept" "present" "$([[ -d "$PINNED_ROOT" ]] && echo present || echo absent)"
+assert_eq "pinned root marker readable" pass "$(sed -n 's/^status=//p' "$PINNED_ROOT/.codex/.silver-bullet/post-release-verify/codex" 2>/dev/null || true)"
+LAST_ISOLATED_ROOT="$PINNED_ROOT"
 
 # --- options -----------------------------------------------------------------------------------------------------------------------
 vrun --version v1.0.0 --host claude --public-release
@@ -171,7 +195,7 @@ assert_contains "public-release forwarded (codex)" "$(cat "$LOG")" "install code
 vrun SB_POST_RELEASE_VERSION=v1.0.0 --host codex
 assert_contains "version from env" "$TL_OUT" "(version v1.0.0)"
 # --skip-smoke is a skipped mandatory stage: it FAILS in release scope (inverted expectation)
-vrun --host codex --skip-smoke
+vrun_pin "$TL_TMP/isolated-skip" --host codex --skip-smoke
 assert_eq "skip-smoke fails in release scope" 1 "$TL_STATUS"
 assert_contains "skip-smoke FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (mandatory smoke skipped)"
 assert_not_contains "skip-smoke never reports PASS" "$TL_OUT" "result=PASS"
@@ -179,7 +203,7 @@ assert_eq "skip-smoke marker status is fail" fail "$(mfield codex status)"
 assert_eq "skip-smoke marker detail" install-or-diagnostics-skipped "$(mfield codex detail)"
 assert_not_contains "skip-smoke runs no rc matrix" "$(cat "$LOG")" "rc --host"
 # diagnostics-only mode may skip, but can never satisfy release acceptance
-vrun SB_DIAGNOSTICS_ONLY=1 --host codex --skip-smoke
+vrun_pin "$TL_TMP/isolated-diagskip" SB_DIAGNOSTICS_ONLY=1 --host codex --skip-smoke
 assert_eq "diagnostics-only skip-smoke exits 0" 0 "$TL_STATUS"
 assert_contains "diagnostics-only skip reported" "$TL_OUT" "SKIP: post-release-verify codex (mandatory smoke skipped)"
 assert_eq "diagnostics-only marker status is diagnostics-only" diagnostics-only "$(mfield codex status)"
@@ -187,38 +211,38 @@ assert_not_contains "diagnostics-only marker never passes" "$(marker codex)" "st
 assert_contains "diagnostics-only totals never claim passed" "$TL_OUT" "0 passed, 0 failed"
 
 # --- failures: install, diagnostics, rc, uninstall — all fail, none print green diagnostics after ---
-vrun UNINSTALL_FAIL=claude
+vrun_pin "$TL_TMP/isolated-uninstall" UNINSTALL_FAIL=claude
 assert_eq "uninstall failure -> 1" 1 "$TL_STATUS"
 assert_contains "uninstall failure line" "$TL_OUT" "host=claude uninstall=FAIL install=FAIL diag=SKIP rc=SKIP result=FAIL"
 assert_eq "uninstall failure marker" fail "$(mfield claude status)"
 assert_eq "uninstall failure detail" uninstall "$(mfield claude detail)"
 assert_not_contains "no install after uninstall failure" "$(grep '^install claude' "$LOG" || true)" "install claude"
 assert_contains "totals with failure" "$TL_OUT" "1 passed, 1 failed"
-vrun DIAG_FAIL=codex --host codex
+vrun_pin "$TL_TMP/isolated-diag" DIAG_FAIL=codex --host codex
 assert_eq "diag failure -> 1" 1 "$TL_STATUS"
 assert_contains "diag failure line" "$TL_OUT" "host=codex uninstall=PASS install=FAIL diag=FAIL rc=SKIP result=FAIL"
 assert_not_contains "no green diagnostics line after diag failure" "$TL_OUT" "diagnostics: PASS"
 assert_eq "diag failure detail" install-or-diagnostics "$(mfield codex detail)"
 # A failing install FAILS even when diagnostics would pass (inverted expectation)
-vrun INSTALL_FAIL=claude --host claude
+vrun_pin "$TL_TMP/isolated-installfail" INSTALL_FAIL=claude --host claude
 assert_eq "install failure fails the host" 1 "$TL_STATUS"
 assert_contains "install failure FAIL line" "$TL_OUT" "host=claude uninstall=PASS install=FAIL diag=SKIP rc=SKIP result=FAIL"
 assert_not_contains "install failure never warns-and-passes" "$TL_OUT" "WARN: install script exited"
 assert_not_contains "no green diagnostics after install failure" "$TL_OUT" "diagnostics: PASS"
 assert_eq "install failure marker" fail "$(mfield claude status)"
-vrun RC_FAIL=claude --host claude
+vrun_pin "$TL_TMP/isolated-rcfail" RC_FAIL=claude --host claude
 assert_eq "rc failure -> 1" 1 "$TL_STATUS"
 assert_contains "rc failure line" "$TL_OUT" "host=claude uninstall=PASS install=PASS diag=PASS rc=FAIL result=FAIL"
 assert_eq "rc failure marker" fail "$(mfield claude status)"
 assert_eq "rc failure detail" rc-fresh "$(mfield claude detail)"
 # wrong installed version, stale cache, clobbered settings all fail
-vrun STUB_WRONG_VERSION=9.9.9 --host codex
+vrun_pin "$TL_TMP/isolated-wrongver" STUB_WRONG_VERSION=9.9.9 --host codex
 assert_eq "wrong installed version fails" 1 "$TL_STATUS"
-assert_contains "version mismatch FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (installed version mismatch"
-vrun STUB_STALE_BEFORE_INSTALL=0.1.0 STUB_PAYLOAD_MODE=bare --host codex
+assert_contains "version mismatch FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (installed payload is stale"
+vrun_pin "$TL_TMP/isolated-stale" STUB_STALE_BEFORE_INSTALL=0.1.0 STUB_PAYLOAD_MODE=bare --host codex
 assert_eq "stale cache fails" 1 "$TL_STATUS"
 assert_contains "stale cache FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (installed payload is stale"
-vrun STUB_CLOBBER_CONFIG=1 --host codex
+vrun_pin "$TL_TMP/isolated-clobber" STUB_CLOBBER_CONFIG=1 --host codex
 assert_eq "clobbered settings fail" 1 "$TL_STATUS"
 assert_contains "settings FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (settings not preserved)"
 
@@ -229,13 +253,13 @@ assert_contains "settings preserved reported" "$TL_OUT" "settings: PASS"
 
 # --- absent host CLI: fails in release scope, unavailable only in diagnostics-only ---
 rm -f "$TL_BIN/claude" "$TL_BIN/codex"; hash -r
-vrun PATH="$(tl_path_without claude)" --host claude
+vrun_pin "$TL_TMP/isolated-nocli" PATH="$(tl_path_without claude)" --host claude
 assert_eq "absent claude CLI fails release verification" 1 "$TL_STATUS"
 assert_contains "absent claude FAIL line" "$TL_OUT" "FAIL: post-release-verify claude (host CLI unavailable: claude)"
 assert_eq "absent claude installs nothing" "" "$(grep '^install claude' "$LOG" || true)"
-vrun PATH="$(tl_path_without codex claude)" SB_DIAGNOSTICS_ONLY=1 --host codex
+vrun_pin "$TL_TMP/isolated-diagnocli" PATH="$(tl_path_without codex claude)" SB_DIAGNOSTICS_ONLY=1 --host codex
 assert_eq "diagnostics-only absent codex exits 0" 0 "$TL_STATUS"
-assert_contains "diagnostics-only unavailable reported" "$TL_OUT" "SKIP: post-release-verify codex (host CLI unavailable)"
+assert_contains "diagnostics-only unavailable reported" "$TL_OUT" "SKIP: post-release-verify codex (host CLI unavailable: codex)"
 assert_eq "diagnostics-only unavailable marker" diagnostics-only "$(mfield codex status)"
 tl_stub claude 'exit 0'; tl_stub codex 'exit 0'; hash -r
 
@@ -280,7 +304,7 @@ vrun --version 1.1.0 --host codex
 assert_eq "bare untagged version refused" 1 "$TL_STATUS"
 
 git -C "$REL" tag v1.1.0
-vrun --version 1.1.0 --host claude
+vrun_pin "$TL_TMP/isolated-head" --version 1.1.0 --host claude
 assert_eq "tag at HEAD verified" 0 "$TL_STATUS"
 assert_match "tag at HEAD: installed from a checkout of the tag" "$TAG_TREE_RE" "$(install_src claude)"
 assert_contains "tag at HEAD: committed tag content, not the uncommitted edit" "$(cat "$LOG")" "code=unreleased change"

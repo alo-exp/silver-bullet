@@ -12,6 +12,7 @@ k2_stage_smoke_tree "$T"
 SMOKE="$T/scripts/run-pre-release-host-smoke.sh"
 export STUB_LOG="$TL_TMP/stub.log"
 tl_stub claude 'exit 0'   # present so the claude host is exercised unless a case hides it
+tl_stub codex 'exit 0'    # the runner hides host CLIs from PATH; absent codex now FAILS (see below)
 
 smoke() { # [env...] -- args
   local envs=()
