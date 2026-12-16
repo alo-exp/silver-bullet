@@ -68,12 +68,16 @@ tg2_run() {
         SILVER_BULLET_RUNTIME="${SILVER_BULLET_RUNTIME:-claude}" \
         "$@" bash "${TG2_REPO}/$hook" 0>/dev/null
     else
-      printf '%s' "$input" | env \
+      # A file, not a pipe: farms with excluded libraries make the hook exit on
+      # its missing-prelude guard before reading stdin; a piped printf can then
+      # die of SIGPIPE and TL_STATUS would read 141 instead of the hook exit.
+      printf '%s' "$input" >"$TL_TMP/.tg2.in"
+      env \
         PATH="$run_path" \
         SILVER_BULLET_PROJECT_ROOT="${TG2_PROJECT_ROOT-$TG2_PROJ}" \
         SILVER_BULLET_HOOK_AUDIT_LOG="$TG2_AUDIT" \
         SILVER_BULLET_RUNTIME="${SILVER_BULLET_RUNTIME:-claude}" \
-        "$@" bash "${TG2_REPO}/$hook"
+        "$@" bash "${TG2_REPO}/$hook" <"$TL_TMP/.tg2.in"
     fi
   ) >"$out" 2>"$err" || TL_STATUS=$?
   TL_OUT="$(<"$out")"
