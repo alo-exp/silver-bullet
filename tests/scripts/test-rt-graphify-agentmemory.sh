@@ -228,14 +228,20 @@ hr_manifest "graphify=$HR_BIN/graphify-mcp"
 assert_eq "packages: healthy install needs nothing" "---FAILURES---" "$(rt_repair_graphify_packages)"
 
 # handshake
+# The handshake polls the child with sleep(1): the global sleep stub would turn
+# its bounded wait into a few instant runs and race the child's exit, so these
+# cases use the real sleep.
+hr_nobin sleep
 hr_bin graphify-mcp 'exit 0'
 assert_eq "handshake: clean exit" "0" "$(rc_of rt_graphify_mcp_handshake)"
+# a server that takes a moment to exit is still inside the bounded wait
+hr_bin graphify-mcp '/bin/sleep 0.5; exit 0'
+assert_eq "handshake: a server that exits within the wait passes" "0" "$(rc_of rt_graphify_mcp_handshake)"
 hr_bin graphify-mcp 'exit 1'
 assert_eq "handshake: exit 1 is acceptable" "0" "$(rc_of rt_graphify_mcp_handshake)"
 hr_bin graphify-mcp 'exit 2'
 assert_eq "handshake: other exit codes fail" "1" "$(rc_of rt_graphify_mcp_handshake)"
 hr_bin graphify-mcp 'exec sleep 30'
-hr_nobin sleep
 SECONDS=0
 assert_eq "handshake: a server that never exits is stopped and fails" "1" "$(rc_of rt_graphify_mcp_handshake)"
 assert_eq "handshake: bounded wait" "1" "$([[ $SECONDS -lt 20 ]] && echo 1 || echo 0)"
