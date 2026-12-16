@@ -6,7 +6,12 @@
 # sb_ci_sb_release_requirements), repo derivation from the origin remote and
 # its failure, custom-ledger freshness, ledger-unavailable recording, the
 # gate's unknown-argument and --stage-4b delegation paths, and the gate's
-# link-only ledger guard. Every case runs the real scripts in a temp tree
+# link-only ledger guard, and the P11c last-uncovered fallbacks (failing cd,
+# no-commit rev-parse, scalar/empty-id run payloads, unknown fetch classes,
+# unavailable or empty requirement sets, crashing/unknown evaluator
+# decisions, unreadable winner and corrupt-ledger freshness, ledger-lib
+# fallbacks, append refusal text, and the gate's corrupt-ledger refusal).
+# Every case runs the real scripts in a temp tree
 # with a stub gh on PATH; the real gh is never called.
 set -euo pipefail
 # shellcheck source=../lib/testlib.sh
@@ -28,6 +33,7 @@ mode="${GH_STUB_MODE:-ok}"
 case "$mode" in
   http500) echo "gh: HTTP 500" >&2; exit 1 ;;
   http403) echo "gh: HTTP 403" >&2; exit 1 ;;
+  badjson) printf 'this is not json'; exit 0 ;;
 esac
 endpoint=""
 for a in "$@"; do case "$a" in api) ;; -*) ;; *) endpoint="$a" ;; esac; done
@@ -42,6 +48,12 @@ case "$mode" in
     case "$endpoint" in
       *actions/runs\?head_sha=*) cat "$GH_FX/runs.json" ;;
       *jobs*) echo "gh: HTTP 500" >&2; exit 1 ;;
+    esac
+    ;;
+  jobbadjson)
+    case "$endpoint" in
+      *actions/runs\?head_sha=*) cat "$GH_FX/runs.json" ; exit 0 ;;
+      *jobs*) printf '{"nope":true}'; exit 0 ;;
     esac
     ;;
 esac
@@ -316,5 +328,304 @@ serve_green "$M" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
 run_gate_tree "$T"
 assert_eq "gate with recorded stage requires freshness" 1 "$TL_STATUS"
 assert_contains "gate staleness is named" "$TL_ERR$TL_OUT" "not newer than the latest recorded"
+
+# ── P11c: the last uncovered fallbacks of the two scripts ────────────────────
+# Every case below pins observable behaviour (exit code + named diagnostic),
+# not just line execution. Failure-mode trees are built the same way as T3/T4
+# above: the copied tree's hooks/lib/ci-decision.sh is edited so exactly one
+# collaborator misbehaves, while the scripts under test stay real.
+
+# no-commit tree: git rev-parse HEAD fails (no HEAD yet) -> the || true on the
+# rev-parse line fires, the sha stays empty, usage error exit 2, never green
+NOGIT_C="$TL_TMP/nogit-check"
+mkdir -p "$NOGIT_C/scripts/lib" "$NOGIT_C/hooks/lib"
+cp "$SRC_CHECK" "$NOGIT_C/scripts/check-release-github-ci.sh"
+cp "$SRC_GATE" "$NOGIT_C/scripts/pre-release-gate.sh"
+cp -a "$REPO/hooks/lib/." "$NOGIT_C/hooks/lib/"
+git -C "$NOGIT_C" init -q -b main
+git -C "$NOGIT_C" config user.email "test@example.com"
+git -C "$NOGIT_C" config user.name "Test"
+git -C "$NOGIT_C" config commit.gpgsign false
+tl_run env -u RELEASE_COMMIT_SHA_OVERRIDE GITHUB_REPOSITORY=o/r RELEASE_CI_BRANCH=main bash "$NOGIT_C/scripts/check-release-github-ci.sh"
+assert_eq "no-commit tree: unresolvable sha exits 2" 2 "$TL_STATUS"
+assert_contains "no-commit tree: invalid sha is named" "$TL_ERR$TL_OUT" "invalid candidate commit sha"
+assert_not_contains "no-commit tree: never green" "$TL_OUT" "is green"
+
+# a jobs payload that is not a jobs page (valid JSON, wrong shape) is
+# classified invalid from the jobs fetch, exit 3
+serve_green "$M" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
+GH_STUB_MODE=jobbadjson run_check_tree "$T" --sha "$M"
+assert_eq "jobs wrong-shape payload exits 3 (invalid)" 3 "$TL_STATUS"
+assert_contains "jobs invalid is named" "$TL_OUT" "invalid"
+unset GH_STUB_MODE || true
+
+# a scalar element in the runs payload: the run-id extraction jq fails (the
+# || true there fires, the jobs loop reads nothing) and the evaluator reports
+# pending with no run number, so print_run_urls' grep finds no match (its
+# || true fires too) — exit 1, pending named, never green
+serve_green "$M" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
+jq -n --argjson runs "[42, $(mk_run 101 .github/workflows/ci.yml completed success "$M" 2026-05-07T00:00:01Z 2026-05-07T00:00:01Z), $(mk_run 102 .github/workflows/secret-scan.yml completed success "$M" 2026-05-07T00:00:01Z 2026-05-07T00:00:01Z)]" \
+  '{total_count:($runs|length), workflow_runs:$runs}' >"$GH_FX/runs.json"
+run_check_tree "$T" --sha "$M"
+assert_eq "scalar run element exits 1 (pending)" 1 "$TL_STATUS"
+assert_contains "scalar run element is pending" "$TL_OUT" "pending"
+assert_not_contains "scalar run element never reports green" "$TL_OUT" "is green"
+
+# an empty-string run id on a successful secret-scan run: the id extraction
+# yields a blank line, the loop skips it (|| continue fires, no jobs fetch
+# for it), and the evaluator then finds no jobs file for that run -> invalid,
+# exit 3. Malformed payloads fail closed, never green.
+serve_green "$M" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
+jq -n --arg sha "$M" '{total_count:2, workflow_runs:[
+  {id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:01Z",updated_at:"2026-05-07T00:00:01Z",run_attempt:1,html_url:"https://github.com/o/r/actions/runs/101",repository:{full_name:"o/r"}},
+  {id:"",name:"CI",path:".github/workflows/secret-scan.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:01Z",updated_at:"2026-05-07T00:00:01Z",run_attempt:1,html_url:"https://github.com/o/r/actions/runs/",repository:{full_name:"o/r"}}]}' \
+  >"$GH_FX/runs.json"
+run_check_tree "$T" --sha "$M"
+assert_eq "empty-id success run exits 3 (invalid)" 3 "$TL_STATUS"
+assert_contains "empty-id success run is invalid" "$TL_OUT" "invalid"
+assert_not_contains "empty-id success run never reports green" "$TL_OUT" "is green"
+
+# an empty-string run id on a failed ci run: red is still named (fail-closed),
+# exit 1
+serve_green "$M" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
+jq -n --arg sha "$M" '{total_count:2, workflow_runs:[
+  {id:"",name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"failure",head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:01Z",updated_at:"2026-05-07T00:00:01Z",run_attempt:1,html_url:"https://github.com/o/r/actions/runs/",repository:{full_name:"o/r"}},
+  {id:102,name:"CI",path:".github/workflows/secret-scan.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:01Z",updated_at:"2026-05-07T00:00:01Z",run_attempt:1,html_url:"https://github.com/o/r/actions/runs/102",repository:{full_name:"o/r"}}]}' \
+  >"$GH_FX/runs.json"
+run_check_tree "$T" --sha "$M"
+assert_eq "empty-id failed run exits 1 (red)" 1 "$TL_STATUS"
+assert_contains "empty-id failed run is red" "$TL_OUT" "(red)"
+assert_contains "empty-id failed run names its conclusion" "$TL_OUT" "conclusion=failure"
+assert_not_contains "empty-id failed run never reports green" "$TL_OUT" "is green"
+
+# fetch_class with an errfile holding an unrecognised status, and with the
+# errfile missing entirely: both classify transient, exit 3. (The missing
+# case is the cat || echo transient arm; the bogus case is the case * arm.)
+T6="$TL_TMP/bogusfetch"; mk_tree "$T6"
+M6="$(git -C "$T6" rev-parse HEAD)"
+python3 - "$T6/hooks/lib/ci-decision.sh" <<'PY'
+import re
+import sys
+p = sys.argv[1]
+s = open(p).read()
+body = """sb_ci_fetch_runs() { printf 'bogus' >"${4}"; return 1; }"""
+s2 = re.sub(r"(?m)^sb_ci_fetch_runs\(\) \{.*?^\}\n", body + "\n", s, count=1, flags=re.S)
+assert s2 != s
+open(p, "w").write(s2)
+PY
+serve_green "$M6" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
+run_check_tree "$T6" --sha "$M6"
+assert_eq "unknown fetch status exits 3 (transient)" 3 "$TL_STATUS"
+assert_contains "unknown fetch status is transient" "$TL_OUT" "transient"
+python3 - "$T6/hooks/lib/ci-decision.sh" <<'PY'
+import re
+import sys
+p = sys.argv[1]
+s = open(p).read()
+body = """sb_ci_fetch_runs() { return 1; }"""
+s2 = re.sub(r"(?m)^sb_ci_fetch_runs\(\) \{.*?^\}\n", body + "\n", s, count=1, flags=re.S)
+assert s2 != s
+open(p, "w").write(s2)
+PY
+run_check_tree "$T6" --sha "$M6"
+assert_eq "missing fetch errfile exits 3 (transient)" 3 "$TL_STATUS"
+assert_contains "missing fetch errfile is transient" "$TL_OUT" "transient"
+
+# the requirement set unavailable is transient, exit 3 — never missing
+# (exit 1) and never green. Two shapes: the requirements function missing
+# entirely (the script's fallback stub fires) and a function that prints an
+# empty requirement set with status 0 (an empty set must not decide green).
+T7="$TL_TMP/noreqs"; mk_tree "$T7"
+M7="$(git -C "$T7" rev-parse HEAD)"
+python3 - "$T7/hooks/lib/ci-decision.sh" <<'PY'
+import re
+import sys
+p = sys.argv[1]
+s = open(p).read()
+s2 = re.sub(r"(?m)^sb_ci_sb_release_requirements\(\) \{.*?^\}\n", "", s, count=1, flags=re.S)
+assert s2 != s
+open(p, "w").write(s2)
+PY
+serve_green "$M7" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
+run_check_tree "$T7" --sha "$M7"
+assert_eq "missing requirements function exits 3 (transient)" 3 "$TL_STATUS"
+assert_contains "missing requirements function is transient" "$TL_OUT" "transient"
+assert_not_contains "missing requirements function never reports green" "$TL_OUT" "is green"
+python3 - "$T7/hooks/lib/ci-decision.sh" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+s2 = s.replace("# Sourcing has no side effects", "sb_ci_sb_release_requirements() { :; }\n# Sourcing has no side effects", 1)
+assert s2 != s
+open(p, "w").write(s2)
+PY
+run_check_tree "$T7" --sha "$M7"
+assert_eq "empty requirement set exits 3 (transient)" 3 "$TL_STATUS"
+assert_contains "empty requirement set is transient" "$TL_OUT" "transient"
+assert_not_contains "empty requirement set never reports green" "$TL_OUT" "is green"
+
+# an evaluator that crashes (non-zero, partial output) and an evaluator that
+# returns an unrecognised decision: both land in the catch-all arm — "GitHub
+# CI is not green for M (decision):" plus diagnostics, exit 1. The evaluate
+# || true fires on the crash. With a scalar element before the named run the
+# html_url lookup jq fails and prints no RUN_URL (its || true fires); with
+# the scalar after the named run the streamed URL is kept.
+T8="$TL_TMP/crashdecide"; mk_tree "$T8"
+M8="$(git -C "$T8" rev-parse HEAD)"
+python3 - "$T8/hooks/lib/ci-decision.sh" <<'PY'
+import re
+import sys
+p = sys.argv[1]
+s = open(p).read()
+body = """sb_ci_decide() { printf 'DECISION=banana\\ndiag-banana (run 101, attempt 1)\\n'; return 7; }"""
+s2 = re.sub(r"(?m)^sb_ci_decide\(\) \{.*?^\}\n", body + "\n", s, count=1, flags=re.S)
+assert s2 != s
+open(p, "w").write(s2)
+PY
+serve_green "$M8" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
+jq -n --argjson runs "[42, $(mk_run 101 .github/workflows/ci.yml completed success "$M8" 2026-05-07T00:00:01Z 2026-05-07T00:00:01Z), $(mk_run 102 .github/workflows/secret-scan.yml completed success "$M8" 2026-05-07T00:00:01Z 2026-05-07T00:00:01Z)]" \
+  '{total_count:($runs|length), workflow_runs:$runs}' >"$GH_FX/runs.json"
+run_check_tree "$T8" --sha "$M8"
+assert_eq "unknown decision exits 1" 1 "$TL_STATUS"
+assert_contains "unknown decision is named in the catch-all" "$TL_OUT" "GitHub CI is not green for $M8 (banana):"
+assert_contains "unknown decision keeps its diagnostics" "$TL_OUT" "diag-banana"
+assert_not_contains "scalar before the named run suppresses its URL" "$TL_OUT" "RUN_URL="
+jq -n --argjson runs "[$(mk_run 101 .github/workflows/ci.yml completed success "$M8" 2026-05-07T00:00:01Z 2026-05-07T00:00:01Z), 42, $(mk_run 102 .github/workflows/secret-scan.yml completed success "$M8" 2026-05-07T00:00:01Z 2026-05-07T00:00:01Z)]" \
+  '{total_count:($runs|length), workflow_runs:$runs}' >"$GH_FX/runs.json"
+run_check_tree "$T8" --sha "$M8"
+assert_eq "unknown decision with scalar after exits 1" 1 "$TL_STATUS"
+assert_not_contains "jq failure after the named run still suppresses its URL" "$TL_OUT" "RUN_URL="
+python3 - "$T8/hooks/lib/ci-decision.sh" <<'PY'
+import re
+import sys
+p = sys.argv[1]
+s = open(p).read()
+body = """sb_ci_decide() { return 7; }"""
+s2 = re.sub(r"(?m)^sb_ci_decide\(\) \{.*?^\}\n", body + "\n", s, count=1, flags=re.S)
+assert s2 != s
+open(p, "w").write(s2)
+PY
+serve_green "$M8" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
+run_check_tree "$T8" --sha "$M8"
+assert_eq "empty decision exits 1" 1 "$TL_STATUS"
+assert_contains "empty decision lands in the catch-all" "$TL_OUT" "GitHub CI is not green for $M8 ():"
+
+# freshness against a winner lookup that fails (scalar element in runs.json,
+# green decision from a stub evaluator): the winner jq || true fires, the
+# winner is empty, and the fresh check fails as not-newer — exit 1, and the
+# message is the not-newer one, not the no-recorded-stage one.
+T9="$TL_TMP/greenstub"; mk_tree "$T9"
+M9="$(git -C "$T9" rev-parse HEAD)"
+python3 - "$T9/hooks/lib/ci-decision.sh" <<'PY'
+import re
+import sys
+p = sys.argv[1]
+s = open(p).read()
+body = """sb_ci_decide() { printf 'DECISION=green\\nci: green (run 101, attempt 1)\\n'; return 0; }"""
+s2 = re.sub(r"(?m)^sb_ci_decide\(\) \{.*?^\}\n", body + "\n", s, count=1, flags=re.S)
+assert s2 != s
+open(p, "w").write(s2)
+PY
+rm -f "$LEDGER" "$KEYF" "$CUSTOM_LEDGER" "$CUSTOM_KEY"
+seed_stage "$T9" "$M9" 1 "2026-05-07T00:00:01Z"
+serve_green "$M9" "2026-05-07T00:00:01Z" "2026-05-07T00:00:09Z"
+jq -n --argjson runs "[42, $(mk_run 101 .github/workflows/ci.yml completed success "$M9" 2026-05-07T00:00:01Z 2026-05-07T00:00:09Z), $(mk_run 102 .github/workflows/secret-scan.yml completed success "$M9" 2026-05-07T00:00:01Z 2026-05-07T00:00:09Z)]" \
+  '{total_count:($runs|length), workflow_runs:$runs}' >"$GH_FX/runs.json"
+run_check_tree "$T9" --sha "$M9" --require-fresh-after-stages
+assert_eq "unreadable winner fails the fresh check" 1 "$TL_STATUS"
+assert_contains "unreadable winner is the not-newer failure" "$TL_ERR$TL_OUT" "not newer than the latest recorded"
+assert_not_contains "unreadable winner is not the no-stage failure" "$TL_ERR$TL_OUT" "no recorded quality-gate stage"
+
+# an unparsable ledger in the fresh check: the ledger jq || printf '' fires,
+# latest is empty, and the check fails as no-recorded-stage — exit 1
+rm -f "$LEDGER" "$KEYF" "$CUSTOM_LEDGER" "$CUSTOM_KEY"
+printf 'not json\n' >"$LEDGER"
+serve_green "$M" "2026-05-07T00:00:01Z" "2026-05-07T00:00:09Z"
+run_check_tree "$T" --sha "$M" --require-fresh-after-stages
+assert_eq "unparsable ledger fails the fresh check" 1 "$TL_STATUS"
+assert_contains "unparsable ledger reads as no recorded stage" "$TL_ERR$TL_OUT" "no recorded quality-gate stage for $M"
+rm -f "$LEDGER"
+
+# freshness fallbacks to the default ledger path: (a) no ledger library at
+# all — the source || true fires and the default path is used; (b) a ledger
+# library whose ledger-file function fails — the || true there fires and the
+# default path is used. Both still decide freshness from the seeded stage.
+T10="$TL_TMP/noledfresh"; mk_tree "$T10"
+M10="$(git -C "$T10" rev-parse HEAD)"
+rm -f "$T10/hooks/lib/quality-gate-ledger.sh"
+rm -f "$LEDGER" "$KEYF" "$CUSTOM_LEDGER" "$CUSTOM_KEY"
+seed_stage "$T" "$M10" 1 "2026-05-07T00:00:01Z"
+serve_green "$M10" "2026-05-07T00:00:01Z" "2026-05-07T00:00:09Z"
+run_check_tree "$T10" --sha "$M10" --require-fresh-after-stages
+assert_eq "ledger library absent: fresh check uses the default ledger" 0 "$TL_STATUS"
+assert_contains "ledger library absent: fresh line reported" "$TL_OUT" "fresh:"
+cat >"$T10/hooks/lib/quality-gate-ledger.sh" <<'EOF'
+sb_quality_gate_ledger_file() { return 1; }
+EOF
+run_check_tree "$T10" --sha "$M10" --require-fresh-after-stages
+assert_eq "ledger-file function failing: fresh check uses the default ledger" 0 "$TL_STATUS"
+assert_contains "ledger-file function failing: fresh line reported" "$TL_OUT" "fresh:"
+
+# recording stage 4b through a ledger library whose append refuses with a
+# reason on stderr: the reason is surfaced (the cat of append.err), exit 1
+T11="$TL_TMP/appendstub"; mk_tree "$T11"
+M11="$(git -C "$T11" rev-parse HEAD)"
+cat >"$T11/hooks/lib/quality-gate-ledger.sh" <<'EOF'
+sb_quality_gate_ledger_file() { printf '%s' "${SB_RUNTIME_STATE_DIR}/quality-gate-ledger.jsonl"; }
+sb_quality_gate_append() { printf 'refusal-reason-xyz\n' >&2; return 1; }
+EOF
+serve_green "$M11" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
+run_check_tree "$T11" --sha "$M11" --record-stage-4b
+assert_eq "append refusal with a reason exits 1" 1 "$TL_STATUS"
+assert_contains "append refusal is named" "$TL_ERR$TL_OUT" "stage 4b not recorded"
+assert_contains "append refusal reason is surfaced" "$TL_ERR" "refusal-reason-xyz"
+
+# cd "$REPO_ROOT" failing (exported failing cd, the fault-injection pattern
+# the hook fault tests use): the || true fires and both scripts carry on via
+# the absolute REPO_ROOT — the check still decides, the gate still passes.
+serve_green "$M" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
+cd() { case "${1:-}" in "$(pwd -P)") return 1 ;; esac; builtin cd "$@"; }
+export -f cd
+run_check_tree "$T" --sha "$M"
+unset -f cd
+assert_eq "cd failure: check still decides green" 0 "$TL_STATUS"
+assert_contains "cd failure: green still reported" "$TL_OUT" "GitHub CI for $M is green"
+rm -f "$LEDGER" "$KEYF" "$CUSTOM_LEDGER" "$CUSTOM_KEY"
+serve_green "$M" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
+: >"$LOG"
+cd() { case "${1:-}" in "$(pwd -P)") return 1 ;; esac; builtin cd "$@"; }
+export -f cd
+run_gate_tree "$T"
+unset -f cd
+assert_eq "cd failure: gate still passes" 0 "$TL_STATUS"
+assert_contains "cd failure: gate reaches the rc matrix" "$TL_OUT" "RC validation matrix passed."
+
+# an unparsable quality-gate ledger must not silently downgrade the gate to
+# a plain green-for-M check: the gate refuses (exit 1, before the RC matrix)
+# rather than guessing freshness from unreadable data
+rm -f "$LEDGER" "$KEYF" "$CUSTOM_LEDGER" "$CUSTOM_KEY"
+printf 'not json\n' >"$LEDGER"
+serve_green "$M" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
+: >"$LOG"
+run_gate_tree "$T"
+assert_eq "gate with unparsable ledger exits 1" 1 "$TL_STATUS"
+assert_contains "gate with unparsable ledger names the problem" "$TL_ERR$TL_OUT" "unparsable"
+assert_eq "gate with unparsable ledger stops before the rc matrix" "content doc" "$(awk '{printf "%s%s", (NR>1?" ":""), $1}' "$LOG")"
+rm -f "$LEDGER"
+
+# gate failure plumbing: a red check's stdout and stderr are both surfaced
+# by the gate (stdout kept, stderr kept, stdout repeated on stderr), exit 1,
+# RC matrix not reached
+rm -f "$LEDGER" "$KEYF" "$CUSTOM_LEDGER" "$CUSTOM_KEY"
+serve_green "$M" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
+jq -n --argjson runs "[$(mk_run 101 .github/workflows/ci.yml completed failure "$M" 2026-05-07T00:00:01Z 2026-05-07T00:00:01Z), $(mk_run 102 .github/workflows/secret-scan.yml completed success "$M" 2026-05-07T00:00:01Z 2026-05-07T00:00:01Z)]" \
+  '{total_count:($runs|length), workflow_runs:$runs}' >"$GH_FX/runs.json"
+: >"$LOG"
+run_gate_tree "$T"
+assert_eq "gate with red CI exits 1" 1 "$TL_STATUS"
+assert_contains "gate keeps the check stdout" "$TL_OUT" "(red)"
+assert_contains "gate keeps the check output on stderr too" "$TL_ERR" "(red)"
+assert_eq "gate with red CI stops before the rc matrix" "content doc" "$(awk '{printf "%s%s", (NR>1?" ":""), $1}' "$LOG")"
+
 
 tl_results
