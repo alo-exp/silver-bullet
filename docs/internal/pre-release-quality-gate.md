@@ -222,8 +222,8 @@ bash scripts/pre-release-gate.sh --stage-4b
 
    This checks the required runs for `M` single-shot (no polling; pending exits non-zero
    with the run URL), requires the winning run to be newer than every earlier recorded
-   stage, and appends the ledger entry (`sb_quality_gate_append` via `scripts/check-release-github-ci.sh`,
-   whose exit code the recorder also sees as Stage 4b) only when priors + approvals exist.
+   stage, and appends the ledger entry itself (`sb_quality_gate_append` from
+   `scripts/check-release-github-ci.sh --record-stage-4b`) only when priors + approvals exist.
    The overlays and host smoke above stay where they are.
 
 Do **not** invoke `/sb:create-release` until the stage-4b ledger entry and the
