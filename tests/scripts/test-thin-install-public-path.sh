@@ -270,7 +270,11 @@ LOCAL_HOME="$TL_TMP/home-local-codex"; mkdir -p "$LOCAL_HOME"
 mkdir -p "$LOCAL_HOME/.codex/.tmp/marketplaces/alo-labs-codex"
 rsync -a "$LOCAL_MP/" "$LOCAL_HOME/.codex/.tmp/marketplaces/alo-labs-codex/"
 pushd "$WORKDIR" >/dev/null
-tl_run env HOME="$LOCAL_HOME" CODEX_BIN="$TL_BIN/codex" SB_CODEX_LOCAL_MARKETPLACE_SOURCE="$LOCAL_HOME/.codex/.tmp/marketplaces/alo-labs-codex" bash "$TL_REPO_ROOT/scripts/install-codex.sh"
+# The non-public installer re-renders the package it runs from, so run it from
+# a disposable copy, never from the checkout under test.
+source "$TL_REPO_ROOT/tests/lib/repo-snapshot.sh"
+LOCAL_SNAP="$(sb_repo_snapshot "$TL_REPO_ROOT" "$TL_TMP/repo-local-codex")"
+tl_run env HOME="$LOCAL_HOME" CODEX_BIN="$TL_BIN/codex" SB_CODEX_LOCAL_MARKETPLACE_SOURCE="$LOCAL_HOME/.codex/.tmp/marketplaces/alo-labs-codex" bash "$LOCAL_SNAP/scripts/install-codex.sh"
 popd >/dev/null
 assert_eq "codex local thin: installs" 0 "$TL_STATUS"
 LOCAL_CACHE="$LOCAL_HOME/.codex/plugins/cache/alo-labs-codex/silver-bullet/current"

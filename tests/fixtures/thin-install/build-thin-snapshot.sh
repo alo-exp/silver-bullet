@@ -83,7 +83,7 @@ git -C "$work/repo" -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -
 git -C "$work/repo" -c commit.gpgsign=false tag -m "v$version" "v$version"
 sha="$(git -C "$work/repo" rev-parse HEAD)"
 bare="$dest/silver-bullet.git"
-git init --bare -q "$bare"
+git init --bare -q -b main "$bare"
 git -C "$work/repo" push -q "$bare" HEAD:main "v$version"
 out_sha="${forge_sha:-$sha}"
 printf '%s %s %s %s\n' "$bare" "v$version" "$out_sha" "$version"

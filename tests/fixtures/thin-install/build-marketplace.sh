@@ -35,6 +35,6 @@ git -C "$dest/marketplace" config maintenance.auto false
 git -C "$dest/marketplace" add -A
 git -C "$dest/marketplace" -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m "fake marketplace v$version"
 bare="$dest/agent-plugins.git"
-git init --bare -q "$bare"
+git init --bare -q -b main "$bare"
 git -C "$dest/marketplace" push -q "$bare" HEAD:main
 printf '%s\n' "$bare"
