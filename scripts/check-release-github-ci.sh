@@ -6,9 +6,10 @@
 # local test run, never a polling loop. One fresh read decides:
 #   green    -> 0 (all required jobs of ci.yml + secret-scan.yml green for M)
 #   pending / missing / red           -> 1, with the run URL(s) printed
-#   denied / invalid / transient fetch -> 3 at once (denied/invalid: retrying will
-#                                          not help; transient: re-run the check,
-#                                          never poll here)
+#   denied / invalid / transient fetch (incl. an unavailable or empty
+#                                          requirement set) -> 3 at once (denied/invalid:
+#                                          retrying will not help; transient: re-run
+#                                          the check, never poll here)
 #   usage (bad --sha, unresolvable repo) -> 2
 #
 # Freshness (--require-fresh-after-stages): the winning green run's
@@ -57,7 +58,7 @@ if ! declare -F sb_ci_fetch_jobs >/dev/null 2>&1; then
 fi
 if ! declare -F sb_ci_sb_release_requirements >/dev/null 2>&1; then
   sb_ci_sb_release_requirements() {
-    printf 'DECISION=transient\n'
+    return 1
   }
 fi
 
@@ -129,7 +130,10 @@ evaluate_once() {
     printf 'DECISION=%s\nfetch: %s\n' "$(fetch_class "$TMPD/fetch.err")" "$(fetch_class "$TMPD/fetch.err")"
     return 0
   fi
-  sb_ci_sb_release_requirements "$WORK_BRANCH" >"$TMPD/reqs.tsv"
+  if ! sb_ci_sb_release_requirements "$WORK_BRANCH" >"$TMPD/reqs.tsv" || [[ ! -s "$TMPD/reqs.tsv" ]]; then
+    printf 'DECISION=transient\nfetch: requirements unavailable\n'
+    return 0
+  fi
   : >"$TMPD/jobfiles.tsv"
   local run_id jf_rc=0 jcls
   while IFS= read -r run_id; do
@@ -152,10 +156,13 @@ evaluate_once() {
 
 latest_stage_time() {
   local ledger=""
+  # Called only from freshness_ok, itself only called in an if-condition
+  # (set -e ignored there): a missing library or failing lookup falls
+  # through to the default ledger path below instead of aborting.
   # shellcheck source=/dev/null
-  source "${REPO_ROOT}/hooks/lib/quality-gate-ledger.sh" 2>/dev/null || true
+  source "${REPO_ROOT}/hooks/lib/quality-gate-ledger.sh" 2>/dev/null
   if declare -F sb_quality_gate_ledger_file >/dev/null 2>&1; then
-    ledger="$(sb_quality_gate_ledger_file 2>/dev/null || true)"
+    ledger="$(sb_quality_gate_ledger_file 2>/dev/null)"
   fi
   if [[ -z "$ledger" || ! -f "$ledger" ]]; then
     ledger="${SB_RUNTIME_STATE_DIR:-}/quality-gate-ledger.jsonl"
@@ -175,7 +182,7 @@ freshness_ok() { # winning-run updated_at vs latest recorded stage time
   fi
   winner="$(jq -r --arg sha "$COMMIT_SHA" '
     [.[] | select(.head_sha == $sha and .status == "completed" and .conclusion == "success")]
-    | map(.updated_at // .created_at // "") | max // ""' "$TMPD/runs.json" 2>/dev/null || true)"
+    | map(.updated_at // .created_at // "") | max // ""' "$TMPD/runs.json" 2>/dev/null)"
   if [[ "$winner" > "$latest" ]]; then
     printf 'fresh: winning run updated_at %s is newer than the latest recorded stage %s\n' "$winner" "$latest"
     return 0
@@ -268,7 +275,9 @@ if [[ "$RECORD_4B" -eq 1 ]]; then
     exit 0
   fi
   echo "::error::stage 4b not recorded (a prior stage 1/2/3/4a or owner approval is missing for $COMMIT_SHA, or the ledger refused)" >&2
-  cat "$TMPD/append.err" >&2 2>/dev/null || true
+  if [[ -s "$TMPD/append.err" ]]; then
+    cat "$TMPD/append.err" >&2
+  fi
   exit 1
 fi
 exit 0

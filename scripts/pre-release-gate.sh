@@ -81,17 +81,26 @@ trap 'rm -rf -- "$gate_tmp"' EXIT
 check_args=(--sha "$COMMIT_SHA")
 ledger_file="${SB_RUNTIME_STATE_DIR:-}/quality-gate-ledger.jsonl"
 if [[ -f "$ledger_file" && ! -L "$ledger_file" ]]; then
-  latest_stage="$(jq -r --arg sha "$COMMIT_SHA" '
+  if ! latest_stage="$(jq -r --arg sha "$COMMIT_SHA" '
     [ .[]? | select((.sha // "") == $sha and .type == "stage") | .time // "" | strings | select(length > 0) ]
-    | if length == 0 then "" else max end' -s "$ledger_file" 2>/dev/null || true)"
+    | if length == 0 then "" else max end' -s "$ledger_file" 2>/dev/null)"; then
+    echo "PRE-RELEASE GATE FAILED — quality-gate ledger $ledger_file is unparsable; refusing to guess freshness from unreadable data." >&2
+    exit 1
+  fi
   if [[ -n "$latest_stage" ]]; then
     check_args+=(--require-fresh-after-stages)
   fi
 fi
 if ! bash "${SCRIPT_DIR}/check-release-github-ci.sh" "${check_args[@]}" >"$gate_tmp/ci.out" 2>"$gate_tmp/ci.err"; then
-  cat "$gate_tmp/ci.out" 2>/dev/null || true
-  cat "$gate_tmp/ci.err" >&2 2>/dev/null || true
-  cat "$gate_tmp/ci.out" >&2 2>/dev/null || true
+  if [[ -s "$gate_tmp/ci.out" ]]; then
+    cat "$gate_tmp/ci.out"
+  fi
+  if [[ -s "$gate_tmp/ci.err" ]]; then
+    cat "$gate_tmp/ci.err" >&2
+  fi
+  if [[ -s "$gate_tmp/ci.out" ]]; then
+    cat "$gate_tmp/ci.out" >&2
+  fi
   cat <<'EOF' >&2
 
 PRE-RELEASE GATE FAILED — fix the failing GitHub CI above before bump/tag/release.
