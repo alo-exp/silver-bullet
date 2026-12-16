@@ -84,7 +84,10 @@ rm -f "${SB_RUNTIME_STATE_DIR}/project-root" 2>/dev/null || true
 echo "=== graphify enforcement integration ==="
 
 edit_in='{"hook_event_name":"PreToolUse","tool_name":"Edit","tool_input":{"file_path":"src/main.sh","old_string":"a","new_string":"b"}}'
-deny="$(cd "$TMP" && printf '%s' "$edit_in" | bash "$GATE" 2>/dev/null)"
+# A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+# not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+# can die of SIGPIPE and pipefail would report 141.
+deny="$(cd "$TMP" && printf '%s' "$edit_in" > .hook-input.json && bash "$GATE" < .hook-input.json 2>/dev/null)"
 if printf '%s' "$deny" | jq -e '.hookSpecificOutput.permissionDecision=="deny"' >/dev/null; then
   pass "integration: edit blocked without query"
 else
@@ -92,8 +95,8 @@ else
 fi
 
 rec_in='{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"graphify query \"src main\" --graph graphify-out/graph.json"},"tool_response":{"exit_code":0}}'
-(cd "$TMP" && printf '%s' "$rec_in" | bash "$RECORD" >/dev/null 2>&1)
-allow="$(cd "$TMP" && printf '%s' "$edit_in" | bash "$GATE" 2>/dev/null)"
+(cd "$TMP" && printf '%s' "$rec_in" > .hook-input.json && bash "$RECORD" < .hook-input.json >/dev/null 2>&1)
+allow="$(cd "$TMP" && printf '%s' "$edit_in" > .hook-input.json && bash "$GATE" < .hook-input.json 2>/dev/null)"
 if [[ -z "$allow" ]] || ! printf '%s' "$allow" | jq -e '.hookSpecificOutput.permissionDecision=="deny"' >/dev/null 2>&1; then
   pass "integration: edit allowed after query recorded"
 else
@@ -129,7 +132,7 @@ cat >"$TMP/.silver-bullet.json" <<EOF
 }
 EOF
 rm -f "$GRAPHIFY_STATE"
-allow_out="$(cd "$TMP" && printf '%s' "$edit_in" | bash "$GATE" 2>/dev/null)"
+allow_out="$(cd "$TMP" && printf '%s' "$edit_in" > .hook-input.json && bash "$GATE" < .hook-input.json 2>/dev/null)"
 if [[ -z "$allow_out" ]] || ! printf '%s' "$allow_out" | jq -e '.hookSpecificOutput.permissionDecision=="deny"' >/dev/null 2>&1; then
   pass "integration: opted out allows edit without query"
 else
