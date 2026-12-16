@@ -200,4 +200,38 @@ assert_eq "marker outside runtime root is rejected" 0 "$TL_STATUS"
 assert_file_absent "outside marker not written" "$TL_TMP/elsewhere-marker"
 assert_file_exists "default marker used instead" "$MARKER"
 
+# --- GitHub mode must not be the default ------------------------------------
+# With no config opting in, verify-tests.sh runs the local commands even when
+# a stub gh is on PATH and a .git repo with a github origin exists (the full
+# GitHub-mode behaviour lives in tests/hooks/test-verify-tests.sh).
+ghrepo() { # ghrepo NAME -> prints a clean git project with a verify command that records its run
+  local d="$TL_TMP/$1"
+  rm -rf "$d"; mkdir -p "$d"
+  jq -n '{verify_commands:["echo ran-local >> local-ran.log"]}' >"$d/.silver-bullet.json"
+  git -C "$d" init -q -b main
+  git -C "$d" config user.email "test@example.com"
+  git -C "$d" config user.name "Test"
+  git -C "$d" config commit.gpgsign false
+  git -C "$d" add .silver-bullet.json
+  git -C "$d" commit -q -m init
+  git -C "$d" remote add origin "https://github.com/alo-exp/silver-bullet.git"
+  printf '%s' "$d"
+}
+tl_stub gh 'printf "%s\n" "$*" >>"'"$TL_TMP"'/gh-default-calls.log"'
+# a stub gh on PATH must not divert the default (local) mode
+d="$(ghrepo default-local)"; rm -f "$TL_TMP/gh-default-calls.log"; rm -f "$MARKER"
+inp "$d" bash "$VT"
+assert_eq "default mode with gh present exits 0" 0 "$TL_STATUS"
+assert_file_exists "default mode ran the local command" "$d/local-ran.log"
+assert_eq "default mode never called gh" "" "$(cat "$TL_TMP/gh-default-calls.log" 2>/dev/null)"
+assert_not_contains "default marker is not a github marker" "$(cat "$MARKER" 2>/dev/null)" "mode=github"
+# verify.mode other than github stays local
+d="$(ghrepo mode-local)"; jq '.verify = {mode: "local"}' "$d/.silver-bullet.json" >"$d/.silver-bullet.json.tmp" && mv "$d/.silver-bullet.json.tmp" "$d/.silver-bullet.json"
+git -C "$d" add .silver-bullet.json && git -C "$d" -c user.email=test@example.com -c user.name=Test commit -q -m cfg
+rm -f "$TL_TMP/gh-default-calls.log"
+inp "$d" bash "$VT"
+assert_eq "verify.mode=local exits 0" 0 "$TL_STATUS"
+assert_file_exists "verify.mode=local ran the local command" "$d/local-ran.log"
+assert_eq "verify.mode=local never called gh" "" "$(cat "$TL_TMP/gh-default-calls.log" 2>/dev/null)"
+
 tl_results
