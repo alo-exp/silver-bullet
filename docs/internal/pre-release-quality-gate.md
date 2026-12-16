@@ -229,6 +229,44 @@ Optional automated checks at release time:
 **Retired markers:** `quality-gate-stage-1`, `quality-gate-stage-2`, `quality-gate-stage-4`
 (absorbed into adversarial + per-skill SENTINEL gates above).
 
+### Trusted ledger (recorded by SB enforcement, not the agent)
+
+The markers above were hand-written by the agent, so nothing proved a stage actually ran.
+`hooks/record-quality-gate.sh` now records each stage in an append-only, hash-chained,
+HMAC-signed ledger (`hooks/lib/quality-gate-ledger.sh`) under the SB state directory
+(`quality-gate-ledger.jsonl`, `quality-gate-ledger.key`, both `0600`). An entry is appended
+only after the real event is proven: the stage validator exited `0` in the tool payload with
+its required artifact present (stage 1 `LAUNCH-REVIEW.md`, stage 2 the SENTINEL manifest,
+stage 4a both site freshness tests, stage 4b the full-suite rerun), or the `security` skill
+completed with a sealed skill-state record (stage 3). Each entry binds the stage, the full
+commit SHA, the project (toplevel realpath + origin URL), the policy version
+(`config_version`), the performer session/run id, the exact command and its exit code, the
+sha256 of its stdout, artifact hashes, the time, and the previous entry's HMAC. Validator-only
+green runs, missing artifacts, missing exit codes and out-of-order stages record nothing and
+say why. The ledger and key are protected by the state-tamper guard, including by name before
+they exist.
+
+Owner approvals for the manual parts are typed by the user on the first line of a prompt —
+`SB APPROVE 4a <first 7+ chars of HEAD sha>` (manual site scan) or
+`SB APPROVE manual-review <prefix>` — and are appended as approval entries bound to that sha,
+in the ledger only, never in the skill state file. Approvals, stage entries and the key live
+in the ledger/key files, outside the general skill state.
+
+`sb_quality_gate_verify <sha>` passes only when stages 1, 2, 3, 4a and 4b exist for exactly
+that sha and project in order (4b after the others and after the 4a approval), the chain and
+HMACs verify, entries are younger than `release.quality_gate_max_age_hours` (default 24 h;
+a later fresh entry renews an expired one), the policy version is current, and every recorded
+artifact hash still matches the file at that sha. `sb_quality_gate_status <sha>` prints the
+per-stage state. Restart never clears the ledger; a restored older ledger, a tampered entry,
+a forged HMAC, a different project or a deleted key all fail verification, and the recorder
+refuses to re-key silently over an existing ledger.
+
+The deploy tier (`hooks/lib/completion-audit/deploy-tier.sh`, owned by the release lane) is
+the consumer: it must replace its marker greps with a call to `sb_quality_gate_verify` for the
+current HEAD and treat the hand-written markers as insufficient on their own. Until that
+switch lands, the ledger is recorded and auditable alongside the markers; after it, the
+markers alone no longer satisfy the gate.
+
 ---
 
 ## RC Validation Matrix
