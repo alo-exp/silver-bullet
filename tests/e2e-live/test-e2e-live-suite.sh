@@ -81,6 +81,9 @@ echo "=== e2e-live suite sanity checks ==="
 assert_exists "suite runner exists" "${SCRIPT_DIR}/run-e2e-live-tests.sh"
 assert_executable "suite runner is executable" "${SCRIPT_DIR}/run-e2e-live-tests.sh"
 assert_file_contains "suite runner writes inline release marker" "${SCRIPT_DIR}/run-e2e-live-tests.sh" 'matrix=inline-full-surface'
+assert_file_contains "suite runner supports --require-live" "${SCRIPT_DIR}/run-e2e-live-tests.sh" 'SB_E2E_REQUIRE_LIVE'
+assert_file_contains "suite runner binds --sha to HEAD" "${SCRIPT_DIR}/run-e2e-live-tests.sh" 'sha mismatch'
+assert_file_contains "suite runner records unavailable in require-live" "${SCRIPT_DIR}/run-e2e-live-tests.sh" 'unavailable'
 assert_exists "shared helpers exist" "${SCRIPT_DIR}/helpers.sh"
 assert_file_contains "live suite sets bounded per-turn timeout" "${REPO_ROOT}/tests/live/run-live-tests.sh" 'CODEX_INTERACTIVE_TIMEOUT="\$\{CODEX_INTERACTIVE_TIMEOUT:-300\}"'
 assert_file_contains "enterprise e2e suite sets bounded per-turn timeout" "${SCRIPT_DIR}/run-e2e-live-tests.sh" 'CODEX_INTERACTIVE_TIMEOUT="\$\{CODEX_INTERACTIVE_TIMEOUT:-300\}"'

@@ -25,7 +25,7 @@ exit 0
 EOS
 # Stub live helper libraries; behaviour switched by environment variables.
 cat >"$T/tests/live/lib/rc-delegate-smoke.sh" <<EOS
-rc_delegate_smoke_run() { echo "delegate \$1 wd=\$2 log=\$3" >>"$LOG"; [[ " \${DELEGATE_FAIL:-} " == *" \$1 "* ]] && return 1; if [[ "\${DELEGATE_SECRET:-0}" == 1 ]]; then printf 'token=supersecrettokenvalue\\nANTHROPIC_API_KEY=sk-ant-supersecretkeyvalue\\nRC_SMOKE_OK\\n' >"\$3"; elif [[ "\${DELEGATE_NOLOG:-0}" == 1 ]]; then rm -f "\$3"; else printf 'RC_SMOKE_OK\\n' >"\$3"; fi; return 0; }
+rc_delegate_smoke_run() { echo "delegate \$1 wd=\$2 log=\$3" >>"$LOG"; [[ " \${DELEGATE_FAIL:-} " == *" \$1 "* ]] && return 1; if [[ "\${DELEGATE_SECRET:-0}" == 1 ]]; then printf 'token=supersecrettokenvalue\\nANTHROPIC_API_KEY=sk-ant-supersecretkeyvalue\\nRC_SMOKE_OK\\n' >"\$3"; elif [[ "\${DELEGATE_EMPTYLOG:-0}" == 1 ]]; then : >"\$3"; elif [[ "\${DELEGATE_NOLOG:-0}" == 1 ]]; then rm -f "\$3"; else printf 'RC_SMOKE_OK\\n' >"\$3"; fi; return 0; }
 rc_delegate_five_tool_scenarios() { echo "fivetool \$1" >>"$LOG"; [[ "\${FIVETOOL_FAIL:-}" == 1 ]] && return 1; return 0; }
 EOS
 cat >"$T/tests/scripts/lib/five-tool-prerelease.sh" <<EOS
@@ -70,13 +70,13 @@ assert_eq "mode filter: only upgrade markers" "claude-upgrade codex-upgrade" "$(
 mrun --dry-run --host claude --mode fresh
 assert_contains "host+mode filter" "$TL_OUT" "RC matrix: 0 passed, 0 failed, 1 skipped"
 mrun --dry-run --host nosuch
-assert_contains "no cell selected" "$TL_OUT" "RC matrix: 0 passed, 0 failed, 0 skipped"
+assert_contains "no cell selected" "$TL_OUT" "RC matrix: 0 passed, 0 failed, 0 skipped (structural 0)"
 assert_eq "no cell selected exits 0" 0 "$TL_STATUS"
 
 # --- not live: structural install only ------------------------------------------------------------------------------
 mrun --host codex --mode fresh
 assert_eq "no live cli: ok" 0 "$TL_STATUS"
-assert_eq "no live cli marker" skip "$(status_of codex-fresh)"
+assert_eq "no live cli marker is structural (distinct word, never live)" structural "$(status_of codex-fresh)"
 assert_eq "no live cli artifact" no-live-cli "$(artifact_of codex-fresh)"
 assert_contains "no live cli totals" "$TL_OUT" "0 passed, 0 failed, 1 skipped"
 assert_contains "cell invoked with rc scope" "$(cat "$LOG")" "cell --host codex --mode fresh --scope rc"
@@ -93,12 +93,12 @@ mrun SB_RC_MATRIX_REQUIRE_LIVE=1 --host claude --mode fresh
 assert_eq "require-live via env" unavailable "$(artifact_of claude-fresh)"
 # a CLI that is present but unauthenticated is not live
 mrun CLAUDE_LIVE=1 CLAUDE_AUTH=0 --host claude --mode fresh
-assert_eq "claude unauthenticated -> not live" no-live-cli "$(artifact_of claude-fresh)"
+assert_eq "claude unauthenticated -> structural" structural "$(status_of claude-fresh)"
 
 # --- CI mode ---------------------------------------------------------------------------------------------------------------------
 mrun SB_RC_CI_MODE=1 --host claude --mode upgrade
 assert_eq "ci mode: structural only" ci-no-first-party-keys "$(artifact_of claude-upgrade)"
-assert_eq "ci mode: skip status" skip "$(status_of claude-upgrade)"
+assert_eq "ci mode: structural status (distinct word, never live)" structural "$(status_of claude-upgrade)"
 mrun GITHUB_ACTIONS=true --host codex --mode fresh
 assert_eq "GITHUB_ACTIONS implies ci mode" ci-no-first-party-keys "$(artifact_of codex-fresh)"
 mrun GITHUB_ACTIONS=true CELL_FAIL=codex --host codex --mode fresh
@@ -137,8 +137,13 @@ assert_eq "runtime-paths sourced: still ok" 0 "$TL_STATUS"
 RES="$SB_RUNTIME_STATE_DIR/rc-validation-results.json"
 res_json() { cat "$RES" 2>/dev/null || echo MISSING; }
 res_cell_count() { python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["cells"]))' "$RES" 2>/dev/null || echo 0; }
-res_cell() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); c=[x for x in d["cells"] if x["id"]==sys.argv[2]][0]; print(c[sys.argv[3]])' "$RES" "$1" "$2" 2>/dev/null || echo NA; }
-res_top() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$RES" "$1" 2>/dev/null || echo NA; }
+res_cell() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); c=[x for x in d["cells"] if x["id"]==sys.argv[2]][0]; v=c.get(sys.argv[3],"NA"); print(str(v).lower() if isinstance(v,bool) else v)' "$RES" "$1" "$2" 2>/dev/null || echo NA; }
+res_top() { python3 -c 'import json,sys; v=json.load(open(sys.argv[1]))[sys.argv[2]]; print(str(v).lower() if isinstance(v,bool) else v)' "$RES" "$1" 2>/dev/null || echo NA; }
+
+
+# mrun_clean: run with the stub bin dir removed from PATH (no host CLI visible).
+mrun_clean() { local -a envs=(); while [[ $# -gt 0 && "$1" == *=* ]]; do envs+=("$1"); shift; done
+         : >"$LOG"; rm -rf "$MK"; tl_run env -u GITHUB_ACTIONS -u SB_RC_CI_MODE -u SB_RC_MATRIX_REQUIRE_LIVE -u SB_RC_WRAPPER_CLAUDE -u SB_RC_WRAPPER_CODEX "${envs[@]}" PATH="$(tl_path_without codex)" bash "$M" "$@"; }
 
 # git identity for the staged tree (the template has no .git; HEAD falls back to M)
 mkdir -p "$T/.git" 2>/dev/null || true
@@ -148,13 +153,29 @@ git -C "$T" add -A >/dev/null 2>&1 || true
 git -C "$T" commit -qm seed >/dev/null 2>&1 || true
 HEADSHA="$(git -C "$T" rev-parse HEAD 2>/dev/null || echo)"
 
+WRONG="$TL_TMP/wrong-wrapper.sh"; printf '#!/usr/bin/env bash\nexit 0\n' >"$WRONG"; chmod +x "$WRONG"
+
+# --pass records 1-4; inline proof out of order loses acceptance (SB_RC_INLINE_AT seam)
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 --require-live --pass 3 --host claude --mode fresh
+assert_eq "P10 --pass 3 recorded" "3" "$(res_cell claude-fresh pass)"
+assert_eq "P10 --pass 3 acceptance true" true "$(res_top acceptance)"
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 SB_RC_INLINE_AT=1 --require-live --host claude --mode fresh
+assert_eq "P10 inline out-of-order fails live" 1 "$TL_STATUS"
+assert_eq "P10 inline out-of-order recorded" out-of-order "$(res_cell claude-fresh inline)"
+assert_eq "P10 inline out-of-order acceptance false" false "$(res_top acceptance)"
+# codex wrong wrapper (SB_RC_WRAPPER_CODEX seam; codex stub already on PATH)
+mrun SB_RC_WRAPPER_CODEX="$WRONG" --require-live --host codex --mode fresh
+assert_eq "P10 codex wrong wrapper fails" 1 "$TL_STATUS"
+assert_eq "P10 codex wrong wrapper status" wrong-wrapper "$(res_cell codex-fresh status)"
+
+
 # 0. structural diagnostics keep a distinct status word in non-live mode
 mrun --host nosuchhostx
 assert_eq "P10 no-cells non-live exits 0" 0 "$TL_STATUS"
 assert_contains "P10 no-cells structural word" "$TL_OUT" "structural"
 assert_eq "P10 no-cells results has 0 cells" 0 "$(res_cell_count)"
 
-mrun --host codex --mode fresh
+mrun_clean --host codex --mode fresh
 assert_eq "P10 non-live exit 0" 0 "$TL_STATUS"
 assert_eq "P10 non-live cell is structural not skip" structural "$(res_cell codex-fresh status)"
 assert_eq "P10 non-live marker is structural" structural "$(status_of codex-fresh)"
@@ -174,11 +195,10 @@ assert_eq "P10 dry-run cell status dry-run" dry-run "$(res_cell codex-fresh stat
 assert_eq "P10 dry-run acceptance false" false "$(res_top acceptance)"
 
 # 1. require-live: GitHub mode with no CLI fails (both hosts)
-mrun --require-live --host codex --mode fresh
+mrun_clean --require-live --host codex --mode fresh
 assert_eq "P10 require-live missing codex CLI fails" 1 "$TL_STATUS"
 assert_eq "P10 require-live missing CLI status" unavailable "$(res_cell codex-fresh status)"
 assert_eq "P10 require-live missing CLI acceptance false" false "$(res_top acceptance)"
-mrun --require-live --host codex --mode fresh
 # claude unauthenticated
 mrun CLAUDE_LIVE=1 CLAUDE_AUTH=0 --require-live --host claude --mode fresh
 assert_eq "P10 require-live unauthenticated fails" 1 "$TL_STATUS"
@@ -210,11 +230,13 @@ mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 SB_RC_WRAPPER_CLAUDE="$WRONG" --host claude --m
 assert_contains "P10 wrong wrapper non-live recorded" "$(res_cell claude-fresh wrapper)" "wrong-wrapper"
 # correct wrapper via SB_RC_WRAPPER_CLAUDE pointing at approved name passes (stub delegate still returns 0)
 APPROVED_CLAUDE="$TL_TMP/agent-claude-delegate.sh"; printf '#!/usr/bin/env bash\nexit 0\n' >"$APPROVED_CLAUDE"; chmod +x "$APPROVED_CLAUDE"
+python3 -c 'import json,sys; p=sys.argv[1]; d={"release":{"rc_approved_wrapper_claude":sys.argv[2]}}; json.dump(d, open(p,"w"))' "$T/.silver-bullet.json" "$APPROVED_CLAUDE"
 # delegate stub ignores wrapper env; acceptance checks the resolved wrapper string only
 mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 SB_RC_WRAPPER_CLAUDE="$APPROVED_CLAUDE" --require-live --host claude --mode fresh
 assert_eq "P10 approved wrapper passes" 0 "$TL_STATUS"
 assert_eq "P10 approved wrapper cell pass" pass "$(res_cell claude-fresh status)"
 assert_eq "P10 approved wrapper acceptance true" true "$(res_top acceptance)"
+rm -f "$T/.silver-bullet.json"
 
 # 3. missing log fails live acceptance (delegate succeeds but writes no log file content)
 # Stub delegate is patched per-run via DELEGATE_NOLOG=1 in the stub below (see stub def at top rewritten)
@@ -247,5 +269,28 @@ mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 --require-live --host claude --mode fresh
 assert_eq "P10 default pass number is 1" "1" "$(res_cell claude-fresh pass)"
 assert_eq "P10 host recorded" claude "$(res_cell claude-fresh host)"
 assert_eq "P10 cell id recorded" claude-fresh "$(res_cell claude-fresh id)"
+
+# --- P10 second-round contract (RED until GREEN) -------------------------------------------------
+# empty log file is a missing log, not a pass
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 DELEGATE_EMPTYLOG=1 --require-live --host claude --mode fresh
+assert_eq "P10 empty log fails live" 1 "$TL_STATUS"
+assert_eq "P10 empty log status missing-log" missing-log "$(res_cell claude-fresh status)"
+# pass number is validated 1-4
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 --require-live --pass 5 --host claude --mode fresh
+assert_eq "P10 --pass 5 rejected" 2 "$TL_STATUS"
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 --require-live --pass 0 --host claude --mode fresh
+assert_eq "P10 --pass 0 rejected" 2 "$TL_STATUS"
+# sha mismatch fails even without --require-live (exact commit M always binds)
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 --host claude --mode fresh --sha 0000000000000000000000000000000000000000
+assert_eq "P10 non-live sha mismatch fails" 1 "$TL_STATUS"
+assert_contains "P10 non-live sha mismatch message" "$TL_ERR$TL_OUT" "sha mismatch"
+assert_eq "P10 non-live sha mismatch acceptance false" false "$(res_top acceptance)"
+# structural cells record inline=none (inline proof only exists for live cells)
+mrun SB_RC_CI_MODE=1 --host claude --mode fresh
+assert_eq "P10 structural inline is none" none "$(res_cell claude-fresh inline)"
+# dry-run under require-live fails acceptance
+mrun --dry-run --require-live --host claude --mode fresh
+assert_eq "P10 dry-run require-live fails" 1 "$TL_STATUS"
+assert_eq "P10 dry-run require-live acceptance false" false "$(res_top acceptance)"
 
 tl_results

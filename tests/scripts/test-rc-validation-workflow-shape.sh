@@ -32,16 +32,23 @@ assert_not_contains "rc-validation has no continue-on-error" "$rc" "continue-on-
 run_line="$(grep -n "Run RC matrix" "$RC" | cut -d: -f1 | head -1)"
 up_line="$(grep -n "upload-artifact" "$RC" | cut -d: -f1 | head -1)"
 assert_eq "rc upload exists after run" 0 "$([[ -n "$run_line" && -n "$up_line" && "$up_line" -gt "$run_line" ]] && echo 0 || echo 1)"
-if grep -n -i "cleanup\|rm -rf.*sb-rc\|sb_smoke_cleanup" "$RC" >/dev/null; then
-  clean_line="$(grep -n -i "cleanup" "$RC" | cut -d: -f1 | head -1)"
-  assert_eq "rc upload before cleanup" 0 "$([[ -n "$clean_line" && "$up_line" -lt "$clean_line" ]] && echo 0 || echo 1)"
+# Upload must precede any step whose name/run mentions cleanup (comments ignored).
+clean_line="$(grep -n -E '^[[:space:]]*- name:.*[Cc]leanup|run:.*(sb_smoke_cleanup|rm -rf.*sb-rc)' "$RC" | cut -d: -f1 | head -1 || true)"
+if [[ -n "$clean_line" ]]; then
+  assert_eq "rc upload before cleanup" 0 "$([[ "$up_line" -lt "$clean_line" ]] && echo 0 || echo 1)"
 else
   assert_contains "rc upload present (no cleanup step)" "$rc" "actions/upload-artifact"
 fi
 # e2e specific
 e2e="$(cat "$E2E")"
 assert_contains "e2e-live job name kept" "$e2e" "e2e-live:"
-assert_contains "e2e-live passes --sha" "$e2e" '--sha ${{ github.sha }}'
+assert_contains "e2e-live passes --sha github.sha" "$e2e" '--sha ${{ github.sha }}'
+assert_not_contains "e2e-live does not run the operator release gate" "$e2e" "run-release-live-matrix"
+assert_not_contains "e2e-live has no id-token permission at all" "$e2e" "id-token:"
+assert_not_contains "rc-validation has no id-token permission at all" "$rc" "id-token:"
+cell_line="$(grep -n 'Cell results' "$RC" | cut -d: -f1 | head -1)"
+assert_eq "rc upload before Cell results step" 0 "$([[ -n "$cell_line" && "$up_line" -lt "$cell_line" ]] && echo 0 || echo 1)"
+assert_contains "e2e-live passes --results" "$e2e" '--results'
 assert_contains "e2e-live uploads results json" "$e2e" "e2e-live-results.json"
 up2="$(grep -n "upload-artifact" "$E2E" | cut -d: -f1 | head -1)"
 run2="$(grep -n "Run live E2E suite\|run-e2e-live-tests" "$E2E" | cut -d: -f1 | head -1)"

@@ -14,9 +14,18 @@ stage() { # <dir>: staged repo with a byte-identical script copy
 }
 marker() { printf '%s/verify-tests-state' "$SB_RUNTIME_STATE_DIR"; }
 write_marker() { printf 'verified_at=x\n' >"$(marker)"; }
-run_matrix() { # <staged dir> [env...]
+run_matrix() { # <staged dir> [env...] [-- <script args...>]
   local d="$1"; shift
-  tl_run env "$@" bash "$d/scripts/run-release-live-matrix.sh"
+  local -a envs=() sargs=()
+  while [[ $# -gt 0 ]]; do
+    if [[ "$1" == "--" ]]; then shift; sargs=("$@"); break; fi
+    envs+=("$1"); shift
+  done
+  if ((${#sargs[@]} > 0)); then
+    tl_run env "${envs[@]}" bash "$d/scripts/run-release-live-matrix.sh" "${sargs[@]}"
+  else
+    tl_run env "${envs[@]}" bash "$d/scripts/run-release-live-matrix.sh"
+  fi
 }
 
 # 0. a configured command wins over every script and runs from the repo root
@@ -84,5 +93,35 @@ rm -f "$(marker)"
 run_matrix "$S1" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME"
 assert_eq "missing marker exits 1" 1 "$TL_STATUS"
 assert_contains "missing marker message" "$TL_ERR" "requires a fresh verify-tests marker"
+
+
+# 6. --sha/--results contract (P10): sha mismatch fails and still records results;
+# matching sha forwards to the configured command and writes pass results.
+git -C "$S0" init -q 2>/dev/null || true; git -C "$S0" config user.email t@example.com; git -C "$S0" config user.name t; git -C "$S0" add -A >/dev/null 2>&1 || true; git -C "$S0" commit -qm seed >/dev/null 2>&1 || true
+HEAD6="$(git -C "$S0" rev-parse HEAD 2>/dev/null || true)"
+printf 'verified_at=x\n' >"$(marker)"
+run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD='true' -- --sha 0000000000000000000000000000000000000000 --results "$TL_TMP/rel-results.json"
+assert_eq "P10 release-live sha mismatch fails" 1 "$TL_STATUS"
+assert_file_exists "P10 release-live sha mismatch still writes results" "$TL_TMP/rel-results.json"
+printf 'verified_at=x\n' >"$(marker)"
+run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD='true' -- --sha "$HEAD6" --results "$TL_TMP/rel-results.json"
+assert_eq "P10 release-live sha match passes" 0 "$TL_STATUS"
+assert_contains "P10 release-live results record commit" "$(cat "$TL_TMP/rel-results.json")" "$HEAD6"
+printf 'verified_at=x\n' >"$(marker)"
+run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD='true' -- --bogus
+assert_eq "P10 release-live unknown arg exits 2" 2 "$TL_STATUS"
+printf 'verified_at=x\n' >"$(marker)"
+run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD='true' -- --require-live --sha "$HEAD6" --results "$TL_TMP/rel-results.json"
+assert_eq "P10 release-live require-live passes" 0 "$TL_STATUS"
+assert_contains "P10 release-live require_live recorded" "$(cat "$TL_TMP/rel-results.json")" '"require_live": true'
+printf 'verified_at=x\n' >"$(marker)"
+run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD='exit 4' -- --sha "$HEAD6" --results "$TL_TMP/rel-results.json"
+assert_eq "P10 release-live failure status propagates" 4 "$TL_STATUS"
+assert_contains "P10 release-live failure results recorded" "$(cat "$TL_TMP/rel-results.json")" 'fail' 
+
+printf 'verified_at=x\n' >"$(marker)"
+run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD='python3 -c "import json,os; json.dump({chr(99)+chr(101)+chr(108)+chr(108)+chr(115):[{chr(105)+chr(100):chr(120)}],chr(115)+chr(116)+chr(97)+chr(116)+chr(117)+chr(115):chr(112)+chr(97)+chr(115)+chr(115)}, open(os.environ[chr(83)+chr(66)+chr(95)+chr(82)+chr(67)+chr(95)+chr(77)+chr(65)+chr(84)+chr(82)+chr(73)+chr(88)+chr(95)+chr(82)+chr(69)+chr(83)+chr(85)+chr(76)+chr(84)+chr(83)],chr(119)))"' -- --sha "$HEAD6" --results "$TL_TMP/rel-results.json"
+assert_eq "P10 child-results run passes" 0 "$TL_STATUS"
+assert_contains "P10 child results preserved by wrapper" "$(cat "$TL_TMP/rel-results.json")" '"id": "x"'
 
 tl_results
