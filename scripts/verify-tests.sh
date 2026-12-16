@@ -256,14 +256,14 @@ run_github_mode() {
   fi
 
   local porcelain
-  porcelain="$(git -C "$repo_root" status --porcelain 2>/dev/null)" 
+  porcelain="$(git -C "$repo_root" status --porcelain 2>/dev/null)"
   if [[ -n "$porcelain" ]]; then
     printf '[verify-tests] refusing GitHub mode on a dirty tree; commit or stash the changes first:\n%s\n' "$porcelain" >&2
     return 1
   fi
 
   local head_sha
-  head_sha="$(git -C "$repo_root" rev-parse HEAD 2>/dev/null)" 
+  head_sha="$(git -C "$repo_root" rev-parse HEAD 2>/dev/null)"
   if [[ ! "$head_sha" =~ ^[0-9a-f]{40}$ ]]; then
     printf '[verify-tests] HEAD did not resolve to a commit sha (got: %s)\n' "$head_sha" >&2
     return 1
@@ -366,7 +366,7 @@ run_github_mode() {
   fi
 
   local head_after
-  head_after="$(git -C "$repo_root" rev-parse HEAD 2>/dev/null)" 
+  head_after="$(git -C "$repo_root" rev-parse HEAD 2>/dev/null)"
   if [[ "$head_after" != "$head_sha" ]]; then
     printf '[verify-tests] HEAD changed during the GitHub check (%s -> %s); refusing to record the observation\n' "$head_sha" "$head_after" >&2
     return 1
