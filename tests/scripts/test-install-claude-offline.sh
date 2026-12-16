@@ -15,6 +15,9 @@ stage_root() {
   rm -rf "$root"
   mkdir -p "$root/scripts" "$root/.claude-plugin" "$root/agents/claude/demo"
   cp "$TL_REPO_ROOT/scripts/install-claude.sh" "$root/scripts/"
+  # The public path validates the installed cache through its sibling
+  # validator, so the staged checkout must carry it too.
+  cp "$TL_REPO_ROOT/scripts/validate-host-install-surface.sh" "$root/scripts/"
   cp -R "$TL_REPO_ROOT/scripts/lib" "$root/scripts/lib"
   cp -R "$TL_REPO_ROOT/hooks" "$root/hooks"
   printf '{"version":"9.9.9"}\n' >"$root/.claude-plugin/plugin.json"

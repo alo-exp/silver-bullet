@@ -374,8 +374,11 @@ verify_claude_marketplace_sha_pin() {
   local actual=""
   if [[ -n "$ref" ]]; then
     actual="$(git ls-remote "$remote_url" "refs/tags/$ref" "refs/tags/$ref^{}" "refs/heads/$ref" 2>/dev/null | awk '{ print $1 }' | awk -v p="$pinned" '$1 == p { print $1; exit }')"
-  elif git ls-remote --exit-code "$remote_url" "$pinned" >/dev/null 2>&1; then
-    actual="$pinned"
+  else
+    # No ref to resolve: require the bare remote's HEAD to be the pinned
+    # commit. An existence probe alone would accept any sha the remote
+    # happens to hold, which verifies nothing about the fetched revision.
+    actual="$(git ls-remote "$remote_url" HEAD 2>/dev/null | awk '{ print $1; exit }')"
   fi
   if [[ "$actual" != "$pinned" ]]; then
     printf 'ERROR: install-claude: marketplace sha mismatch: %s pins sha %s (ref %s) but the fetched source resolves to %s; refusing to install an unverified revision.\n' "$marketplace_json" "$pinned" "${ref:-<none>}" "${actual:-<unknown>}" >&2
@@ -397,6 +400,27 @@ refresh_plugin_install() {
     verify_claude_marketplace_sha_pin || return 1
   fi
   if "$CLAUDE_BIN" plugin install "$plugin_id" --scope user >/dev/null 2>&1; then
+    if [[ "$PUBLIC_RELEASE_ONLY" -eq 1 ]]; then
+      local _cache_root="${CLAUDE_SB_PLUGIN_CACHE}"
+      local _ver_dir=""
+      _ver_dir="$(sb_plugin_cache_latest_version_dir "$_cache_root" 2>/dev/null || true)"
+      if [[ -n "$_ver_dir" && -d "$_ver_dir" ]]; then
+        # A missing or failing validator fails the public install closed:
+        # an unresolved cache must never be left behind as if it were good.
+        if [[ ! -f "${SCRIPT_DIR}/validate-host-install-surface.sh" ]]; then
+          printf 'ERROR: install-claude: public install cannot be validated; missing %s.\n' "${SCRIPT_DIR}/validate-host-install-surface.sh" >&2
+          rm -rf -- "$_ver_dir"
+          return 1
+        fi
+        if ! bash "${SCRIPT_DIR}/validate-host-install-surface.sh" --cache-root "$_ver_dir" --host claude; then
+          printf 'ERROR: install-claude: public install failed validation; refusing to keep an unresolved install at %s.\n' "$_ver_dir" >&2
+          rm -rf -- "$_ver_dir"
+          return 1
+        fi
+      fi
+      # The alias is refreshed later by refresh_silver_bullet_install_alias;
+      # pruning cross-host bleed there stays a public-path no-op by design.
+    fi
     return 0
   fi
   if [[ "$PUBLIC_RELEASE_ONLY" -eq 0 && "$CLAUDE_SB_MARKETPLACE_SOURCE" == /* ]]; then

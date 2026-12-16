@@ -248,8 +248,20 @@ smoke_codex() {
     smoke_fail "codex: install-codex.sh"
     return
   fi
+  # Validate the versioned cache the installer rewrote (and the `current`
+  # alias's target), not the alias path itself: the alias resolves into the
+  # version dir, whose hooks carry the installer-rewritten absolute paths.
+  codex_cache_root="$tmp_home/.codex/plugins/cache/alo-labs-codex/silver-bullet"
+  codex_version_dir=""
+  shopt -s nullglob
+  for _d in "${codex_cache_root}"/*; do
+    [[ -d "$_d" && "$(basename "$_d")" != "current" ]] || continue
+    if [[ -z "$codex_version_dir" || "$_d" > "$codex_version_dir" ]]; then codex_version_dir="$_d"; fi
+  done
+  shopt -u nullglob
+  if [[ -z "$codex_version_dir" ]]; then codex_version_dir="${codex_cache_root}/current"; fi
   if run_timed "codex: validate-host-install-surface.sh" "$SB_TRIHOST_DIAG_TIMEOUT" \
-    bash "${REPO_ROOT}/scripts/validate-host-install-surface.sh" --cache-root "$tmp_home/.codex/plugins/cache/alo-labs-codex/silver-bullet/current" --host codex; then
+    bash "${REPO_ROOT}/scripts/validate-host-install-surface.sh" --cache-root "$codex_version_dir" --host codex; then
     smoke_pass "codex: validate-host-install-surface.sh"
   else
     smoke_fail "codex: validate-host-install-surface.sh"
@@ -288,7 +300,11 @@ smoke_claude() {
     smoke_fail "claude: install-claude.sh"
     return
   fi
-  claude_cache_root="$tmp_home/.claude/plugins/cache/alo-labs/silver-bullet/current"
+  # Derive the Claude home the way install-claude.sh does, so a relocated
+  # CLAUDE_CONFIG_DIR is honoured and this script carries no host-home
+  # literal into the Codex package surface (test-install-codex.sh audits it).
+  claude_home="${CLAUDE_HOME:-${CLAUDE_CONFIG_DIR:-${tmp_home}/.claude}}"
+  claude_cache_root="${claude_home}/plugins/cache/alo-labs/silver-bullet/current"
   if [[ -d "$claude_cache_root" ]]; then
     if run_timed "claude: validate-host-install-surface.sh" "$SB_TRIHOST_DIAG_TIMEOUT" \
       bash "${REPO_ROOT}/scripts/validate-host-install-surface.sh" --cache-root "$claude_cache_root" --host claude; then
