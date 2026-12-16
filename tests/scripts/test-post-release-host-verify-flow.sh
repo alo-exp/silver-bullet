@@ -79,8 +79,17 @@ if [[ "\${STUB_REMOVE_PAYLOAD_ON_CALL:-}" == "\$n" ]]; then
   rm -rf "\$cache_root"; rm -f "\$plugins_dir/installed_plugins.json"
 fi
 if [[ "\${STUB_SAME_PATH_AS_PRIOR:-}" == "1" ]]; then
-  rm -rf "\$cache_root/\$install_ver"; ln -s "current" "\$cache_root/\$install_ver"
-  rm -f "\$plugins_dir/installed_plugins.json"
+  prior_ver="\${STUB_PRIOR_VERSION:-0.9.0}"
+  mkdir -p "\$cache_root/\$prior_ver/scripts"
+  printf '#!/usr/bin/env bash\necho prior\n' >"\$cache_root/\$prior_ver/scripts/silver-bullet"; chmod +x "\$cache_root/\$prior_ver/scripts/silver-bullet"
+  rm -rf "\$cache_root/\$install_ver"; ln -s "\$prior_ver" "\$cache_root/\$install_ver"
+  rm -rf "\$cache_root/current"; ln -s "\$install_ver" "\$cache_root/current"
+  mkdir -p "\$plugins_dir"
+  if [[ "$h" == "codex" ]]; then
+    jq -n --arg v "\$install_ver" --arg p "\$cache_root/current" --arg id "silver-bullet@alo-labs-codex" '{version:2,plugins:{(\$id):[{version:\$v,installPath:\$p}]}}' >"\$plugins_dir/installed_plugins.json"
+  else
+    jq -n --arg v "\$install_ver" --arg p "\$cache_root/current" --arg id "silver-bullet@alo-labs" '{plugins:{(\$id):[{version:\$v,installPath:\$p}]}}' >"\$plugins_dir/installed_plugins.json"
+  fi
 fi
 exit 0
 EOS
@@ -276,9 +285,17 @@ vrun_pin "$TL_TMP/isolated-vanish" STUB_REMOVE_PAYLOAD_ON_CALL=1 --host codex
 assert_eq "vanishing payload fails" 1 "$TL_STATUS"
 assert_contains "vanishing payload FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (installed payload is stale)"
 # a payload at the prior path fails the distinct-path guard
+mkdir -p "$TL_TMP/isolated-samepath/codex/.codex/plugins/cache/alo-labs-codex/silver-bullet/0.9.0/scripts" "$TL_TMP/isolated-samepath/codex/.codex/plugins"
+printf '#!/usr/bin/env bash\necho prior\n' >"$TL_TMP/isolated-samepath/codex/.codex/plugins/cache/alo-labs-codex/silver-bullet/0.9.0/scripts/silver-bullet"; chmod +x "$TL_TMP/isolated-samepath/codex/.codex/plugins/cache/alo-labs-codex/silver-bullet/0.9.0/scripts/silver-bullet"
+ln -s 0.9.0 "$TL_TMP/isolated-samepath/codex/.codex/plugins/cache/alo-labs-codex/silver-bullet/current"
+jq -n --arg p "$TL_TMP/isolated-samepath/codex/.codex/plugins/cache/alo-labs-codex/silver-bullet/current" '{version:2,plugins:{"silver-bullet@alo-labs-codex":[{version:"0.9.0",installPath:$p}]}}' >"$TL_TMP/isolated-samepath/codex/.codex/plugins/installed_plugins.json"
 vrun_pin "$TL_TMP/isolated-samepath" STUB_SAME_PATH_AS_PRIOR=1 --host codex
 assert_eq "same-path payload fails" 1 "$TL_STATUS"
-assert_contains "same-path FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (installed payload is stale"
+assert_contains "same-path FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (installed payload is non-distinct (expected 1.0.0, got 1.0.0))"
+# an absolute-path CODEX_BIN that is missing fails the CLI gate
+vrun_pin "$TL_TMP/isolated-abscli" CODEX_BIN="$TL_TMP/nope-codex-bin" --host codex
+assert_eq "absolute-path missing codex fails" 1 "$TL_STATUS"
+assert_contains "absolute-path FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (host CLI unavailable: codex)"
 
 # --- absent host CLI: fails in release scope, unavailable only in diagnostics-only ---
 rm -f "$TL_BIN/claude" "$TL_BIN/codex"; hash -r

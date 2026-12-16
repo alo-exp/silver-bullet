@@ -79,7 +79,7 @@ installed_payload() {
       cache_root="${HOME}/.claude/plugins/cache/alo-labs/silver-bullet" ;;
   esac
   if [[ -f "$registry" ]]; then
-    version="$(jq -r --arg id "$plugin_id" '.plugins[$id][0].version // empty' "$registry" 2>/dev/null || true)"
+    version="$(jq -r --arg id "$plugin_id" '.plugins[$id][0].version // empty' "$registry" 2>/dev/null)"
   fi
   alias="${cache_root}/current"
   if [[ -L "$alias" ]] && [[ -d "$alias" ]]; then
@@ -95,9 +95,11 @@ installed_payload() {
   # left on disk reports the right version, but it is not the reinstall's).
   stamp_file="$exe"
   [[ -f "$registry" ]] && stamp_file="$registry"
-  # GNU stat format (%y carries nanoseconds) first, then BSD %Fm; the
-  # fallback echoes 0 so an unreadable stamp never masks a real install.
-  stamp="$(stat -c %y "$stamp_file" 2>/dev/null || stat -f %Fm "$stamp_file" 2>/dev/null || echo 0)"
+  # GNU stat format (%y carries nanoseconds) first, then BSD %Fm.
+  stamp="$(stat -c %y "$stamp_file" 2>/dev/null)"
+  if [[ -z "$stamp" ]]; then
+    stamp="$(stat -f %Fm "$stamp_file" 2>/dev/null)"
+  fi
   printf '%s\t%s\t%s\n' "$version" "$exe" "$stamp"
 }
 
@@ -115,7 +117,9 @@ repo_version() {
     jq -r '.version // empty' "${root}/package.json"
     return 0
   fi
-  return 1
+  # No readable version file: print nothing; callers fail on the empty result.
+  printf ''
+  return 0
 }
 
 seed_setting() {
@@ -159,14 +163,17 @@ run_install_cell() {
     if ! sb_smoke_checkout_at_tag "$tag" "$checkout" >/dev/null 2>&1; then
       cell_fail "previous tag unresolvable: ${tag}"
     fi
-    prior_version="$(repo_version "$checkout" || true)"
+    prior_version="$(repo_version "$checkout")"
     if [[ -z "$prior_version" ]]; then
       cell_fail "prior payload version unknown: ${tag}"
     fi
     rc=0
     case "$host" in
-      codex) SB_PRE_RELEASE_REPO_ROOT="$checkout" bash "${checkout}/scripts/install-codex.sh" >/dev/null 2>&1 || rc=$? ;;
-      claude) SB_PRE_RELEASE_REPO_ROOT="$checkout" bash "${checkout}/scripts/install-claude.sh" >/dev/null 2>&1 || rc=$? ;;
+      codex)
+        SB_PRE_RELEASE_REPO_ROOT="$checkout" bash "${checkout}/scripts/install-codex.sh" >/dev/null 2>&1 || rc=$? ;;
+      claude)
+        SB_PRE_RELEASE_REPO_ROOT="$checkout" bash "${checkout}/scripts/install-claude.sh" >/dev/null 2>&1 || rc=$?
+        ;;
     esac
     export SB_PRE_RELEASE_REPO_ROOT="$REPO_ROOT"
     if [[ "$rc" -ne 0 ]]; then
@@ -193,7 +200,7 @@ run_install_cell() {
   fi
 
   if [[ "$mode" == "upgrade" ]]; then
-    new_version="$(repo_version "$REPO_ROOT" || true)"
+    new_version="$(repo_version "$REPO_ROOT")"
     if [[ -z "$new_version" ]]; then
       cell_fail "new payload version unknown"
     fi
@@ -218,7 +225,7 @@ run_install_cell() {
     if [[ "$rc" -ne 0 ]]; then
       cell_fail "re-install failed"
     fi
-    payload="$(installed_payload "$host" || true)"
+    payload="$(installed_payload "$host")"
     if [[ -z "$payload" || "${payload%%$'\t'*}" != "$new_version" || "${payload##*$'\t'}" == "$new_stamp" ]]; then
       cell_fail "new payload version mismatch after re-install"
     fi
@@ -227,7 +234,7 @@ run_install_cell() {
     fi
   else
     # Fresh: the installed payload must be this tree's version, not a stale cache.
-    new_version="$(repo_version "$REPO_ROOT" || true)"
+    new_version="$(repo_version "$REPO_ROOT")"
     payload="$(installed_payload "$host" || true)"
     if [[ -z "$payload" ]]; then
       cell_fail "installed payload is stale (none installed)"

@@ -199,7 +199,7 @@ pr_installed_payload() {
       cache_root="${HOME}/.claude/plugins/cache/alo-labs/silver-bullet" ;;
   esac
   if [[ -f "$registry" ]]; then
-    version="$(jq -r --arg id "$plugin_id" '.plugins[$id][0].version // empty' "$registry" 2>/dev/null || true)"
+    version="$(jq -r --arg id "$plugin_id" '.plugins[$id][0].version // empty' "$registry" 2>/dev/null)"
   fi
   alias="${cache_root}/current"
   if [[ -L "$alias" ]] && [[ -d "$alias" ]]; then
@@ -226,11 +226,19 @@ pr_setting_preserved() {
   esac
 }
 
-pr_host_bin() { case "$1" in codex) printf '%s\n' "${CODEX_BIN:-codex}" ;; claude) printf '%s\n' "${CLAUDE_BIN:-claude}" ;; esac; }
+pr_host_bin() { case "$1" in
+  codex) printf '%s\n' "${CODEX_BIN:-codex}" ;;
+  claude) printf '%s\n' "${CLAUDE_BIN:-claude}" ;;
+esac; }
 
 pr_cli_present() {
-  local bin; bin="$(pr_host_bin "$1")"
-  if [[ "$bin" == /* ]]; then [[ -x "$bin" ]]; else command -v "$bin" >/dev/null 2>&1; fi
+  local bin
+  bin="$(pr_host_bin "$1")"
+  if [[ "$bin" == /* ]]; then
+    [[ -x "$bin" ]]
+  else
+    command -v "$bin" >/dev/null 2>&1
+  fi
 }
 
 # Begin isolated host home: HOME, CODEX_HOME_ROOT, CLAUDE_HOME, CLAUDE_CONFIG_DIR,
@@ -250,7 +258,7 @@ pr_begin_host() {
   export SILVER_BULLET_RUNTIME="$host"
   if [[ -f "${INSTALL_REPO}/hooks/lib/runtime-paths.sh" ]]; then
     # shellcheck source=hooks/lib/runtime-paths.sh
-    source "${INSTALL_REPO}/hooks/lib/runtime-paths.sh" >/dev/null 2>&1 || true
+    source "${INSTALL_REPO}/hooks/lib/runtime-paths.sh" >/dev/null 2>&1
   fi
 }
 
@@ -274,6 +282,9 @@ verify_host() {
     printf 'host=%s uninstall=%s install=%s diag=%s rc=%s result=%s\n' "$host" "$uninstall_ok" "$install_ok" "$diag_ok" "$rc_ok" "$final"
     return 1
   fi
+
+  local prior_payload=""
+  prior_payload="$(pr_installed_payload "$host" || true)"
 
   if sb_post_release_uninstall_host "$host"; then
     uninstall_ok=PASS
@@ -308,13 +319,15 @@ verify_host() {
       "$host" "$uninstall_ok" "FAIL" "$diag_ok" "$rc_ok" "$final"
     return 1
   fi
-  prior_exe="${payload#*$'\t'}"; prior_exe="${prior_exe%%$'\t'*}"
-  if [[ "$prior_exe" == */current/* ]]; then
-    printf 'FAIL: post-release-verify %s (installed payload is stale (expected %s, got %s))\n' "$host" "$expected" "${payload%%$'\t'*}"
-    write_marker "$host" fail "version-mismatch"
-    printf 'host=%s uninstall=%s install=%s diag=%s rc=%s result=%s\n' \
-      "$host" "$uninstall_ok" "FAIL" "$diag_ok" "$rc_ok" "$final"
-    return 1
+  if [[ -n "$prior_payload" && "${prior_payload%%$'\t'*}" != "$expected" ]]; then
+    prior_exe="${prior_payload#*$'\t'}"; prior_exe="${prior_exe%%$'\t'*}"
+    if [[ "${payload#*$'\t'}" == "$prior_exe" ]]; then
+      printf 'FAIL: post-release-verify %s (installed payload is non-distinct (expected %s, got %s))\n' "$host" "$expected" "${payload%%$'\t'*}"
+      write_marker "$host" fail "version-mismatch"
+      printf 'host=%s uninstall=%s install=%s diag=%s rc=%s result=%s\n' \
+        "$host" "$uninstall_ok" "FAIL" "$diag_ok" "$rc_ok" "$final"
+      return 1
+    fi
   fi
   install_ok=PASS
   if ! pr_setting_preserved "$host"; then

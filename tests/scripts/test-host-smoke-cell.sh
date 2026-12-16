@@ -305,7 +305,20 @@ git -C "$WT2" add -A; git -C "$WT2" commit -q -m badprior; git -C "$WT2" tag v0.
 cell2 SB_RC_PREVIOUS_TAG=v0.0.1 -- --host codex --mode upgrade --scope rc
 assert_eq "prior tree without a version fails the cell" 1 "$TL_STATUS"
 assert_contains "prior version unknown FAIL line" "$TL_OUT" "(prior payload version unknown: v0.0.1)"
+# claude seed failure exits non-zero and fails the cell
+tl_stub claude 'exit 0'; hash -r
+cell2 SB_RC_PREVIOUS_TAG=v1.0.1 STUB_FAIL_ON_CALL=1 -- --host claude --mode upgrade --scope rc
+assert_eq "claude seed failure fails the cell" 1 "$TL_STATUS"
+assert_contains "claude seed failure FAIL line" "$TL_OUT" "(seed install failed)"
+rm -f "$TL_BIN/claude"; hash -r
+# both version files unreadable in the prior tree: repo_version falls through
+rm -f "$WT2/package.json" "$WT2/.claude-plugin/plugin.json"
+git -C "$WT2" add -A; git -C "$WT2" commit -q -m noversion; git -C "$WT2" tag v0.0.2
+cell2 SB_RC_PREVIOUS_TAG=v0.0.2 -- --host codex --mode upgrade --scope rc
+assert_eq "no version files anywhere fails the cell" 1 "$TL_STATUS"
+assert_contains "no-version FAIL line" "$TL_OUT" "(prior payload version unknown: v0.0.2)"
 printf '{"version":"2.0.0"}\n' >"$WT2/package.json"
+mkdir -p "$WT2/.claude-plugin"; printf '{"version":"2.0.0"}\n' >"$WT2/.claude-plugin/plugin.json"
 git -C "$WT2" add -A; git -C "$WT2" commit -q -m restore-version
 # an upgrade whose payload vanishes before verification fails as missing
 cell2 SB_RC_PREVIOUS_TAG=v1.0.1 STUB_REMOVE_PAYLOAD_ON_CALL=2 -- --host codex --mode upgrade --scope rc
