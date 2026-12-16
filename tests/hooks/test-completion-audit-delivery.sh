@@ -209,5 +209,9 @@ printf 'verified_epoch=%s\nrepo_root=%s\nmode=github\nsha=0000000000000000000000
 run_ca PreToolUse "$PR"
 assert_contains "github marker for another sha blocks" "$(message)" "TEST GATE STALE"
 assert_contains "github marker for another sha names the sha problem" "$(message)" "another commit"
+printf 'verified_epoch=not-a-number\nrepo_root=%s\nmode=github\nsha=%s\nrepo=alo-exp/silver-bullet\nmax_age_minutes=360\n' "$PROJ" "$(git -C "$PROJ" rev-parse HEAD)" >"$SILVER_BULLET_VERIFY_TESTS_STATE_FILE"
+run_ca PreToolUse "$PR"
+assert_contains "github marker without usable observation time blocks" "$(message)" "TEST GATE STALE"
+assert_contains "github marker without usable observation time says so" "$(message)" "no usable observation time"
 
 tl_results
