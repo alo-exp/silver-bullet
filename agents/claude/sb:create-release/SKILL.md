@@ -52,10 +52,13 @@ Do not execute other shell commands.
 Before determining version, verify the working tree is releasable:
 
 0. **CI green + RC matrix (mandatory):** run `bash scripts/pre-release-gate.sh` (site freshness,
-   five-tool pre-release when leanctx opted in, `run-all-tests.sh`, `run-rc-validation-matrix.sh`).
-   Four cells: codex/claude × fresh/upgrade — **operator-local** with host CLIs + your API keys.
+   five-tool pre-release when leanctx opted in, a single-shot check that GitHub CI for exactly HEAD
+   is green via `scripts/check-release-github-ci.sh`, then `run-rc-validation-matrix.sh`). It never
+   runs the full suite locally and never polls: a pending or missing run exits non-zero with the
+   run URL, so push HEAD and re-run the gate once CI finishes.
+   RC matrix: four cells, codex/claude × fresh/upgrade — **operator-local** with host CLIs + your API keys.
    Codex/Claude live cells do not run in GitHub CI (no first-party keys). CI `rc-validation.yml` is
-   optional diagnostic only. **STOP** if any test fails — never tag or `gh release create` on red CI.
+   optional diagnostic only. **STOP** if any check fails — never tag or `gh release create` on red CI.
    Under the default `supervised` enterprise profile `gh release create` is also blocked
    (`ENTERPRISE POLICY BLOCK`) until a human creates
    `$HOME/.claude/.silver-bullet/enterprise-human-deploy-approved` from their own terminal;
@@ -236,16 +239,20 @@ Push the release commit and wait for green CI (`bash scripts/verify-release-comm
 
 The streamlined pre-release quality gate from `docs/internal/pre-release-quality-gate.md`
 is a hard prerequisite for any release work. Do not proceed to the live matrix,
-CI wait, tag, or GitHub Release until the current session has recorded:
+CI wait, tag, or GitHub Release until the trusted quality-gate ledger holds every stage
+for the release commit (`sb_quality_gate_verify <sha>` passes). SB enforcement records the
+entries; never write a stage marker by hand:
 
-- `adversarial-review-clean` (ENHANCED adversarial — 2× DISCOVERY clean)
-- `sentinel-skills-clean` (every per-skill SENTINEL row clean; `scripts/validate-sentinel-skills-manifest.sh` states the expected count)
-- `quality-gate-stage-3` (public content refresh)
-- `full-test-suite-rerun` (post-fix test bundle)
+- Stage 1 — ENHANCED adversarial review (2× DISCOVERY clean), recorded when
+  `bash scripts/validate-launch-review.sh` passes
+- Stage 2 — every per-skill SENTINEL row clean, recorded when
+  `bash scripts/validate-sentinel-skills-manifest.sh` passes (it states the expected count)
+- Stage 3 — public content refresh (the security skill run)
+- Stage 4a — both site freshness tests
+- Stage 4b — a fresh GitHub CI run for exactly the release commit, newer than every earlier
+  stage: `bash scripts/pre-release-gate.sh --stage-4b` (never a local full suite)
 
-Validate with `bash scripts/validate-launch-review.sh`,
-`bash scripts/validate-sentinel-skills-manifest.sh`, and
-`bash scripts/validate-host-agnostic-core.sh` when available.
+Also run `bash scripts/validate-host-agnostic-core.sh` when available.
 
 Before the live matrix (Step 6 below), run mandatory tri-host skill surface + routing smoke
 (includes host-agnostic core validation):

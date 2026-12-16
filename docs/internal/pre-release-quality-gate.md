@@ -41,7 +41,7 @@ Replaces the former Stage 1 (code review loop) and Stage 2 (big-picture consiste
 ### Entry criteria
 
 - `git diff` and `git diff --cached` empty on the release branch
-- `bash tests/run-all-tests.sh` green within this session (or immediately before Round 1)
+- GitHub CI green for HEAD checked single-shot (`bash scripts/pre-release-gate.sh`) within this session (or immediately before Round 1) — never a local full-suite run
 
 ### Execution
 
@@ -147,8 +147,9 @@ done and both freshness tests pass.
 #### Gate entry (mandatory)
 
 Run both scripts; both MUST pass before you record the Stage 4a marker.
-`bash scripts/pre-release-gate.sh` invokes these tests automatically before
-`run-all-tests.sh` — use it as the single entry point before tag/release.
+`bash scripts/pre-release-gate.sh` invokes these tests automatically, then checks
+GitHub CI for exactly HEAD single-shot — use it as the single entry point before tag/release.
+The full suite runs on GitHub CI, never locally here.
 
 ```bash
 bash tests/scripts/test-site-content-freshness.sh
@@ -197,9 +198,10 @@ echo "quality-gate-stage-3" >> "${SB_RUNTIME_HOME_ROOT}/.silver-bullet/quality-g
 Do **not** write this marker until the checklist is complete and both freshness tests
 pass.
 
-### 4b — Verification bundle (single pass)
+### 4b — Verification bundle (single pass, GitHub-checked)
 
-After all fixes from Stages 1–4a:
+After all fixes from Stages 1–4a **are recorded** (ledger entries for 1, 2, 3, 4a plus both
+owner approvals):
 
 1. Invoke `/verify-tests` (records freshness marker)
 2. Invoke `/sb:verify` (release scope) and `/sb:completion-audit` (release claim)
@@ -211,15 +213,21 @@ After all fixes from Stages 1–4a:
    Isolation: a fake `HOME` per host.
 5. Run outcome validation overlay dry-run:
    `RTK_DISABLED=1 bash scripts/run-enterprise-e2e-validation-overlay.sh --dry-run`
-6. Run `bash tests/run-all-tests.sh` once — must be green
-7. Record:
+6. Dispatch or re-run GitHub CI for exactly HEAD `M` (pushed branch), then record Stage 4b
+   through the trusted recorder — never a local suite, never a hand-written marker:
 
 ```bash
-echo "full-test-suite-rerun" >> "${SB_RUNTIME_HOME_ROOT}/.silver-bullet/quality-gate-state"
+bash scripts/pre-release-gate.sh --stage-4b
 ```
 
-Do **not** invoke `/sb:create-release` until both `full-test-suite-rerun` and the
-`/verify-tests` freshness marker are present.
+   This checks the required runs for `M` single-shot (no polling; pending exits non-zero
+   with the run URL), requires the winning run to be newer than every earlier recorded
+   stage, and appends the ledger entry itself (`sb_quality_gate_append` from
+   `scripts/check-release-github-ci.sh --record-stage-4b`) only when priors + approvals exist.
+   The overlays and host smoke above stay where they are.
+
+Do **not** invoke `/sb:create-release` until the stage-4b ledger entry and the
+`/verify-tests` freshness marker are present (`sb_quality_gate_verify <M>` passes).
 
 ---
 
@@ -233,7 +241,7 @@ On `gh release create`, `hooks/completion-audit.sh` requires these markers in
 | `adversarial-review-clean` | 1 — ENHANCED adversarial |
 | `sentinel-skills-clean` | 2 — SENTINEL per-skill |
 | `quality-gate-stage-3` | 4a — public content |
-| `full-test-suite-rerun` | 4b — test rerun |
+| (ledger stage-4b entry) | 4b — fresh GitHub rerun via `check-release-github-ci.sh` (`pre-release-gate.sh --stage-4b`) |
 
 Optional automated checks at release time:
 
@@ -253,7 +261,7 @@ only after the real event is proven: the shell analysis of the tool payload show
 validator actually ran (not merely named — `echo`/`cat` of its path records nothing, and a
 chained or piped call whose exit status belongs to another command records nothing) and
 exited `0`, with its required artifact present (stage 1 `LAUNCH-REVIEW.md`, stage 2 the
-SENTINEL manifest, stage 4a both site freshness tests, stage 4b the full-suite rerun), or
+SENTINEL manifest, stage 4a both site freshness tests, stage 4b the fresh GitHub rerun), or
 the `security` skill completed with a sealed skill-state record (stage 3, via the Skill tool
 or the `silver-bullet invoke-skill` adapter on Codex). Each entry binds the stage, the full
 commit SHA, the project (toplevel realpath + origin URL), the policy version
@@ -342,8 +350,8 @@ Structural stages inside the smoke script (mandatory):
 ## Anti-Skip
 
 You are violating this rule if you release without completing all four stages in the
-**current session**, recording all required markers, and rerunning the full test suite
-after all fixes. Running verification commands manually is NOT a substitute for invoking
+**current session**, recording all required markers, and recording Stage 4b from a
+fresh GitHub run for HEAD after all fixes. Running verification commands manually is NOT a substitute for invoking
 SB skills so `record-skill.sh` tracks them.
 
 If any stage surfaces a blocker that cannot be resolved, log it under "Needs human review"

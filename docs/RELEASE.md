@@ -13,8 +13,8 @@ This page is the single description of how a Silver Bullet plugin release is cut
 | Step | What | Command or evidence |
 |------|------|---------------------|
 | 1 | Version bump and changelog | `package.json` and every release-identity surface; root `CHANGELOG.md` |
-| 2 | Local pre-release gate | `bash scripts/pre-release-gate.sh` |
-| 3 | Pre-release quality stages 1–4 | Markers in the quality-gate state file |
+| 2 | Pre-release gate (fast local checks + checked GitHub CI) | `bash scripts/pre-release-gate.sh` |
+| 3 | Pre-release quality stages 1–4 | Trusted ledger entries (`sb_quality_gate_verify`); 4b via `bash scripts/pre-release-gate.sh --stage-4b` |
 | 4 | Host smoke and live matrices | `run-pre-release-host-smoke.sh`, `run-release-live-matrix.sh`, `tests/e2e-live/run-e2e-live-tests.sh` |
 | 5 | In-repo marketplace manifests (nothing is published) | `bash scripts/sync-release-marketplace-versions.sh <version>` |
 | 6 | Push the release commit; wait for green CI | `bash scripts/verify-release-commit-ci.sh` |
@@ -42,16 +42,17 @@ Update `package.json`, then reconcile every release-identity surface:
 
 Update the root `CHANGELOG.md` with features, fixes, and breaking changes: one `## [X.Y.Z] — YYYY-MM-DD` heading per release with `###` subsections. The website links to this file for its changelog and reads the version from `package.json` at build time, so the release needs no site edit for either. `docs/CHANGELOG.md` is the task log, not the release notes surface.
 
-## 2. Local Pre-Release Gate
+## 2. Pre-Release Gate (fast local checks + checked GitHub execution)
 
 ```bash
-bash scripts/pre-release-gate.sh
+bash scripts/pre-release-gate.sh            # site freshness + one-shot GitHub CI check for HEAD + RC matrix
+bash scripts/pre-release-gate.sh --stage-4b # Stage 4b: fresh GitHub check for HEAD, recorded in the trusted ledger
 ```
 
-It runs, and stops at the first failure:
+The full suite never runs locally during release preparation, polling or approval — it runs on GitHub CI from the pushed branch. The gate stops at the first failure:
 
-1. **Stage 4a site freshness** — `tests/scripts/test-site-content-freshness.sh` and `tests/scripts/test-site-doc-freshness.sh`.
-2. **Full suite** — `bash tests/run-all-tests.sh`, the local equivalent of CI.
+1. **Stage 4a site freshness (local)** — `tests/scripts/test-site-content-freshness.sh` and `tests/scripts/test-site-doc-freshness.sh`.
+2. **GitHub CI check (single-shot, no polling)** — the shared evaluator (`hooks/lib/ci-decision.sh`) via `scripts/check-release-github-ci.sh` (the same required-mode logic as `scripts/verify-release-commit-ci.sh`) for exactly HEAD `M`: every required job of `ci.yml` (`validate`, `test (claude)`, `test (codex)`, `test-macos`, `coverage`) and `secret-scan.yml` (`gitleaks`) must be completed green, and the winning run must be newer than every earlier recorded quality-gate stage for `M` — a green run from before stages 1–4a cannot satisfy a later rerun. Pending/missing/red exits 1 at once with the run URL, and a denied/invalid/transient fetch also exits 3 at once (no sleeping or polling locally; an unavailable or empty requirement set counts as transient); re-run the gate when CI settles. An unparsable quality-gate ledger refuses in the gate instead of downgrading to a plain green check. At tag time `bash scripts/verify-release-commit-ci.sh` remains the polling waiter.
 3. **RC validation matrix** — `bash scripts/run-rc-validation-matrix.sh` (codex, claude × fresh/upgrade on the operator machine; writes the four markers under `${SB_RUNTIME_STATE_DIR}/rc-validation/`). See `docs/testing/RC-VALIDATION-MATRIX.md`. With `--require-live` (or `SB_RC_MATRIX_REQUIRE_LIVE=1`) every non-live outcome fails acceptance — missing/unavailable CLI, unauthenticated CLI, structural cells, wrong wrapper, zero cells, missing log, any skip — while structural diagnostics still run in non-live mode under the distinct `structural` status. Pass `--sha <M>` to bind the run to the exact commit and `--results <file>` for the sanitised JSON summary (written before cleanup); inline proof counts only when produced after the live run in the same pass.
 
 `scripts/sync-release-marketplace-versions.sh` runs this gate at startup. Bypasses are logged, not silent: `SB_SKIP_PRE_RELEASE_GATE=1` skips the whole gate and `SB_SKIP_RC_MATRIX=1` makes the RC script exit without writing markers (so the release gate still blocks); each use is printed and appended to `${SB_RUNTIME_STATE_DIR}/release-bypass-log.jsonl`.
@@ -66,7 +67,7 @@ Four stages must pass in the **current session** (`session-start` clears the qua
 | 2 | SENTINEL per-skill audit: one clean pass per `skills/*/SKILL.md` | `sentinel-skills-clean` | `bash scripts/validate-sentinel-skills-manifest.sh` |
 | 3 | Code security: the `security` skill over `hooks/` and `scripts/` | (recorded in the state file; part of `required_deploy`) | — |
 | 4a | Public content refresh: the homepage and Help pages under `site/` reviewed against the release, freshness tests | `quality-gate-stage-3` | the two site freshness tests |
-| 4b | Verification bundle: `/verify-tests`, `/sb:verify`, `/sb:completion-audit`, the pre-release overlays and host smoke, one more `bash tests/run-all-tests.sh` | `full-test-suite-rerun` | — |
+| 4b | Verification bundle: `/verify-tests`, `/sb:verify`, `/sb:completion-audit`, the pre-release overlays and host smoke, then a fresh GitHub run for `M` recorded via `bash scripts/pre-release-gate.sh --stage-4b` | trusted-ledger stage-4b entry (command `bash scripts/check-release-github-ci.sh --sha <M> --require-fresh-after-stages --record-stage-4b`) | `bash scripts/pre-release-gate.sh --stage-4b` |
 
 **Security split (non-substitutable):** SENTINEL audits prose skills; `security` audits executable code. Automated site tests do not replace the manual 100% site scan in Stage 4a.
 
