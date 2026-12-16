@@ -123,7 +123,7 @@ evaluate_once() {
 green_confirmed=0
 while true; do
   output="$(evaluate_once)"
-  decision="$(printf '%s\n' "$output" | head -n 1 | cut -d= -f2)"
+  first="${output%%$'\n'*}"; decision="${first#*=}"; decision="${decision%%=*}"
   diag_lines="$(printf '%s\n' "$output" | tail -n +2)"
   case "$decision" in
     green)
