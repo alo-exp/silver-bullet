@@ -41,16 +41,21 @@ gh_bash_input() { # command [tool] [event]
 gh_run() {
   local hook="$1" input="$2"
   shift 2
-  local out="$TL_TMP/.gh.out" err="$TL_TMP/.gh.err"
+  local out="$TL_TMP/.gh.out" err="$TL_TMP/.gh.err" in_file="$TL_TMP/.gh.in"
   TL_STATUS=0
+  # A file, not a pipe: gh_farm runs point GH_REPO at a farm with libraries
+  # excluded, where the hook exits on its missing-prelude guard before reading
+  # stdin; a piped printf can then die of SIGPIPE and TL_STATUS would read 141
+  # instead of the hook exit. Same hazard tl_run_stdin documents in testlib.sh.
+  printf '%s' "$input" >"$in_file"
   (
     cd "${GH_CWD:-$GH_PROJ}"
-    printf '%s' "$input" | env \
+    env \
       PATH="${GH_PATH:-$TL_BIN:$GH_BASE_PATH}" \
       SILVER_BULLET_PROJECT_ROOT="${GH_PROJECT_ROOT-$GH_PROJ}" \
       SILVER_BULLET_HOOK_AUDIT_LOG="$GH_AUDIT" \
       SILVER_BULLET_RUNTIME=claude \
-      "$@" bash "$GH_REPO/$hook"
+      "$@" bash "$GH_REPO/$hook" <"$in_file"
   ) >"$out" 2>"$err" || TL_STATUS=$?
   TL_OUT="$(<"$out")"
   TL_ERR="$(<"$err")"
