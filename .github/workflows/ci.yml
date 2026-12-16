@@ -1,11 +1,13 @@
 name: CI
 on: [push, pull_request]
-# A newer commit on the same pull request or branch supersedes the run still queued or in
-# progress for the older one. Runs for main, release-* branches and tags always complete:
-# scripts/verify-release-commit-ci.sh waits for the release commit's own run, so a quick
-# follow-up push must not cancel it.
+# Concurrency groups keep every run that must complete on its own: main, release-* and tag
+# pushes are SHA-specific (a rapid follow-up push never cancels an earlier run that
+# scripts/verify-release-commit-ci.sh may be waiting on), and pull requests are keyed by the
+# base repo + PR number so two PRs from forks with the same branch name never share a group.
+# A newer push of the same PR, or of any other branch, supersedes the queued or in-progress
+# run for the older one.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}-{1}', github.event.pull_request.base.repo.full_name, github.event.pull_request.number) || (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release-') || startsWith(github.ref, 'refs/tags/')) && format('ci-{0}-{1}-{2}', github.workflow, github.event_name, github.sha) || format('ci-{0}-{1}-{2}', github.workflow, github.event_name, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release-') && !startsWith(github.ref, 'refs/tags/')) }}
 # Least privilege: no job writes to the repository, and no checkout keeps the token on disk.
 permissions:

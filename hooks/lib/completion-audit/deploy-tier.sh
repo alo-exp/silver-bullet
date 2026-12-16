@@ -524,6 +524,22 @@ elif [[ "$verify_tests_required" == true ]] && has_skill "verify-tests" && [[ -f
   marker_repo_root="$(sed -n 's/^repo_root=//p' "$verify_tests_state_file" 2>/dev/null | head -1)"
   if [[ -n "$marker_repo_root" && "$(cd -P "$marker_repo_root" 2>/dev/null && pwd -P)" != "$(cd -P "$project_root" && pwd -P)" ]]; then
     test_freshness_warning=$(printf '🛑 TEST GATE STALE — the /verify-tests marker at %s was written for another repository (%s), not %s.\n\nRe-run /verify-tests in this project before creating the PR, deploy, or release.' "$verify_tests_state_file" "$(printf '%s' "$marker_repo_root" | tr -d '[:cntrl:]' | cut -c1-120)" "$project_root")
+  elif grep -q '^mode=github$' "$verify_tests_state_file" 2>/dev/null; then
+    # A GitHub-mode marker vouches only for the commit it observed, and only
+    # for its recorded validity window: an older observation, or one for
+    # another commit, is stale even though the marker file still exists.
+    marker_sha="$(sed -n 's/^sha=//p' "$verify_tests_state_file" 2>/dev/null | head -1)"
+    marker_epoch="$(sed -n 's/^verified_epoch=//p' "$verify_tests_state_file" 2>/dev/null | head -1)"
+    marker_max_age="$(sed -n 's/^max_age_minutes=//p' "$verify_tests_state_file" 2>/dev/null | head -1)"
+    head_sha_now="$(git -C "$project_root" rev-parse HEAD 2>/dev/null || true)"
+    [[ "$marker_max_age" =~ ^[0-9]+$ ]] || marker_max_age=360
+    if [[ ! "$marker_sha" =~ ^[0-9a-f]{40}$ || -z "$head_sha_now" || "$marker_sha" != "$head_sha_now" ]]; then
+      test_freshness_warning=$(printf '🛑 TEST GATE STALE — the GitHub-mode /verify-tests marker at %s was recorded for another commit (%s), not HEAD (%s).\n\nRe-run /verify-tests before creating the PR, deploy, or release.' "$verify_tests_state_file" "$(printf '%s' "$marker_sha" | tr -d '[:cntrl:]' | cut -c1-80)" "$(printf '%s' "$head_sha_now" | tr -d '[:cntrl:]' | cut -c1-80)")
+    elif [[ ! "$marker_epoch" =~ ^[0-9]+$ ]]; then
+      test_freshness_warning=$(printf '🛑 TEST GATE STALE — the GitHub-mode /verify-tests marker at %s has no usable observation time, so it cannot be treated as fresh.\n\nRe-run /verify-tests before creating the PR, deploy, or release.' "$verify_tests_state_file")
+    elif (( $(date +%s) - marker_epoch > marker_max_age * 60 )); then
+      test_freshness_warning=$(printf '🛑 TEST GATE STALE — the GitHub-mode /verify-tests marker at %s is expired (observed more than %s minutes ago).\n\nRe-run /verify-tests before creating the PR, deploy, or release.' "$verify_tests_state_file" "$marker_max_age")
+    fi
   fi
 fi
 
