@@ -77,7 +77,11 @@ teardown
 # ── T2: no manifest → silent no-op ──────────────────────────────────────────
 echo "--- T2: no manifest → silent exit 0 ---"
 setup
-printf '{"session_id":"missing"}' | bash "$HOOK" >/dev/null 2>&1
+# The hook can exit on a pre-read guard (INHERITED / not an SB project) without
+# reading stdin, so the payload comes from a file: a pipe would let printf die
+# of SIGPIPE and pipefail would report 141.
+printf '{"session_id":"missing"}' > "$SB_TEST_DIR/t2-payload.json"
+bash "$HOOK" < "$SB_TEST_DIR/t2-payload.json" >/dev/null 2>&1
 rc=$?
 [[ "$rc" == "0" ]] && ok "T2: exit 0 with no manifest" || nope "T2: exit 0" "rc=$rc"
 teardown
@@ -91,8 +95,8 @@ printf "%s\n" "$PHASE_OWNED" > "$MANIFEST"
 rm -f "$THROTTLE"  # explicitly stale = absent
 hb_before=$(jq -r '."'$PHASE_OWNED'".last_heartbeat_at' "$SB_PHASE_LOCK_FILE")
 sleep 1
-printf '{"session_id":"test-%s","tool_name":"Bash","tool_input":{"command":"true"}}' "$TEST_RUN_ID" \
-  | bash "$HOOK" >/dev/null 2>&1
+printf '{"session_id":"test-%s","tool_name":"Bash","tool_input":{"command":"true"}}' "$TEST_RUN_ID" > "$SB_TEST_DIR/t3-payload.json"
+bash "$HOOK" < "$SB_TEST_DIR/t3-payload.json" >/dev/null 2>&1
 rc=$?
 [[ "$rc" == "0" ]] && ok "T3: exit 0" || nope "T3: exit 0" "rc=$rc"
 [[ -f "$THROTTLE" && ! -L "$THROTTLE" ]] && ok "T3: throttle file refreshed" || nope "T3: throttle" "missing"
@@ -112,7 +116,8 @@ printf "%s\n" "$PHASE_OWNED" > "$MANIFEST"
 touch "$THROTTLE"  # fresh mtime
 hb_before=$(jq -r '."'$PHASE_OWNED'".last_heartbeat_at' "$SB_PHASE_LOCK_FILE")
 sleep 1
-printf '{"session_id":"test-%s"}' "$TEST_RUN_ID" | bash "$HOOK" >/dev/null 2>&1
+printf '{"session_id":"test-%s"}' "$TEST_RUN_ID" > "$SB_TEST_DIR/t4-payload.json"
+bash "$HOOK" < "$SB_TEST_DIR/t4-payload.json" >/dev/null 2>&1
 rc=$?
 [[ "$rc" == "0" ]] && ok "T4: exit 0 (throttled)" || nope "T4: exit 0" "rc=$rc"
 hb_after=$(jq -r '."'$PHASE_OWNED'".last_heartbeat_at' "$SB_PHASE_LOCK_FILE")
@@ -129,7 +134,8 @@ setup
 bash "$HELPER_SRC" claim "$PHASE_FOREIGN" opencode "owned-by-opencode" >/dev/null 2>&1
 printf "%s\n" "$PHASE_FOREIGN" > "$MANIFEST"
 rm -f "${SB_TEST_DIR}/heartbeat-${PHASE_FOREIGN}"
-out=$(printf '{"session_id":"test-%s"}' "$TEST_RUN_ID" | bash "$HOOK" 2>&1)
+printf '{"session_id":"test-%s"}' "$TEST_RUN_ID" > "$SB_TEST_DIR/t5-payload.json"
+out=$(bash "$HOOK" < "$SB_TEST_DIR/t5-payload.json" 2>&1)
 rc=$?
 [[ "$rc" == "0" ]] && ok "T5: exit 0 even on non-owner" || nope "T5: exit 0" "rc=$rc"
 # Stderr may contain warning — non-blocking is the contract
