@@ -121,15 +121,21 @@ CLAUDE_BIN="$TL_TMP/claude-oauth" claude_matrix_auth_prepare
 assert_eq "stale backup: restored by the next prepare" "$(jq -c . <<<"$ORIG")" "$(jq -c . "$SETTINGS")"
 assert_file_absent "stale backup: consumed" "$SETTINGS.sb-matrix-backup"
 
-# SIGTERM/SIGINT inside the stripped window restore the file before the process dies
+# SIGTERM/SIGINT inside the stripped window restore the file before the process dies.
+# A test file launched as a background job inherits SIGINT ignored, and bash cannot trap a signal
+# that was ignored on entry, so the child is started through python3 with both signals reset to
+# their default action. Without this the INT case fails whenever the runner backgrounds the file.
 for sig in TERM INT; do
   put "$ORIG"; chmod 600 "$SETTINGS"
-  (
-    source "$TL_REPO_ROOT/scripts/lib/claude-matrix-auth.sh"
-    CLAUDE_BIN="$TL_TMP/claude-conflict" claude_matrix_auth_prepare
-    kill -s "$sig" "$BASHPID"
+  python3 -c 'import os, signal, sys
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+signal.signal(signal.SIGTERM, signal.SIG_DFL)
+os.execvp(sys.argv[1], sys.argv[1:])' bash -c '
+    source "$1/scripts/lib/claude-matrix-auth.sh"
+    CLAUDE_BIN="$2/claude-conflict" claude_matrix_auth_prepare
+    kill -s "$3" "$BASHPID"
     sleep 5
-  ) >/dev/null 2>&1
+  ' _ "$TL_REPO_ROOT" "$TL_TMP" "$sig" >/dev/null 2>&1
   assert_eq "signal $sig: settings restored" "$(jq -c . <<<"$ORIG")" "$(jq -c . "$SETTINGS")"
   assert_eq "signal $sig: mode restored" 600 "$(tl_stat %a "$SETTINGS")"
 done
