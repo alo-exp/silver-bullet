@@ -180,7 +180,7 @@ runner_exit() {
     printf '{"commit":"%s","expected_sha":"%s","status":"%s","marker":"%s","cells":%s}\n' \
       "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || true)" "${SB_E2E_EXPECTED_SHA:-}" \
       "$([[ "$rc" -eq 0 ]] && printf 'pass' || printf 'fail')" "${PENDING_E2E_MARKER:-}" "$_sb_e2e_cells" >"$SB_E2E_RESULTS_FILE" 2>/dev/null || true
-    python3 - "$SB_E2E_RESULTS_FILE" "$SB_E2E_REQUIRE_LIVE" "$rc" <<'PYEOF2' >/dev/null 2>&1 || true
+    python3 - "$SB_E2E_RESULTS_FILE" "$SB_E2E_REQUIRE_LIVE" "$rc" >/dev/null 2>&1 <<'PYEOF2' || true
 import json, sys
 path, require_live, rc = sys.argv[1], sys.argv[2], sys.argv[3]
 try:

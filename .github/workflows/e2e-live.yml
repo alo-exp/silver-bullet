@@ -86,12 +86,14 @@ jobs:
           } >>"$GITHUB_ENV"
 
       - name: Run live E2E suite
+        env:
+          COMMIT_SHA: ${{ github.sha }}
         run: |
           mkdir -p "$RUNNER_TEMP/sb-results"
           RES_MAIN="$RUNNER_TEMP/sb-results/e2e-live-results.json"
           # Isolated approved runner: contents:read only, no delivery tokens.
           # --sha binds the run to the exact commit; results are collected before cleanup.
-          bash tests/e2e-live/run-e2e-live-tests.sh --sha ${{ github.sha }} --results "$RES_MAIN" || e2e_status=$?
+          bash tests/e2e-live/run-e2e-live-tests.sh --sha "$COMMIT_SHA" --results "$RES_MAIN" || e2e_status=$?
           if [[ -f "$RES_MAIN" ]]; then cp "$RES_MAIN" e2e-live-results.json; else printf '%s\n' '{"cells":[],"commit":""}' > e2e-live-results.json; fi
           exit ${e2e_status:-0}
       - name: Upload E2E results

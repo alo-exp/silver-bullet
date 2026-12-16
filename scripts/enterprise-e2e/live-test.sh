@@ -31,10 +31,13 @@ RESUME=0
 SKIP_CODE_INTEL_PREFLIGHT=0
 MATRIX_HOST_ARG=""
 REQUESTED_ROWS=()
+SB_E2E_EXPECTED_SHA="${SB_E2E_EXPECTED_SHA:-}"
+SB_E2E_RESULTS_FILE="${SB_E2E_RESULTS_FILE:-${SB_RC_MATRIX_RESULTS:-}}"
+SB_E2E_REQUIRE_LIVE="${SB_E2E_REQUIRE_LIVE:-0}"
 
 usage() {
   cat <<EOF
-Usage: $(basename "$0") [--host claude|codex] [--preflight-only] [--resume] [--skip-code-intel-preflight] [row_numbers...]
+Usage: $(basename "$0") [--host claude|codex] [--preflight-only] [--resume] [--skip-code-intel-preflight] [--sha M] [--results FILE] [--require-live] [row_numbers...]
 
 Enterprise E2E live test — interactive agent TUI against enterprise-grade-test-app.
 
@@ -88,6 +91,18 @@ while [[ $# -gt 0 ]]; do
       MATRIX_HOST_ARG="$2"
       shift 2
       ;;
+    --sha)
+      SB_E2E_EXPECTED_SHA="$2"
+      shift 2
+      ;;
+    --results)
+      SB_E2E_RESULTS_FILE="$2"
+      shift 2
+      ;;
+    --require-live)
+      SB_E2E_REQUIRE_LIVE=1
+      shift
+      ;;
     *)
       REQUESTED_ROWS+=("$1")
       shift
@@ -99,6 +114,41 @@ export SB_ROOT
 if [[ -n "$MATRIX_HOST_ARG" ]]; then
   export SB_E2E_LIVE_RUNTIME="$MATRIX_HOST_ARG"
   export SILVER_BULLET_RUNTIME="$MATRIX_HOST_ARG"
+fi
+
+# --- P10 acceptance binding: exact commit M + sanitised results before cleanup ---
+export SB_E2E_EXPECTED_SHA SB_E2E_RESULTS_FILE SB_E2E_REQUIRE_LIVE
+SB_E2E_COMMIT_M="$(git -C "$SB_ROOT" rev-parse HEAD 2>/dev/null || true)"
+sb_e2e_write_live_results() { # <status> <acceptance:true|false>
+  local status="$1" acceptance="$2"
+  [[ -n "${SB_E2E_RESULTS_FILE:-}" ]] || return 0
+  mkdir -p "$(dirname "$SB_E2E_RESULTS_FILE")" 2>/dev/null || true
+  python3 - "$SB_E2E_RESULTS_FILE" "${SB_E2E_COMMIT_M:-}" "${SB_E2E_EXPECTED_SHA:-}" "$status" "${SB_E2E_REQUIRE_LIVE:-0}" "$acceptance" "${MATRIX_HOST:-}" "${MATRIX_ARGS[*]:-}" <<'PYEOF' || true
+import json, sys
+path, commit, expected, status, require_live, acceptance, host, rows = sys.argv[1:9]
+cells = [{"id": "row-" + r, "status": "pass" if status == "pass" else status} for r in rows.split() if r]
+doc = {"commit": commit, "expected_sha": expected, "status": status,
+       "require_live": require_live == "1", "acceptance": acceptance == "true",
+       "host": host, "cells": cells}
+with open(path, "w", encoding="utf-8") as fh:
+    json.dump(doc, fh, indent=2, sort_keys=True)
+PYEOF
+}
+# A stale results file must never mask this run: truncate before doing work.
+if [[ -n "${SB_E2E_RESULTS_FILE:-}" ]]; then
+  mkdir -p "$(dirname "$SB_E2E_RESULTS_FILE")" 2>/dev/null || true
+  : >"$SB_E2E_RESULTS_FILE" 2>/dev/null || true
+fi
+if [[ -n "${SB_E2E_EXPECTED_SHA:-}" && -n "${SB_E2E_COMMIT_M:-}" && "${SB_E2E_EXPECTED_SHA}" != "${SB_E2E_COMMIT_M}" ]]; then
+  if [[ "${SB_E2E_REQUIRE_LIVE:-0}" == "1" ]]; then
+    printf 'ERROR: enterprise e2e live-test sha mismatch: expected %s, HEAD is %s\n' "$SB_E2E_EXPECTED_SHA" "$SB_E2E_COMMIT_M" >&2
+  else
+    printf 'WARN: enterprise e2e live-test sha mismatch: expected %s, HEAD is %s\n' "$SB_E2E_EXPECTED_SHA" "$SB_E2E_COMMIT_M" >&2
+  fi
+  sb_e2e_write_live_results "sha-mismatch" false
+  if [[ "${SB_E2E_REQUIRE_LIVE:-0}" == "1" ]]; then
+    exit 1
+  fi
 fi
 enterprise_e2e_apply_matrix_host_defaults
 MATRIX_HOST="$(enterprise_e2e_matrix_host)"
@@ -307,6 +357,9 @@ if [[ "${SB_E2E_REQUIRE_CONSECUTIVE_ROUNDS:-}" == "1" ]]; then
     exit 1
   fi
 fi
+
+# Results survive cleanup: written before the round-gate checklist / locks release.
+sb_e2e_write_live_results "pass" "$([[ "${SB_E2E_REQUIRE_LIVE:-0}" == "1" ]] && printf 'true' || printf 'false')"
 
 echo ""
 echo "--- Round gate checklist (manual before release) ---"

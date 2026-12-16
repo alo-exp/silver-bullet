@@ -61,6 +61,14 @@ if [[ ! -f "$HOST_VERIFY_TESTS_STATE_FILE" ]]; then
   exit 1
 fi
 
+# Stale results from a previous run must never mask this run: truncate the
+# results file before any child runs, so "child wrote it" below only ever
+# describes a file written by THIS run.
+if [[ -n "$RESULTS_FILE" ]]; then
+  mkdir -p "$(dirname "$RESULTS_FILE")"
+  : >"$RESULTS_FILE"
+fi
+
 HOST_VERIFY_TESTS_BACKUP_FILE="$(mktemp "${TMPDIR:-/tmp}/sb-release-live-wrapper-verify-tests-state.XXXXXX")"
 cp "$HOST_VERIFY_TESTS_STATE_FILE" "$HOST_VERIFY_TESTS_BACKUP_FILE"
 
