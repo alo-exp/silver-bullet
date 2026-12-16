@@ -252,6 +252,24 @@ for cc in cancelled timed_out action_required startup_failure stale; do
   out="$(run_decide generic)"
   assert_eq "conclusion $cc is red in generic mode" "red" "$(decision_of "$out")"
 done
+# Values outside the documented sets are not evidence either way: not red, not pending.
+# The hook stays silent on them (as on main) and the release gate fails closed (missing).
+write_runs "[$(ci_run 101 completed weird push main)]"
+out="$(run_decide generic)"
+assert_eq "an unknown conclusion is missing, not red" "missing" "$(decision_of "$out")"
+assert_contains "the unknown conclusion is named" "$out" "unrecognised conclusion=weird"
+write_runs "[$(ci_run 101 weird "" push main)]"
+out="$(run_decide generic)"
+assert_eq "an unknown status is missing, not pending" "missing" "$(decision_of "$out")"
+assert_contains "the unknown status is named" "$out" "unrecognised status=weird"
+for st in queued in_progress waiting requested pending; do
+  write_runs "[$(ci_run 101 "$st" "" push main)]"
+  out="$(run_decide generic)"
+  assert_eq "status $st is pending in generic mode" "pending" "$(decision_of "$out")"
+done
+write_runs "[$(ci_run 101 completed success push main), $(secret_run 102 completed weird push main)]"
+out="$(run_decide generic)"
+assert_eq "an unknown conclusion beside a green group is not green" "missing" "$(decision_of "$out")"
 
 echo "--- overall precedence and diagnostics safety ---"
 write_runs "[$(ci_run 101 completed failure push main), $(ci_run 103 in_progress "" push feature/x 2026-05-07T00:00:09Z)]"
