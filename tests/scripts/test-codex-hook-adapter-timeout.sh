@@ -33,7 +33,12 @@ run_slow() {
   for attempt in 1 2 3; do
     rm -f "$mark"
     RC=0
-    OUT=$(printf '{}' | env SB_CODEX_HOOK_SUBPROC_TIMEOUT=1 SB_TEST_STUB_MARK="$mark" "$@" "$ADAPTER" "$ev" "$stub" 2>"$errf") || RC=$?
+    # A file, not a pipe: the adapter exits 2 on a usage error before reading
+    # stdin (hooks/codex-hook-adapter.sh:23,31-33; cat at :44), so a piped printf
+    # can die of SIGPIPE and RC would read 141 instead of the adapter exit.
+    printf '{}' >"$errf.in"
+    OUT=$(env SB_CODEX_HOOK_SUBPROC_TIMEOUT=1 SB_TEST_STUB_MARK="$mark" "$@" "$ADAPTER" "$ev" "$stub" <"$errf.in" 2>"$errf") || RC=$?
+    rm -f "$errf.in"
     if [[ -e "$mark" ]]; then
       STARTED=yes
       break
