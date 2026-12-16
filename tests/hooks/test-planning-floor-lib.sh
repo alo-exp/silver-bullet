@@ -305,6 +305,14 @@ assert_eq "a dynamic write of a protected name" "violation" "$(dv rm "sub/dir/ba
 assert_eq "a trailing slash is ignored" "violation" "$(dv rm "root-123/")"
 assert_eq "a dynamic write of an ordinary name" "ok" "$(dv rm "notes.txt")"
 assert_eq "a dynamic git clean" "violation" "$(dv "git clean" ".")"
+# quality-gate ledger names: protected by name even before the files exist (no pre-creation,
+# no replacement of the trusted ledger/key/pending halves through a dynamic write)
+assert_eq "ledger name protected before it exists" "yes" "$(pn quality-gate-ledger.jsonl)"
+assert_eq "ledger key name protected before it exists" "yes" "$(pn quality-gate-ledger.key)"
+assert_eq "pending 4a content name protected before it exists" "yes" "$(pn quality-gate-pending-4a-content)"
+assert_eq "pending 4a doc name protected before it exists" "yes" "$(pn quality-gate-pending-4a-doc)"
+assert_eq "dynamic write of the ledger name is a violation" "violation" "$(dv redirect "quality-gate-ledger.jsonl")"
+assert_eq "dynamic write of the key name is a violation" "violation" "$(dv redirect "sub/quality-gate-ledger.key")"
 
 # ── sb_pf_multi_ai_cli_exempt / sb_pf_multi_ai_root_records ───────────────────────────────────────────────
 PLUGIN_ROOT="$(cd "$TL_REPO_ROOT" && pwd -P)"
