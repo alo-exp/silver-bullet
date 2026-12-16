@@ -95,7 +95,8 @@ evaluate_once() {
   local run_id
   run_id="$(jq -r --arg sha "$COMMIT_SHA" --arg repo "$REPO" '
     [.[] | select((.head_sha // "") == $sha and ((.repository.full_name // "") == $repo)
-                  and (.status // "") == "completed" and (.conclusion // "") == "success")]
+                  and (.status // "") == "completed" and (.conclusion // "") == "success"
+                  and (((.path // "") | split("@")[0]) as $p | $p == ".github/workflows/ci.yml" or $p == ".github/workflows/secret-scan.yml"))]
     | map(.id) | .[]' "$TMPD/runs.json" 2>/dev/null || true)"
   local jf_rc=0
   for run_id in $run_id; do

@@ -233,7 +233,7 @@ _sb_ci_winner() {
     def clean: tostring | gsub("[[:cntrl:]]"; "") | .[0:80] | if . == "" then "-" else . end;
     if length == 0 then empty else
       (sort_by([.created_at // "", .id // 0]) | last)
-      | [(.id // 0), (.run_attempt // 1), (.created_at // ""), (.status // ""), (.conclusion // ""), ((.name // "") | clean)] | @tsv
+      | [(.id // 0), (.run_attempt // 1), (.created_at // "" | clean), (.status // "" | clean), (.conclusion // "" | clean), ((.name // "") | clean)] | @tsv
     end
   ' <<<"$1"
 }

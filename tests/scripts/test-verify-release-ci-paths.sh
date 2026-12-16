@@ -107,9 +107,12 @@ for which in commit announce; do
     --argjson b "$(run_obj 105 CI .github/workflows/ci.yml completed success push main "$SHA" o/r)" \
     --argjson s "$(run_obj 102 "Secret Scan" .github/workflows/secret-scan.yml completed success push main "$SHA" o/r)" \
     '{total_count:3, workflow_runs:[$a, $b| .created_at="2026-05-07T00:00:09Z", $s]}')"
+  # the winning (newer) run's jobs are fetched, so its latest attempt must serve green jobs
+  cp "$TL_TMP/fx/jobs-101.json" "$TL_TMP/fx/jobs-105.json"
   serve "$both"
   tl_run bash "$script" "${args[@]}"
   assert_eq "$which: newer success supersedes older failure" 0 "$TL_STATUS"
+  rm -f "$TL_TMP/fx/jobs-105.json"
   serve "$(runs completed failure 2026-05-07T00:00:09Z completed success)"
   tl_run bash "$script" "${args[@]}"
   assert_eq "$which: failed latest run is red at once" 1 "$TL_STATUS"

@@ -139,7 +139,7 @@ serve_jobs_green
 reset_calls
 run_script
 assert_eq "green release commit exits 0" 0 "$RC"
-assert_contains "green is reported" "$OUT" "fully green"
+assert_contains "green is reported" "fully green" "$OUT"
 runs_calls=$(grep -c 'actions/runs?head_sha=' "$TMP/gh.calls" || true)
 assert_eq "two fresh fetch rounds happen before exit 0" 2 "$runs_calls"
 
@@ -149,8 +149,8 @@ serve_jobs_green
 reset_calls
 run_script RELEASE_CI_POLL_INTERVAL_SECONDS=30 RELEASE_CI_TIMEOUT_SECONDS=1800
 assert_eq "a failed run exits 1" 1 "$RC"
-assert_contains "the failure is named with its run" "$OUT" ".github/workflows/ci.yml [push@main]: red"
-assert_contains "conclusion=failure is shown" "$OUT" "conclusion=failure"
+assert_contains "the failure is named with its run" ".github/workflows/ci.yml [push@main]: red" "$OUT"
+assert_contains "conclusion=failure is shown" "conclusion=failure" "$OUT"
 runs_calls=$(grep -c 'actions/runs?head_sha=' "$TMP/gh.calls" || true)
 assert_eq "exactly one fetch round: no further call after red" 1 "$runs_calls"
 
@@ -159,18 +159,18 @@ serve_runs "[$(ci_run 101 completed success pull_request main), $(secret_run 102
 serve_jobs_green; reset_calls
 run_script RELEASE_CI_TIMEOUT_SECONDS=1
 assert_eq "pull_request-only CI never goes green" 1 "$RC"
-assert_contains "timeout names the missing requirement" "$OUT" "no push run of .github/workflows/ci.yml on main for $SHA"
-assert_contains "the timeout says the run never started" "$OUT" "never started"
+assert_contains "timeout names the missing requirement" "no push run of .github/workflows/ci.yml on main for $SHA" "$OUT"
+assert_contains "the timeout says the run never started" "never started" "$OUT"
 serve_runs "[$(ci_run 101 completed success push v0.54.0), $(secret_run 102 completed success push main)]"
 serve_jobs_green; reset_calls
 run_script RELEASE_CI_TIMEOUT_SECONDS=1
 assert_eq "a tag-push run is not taken as main evidence" 1 "$RC"
-assert_contains "the tag-push case is also missing" "$OUT" "no push run of .github/workflows/ci.yml on main for $SHA"
+assert_contains "the tag-push case is also missing" "no push run of .github/workflows/ci.yml on main for $SHA" "$OUT"
 serve_runs "[$(ci_run 101 completed success push main)]"
 serve_jobs_green; reset_calls
 run_script RELEASE_CI_TIMEOUT_SECONDS=1
 assert_eq "a missing Secret Scan run never goes green" 1 "$RC"
-assert_contains "the missing Secret Scan requirement is named" "$OUT" "no push run of .github/workflows/secret-scan.yml on main for $SHA"
+assert_contains "the missing Secret Scan requirement is named" "no push run of .github/workflows/secret-scan.yml on main for $SHA" "$OUT"
 serve_runs "[$(ci_run 201 completed failure push main), $(ci_run 202 completed success push main 2026-05-07T00:00:01Z '{"path":".github/workflows/other.yml"}'), $(secret_run 102 completed success push main)]"
 serve_jobs_green; reset_calls
 run_script
@@ -184,19 +184,19 @@ jq -n --argjson runs "[$(ci_run 101 completed success push main)]" '{total_count
 serve_jobs_green; reset_calls
 run_script
 assert_eq "the real CI run on page 2 is found" 0 "$RC"
-assert_contains "page 2 was requested" "$(cat "$TMP/gh.calls")" "page=2"
+assert_contains "page 2 was requested" "page=2" "$(cat "$TMP/gh.calls")"
 
 echo "--- newest attempt pending / stale success ---"
 serve_runs "[$(ci_run 101 completed success push main 2026-05-07T00:00:01Z), $(ci_run 103 in_progress '' push main 2026-05-07T00:00:09Z), $(secret_run 102 completed success push main)]"
 serve_jobs_green; reset_calls
 run_script RELEASE_CI_TIMEOUT_SECONDS=1
 assert_eq "a newer pending run keeps the gate waiting (timeout, not green)" 1 "$RC"
-assert_contains "still queued is named" "$OUT" "still queued"
+assert_contains "still queued is named" "still queued" "$OUT"
 serve_runs "[$(ci_run 101 completed success push main 2026-05-07T00:00:01Z), $(ci_run 104 completed failure push main 2026-05-07T00:00:09Z), $(secret_run 102 completed success push main)]"
 serve_jobs_green; reset_calls
 run_script
 assert_eq "an older success does not mask a newer failure" 1 "$RC"
-assert_contains "the newer failing run is the one named" "$OUT" "(run 104, attempt 1)"
+assert_contains "the newer failing run is the one named" "(run 104, attempt 1)" "$OUT"
 
 echo "--- required jobs: cancelled cell, skipped job, absent job ---"
 serve_runs "[$(ci_run 101 completed success push main), $(secret_run 102 completed success push main)]"
@@ -205,19 +205,19 @@ jq '.jobs |= map(if .name=="test (codex)" then .conclusion="cancelled" else . en
 reset_calls
 run_script
 assert_eq "a cancelled matrix cell makes the release red" 1 "$RC"
-assert_contains "the cancelled job is named" "$OUT" "test (codex)"
+assert_contains "the cancelled job is named" "test (codex)" "$OUT"
 serve_jobs_green
 jq '.jobs |= map(if .name=="validate" then .conclusion="skipped" else . end)' "$TMP/fx/jobs-101.json" >"$TMP/fx/jobs-101.json.tmp" && mv "$TMP/fx/jobs-101.json.tmp" "$TMP/fx/jobs-101.json"
 reset_calls
 run_script
 assert_eq "a skipped required job is red" 1 "$RC"
-assert_contains "the skipped job is named" "$OUT" "validate"
+assert_contains "the skipped job is named" "validate" "$OUT"
 serve_jobs_green
 jq '.jobs |= map(select(.name != "coverage")) | .total_count=(.jobs|length)' "$TMP/fx/jobs-101.json" >"$TMP/fx/jobs-101.json.tmp" && mv "$TMP/fx/jobs-101.json.tmp" "$TMP/fx/jobs-101.json"
 reset_calls
 run_script
 assert_eq "an absent required job is red" 1 "$RC"
-assert_contains "the absent job is named" "$OUT" "coverage"
+assert_contains "the absent job is named" "coverage" "$OUT"
 
 echo "--- workflow-level skipped is red here (unlike downstream) ---"
 serve_runs "[$(ci_run 101 completed skipped push main), $(secret_run 102 completed success push main)]"
@@ -230,24 +230,24 @@ serve_runs "[$(ci_run 101 completed success push main 2026-05-07T00:00:01Z '{"re
 serve_jobs_green; reset_calls
 run_script RELEASE_CI_TIMEOUT_SECONDS=1
 assert_eq "a fork's green run does not satisfy the requirement" 1 "$RC"
-assert_contains "the fork run is treated as missing" "$OUT" "no push run of .github/workflows/ci.yml on main for $SHA"
+assert_contains "the fork run is treated as missing" "no push run of .github/workflows/ci.yml on main for $SHA" "$OUT"
 
 echo "--- fetch failures: classified, polled or stopped ---"
 serve_runs "[$(ci_run 101 completed success push main), $(secret_run 102 completed success push main)]"
 serve_jobs_green; reset_calls
 GH_STUB_MODE=timeout run_script RELEASE_CI_TIMEOUT_SECONDS=1
 assert_eq "gh timing out keeps polling until the deadline" 1 "$RC"
-assert_contains "the timeout says gh kept timing out" "$OUT" "gh kept timing out"
-assert_contains "the classified reason is transient" "$OUT" "transient"
+assert_contains "the timeout says gh kept timing out" "gh kept timing out" "$OUT"
+assert_contains "the classified reason is transient" "transient" "$OUT"
 reset_calls
 GH_STUB_MODE=http500 run_script RELEASE_CI_TIMEOUT_SECONDS=1
 assert_eq "HTTP 5xx keeps polling until the deadline" 1 "$RC"
-assert_contains "HTTP 5xx is classified transient" "$OUT" "transient"
+assert_contains "HTTP 5xx is classified transient" "transient" "$OUT"
 reset_calls
 GH_STUB_MODE=http403 run_script RELEASE_CI_TIMEOUT_SECONDS=1800 RELEASE_CI_POLL_INTERVAL_SECONDS=30
 assert_eq "HTTP 403 (denied) exits 3 at once" 3 "$RC"
-assert_contains "denied is named" "$OUT" "denied"
-assert_contains "denied says retrying will not help" "$OUT" "permission"
+assert_contains "denied is named" "denied" "$OUT"
+assert_contains "denied says retrying will not help" "permission" "$OUT"
 runs_calls=$(grep -c 'actions/runs?head_sha=' "$TMP/gh.calls" || true)
 assert_eq "denied stops after one round" 1 "$runs_calls"
 reset_calls
@@ -256,7 +256,7 @@ assert_eq "Resource not accessible exits 3" 3 "$RC"
 reset_calls
 GH_STUB_MODE=badjson run_script RELEASE_CI_TIMEOUT_SECONDS=1800
 assert_eq "an unparsable payload exits 3 at once" 3 "$RC"
-assert_contains "invalid is named" "$OUT" "invalid"
+assert_contains "invalid is named" "invalid" "$OUT"
 
 echo "--- a rerun started after the first green read is caught ---"
 serve_runs "[$(ci_run 101 completed success push main), $(secret_run 102 completed success push main)]"
@@ -264,7 +264,7 @@ jq -n '{total_count:2, workflow_runs:[{id:101,name:"CI",path:".github/workflows/
 serve_jobs_green; reset_calls
 run_script RELEASE_CI_TIMEOUT_SECONDS=1
 assert_eq "the second read sees the pending rerun: no exit 0" 1 "$RC"
-assert_contains "the rerun is named" "$OUT" "(run 105, attempt 1)"
+assert_contains "the rerun is named" "(run 105, attempt 1)" "$OUT"
 
 echo "--- polling still waits for a run that settles ---"
 serve_runs "[$(ci_run 101 in_progress '' push main), $(secret_run 102 completed success push main)]"
@@ -272,13 +272,16 @@ jq -n '{total_count:2, workflow_runs:[{id:101,name:"CI",path:".github/workflows/
 serve_jobs_green; reset_calls
 run_script RELEASE_CI_TIMEOUT_SECONDS=10
 assert_eq "eventually green after polling" 0 "$RC"
-assert_contains "the wait is announced" "$OUT" "Waiting for release commit"
+assert_contains "the wait is announced" "Waiting for release commit" "$OUT"
 
 echo "--- usage and repository resolution are unchanged ---"
 # no SHA anywhere (run outside a git checkout, no override)
 mkdir -p "$TMP/nogit"
 set +e
-OUT="$(cd "$TMP/nogit" && env -u RELEASE_COMMIT_SHA_OVERRIDE GITHUB_REPOSITORY="$REPO" bash "$SCRIPT" 2>&1)"; RC=$?
+# SCRIPT resolves HEAD from its own ROOT, so a copy outside any checkout is what proves the missing-SHA path.
+mkdir -p "$TMP/nogit/scripts" "$TMP/nogit/hooks/lib"
+cp "$SCRIPT" "$TMP/nogit/scripts/verify-release-commit-ci.sh"
+OUT="$(cd "$TMP/nogit" && env -u RELEASE_COMMIT_SHA_OVERRIDE GITHUB_REPOSITORY="$REPO" bash "$TMP/nogit/scripts/verify-release-commit-ci.sh" 2>&1)"; RC=$?
 set -e
 assert_eq "a missing SHA still exits 2" 2 "$RC"
 # GITHUB_REPOSITORY derived from origin when unset
@@ -297,14 +300,14 @@ set +e
 OUT="$(cd "$TMP/derive" && RELEASE_COMMIT_SHA_OVERRIDE="$SHA" RELEASE_CI_POLL_INTERVAL_SECONDS=0 RELEASE_CI_TIMEOUT_SECONDS=5 env -u GITHUB_REPOSITORY PATH="$TMP/bin:$PATH" bash "$TMP/derive/scripts/verify-release-commit-ci.sh" 2>&1)"; RC=$?
 set -e
 assert_eq "the repository is derived from origin when unset" 0 "$RC"
-assert_contains "the derived-repo run is green" "$OUT" "fully green"
+assert_contains "the derived-repo run is green" "fully green" "$OUT"
 # no repository derivable: exit 2
 git -C "$TMP/derive" remote set-url origin "https://example.com/acme/widget"
 set +e
 OUT="$(cd "$TMP/derive" && RELEASE_COMMIT_SHA_OVERRIDE="$SHA" env -u GITHUB_REPOSITORY PATH="$TMP/bin:$PATH" bash "$TMP/derive/scripts/verify-release-commit-ci.sh" 2>&1)"; RC=$?
 set -e
 assert_eq "a non-GitHub origin still exits 2" 2 "$RC"
-assert_contains "the repository requirement is named" "$OUT" "GITHUB_REPOSITORY is required"
+assert_contains "the repository requirement is named" "GITHUB_REPOSITORY is required" "$OUT"
 
 echo
 echo "Results: $PASS passed, $FAIL failed"

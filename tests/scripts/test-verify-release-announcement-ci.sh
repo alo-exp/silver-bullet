@@ -116,24 +116,24 @@ serve_runs "[$(ci_run 101 completed success push main), $(secret_run 102 complet
 serve_jobs_green; reset_calls
 run_script
 assert_eq "passes when release-critical workflows are green" 0 "$RC"
-assert_contains "passes when release-critical workflows are green" "$OUT" "fully green for announcement"
-assert_not_contains "the pages workflow does not block the announcement" "$OUT" "Deploy to GitHub Pages"
+assert_contains "passes when release-critical workflows are green" "fully green for announcement" "$OUT"
+assert_not_contains "the pages workflow does not block the announcement" "Deploy to GitHub Pages" "$OUT"
 
 echo "--- still-running blocks until the deadline ---"
 serve_runs "[$(ci_run 101 in_progress '' push main), $(secret_run 102 completed success push main)]"
 serve_jobs_green; reset_calls
 run_script ANNOUNCE_CI_TIMEOUT_SECONDS=1
 assert_eq "blocks when CI is still running" 1 "$RC"
-assert_contains "timeout message mentions announcement" "$OUT" "timed out waiting"
-assert_contains "timeout message mentions release commit" "$OUT" "release commit"
-assert_contains "still queued is named" "$OUT" "still queued"
+assert_contains "timeout message mentions announcement" "timed out waiting" "$OUT"
+assert_contains "timeout message mentions release commit" "release commit" "$OUT"
+assert_contains "still queued is named" "still queued" "$OUT"
 
 echo "--- terminal failure stops at once ---"
 serve_runs "[$(ci_run 101 completed failure push main), $(secret_run 102 completed success push main)]"
 serve_jobs_green; reset_calls
 run_script ANNOUNCE_CI_POLL_INTERVAL_SECONDS=30 ANNOUNCE_CI_TIMEOUT_SECONDS=1800
 assert_eq "a failed run exits 1 at once" 1 "$RC"
-assert_contains "the failure is named" "$OUT" ".github/workflows/ci.yml [push@main]: red"
+assert_contains "the failure is named" ".github/workflows/ci.yml [push@main]: red" "$OUT"
 runs_calls=$(grep -c 'actions/runs?head_sha=' "$TMP/gh.calls" || true)
 assert_eq "exactly one fetch round after red" 1 "$runs_calls"
 
@@ -142,23 +142,23 @@ serve_runs "[$(ci_run 101 completed success pull_request main), $(secret_run 102
 serve_jobs_green; reset_calls
 run_script ANNOUNCE_CI_TIMEOUT_SECONDS=1
 assert_eq "a pull_request-only run never announces" 1 "$RC"
-assert_contains "the missing requirement is named" "$OUT" "no push run of .github/workflows/ci.yml on main for $SHA"
-assert_contains "the run never started" "$OUT" "never started"
+assert_contains "the missing requirement is named" "no push run of .github/workflows/ci.yml on main for $SHA" "$OUT"
+assert_contains "the run never started" "never started" "$OUT"
 
 echo "--- fetch failures are classified ---"
 serve_runs "[$(ci_run 101 completed success push main), $(secret_run 102 completed success push main)]"
 serve_jobs_green; reset_calls
 GH_STUB_MODE=http403 run_script ANNOUNCE_CI_TIMEOUT_SECONDS=1800
 assert_eq "denied exits 3 at once" 3 "$RC"
-assert_contains "denied is named" "$OUT" "denied"
+assert_contains "denied is named" "denied" "$OUT"
 reset_calls
 GH_STUB_MODE=badjson run_script
 assert_eq "an invalid payload exits 3" 3 "$RC"
-assert_contains "invalid is named" "$OUT" "invalid"
+assert_contains "invalid is named" "invalid" "$OUT"
 reset_calls
 GH_STUB_MODE=timeout run_script ANNOUNCE_CI_TIMEOUT_SECONDS=1
 assert_eq "a timing-out gh polls to the deadline" 1 "$RC"
-assert_contains "gh kept timing out is said" "$OUT" "gh kept timing out"
+assert_contains "gh kept timing out is said" "gh kept timing out" "$OUT"
 
 echo "--- polling: waits until the run settles ---"
 serve_runs "[$(ci_run 101 in_progress '' push main), $(secret_run 102 completed success push main)]"
@@ -166,8 +166,8 @@ jq -n '{total_count:2, workflow_runs:[{id:101,name:"CI",path:".github/workflows/
 serve_jobs_green; reset_calls
 run_script ANNOUNCE_CI_TIMEOUT_SECONDS=10
 assert_eq "waits until CI becomes green" 0 "$RC"
-assert_contains "the wait is announced" "$OUT" "Waiting for release commit"
-assert_contains "wait succeeds once CI settles" "$OUT" "fully green for announcement"
+assert_contains "the wait is announced" "Waiting for release commit" "$OUT"
+assert_contains "wait succeeds once CI settles" "fully green for announcement" "$OUT"
 
 echo "--- the workflow file still wires the wait before the post ---"
 announce_workflow="$(cd "$(dirname "$0")/../.." && pwd)/.github/workflows/announce-release.yml"
