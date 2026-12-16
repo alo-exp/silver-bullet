@@ -78,7 +78,11 @@ teardown
 # ── T2: no manifest → silent no-op ──────────────────────────────────────────
 echo "--- T2: no manifest → silent exit 0 ---"
 setup
-printf '{"hook_event_name":"Stop","session_id":"missing"}' | bash "$HOOK" >/dev/null 2>&1
+# The hook can exit on a pre-read guard (INHERITED / not an SB project) without
+# reading stdin, so the payload comes from a file: a pipe would let printf die
+# of SIGPIPE and pipefail would report 141.
+printf '{"hook_event_name":"Stop","session_id":"missing"}' > "$SB_TEST_DIR/t2-payload.json"
+bash "$HOOK" < "$SB_TEST_DIR/t2-payload.json" >/dev/null 2>&1
 rc=$?
 [[ "$rc" == "0" ]] && ok "T2: exit 0 with no manifest" || nope "T2: exit 0" "rc=$rc"
 teardown
@@ -90,8 +94,8 @@ setup
 SB_PHASE_LOCK_SESSION="test-$TEST_RUN_ID" bash "$HELPER_SRC" claim 099 "$SB_RUNTIME_NAME" "test" >/dev/null 2>&1
 SB_PHASE_LOCK_SESSION="test-$TEST_RUN_ID" bash "$HELPER_SRC" claim 098 "$SB_RUNTIME_NAME" "test" >/dev/null 2>&1
 printf '099\n098\n' > "$MANIFEST"
-printf '{"hook_event_name":"Stop","session_id":"test-%s"}' "$TEST_RUN_ID" \
-  | bash "$HOOK" >/dev/null 2>&1
+printf '{"hook_event_name":"Stop","session_id":"test-%s"}' "$TEST_RUN_ID" > "$SB_TEST_DIR/t3-payload.json"
+bash "$HOOK" < "$SB_TEST_DIR/t3-payload.json" >/dev/null 2>&1
 rc=$?
 [[ "$rc" == "0" ]] && ok "T3: exit 0" || nope "T3: exit 0" "rc=$rc"
 if jq -e '."099" == null and ."098" == null' "$SB_PHASE_LOCK_FILE" >/dev/null 2>&1; then
@@ -109,8 +113,8 @@ setup
 bash "$HELPER_SRC" claim 099 opencode "owned-by-opencode" >/dev/null 2>&1
 SB_PHASE_LOCK_SESSION="test-$TEST_RUN_ID" bash "$HELPER_SRC" claim 098 "$SB_RUNTIME_NAME" "owned-by-runtime" >/dev/null 2>&1
 printf '099\n098\n' > "$MANIFEST"
-out=$(printf '{"hook_event_name":"Stop","session_id":"test-%s"}' "$TEST_RUN_ID" \
-  | bash "$HOOK" 2>&1)
+printf '{"hook_event_name":"Stop","session_id":"test-%s"}' "$TEST_RUN_ID" > "$SB_TEST_DIR/t4-payload.json"
+out=$(bash "$HOOK" < "$SB_TEST_DIR/t4-payload.json" 2>&1)
 rc=$?
 [[ "$rc" == "0" ]] && ok "T4: exit 0 (Stop must NEVER block)" || nope "T4: exit 0" "rc=$rc"
 if jq -e '."098" == null' "$SB_PHASE_LOCK_FILE" >/dev/null 2>&1; then
