@@ -63,7 +63,10 @@ run_hook() {
     export PROJECT_ROOT_OVERRIDE="$TMPDIR_TEST"
     export SESSION_LOG_TEST_DIR="$SESSION_LOG_DIR"
     export SENTINEL_SLEEP_OVERRIDE=1
-    printf '%s' "$json" | bash "$HOOK" 2>/dev/null
+    # A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+    # not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+    # can die of SIGPIPE and pipefail would report 141.
+    printf '%s' "$json" > "$SESSION_LOG_DIR/.hook-input.json" && bash "$HOOK" < "$SESSION_LOG_DIR/.hook-input.json" 2>/dev/null
   )
 }
 
@@ -254,7 +257,7 @@ AUT_JSON='{"tool_name":"Bash","tool_input":{"command":"echo autonomous > ${SB_RU
   export PROJECT_ROOT_OVERRIDE="$TMPDIR_TEST"
   export SESSION_LOG_TEST_DIR="$SESSION_LOG_DIR"
   export SENTINEL_SLEEP_OVERRIDE=3600
-  printf '%s' "$AUT_JSON" | bash "$HOOK" 2>/dev/null
+  printf '%s' "$AUT_JSON" > "$SESSION_LOG_DIR/.hook-input.json" && bash "$HOOK" < "$SESSION_LOG_DIR/.hook-input.json" 2>/dev/null
 ) > /dev/null || true
 if [[ -f "${SB_TEST_DIR}/sentinel-pid" ]]; then
   echo "  ✅ autonomous mode creates sentinel PID file"
