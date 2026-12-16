@@ -4,7 +4,7 @@
 > Do not edit by hand: change those files, then run `python3 scripts/generate-hook-reference.py`.
 > `tests/docs/test-hook-reference.sh` fails when this file is stale.
 
-`hooks/hooks.json` registers **95 hook commands** backed by **61 scripts** across 8 events. No registrations are async: the host waits for each hook up to its timeout (in seconds). The `#` column is the position in `hooks.json`; hosts may run the hooks that match one event in parallel, so do not rely on hook order.
+`hooks/hooks.json` registers **97 hook commands** backed by **62 scripts** across 8 events. No registrations are async: the host waits for each hook up to its timeout (in seconds). The `#` column is the position in `hooks.json`; hosts may run the hooks that match one event in parallel, so do not rely on hook order.
 
 ## How hooks are wired
 
@@ -89,25 +89,26 @@ After a tool runs; a hook can report, record state, or ask the agent to stop.
 | 6 | `Skill\|Bash\|exec_command` | `subagent-stop-enforcement.sh` | 10 |
 | 7 | `Skill` | `semantic-compress.sh` | 30 |
 | 8 | `Skill\|Bash\|exec_command` | `record-skill.sh` | 10 |
-| 9 | `Skill\|Bash\|exec_command` | `flow-advance.sh` | 15 |
-| 10 | `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | `phase-lock-heartbeat.sh` | 10 |
-| 11 | `Edit\|Write\|MultiEdit\|NotebookEdit\|Bash\|apply_patch\|exec_command\|mcp__.*(write\|edit\|create\|move\|rename\|patch\|replace\|delete\|append\|save\|insert\|copy\|upload\|apply\|_mv\|mv_\|_put\|put_\|update\|modify\|set_\|touch\|truncate\|unlink\|_rm\|rm_)[A-Za-z0-9_]*` | `dev-cycle-check.sh` | 15 |
-| 12 | `.*` | `compliance-status.sh` | 15 |
-| 13 | `.*` | `timeout-check.sh` | 10 |
-| 14 | `Bash\|exec_command` | `completion-audit.sh` | 15 |
-| 15 | `Bash\|exec_command` | `pr-traceability.sh` | 10 |
-| 16 | `Bash\|exec_command` | `session-log-init.sh` | 10 |
-| 17 | `Bash\|exec_command` | `ci-status-check.sh` | 30 |
-| 18 | `Bash\|exec_command` | `record-graphify-query.sh` | 10 |
-| 19 | `Bash\|exec_command` | `record-agentmemory-usage.sh` | 10 |
-| 20 | `Bash\|exec_command` | `record-token-compression-usage.sh` | 10 |
-| 21 | `Bash\|exec_command` | `record-leanctx-usage.sh` | 10 |
-| 22 | `Bash\|exec_command` | `record-site-session.sh` | 10 |
-| 23 | `mcp__.*screenshot.*\|browser_take_screenshot\|MCP` | `record-site-visual-evidence.sh` | 10 |
-| 24 | `MCP` | `record-leanctx-usage.sh` | 10 |
-| 25 | `MCP` | `record-recommended-mcp.sh` | 10 |
-| 26 | `mcp__.*agentmemory.*\|mcp__.*graphify.*\|mcp__.*lean-?ctx.*` | `record-leanctx-usage.sh` | 10 |
-| 27 | `mcp__.*agentmemory.*\|mcp__.*graphify.*\|mcp__.*lean-?ctx.*` | `record-recommended-mcp.sh` | 10 |
+| 9 | `Skill\|Bash\|exec_command` | `record-quality-gate.sh` | 10 |
+| 10 | `Skill\|Bash\|exec_command` | `flow-advance.sh` | 15 |
+| 11 | `Edit\|Write\|MultiEdit\|Bash\|apply_patch\|exec_command` | `phase-lock-heartbeat.sh` | 10 |
+| 12 | `Edit\|Write\|MultiEdit\|NotebookEdit\|Bash\|apply_patch\|exec_command\|mcp__.*(write\|edit\|create\|move\|rename\|patch\|replace\|delete\|append\|save\|insert\|copy\|upload\|apply\|_mv\|mv_\|_put\|put_\|update\|modify\|set_\|touch\|truncate\|unlink\|_rm\|rm_)[A-Za-z0-9_]*` | `dev-cycle-check.sh` | 15 |
+| 13 | `.*` | `compliance-status.sh` | 15 |
+| 14 | `.*` | `timeout-check.sh` | 10 |
+| 15 | `Bash\|exec_command` | `completion-audit.sh` | 15 |
+| 16 | `Bash\|exec_command` | `pr-traceability.sh` | 10 |
+| 17 | `Bash\|exec_command` | `session-log-init.sh` | 10 |
+| 18 | `Bash\|exec_command` | `ci-status-check.sh` | 30 |
+| 19 | `Bash\|exec_command` | `record-graphify-query.sh` | 10 |
+| 20 | `Bash\|exec_command` | `record-agentmemory-usage.sh` | 10 |
+| 21 | `Bash\|exec_command` | `record-token-compression-usage.sh` | 10 |
+| 22 | `Bash\|exec_command` | `record-leanctx-usage.sh` | 10 |
+| 23 | `Bash\|exec_command` | `record-site-session.sh` | 10 |
+| 24 | `mcp__.*screenshot.*\|browser_take_screenshot\|MCP` | `record-site-visual-evidence.sh` | 10 |
+| 25 | `MCP` | `record-leanctx-usage.sh` | 10 |
+| 26 | `MCP` | `record-recommended-mcp.sh` | 10 |
+| 27 | `mcp__.*agentmemory.*\|mcp__.*graphify.*\|mcp__.*lean-?ctx.*` | `record-leanctx-usage.sh` | 10 |
+| 28 | `mcp__.*agentmemory.*\|mcp__.*graphify.*\|mcp__.*lean-?ctx.*` | `record-recommended-mcp.sh` | 10 |
 
 ### PostToolUseFailure
 
@@ -165,6 +166,7 @@ Before each user prompt is processed; hooks add context or record the requested 
 | 5 | `.*` | `record-site-session.sh` | 10 |
 | 6 | `.*` | `subagent-stop-enforcement.sh` | 10 |
 | 7 | `.*` | `review-fix-ladder-guard.sh` | 10 |
+| 8 | `.*` | `record-quality-gate.sh` | 10 |
 
 ## Hook scripts
 
@@ -202,6 +204,7 @@ Before each user prompt is processed; hooks add context or record the requested 
 | `record-agentmemory-usage.sh` | PostToolUse `Bash\|exec_command` | Records a successful agentmemory CLI or loopback REST retrieval (run on its own) for the opt-in agentmemory gate. |
 | `record-graphify-query.sh` | PostToolUse `Bash\|exec_command` | Records successful Graphify queries for the opt-in Graphify gate. |
 | `record-leanctx-usage.sh` | PostToolUse `Bash\|exec_command`; PostToolUse `MCP`; PostToolUse `mcp__.*agentmemory.*\|mcp__.*graphify.*\|mcp__.*lean-?ctx.*` | Records LeanCTX CLI/MCP usage for the opt-in LeanCTX gate. |
+| `record-quality-gate.sh` | PostToolUse `Skill\|Bash\|exec_command`; UserPromptSubmit `.*` | Records completed pre-release quality stages in the trusted quality-gate ledger (`hooks/lib/quality-gate-ledger.sh`): on PostToolUse exit 0 for the stage validators (stage 1 launch review, stage 2 SENTINEL manifest, stage 4a both site freshness tests, stage 4b full suite rerun) and for the `security` skill when the sealed skill state proves completion; validator-only green runs record nothing and say why. On UserPromptSubmit, a first-line `SB APPROVE <stage> <sha-prefix>` from the owner appends an approval entry bound to that sha in the ledger only, never in the skill state file. |
 | `record-recommended-mcp.sh` | PostToolUse `MCP`; PostToolUse `mcp__.*agentmemory.*\|mcp__.*graphify.*\|mcp__.*lean-?ctx.*` | Records agentmemory and Graphify MCP retrieval calls (from the tool's own server) for the opt-in gates. |
 | `record-requested-skill.sh` | UserPromptSubmit `.*` | Records the SB route requested in the user prompt (for example `/sb:feature`) in the state file. |
 | `record-site-session.sh` | PostToolUse `Write\|Edit\|MultiEdit\|apply_patch`; PostToolUse `Bash\|exec_command`; UserPromptSubmit `.*` | Records edits under the profile's site directory (file tools, notebooks, MCP writes, shell writes and shell commands that change the site tree) and, after the command ran, final-delivery pushes, so the site gates know a site session is active; inert without `site_profile`. |
@@ -256,6 +259,6 @@ Hooks source these helpers; none of them is registered as a hook. Each file's he
 - **Orchestrator, delegation and review ladder:** `orchestrator-directive.sh`, `orchestrator-event-log.sh`, `orchestrator-parent.sh`, `orchestrator-scheduler.sh`, `orchestrator-skill-atom.sh`, `orchestrator-state.sh`, `agent-delegation-state.sh`
 - **Opt-in recommended tools (five-tool stack):** `recommended-tools.sh`, `recommended-tools-registry.sh`, `graphify-gate.sh`, `agentmemory-gate.sh`, `alumnium-gate.sh`, `context-mode-gate.sh`, `context-mode-read-deny.sh`, `leanctx-gate.sh`, `rtk-gate.sh`, `token-compression-tools-gate.sh`, `stack-compression-coordinator.sh`, `stack-optimizer.sh`, `graphify-am-global.sh`, `rtk-cm-global.sh`
 - **Site sessions:** `site-session.sh`
-- **Other:** `agent-writes.sh`, `contract-unlock.sh`, `integrity-anchor.sh`, `integrity.sh`, `opt-in-gate.sh`, `orchestrator-io.sh`, `plain-read-only.sh`, `planning-floor.sh`, `session-key.sh`, `skill-gates.sh`, `state-seal.sh`, `tool-path-fields.sh`, `user-consent.sh`
+- **Other:** `agent-writes.sh`, `contract-unlock.sh`, `integrity-anchor.sh`, `integrity.sh`, `opt-in-gate.sh`, `orchestrator-io.sh`, `plain-read-only.sh`, `planning-floor.sh`, `quality-gate-ledger.sh`, `session-key.sh`, `skill-gates.sh`, `state-seal.sh`, `tool-path-fields.sh`, `user-consent.sh`
 
 `hooks/lib/completion-audit/` holds the modules `completion-audit.sh` sources (command classification, planning tier, deploy tier, change class, gate runners, state helpers). `hooks/lib/tool-input/` holds the Python helpers `tool-input.sh` calls to parse tool payloads (command strings, write targets, patch paths, RTK unwrapping); they share `shell_analysis.py`, the shell-command analyzer that `shell-analysis.sh` loads with `sb_tool_input_load` (delivery actions and tier, read-only verdict, write targets, opaque and unseen parts); completion-audit loads it once per call, the other gates start it through the accessors until they adopt the load.

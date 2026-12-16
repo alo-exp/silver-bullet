@@ -168,11 +168,13 @@ sb_pf_state_sentinel() {
   return 1
 }
 
-# sb_pf_protected_name PATTERN STATE_DIR: PATTERN (a name, or a glob) can name a protected file
+# sb_pf_protected_name PATTERN STATE_DIR: PATTERN (a name, or a glob) can name a protected file.
+# The quality-gate ledger names are protected by name even before the files exist, so a dynamic
+# write cannot pre-create (or later replace) the trusted ledger, its HMAC key or the 4a pending halves.
 sb_pf_protected_name() {
   local pat="$1" sd="$2" entry name
   [[ -n "$pat" ]] || return 1
-  for name in .silver-bullet.json silver-bullet.md .silver-bullet.prompt.json; do
+  for name in .silver-bullet.json silver-bullet.md .silver-bullet.prompt.json quality-gate-ledger.jsonl quality-gate-ledger.key quality-gate-pending-4a-content quality-gate-pending-4a-doc; do
     # shellcheck disable=SC2053  # the pattern is a glob on purpose
     [[ "$name" == $pat ]] && return 0
   done
