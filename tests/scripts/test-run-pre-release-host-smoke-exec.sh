@@ -12,6 +12,7 @@ k2_stage_smoke_tree "$T"
 SMOKE="$T/scripts/run-pre-release-host-smoke.sh"
 export STUB_LOG="$TL_TMP/stub.log"
 tl_stub claude 'exit 0'   # present so the claude host is exercised unless a case hides it
+tl_stub codex 'exit 0'    # the runner hides host CLIs from PATH; absent codex now FAILS (see below)
 
 smoke() { # [env...] -- args
   local envs=()
@@ -70,15 +71,28 @@ smoke X=1 -- bogus
 assert_eq "unknown host exits 2" 2 "$TL_STATUS"
 assert_contains "unknown host message" "$TL_ERR" "Unknown host: bogus (use all|codex|claude)"
 
-# ---- claude CLI absent: skipped, still passes ----
+# ---- claude CLI absent: FAILS in release scope (inverted expectation: was a tolerated skip) ----
 smoke PATH="$(tl_path_without claude)" -- claude
-assert_eq "claude skipped exits 0" 0 "$TL_STATUS"
-assert_contains "claude skip line" "$TL_OUT" "SKIP: claude: CLI not available"
-assert_contains "skip counted" "$TL_OUT" "4 passed, 0 failed, 1 skipped (5 checks)"
-# CLAUDE_BIN override pointing at a non-executable file is also a skip
+assert_eq "claude CLI absent fails the release smoke" 1 "$TL_STATUS"
+assert_contains "claude absent FAIL line" "$TL_OUT" "FAIL: claude: CLI not available — install claude CLI or set CLAUDE_BIN"
+assert_contains "failure counted, no green summary" "$TL_OUT" "4 passed, 1 failed, 0 skipped (5 checks)"
+assert_not_contains "no marker on CLI-absent failure" "$TL_OUT" "Copied marker to "
+# CLAUDE_BIN override pointing at a non-executable file also fails
 printf 'x' >"$TL_TMP/notexec"
 smoke CLAUDE_BIN="$TL_TMP/notexec" -- claude
-assert_contains "non-executable CLAUDE_BIN skipped" "$TL_OUT" "SKIP: claude: CLI not available"
+assert_eq "non-executable CLAUDE_BIN fails" 1 "$TL_STATUS"
+assert_contains "non-executable CLAUDE_BIN FAIL line" "$TL_OUT" "FAIL: claude: CLI not available — install claude CLI or set CLAUDE_BIN"
+# diagnostics-only mode reports unavailable and never satisfies release acceptance
+smoke PATH="$(tl_path_without claude)" SB_DIAGNOSTICS_ONLY=1 -- claude
+assert_eq "diagnostics-only absent claude exits 0" 0 "$TL_STATUS"
+assert_contains "diagnostics-only skip line" "$TL_OUT" "SKIP: claude: CLI not available"
+smoke PATH="$(tl_path_without codex)" SB_DIAGNOSTICS_ONLY=1 -- codex
+assert_eq "diagnostics-only absent codex exits 0" 0 "$TL_STATUS"
+assert_contains "diagnostics-only codex skip line" "$TL_OUT" "SKIP: codex: CLI not available"
+assert_contains "diagnostics-only codex writes no persistent marker" "$TL_OUT" "No marker written:"
+smoke PATH="$(tl_path_without codex)" -- codex
+assert_eq "codex CLI absent fails the release smoke" 1 "$TL_STATUS"
+assert_contains "codex absent FAIL line" "$TL_OUT" "FAIL: codex: CLI not available — install codex CLI or set CODEX_BIN"
 
 # ---- failures ----
 smoke STUB_FAIL_validate_host_agnostic_core=1 -- codex
@@ -92,6 +106,8 @@ assert_contains "skill-surface failure reported" "$TL_OUT" "FAIL: structural: va
 smoke STUB_FAIL_INSTALL=1 -- codex
 assert_contains "codex install failure reported" "$TL_OUT" "FAIL: codex: install-codex.sh"
 assert_not_contains "codex diagnostics skipped after install failure" "$TL_OUT" "codex: sb-diagnostics.sh"
+assert_not_contains "no green diagnostics line after install failure" "$TL_OUT" "diagnostics: PASS"
+assert_not_contains "no marker on install failure" "$TL_OUT" "Copied marker to "
 smoke STUB_FAIL_DIAG=1 -- codex
 assert_contains "codex diagnostics failure reported" "$TL_OUT" "FAIL: codex: sb-diagnostics.sh"
 smoke STUB_FAIL_INSTALL=1 -- claude
@@ -120,5 +136,33 @@ assert_eq "no runtime-paths exits 0" 0 "$TL_STATUS"
 assert_not_contains "no copy step without runtime-paths" "$TL_OUT" "Copied marker"
 rm -f "$SB_RUNTIME_STATE_DIR/pre-release-host-smoke"
 assert_file_exists "marker still written" "$TL_TMP/keep/codex/.silver-bullet/pre-release-host-smoke"
+
+# a fully passing diagnostics-only run never writes the persistent marker
+smoke SB_DIAGNOSTICS_ONLY=1 --
+assert_eq "diagnostics-only full pass exits 0" 0 "$TL_STATUS"
+assert_contains "diagnostics-only full pass reports no persistent marker" "$TL_OUT" "persistent marker not written"
+assert_not_contains "diagnostics-only full pass copies no marker" "$TL_OUT" "Copied marker to "
+assert_file_exists "diagnostics-only isolated marker still written" "$TL_TMP/keep/codex/.silver-bullet/pre-release-host-smoke"
+
+# ---- operator HOME snapshot: a full run touches only isolated homes ----
+OP="$TL_TMP/operator-home"; mkdir -p "$OP/.codex" "$OP/.claude"
+printf '[model]\nname = "operator-keep"\n' >"$OP/.codex/config.toml"
+printf '{"theme":"operator-keep"}\n' >"$OP/.claude/settings.json"
+printf 'sentinel\n' >"$OP/sentinel.txt"
+OP_BEFORE="$(cd "$OP" && find . -type f -exec sh -c 'for f; do printf "%s " "$f"; cat "$f"; shasum -a 256 "$f"; done' _ {} + | sort)"
+smoke HOME="$OP" CODEX_HOME_ROOT="$OP" CLAUDE_HOME="$OP/.claude" CLAUDE_CONFIG_DIR="$OP/.claude" CODEX_HOME="$OP/.codex" --
+assert_eq "operator-HOME smoke runs exits 0" 0 "$TL_STATUS"
+OP_AFTER="$(cd "$OP" && find . -type f -exec sh -c 'for f; do printf "%s " "$f"; cat "$f"; shasum -a 256 "$f"; done' _ {} + | sort)"
+# The marker copy to the operator state dir is the script's one declared write; it
+# lands under SB_RUNTIME_STATE_DIR (inside the sandbox HOME in tests), never in OP.
+assert_eq "operator HOME byte-identical afterwards" "$OP_BEFORE" "$OP_AFTER"
+
+# with no inherited state dir the marker copy resolves it from runtime-paths
+restore_rp="$T/hooks/lib/runtime-paths.sh"
+if [[ ! -f "$restore_rp" ]]; then cp "$TL_REPO_ROOT/hooks/lib/runtime-paths.sh" "$restore_rp"; fi
+smoke env -u SB_RUNTIME_STATE_DIR X=1 --
+assert_eq "resolved state dir run exits 0" 0 "$TL_STATUS"
+assert_contains "marker copied to the resolved state dir" "$TL_OUT" "Copied marker to ${HOME}/.claude/.silver-bullet/pre-release-host-smoke"
+assert_file_exists "resolved marker persisted" "${HOME}/.claude/.silver-bullet/pre-release-host-smoke"
 
 tl_results

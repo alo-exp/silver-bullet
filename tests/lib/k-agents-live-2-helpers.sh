@@ -29,8 +29,82 @@ sb_smoke_cleanup() {
   unset SB_PRE_RELEASE_SMOKE_ROOT
 }
 EOS
+  printf '{"name":"silver-bullet","version":"2.0.0"}\n' >"$d/package.json"
   for host in codex claude; do
-    k2_stub_script "$d/scripts/install-$host.sh" "install $host repo=\${SB_PRE_RELEASE_REPO_ROOT:-} home=\$HOME" "STUB_FAIL_INSTALL"
+    cat >"$d/scripts/install-$host.sh" <<EOS
+#!/usr/bin/env bash
+tree="\$(cd "\$(dirname "\$0")/.." && pwd)"
+ver="\$(jq -r '.version // empty' "\$tree/package.json" 2>/dev/null || true)"
+if [[ -n "\${STUB_VERSION_FROM_FILE:-}" && -f "\$STUB_VERSION_FROM_FILE" ]]; then
+  ver="\$(jq -r '.version // empty' "\$STUB_VERSION_FROM_FILE" 2>/dev/null || true)"
+fi
+[[ -n "\$ver" ]] || ver="0.0.0"
+echo "install $host repo=\${SB_PRE_RELEASE_REPO_ROOT:-} tree=\$tree home=\$HOME version=\$ver" >>"\${STUB_LOG:?}"
+count_file="\$HOME/.sb-stub-install-count"
+n="\$(cat "\$count_file" 2>/dev/null || echo 0)"; n="\$((n + 1))"; echo "\$n" >"\$count_file"
+[[ -n "\${STUB_FAIL_INSTALL:-}" ]] && exit 1
+[[ "\${STUB_FAIL_ON_CALL:-}" == "\$n" ]] && exit 1
+if [[ -n "\${STUB_SKIP_INSTALL_WRITE_ON_CALL:-}" && "\${STUB_SKIP_INSTALL_WRITE_ON_CALL}" == "\$n" ]]; then
+  exit 0
+fi
+case "$host" in
+  codex) cache_root="\$HOME/.codex/plugins/cache/alo-labs-codex/silver-bullet"; registry="\$HOME/.codex/plugins/installed_plugins.json"; plugin_id="silver-bullet@alo-labs-codex" ;;
+  claude) cache_root="\$HOME/.claude/plugins/cache/alo-labs/silver-bullet"; registry="\$HOME/.claude/plugins/installed_plugins.json"; plugin_id="silver-bullet@alo-labs" ;;
+esac
+if [[ -n "\${STUB_STALE_BEFORE_INSTALL:-}" ]]; then
+  mkdir -p "\$cache_root/\$STUB_STALE_BEFORE_INSTALL/scripts"
+  printf '#!/usr/bin/env bash\necho stale\n' >"\$cache_root/\$STUB_STALE_BEFORE_INSTALL/scripts/silver-bullet"; chmod +x "\$cache_root/\$STUB_STALE_BEFORE_INSTALL/scripts/silver-bullet"
+  rm -rf "\$cache_root/current"; ln -s "\$STUB_STALE_BEFORE_INSTALL" "\$cache_root/current"
+fi
+install_ver="\$ver"
+[[ -n "\${STUB_WRONG_VERSION:-}" ]] && install_ver="\$STUB_WRONG_VERSION"
+mkdir -p "\$cache_root/\$install_ver/scripts"
+printf '#!/usr/bin/env bash\necho %s\n' "\$install_ver" >"\$cache_root/\$install_ver/scripts/silver-bullet"; chmod +x "\$cache_root/\$install_ver/scripts/silver-bullet"
+if [[ "\${STUB_PAYLOAD_MODE:-full}" != "bare" ]]; then
+  rm -rf "\$cache_root/current"; ln -s "\$install_ver" "\$cache_root/current"
+  mkdir -p "\$(dirname "\$registry")"
+  if [[ "$host" == "codex" ]]; then
+    jq -n --arg v "\$install_ver" --arg p "\$cache_root/current" --arg id "\$plugin_id" '{version:2,plugins:{(\$id):[{version:\$v,installPath:\$p}]}}' >"\$registry"
+  else
+    jq -n --arg v "\$install_ver" --arg p "\$cache_root/current" --arg id "\$plugin_id" '{plugins:{(\$id):[{version:\$v,installPath:\$p}]}}' >"\$registry"
+  fi
+fi
+if [[ "\${STUB_CLOBBER_CONFIG:-}" == "1" ]]; then
+  if [[ "$host" == "codex" ]]; then
+    mkdir -p "\$HOME/.codex"; printf '[model]\nname = "installer"\n' >"\$HOME/.codex/config.toml"
+  else
+    mkdir -p "\$HOME/.claude"; printf '{"installerOnly":true}\n' >"\$HOME/.claude/settings.json"
+  fi
+fi
+if [[ "\${STUB_CLOBBER_ON_CALL:-}" == "\$n" ]]; then
+  if [[ "$host" == "codex" ]]; then
+    mkdir -p "\$HOME/.codex"; printf '[model]\nname = "installer"\n' >"\$HOME/.codex/config.toml"
+  else
+    mkdir -p "\$HOME/.claude"; printf '{"installerOnly":true}\n' >"\$HOME/.claude/settings.json"
+  fi
+fi
+if [[ "\$n" == 1 ]]; then echo "\$ver" >"\$HOME/.sb-stub-prior-version"; fi
+if [[ "\${STUB_KEEP_STALE_CURRENT:-}" == "1" && "\$n" -gt 1 && -f "\$HOME/.sb-stub-prior-version" ]]; then
+  rm -rf "\$cache_root/current"; ln -s "\$(cat "\$HOME/.sb-stub-prior-version")" "\$cache_root/current"
+  rm -f "\$registry"
+fi
+if [[ "\${STUB_SAME_PATH_AS_PRIOR:-}" == "1" && "\$n" -gt 1 && -f "\$HOME/.sb-stub-prior-version" ]]; then
+  prior="\$(cat "\$HOME/.sb-stub-prior-version")"
+  rm -rf "\$cache_root/\$install_ver"; ln -s "\$prior" "\$cache_root/\$install_ver"
+  mkdir -p "\$(dirname "\$registry")"
+  if [[ "$host" == "codex" ]]; then
+    jq -n --arg v "\$install_ver" --arg p "\$cache_root/current" --arg id "\$plugin_id" '{version:2,plugins:{(\$id):[{version:\$v,installPath:\$p}]}}' >"\$registry"
+  else
+    jq -n --arg v "\$install_ver" --arg p "\$cache_root/current" --arg id "\$plugin_id" '{plugins:{(\$id):[{version:\$v,installPath:\$p}]}}' >"\$registry"
+  fi
+fi
+if [[ "\${STUB_REMOVE_PAYLOAD_ON_CALL:-}" == "\$n" ]]; then
+  rm -rf "\$cache_root"; rm -f "\$registry"
+fi
+
+exit 0
+EOS
+    chmod +x "$d/scripts/install-$host.sh"
   done
   k2_stub_script "$d/scripts/sb-diagnostics.sh" 'diagnostics runtime=${SILVER_BULLET_RUNTIME:-} smoke=${SB_DIAG_SMOKE:-}' STUB_FAIL_DIAG
   k2_stub_script "$d/scripts/claims-audit.sh" 'claims rtk=${RTK_DISABLED:-}' STUB_FAIL_CLAIMS

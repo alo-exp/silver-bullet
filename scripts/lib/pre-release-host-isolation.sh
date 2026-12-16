@@ -135,7 +135,11 @@ sb_smoke_cleanup() {
 sb_smoke_resolve_previous_tag() {
   [[ -n "${SB_RC_PREVIOUS_TAG:-}" ]] && { printf '%s\n' "$SB_RC_PREVIOUS_TAG"; return 0; }
   local repo="${SB_PRE_RELEASE_REPO_ROOT:-}" tag tags head_tags
-  [[ -d "${repo}/.git" ]] || return 1
+  # Linked worktrees carry .git as a file; history lives in the common dir.
+  [[ -n "$repo" ]] || return 1
+  if [[ -e "${repo}/.git" ]]; then :; else
+    git -C "$repo" rev-parse --git-common-dir >/dev/null 2>&1 || return 1
+  fi
   tags="$(git -C "$repo" tag --list 2>/dev/null || true)"
   head_tags="$(git -C "$repo" tag --points-at HEAD 2>/dev/null || true)"
   tag="$(
@@ -173,7 +177,10 @@ PY
 
 sb_smoke_checkout_at_tag() {
   local tag="$1" dest="$2" repo="${SB_PRE_RELEASE_REPO_ROOT:-}"
-  [[ -d "${repo}/.git" ]] || return 1
+  [[ -n "$repo" && -n "$tag" ]] || return 1
+  if [[ ! -e "${repo}/.git" ]]; then
+    git -C "$repo" rev-parse --git-common-dir >/dev/null 2>&1 || return 1
+  fi
   mkdir -p "$dest" && git -C "$repo" archive "$tag" | tar -x -C "$dest"
 }
 
