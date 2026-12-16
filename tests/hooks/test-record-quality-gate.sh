@@ -57,7 +57,7 @@ SHA="$(git -C "$PROJ" rev-parse HEAD)"
 REALPROJ="$(cd "$PROJ" && pwd -P)"
 
 ledger_lines() { [[ -f "$LEDGER" ]] && wc -l <"$LEDGER" | tr -d ' ' || echo 0; }
-ledger_stage1_sha() { [[ -f "$LEDGER" ]] || { echo ""; return 0; }; jq -r --arg s "$1" 'select(.stage==$s) | .sha' "$LEDGER" 2>/dev/null | head -1; }
+ledger_stage1_sha() { [[ -f "$LEDGER" ]] || { echo ""; return 0; }; jq -r --arg s "$1" 'select((.stage|tostring)==$s) | .sha' "$LEDGER" 2>/dev/null | head -1; }
 
 # PostToolUse Bash payload: $1 command, $2 exit_code, $3 stdout body, $4 session_id
 bash_payload() {
@@ -79,7 +79,7 @@ ups_payload() {
 rec_bash() { tl_run_stdin "$1" bash -c 'cd "$1" && shift && exec bash "$@"' _ "$PROJ" "$TL_REPO_ROOT/hooks/record-quality-gate.sh"; }
 verify() {  # $1 sha (default HEAD); prints verifier stdout, status in TL_STATUS
   local sha="${1:-$SHA}"
-  tl_run bash -c 'cd "$1" && shift && source "$2" && sb_quality_gate_verify "$3"' _ "$PROJ" "$TL_REPO_ROOT/hooks/lib/quality-gate-ledger.sh" "$sha"
+  tl_run bash -c 'cd "$1" && shift && source "$1" && sb_quality_gate_verify "$2"' _ "$PROJ" "$TL_REPO_ROOT/hooks/lib/quality-gate-ledger.sh" "$sha"
 }
 status_of() { (cd "$PROJ" && source "$TL_REPO_ROOT/hooks/lib/quality-gate-ledger.sh" && sb_quality_gate_status "$1"); }
 
@@ -97,7 +97,7 @@ assert_eq "entry is chain genesis" "" "$(printf '%s' "$entry1" | jq -r '.prev //
 assert_match "entry 1 carries an HMAC" '^[0-9a-f]{64}$' "$(printf '%s' "$entry1" | jq -r '.hmac // ""')"
 assert_eq "entry 1 performer is the payload session" "sess-a" "$(printf '%s' "$entry1" | jq -r '.performer // ""')"
 assert_eq "entry 1 policy version comes from config" "$CFG_VERSION" "$(printf '%s' "$entry1" | jq -r '.policy // ""')"
-assert_eq "entry 1 project is the toplevel" "$REALPROJ" "$(printf '%s' "$entry1" | jq -r '.project // ""')"
+assert_eq "entry 1 project is the toplevel|origin" "$REALPROJ|https://example.com/silver-bullet.git" "$(printf '%s' "$entry1" | jq -r '.project // ""')"
 assert_contains "entry 1 keeps the origin url" "$entry1" "example.com/silver-bullet"
 assert_eq "entry 1 exit code recorded" "0" "$(printf '%s' "$entry1" | jq -r '.evidence.exit_code // ""')"
 assert_contains "entry 1 keeps the exact validator command" "$entry1" "scripts/validate-launch-review.sh"
@@ -152,7 +152,7 @@ approval="$([[ -f "$LEDGER" ]] && jq -r 'select(.type=="approval" and .stage=="4
 assert_eq "approval binds the full sha" "$SHA" "$approval"
 rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle ok')"
 assert_contains "stage 4b message" "$TL_OUT" "stage 4b"
-assert_eq "bundle contains exactly 8 entries (6 stages + 4a halves + approval)" "8" "$(ledger_lines)"
+assert_eq "bundle contains exactly 6 entries (5 stages + approval; halves are pending files)" "6" "$(ledger_lines)"
 verify "$SHA"
 assert_eq "ordered completion verifies" "0" "$TL_STATUS"
 assert_contains "verifier names the sha" "$TL_OUT" "$SHA"
@@ -210,7 +210,7 @@ rm "$KEYF"
 verify "$SHA"
 assert_eq "deleted key fails verification" "1" "$TL_STATUS"
 rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
-assert_eq "recorder refuses to re-key silently" "0" "$(ledger_lines)"
+assert_eq "recorder refuses to re-key silently" "2" "$(ledger_lines)"
 # restore, then truncate the chain (stale restore: an older prefix)
 cp "$TL_TMP/ledger-good" "$LEDGER"
 head -n 1 "$TL_TMP/ledger-good" >"$LEDGER"
@@ -232,12 +232,21 @@ rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner")"
 rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle')"
 verify "$SHA"
 assert_eq "fresh completion verifies before expiry" "0" "$TL_STATUS"
-# age every entry past the configured max age (31 days > default 24h)
-python3 - "$LEDGER" <<'PY'
-import json, sys, datetime
-path = sys.argv[1]
+# age every entry past the configured max age (default 24h), re-signing so the
+# chain stays valid and the failure reason is expiry, not tampering
+python3 - "$LEDGER" "$KEYF" <<'PY'
+import json, sys, hmac, hashlib
+path, key_path = sys.argv[1], sys.argv[2]
+key = open(key_path, "rb").read().strip()
 rows = [json.loads(l) for l in open(path) if l.strip()]
-for r in rows: r["time"] = "2000-01-01T00:00:00Z"
+prev = ""
+for r in rows:
+    r["time"] = "2000-01-01T00:00:00Z"
+    r["prev"] = prev
+    canon = {k: r.get(k) for k in ("type","stage","sha","project","policy","performer","time","prev","evidence","artifacts","approve_sha","prompt_sha256")}
+    mac = hmac.new(key, json.dumps(canon, sort_keys=True, separators=(",", ":")).encode(), hashlib.sha256).hexdigest()
+    r["hmac"] = mac
+    prev = mac
 open(path, "w").write("\n".join(json.dumps(r, sort_keys=True) for r in rows) + "\n")
 PY
 verify "$SHA"
@@ -265,11 +274,12 @@ rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner")"
 rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle' sess-b)"
 verify "$SHA"
 assert_eq "two performers (nested sessions) verify together" "0" "$TL_STATUS"
-assert_eq "both performers are recorded" "sess-a sess-b" "$([[ -f "$LEDGER" ]] && jq -r '.performer // ""' "$LEDGER" 2>/dev/null | sort -u | tr '\n' ' ' | sed 's/ $//' || true)"
+assert_eq "both stage performers are recorded" "sess-a sess-b" "$([[ -f "$LEDGER" ]] && jq -r 'select(.type=="stage") | .performer // ""' "$LEDGER" 2>/dev/null | sort -u | tr '\n' ' ' | sed 's/ $//' || true)"
+assert_contains "owner approval performer is recorded too" "$([[ -f "$LEDGER" ]] && cat "$LEDGER" || true)" "sess-owner"
 
 # ── Restart does not clear; session-start leaves the ledger alone ─────────────
 before="$(ledger_lines)"
-assert_eq "ledger survives across recorder invocations (restart)" "8" "$before"
+assert_eq "ledger survives across recorder invocations (restart)" "6" "$before"
 # approval text inside a quoted/mention context is not an approval (first line only)
 reset_ledger
 rec_bash "$(ups_payload "please run SB APPROVE 4a ${first7} now" "sess-owner")"
@@ -281,12 +291,17 @@ assert_not_contains "approval is not in the skill state file" "$(cat "$SB_RUNTIM
 
 # ── Stage 4a needs BOTH freshness halves; doc half alone is not 4a ────────────
 reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2')"
+printf 'security\n' >"$SB_RUNTIME_STATE_DIR/state"
+rec_bash "$(skill_payload security)"
+_int_before="$(ledger_lines)"
 rec_bash "$(bash_payload 'bash tests/scripts/test-site-doc-freshness.sh' 0 ok)"
-assert_eq "one freshness half records no stage entry yet" "0" "$(ledger_lines)"
+assert_eq "one freshness half records no stage entry yet" "$_int_before" "$(ledger_lines)"
 assert_file_exists "half progress kept in pending file" "$PENDD"
 rec_bash "$(bash_payload 'bash tests/scripts/test-site-content-freshness.sh' 0 ok)"
-assert_eq "second freshness half completes stage 4a entry" "1" "$(ledger_lines)"
-assert_eq "4a entry stage" "4a" "$(jq -r '.stage // ""' "$LEDGER" | head -1)"
+assert_eq "second freshness half completes stage 4a entry" "$((_int_before + 1))" "$(ledger_lines)"
+assert_eq "4a entry stage" "4a" "$(jq -r 'select(.type=="stage") | .stage // ""' "$LEDGER" | tail -1)"
 assert_file_absent "pending halves cleared after 4a" "$PENDD"
 
 # ── Stage 3 requires the security skill record, not a bare claim ──────────────
@@ -299,9 +314,12 @@ assert_eq "security payload without a sealed record records nothing" "0" "$(ledg
 source "$TL_REPO_ROOT/hooks/lib/state-seal.sh"
 printf 'security\n' >"$SB_RUNTIME_STATE_DIR/state"
 sb_state_seal_write "$SB_RUNTIME_STATE_DIR/state"
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2')"
+_int3_before="$(ledger_lines)"
 rec_bash "$(skill_payload security)"
-assert_eq "security with sealed record records stage 3" "1" "$(ledger_lines)"
-assert_eq "stage 3 entry" "3" "$([[ -f "$LEDGER" ]] && jq -r '.stage // ""' "$LEDGER" 2>/dev/null | head -1 || true)"
+assert_eq "security with sealed record records stage 3" "$((_int3_before + 1))" "$(ledger_lines)"
+assert_eq "stage 3 entry" "3" "$([[ -f "$LEDGER" ]] && jq -r 'select(.type=="stage") | .stage // "" | tostring' "$LEDGER" 2>/dev/null | tail -1 || true)"
 assert_contains "stage 3 names the skill channel" "$([[ -f "$LEDGER" ]] && cat "$LEDGER" || true)" "security"
 
 # ── Manual review approval (stage 1 human part) ────────────────────────────────
