@@ -25,7 +25,9 @@ done
 # rc-validation specific
 rc="$(cat "$RC")"
 assert_contains "rc-validation job name kept" "$rc" "rc-matrix:"
-assert_contains "rc-validation passes --sha github.sha" "$rc" '--sha ${{ github.sha }}'
+assert_contains "rc-validation env carries github.sha" "$rc" 'COMMIT_SHA: ${{ github.sha }}'
+assert_contains "rc-validation passes --sha from env" "$rc" '--sha "$COMMIT_SHA"'
+assert_not_contains "rc-validation no expression in run block" "$rc" '--sha ${{ github.sha }}'
 assert_contains "rc-validation uploads results json" "$rc" "rc-validation-results.json"
 assert_not_contains "rc-validation has no continue-on-error" "$rc" "continue-on-error"
 # ordering: upload step appears before any cleanup/remove step, and after the matrix run step
@@ -42,7 +44,9 @@ fi
 # e2e specific
 e2e="$(cat "$E2E")"
 assert_contains "e2e-live job name kept" "$e2e" "e2e-live:"
-assert_contains "e2e-live passes --sha github.sha" "$e2e" '--sha ${{ github.sha }}'
+assert_contains "e2e-live env carries github.sha" "$e2e" 'COMMIT_SHA: ${{ github.sha }}'
+assert_contains "e2e-live passes --sha from env" "$e2e" '--sha "$COMMIT_SHA"'
+assert_not_contains "e2e-live no expression in run block" "$e2e" '--sha ${{ github.sha }}'
 assert_not_contains "e2e-live does not run the operator release gate" "$e2e" "run-release-live-matrix"
 assert_not_contains "e2e-live has no id-token permission at all" "$e2e" "id-token:"
 assert_not_contains "rc-validation has no id-token permission at all" "$rc" "id-token:"

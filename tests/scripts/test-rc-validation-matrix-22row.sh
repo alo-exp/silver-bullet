@@ -14,7 +14,7 @@ M="$TL_REPO_ROOT/scripts/run-rc-validation-matrix.sh"
 
 gen() { # <dir> <inline_order: ok|bad> <passes: n> <commit>
   local dir="$1" order="$2" passes="$3" commit="$4"
-  rm -f "$dir"/pass-*.json "$dir/collected.json"
+  rm -f "$dir"/pass-*.json
   mkdir -p "$dir"
   python3 - "$dir" "$order" "$passes" "$commit" <<'PY'
 import json, os, sys
@@ -68,4 +68,15 @@ assert_eq "22-row fixture at a different commit fails" 1 "$TL_STATUS"
 gen "$D" ok 4 "$SHA"
 collect "$D" "$SHA"
 assert_eq "collector re-run on good fixture passes after failures" 0 "$TL_STATUS"
+# Stale collected.json from an earlier failing run must be excluded as input
+# by the collector itself (not just deleted by the fixture): plant a poison
+# collected.json naming a different commit, then collect a good fixture
+# WITHOUT deleting it; acceptance must still be true.
+gen "$D" ok 4 "$SHA"
+printf '{"commit":"2222222222222222222222222222222222222222","acceptance":false,"cells":[]}\n' > "$D/collected.json"
+collect "$D" "$SHA"
+assert_eq "collector excludes stale collected.json output" 0 "$TL_STATUS"
+assert_contains "collector acceptance true despite stale output" "$(cat "$D/collected.json" 2>/dev/null)" '"acceptance": true'
+assert_contains "collector commit is fixture commit despite stale output" "$(cat "$D/collected.json" 2>/dev/null)" "$SHA"
+
 tl_results

@@ -293,4 +293,26 @@ mrun --dry-run --require-live --host claude --mode fresh
 assert_eq "P10 dry-run require-live fails" 1 "$TL_STATUS"
 assert_eq "P10 dry-run require-live acceptance false" false "$(res_top acceptance)"
 
+# --- P10 stale-results handling (resume round) -------------------------------------------------
+# A stale results file from a previous failing run must never mask this run:
+# a fresh require-live pass overwrites it and acceptance reflects THIS run.
+printf '{"commit":"stale","sha":"stale","status":"fail","acceptance":false,"cells":[]}\n' > "$RES"
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 --require-live --host claude --mode fresh
+assert_eq "P10 stale results overwritten by fresh pass" 0 "$TL_STATUS"
+assert_eq "P10 fresh pass acceptance true after stale" true "$(res_top acceptance)"
+assert_eq "P10 fresh pass commit is HEAD after stale" "$HEADSHA" "$(res_top commit)"
+# Inverse: a stale passing results file must not mask a fresh failure.
+printf '{"commit":"%s","acceptance":true,"cells":[{"id":"claude-fresh","status":"pass","inline":"ok"}]}\n' "$HEADSHA" > "$RES"
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=0 --require-live --host claude --mode fresh
+assert_eq "P10 stale pass does not mask fresh failure" 1 "$TL_STATUS"
+assert_eq "P10 fresh failure acceptance false after stale pass" false "$(res_top acceptance)"
+# Collector stale output: a collected.json left by a failing run is excluded
+# from input on the next collect (see 22row test); here the per-run results
+# file itself must be truncated/replaced even when the run fails early
+# (wrong wrapper) so no stale pass cells survive.
+printf '{"commit":"%s","acceptance":true,"cells":[{"id":"claude-fresh","status":"pass","inline":"ok"}]}\n' "$HEADSHA" > "$RES"
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 SB_RC_WRAPPER_CLAUDE="$WRONG" --require-live --host claude --mode fresh
+assert_eq "P10 wrong-wrapper overwrites stale pass" 1 "$TL_STATUS"
+assert_eq "P10 wrong-wrapper status after stale pass" wrong-wrapper "$(res_cell claude-fresh status)"
+
 tl_results

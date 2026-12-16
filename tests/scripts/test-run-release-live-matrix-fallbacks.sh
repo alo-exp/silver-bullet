@@ -128,4 +128,20 @@ run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_
 assert_eq "P10 child-results run passes" 0 "$TL_STATUS"
 assert_contains "P10 child results preserved by wrapper" "$(cat "$TL_TMP/rel-results.json")" '"id": "x"'
 
+# Stale results file from a previous passing run must not mask a fresh
+# failing child: the wrapper deletes/truncates the stale file before running
+# the child, so child-wins only applies to results written by THIS run.
+printf '{"commit":"%s","status":"pass","cells":[{"id":"stale"}]}\n' "$HEAD6" > "$TL_TMP/rel-results.json"
+printf 'verified_at=x\n' >"$(marker)"
+run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD='true' -- --sha "$HEAD6" --results "$TL_TMP/rel-results.json"
+assert_eq "P10 stale pass results overwritten by fresh true child" 0 "$TL_STATUS"
+assert_contains "P10 fresh results replace stale cells" "$(cat "$TL_TMP/rel-results.json")" '"status": "pass"'
+assert_not_contains "P10 stale cell gone after fresh run" "$(cat "$TL_TMP/rel-results.json")" 'stale'
+printf '{"commit":"%s","status":"pass","cells":[{"id":"stale"}]}\n' "$HEAD6" > "$TL_TMP/rel-results.json"
+printf 'verified_at=x\n' >"$(marker)"
+run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD='exit 4' -- --sha "$HEAD6" --results "$TL_TMP/rel-results.json"
+assert_eq "P10 stale pass does not mask fresh exit 4" 4 "$TL_STATUS"
+assert_contains "P10 fresh failure recorded after stale pass" "$(cat "$TL_TMP/rel-results.json")" '"status": "fail"'
+assert_not_contains "P10 stale cell gone after fresh failure" "$(cat "$TL_TMP/rel-results.json")" 'stale'
+
 tl_results
