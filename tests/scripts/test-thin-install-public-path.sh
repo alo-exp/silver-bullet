@@ -14,14 +14,24 @@ tl_init
 FIXTURES="$TL_REPO_ROOT/tests/fixtures/thin-install"
 VERSION="0.0.0-test"
 
+# The fixtures must not depend on the host's init.defaultBranch: CI's git
+# still defaults to master, so build every fixture under that default.
+FIX_GITCFG="$TL_TMP/fixture.gitconfig"
+git config -f "$FIX_GITCFG" init.defaultBranch master
+
+# The installers must leave the checkout under test untouched (CI fails a run
+# that dirties it); record its generated trees, ignored files included.
+checkout_state() { git -C "$TL_REPO_ROOT" status --porcelain --ignored -- agents host-bundles plugins 2>/dev/null; }
+CHECKOUT_BEFORE="$(checkout_state)"
+
 # --- thin snapshot + fake marketplace -----------------------------------
-read -r SB_BARE TAG PINNED_SHA _ver <<<"$(bash "$FIXTURES/build-thin-snapshot.sh" "$TL_REPO_ROOT" "$TL_TMP/thin" "$VERSION")"
+read -r SB_BARE TAG PINNED_SHA _ver <<<"$(GIT_CONFIG_GLOBAL="$FIX_GITCFG" bash "$FIXTURES/build-thin-snapshot.sh" "$TL_REPO_ROOT" "$TL_TMP/thin" "$VERSION")"
 assert_eq "thin tag" "v$VERSION" "$TAG"
 assert_file_exists "thin bare repo exists" "$SB_BARE"
 assert_file_exists "thin package hooks" "$TL_TMP/thin/work/repo/plugins/silver-bullet/hooks/hooks.json"
 assert_file_exists "thin package claude skills" "$TL_TMP/thin/work/repo/plugins/silver-bullet/agents/claude/sb/SKILL.md"
 assert_file_exists "thin package codex skills" "$TL_TMP/thin/work/repo/plugins/silver-bullet/skill-source/sb/SILVER_SOURCE"
-MP_BARE="$(bash "$FIXTURES/build-marketplace.sh" "$TL_TMP/thin" "$SB_BARE" "$TAG" "$PINNED_SHA" "$VERSION")"
+MP_BARE="$(GIT_CONFIG_GLOBAL="$FIX_GITCFG" bash "$FIXTURES/build-marketplace.sh" "$TL_TMP/thin" "$SB_BARE" "$TAG" "$PINNED_SHA" "$VERSION")"
 assert_file_exists "marketplace bare exists" "$MP_BARE"
 assert_contains "codex manifest pins sha" "$(<"$TL_TMP/thin/marketplace/.agents/plugins/marketplace.json")" "$PINNED_SHA"
 assert_contains "claude manifest pins sha" "$(<"$TL_TMP/thin/marketplace/.claude-plugin/marketplace.json")" "$PINNED_SHA"
@@ -204,8 +214,8 @@ assert_file_exists "codex public: stale home gets pinned version" "$CODEX_CACHE/
 assert_eq "codex public: stale resolved version" "$VERSION" "$(jq -r .version "$CODEX_REAL/.codex/plugins/cache/alo-labs-codex/silver-bullet/current/.codex-plugin/plugin.json" 2>/dev/null)"
 
 # (c) pinned-sha refusal: forged sha must fail closed, never fall back -----
-read -r SB_BARE2 TAG2 FORGED_SHA _v2 <<<"$(bash "$FIXTURES/build-thin-snapshot.sh" "$TL_REPO_ROOT" "$TL_TMP/thin-forged" "$VERSION" "0000000000000000000000000000000000000001")"
-MP_BARE2="$(bash "$FIXTURES/build-marketplace.sh" "$TL_TMP/thin-forged" "$SB_BARE2" "$TAG2" "$FORGED_SHA" "$VERSION")"
+read -r SB_BARE2 TAG2 FORGED_SHA _v2 <<<"$(GIT_CONFIG_GLOBAL="$FIX_GITCFG" bash "$FIXTURES/build-thin-snapshot.sh" "$TL_REPO_ROOT" "$TL_TMP/thin-forged" "$VERSION" "0000000000000000000000000000000000000001")"
+MP_BARE2="$(GIT_CONFIG_GLOBAL="$FIX_GITCFG" bash "$FIXTURES/build-marketplace.sh" "$TL_TMP/thin-forged" "$SB_BARE2" "$TAG2" "$FORGED_SHA" "$VERSION")"
 FORGED_HOME="$TL_TMP/home-forged"; mkdir -p "$FORGED_HOME"
 tl_run env HOME="$FORGED_HOME" CLAUDE_BIN="$TL_BIN/claude" CLAUDE_SB_PUBLIC_MARKETPLACE_SOURCE="file://$MP_BARE2" \
   bash "$TL_REPO_ROOT/scripts/install-claude.sh" --public-release
@@ -222,8 +232,8 @@ assert_file_absent "codex public: forged sha leaves no versioned cache entry" "$
 # (d) public Claude install must not leave an escaping-link cache behind ----
 # The snapshot carries a symlink escaping the tree; the public path must
 # fail closed (non-zero) instead of keeping the invalid cache.
-read -r SB_BARE3 TAG3 SHA3 _v3 <<<"$(SB_THIN_ESCAPING_LINK=1 bash "$FIXTURES/build-thin-snapshot.sh" "$TL_REPO_ROOT" "$TL_TMP/thin-escape" "$VERSION")"
-MP_BARE3="$(bash "$FIXTURES/build-marketplace.sh" "$TL_TMP/thin-escape" "$SB_BARE3" "$TAG3" "$SHA3" "$VERSION")"
+read -r SB_BARE3 TAG3 SHA3 _v3 <<<"$(SB_THIN_ESCAPING_LINK=1 GIT_CONFIG_GLOBAL="$FIX_GITCFG" bash "$FIXTURES/build-thin-snapshot.sh" "$TL_REPO_ROOT" "$TL_TMP/thin-escape" "$VERSION")"
+MP_BARE3="$(GIT_CONFIG_GLOBAL="$FIX_GITCFG" bash "$FIXTURES/build-marketplace.sh" "$TL_TMP/thin-escape" "$SB_BARE3" "$TAG3" "$SHA3" "$VERSION")"
 # The forged snapshot must actually carry the escaping link (guard against
 # a fixture-builder regression silently making this case vacuous).
 if [[ -L "$TL_TMP/thin-escape/work/repo/plugins/silver-bullet/hooks/escape-link" ]]; \
@@ -238,8 +248,8 @@ assert_not_contains "claude public: escaping-link install fails closed" "$TL_STA
 assert_file_absent "claude public: escaping-link leaves no versioned cache" "$ESCAPE_HOME/.claude/plugins/cache/alo-labs/silver-bullet/$VERSION/.claude-plugin/plugin.json"
 
 # (e) Codex public install of a broken package (no skill-source) fails closed
-read -r SB_BARE4 TAG4 SHA4 _v4 <<<"$(SB_THIN_OMIT_SKILL_SOURCE=1 bash "$FIXTURES/build-thin-snapshot.sh" "$TL_REPO_ROOT" "$TL_TMP/thin-broken" "$VERSION")"
-MP_BARE4="$(bash "$FIXTURES/build-marketplace.sh" "$TL_TMP/thin-broken" "$SB_BARE4" "$TAG4" "$SHA4" "$VERSION")"
+read -r SB_BARE4 TAG4 SHA4 _v4 <<<"$(SB_THIN_OMIT_SKILL_SOURCE=1 GIT_CONFIG_GLOBAL="$FIX_GITCFG" bash "$FIXTURES/build-thin-snapshot.sh" "$TL_REPO_ROOT" "$TL_TMP/thin-broken" "$VERSION")"
+MP_BARE4="$(GIT_CONFIG_GLOBAL="$FIX_GITCFG" bash "$FIXTURES/build-marketplace.sh" "$TL_TMP/thin-broken" "$SB_BARE4" "$TAG4" "$SHA4" "$VERSION")"
 BROKEN_HOME="$TL_TMP/home-broken-codex"; mkdir -p "$BROKEN_HOME"
 pushd "$WORKDIR" >/dev/null
 tl_run env HOME="$BROKEN_HOME" CODEX_BIN="$TL_BIN/codex" CODEX_MARKETPLACE_SOURCE="file://$MP_BARE4" \
@@ -269,5 +279,7 @@ assert_file_absent "codex local thin: no host-bundles bleed" "$LOCAL_CACHE/host-
 if [[ -n "$LOCAL_CACHE" && -d "$LOCAL_CACHE" ]]; then
   if resolve_check "$LOCAL_CACHE" codex 2>/dev/null; then tl_pass "codex local thin: all paths resolve inside install"; else tl_fail "codex local thin: all paths resolve inside install"; fi
 fi
+
+assert_eq "the checkout under test is left unchanged" "$CHECKOUT_BEFORE" "$(checkout_state)"
 
 tl_results
