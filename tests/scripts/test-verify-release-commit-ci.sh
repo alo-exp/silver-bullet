@@ -310,5 +310,38 @@ assert_eq "a non-GitHub origin still exits 2" 2 "$RC"
 assert_contains "the repository requirement is named" "GITHUB_REPOSITORY is required" "$OUT"
 
 echo
+echo "--- large evaluator output: no SIGPIPE death (pipefail + head race) ---"
+# A stub evaluator (a copy of the script under test in a temp tree whose
+# hooks/lib/ci-decision.sh prints a huge diagnostic tail) exercises the
+# DECISION= parsing line. The old
+#   decision="$(printf '%s\n' "$output" | head -n 1 | cut -d= -f2)"
+# dies of SIGPIPE once the tail exceeds the 64 KB pipe buffer: head exits after
+# line 1 while printf is still writing, pipefail surfaces 141, and set -e kills
+# the script instead of honouring the decision.
+mkdir -p "$TMP/bigtest/scripts" "$TMP/bigtest/hooks/lib"
+cp "$SCRIPT" "$TMP/bigtest/scripts/verify-release-commit-ci.sh"
+cat >"$TMP/bigtest/hooks/lib/ci-decision.sh" <<'CISTUB'
+sb_ci_decide() {
+  printf 'DECISION=%s\n' "${SB_BIG_DECISION:?}"
+  local i=0
+  while (( i < 8192 )); do printf 'diag padding line %s xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n' "$i"; i=$((i + 1)); done
+}
+CISTUB
+cat >"$TMP/bigtest/hooks/lib/github-run-list.sh" <<'FETCHSTUB'
+sb_ci_fetch_runs() { printf '[]' >"$3"; printf '' >"$4"; return 0; }
+sb_ci_fetch_jobs() { printf '{"jobs":[]}' >"$3"; printf '' >"$4"; return 0; }
+sb_ci_sb_release_requirements() { printf 'x\tpush\tmain\t\n'; }
+FETCHSTUB
+set +e
+OUT="$(SB_BIG_DECISION=green RELEASE_COMMIT_SHA_OVERRIDE="$SHA" GITHUB_REPOSITORY="$REPO" RELEASE_CI_POLL_INTERVAL_SECONDS=0 RELEASE_CI_TIMEOUT_SECONDS=5 bash "$TMP/bigtest/scripts/verify-release-commit-ci.sh" 2>&1)"; RC=$?
+set -e
+assert_eq "a >256 KB evaluator output still exits 0 on green" 0 "$RC"
+assert_contains "a >256 KB evaluator output still prints the success line" "fully green" "$OUT"
+set +e
+OUT="$(SB_BIG_DECISION=red=x RELEASE_COMMIT_SHA_OVERRIDE="$SHA" GITHUB_REPOSITORY="$REPO" RELEASE_CI_POLL_INTERVAL_SECONDS=0 RELEASE_CI_TIMEOUT_SECONDS=5 bash "$TMP/bigtest/scripts/verify-release-commit-ci.sh" 2>&1)"; RC=$?
+set -e
+assert_eq "DECISION=red=x decides red (cut field 2), exit 1 at once" 1 "$RC"
+
+
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]
