@@ -1380,6 +1380,10 @@ RUNTIME_CLAUDE_ALLOWED_GLOBS=(
   -g '!**/hooks/lib/context-mode-gate.sh'
   -g '!**/hooks/lib/graphify-am-global.sh'
   -g '!**/hooks/lib/recommended-tools.sh'
+  # Host install smoke and post-release verify: one cell per host, the Claude cell
+  # checks the Claude registry and settings next to the Codex cell.
+  -g '!**/scripts/lib/host-smoke-cell.sh'
+  -g '!**/scripts/post-release-host-verify.sh'
   # Default state directory when SB_RUNTIME_STATE_DIR is unset (the default host is Claude).
   -g '!**/hooks/lib/agentmemory-gate.sh'
   -g '!**/hooks/lib/token-compression-tools-gate.sh'
