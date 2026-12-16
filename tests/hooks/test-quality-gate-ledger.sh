@@ -87,8 +87,9 @@ assert_contains "restored ledger status parses (not tampered)" "$st" "stage 1: s
 run_append 3 sess-direct
 run_append 4a sess-direct
 (cd "$PROJ" && QG_TYPE=approval QG_STAGE=4a QG_SHA="$SHA" QG_PERFORMER=sess-owner sb_quality_gate_append_approval >/dev/null 2>&1) || true
+(cd "$PROJ" && QG_STAGE=manual-review QG_SHA="$SHA" QG_PERFORMER=sess-owner sb_quality_gate_append_approval >/dev/null 2>&1) || true
 run_append 4b sess-direct
-assert_eq "all entries appended (5 stages + approval)" "6" "$(lines)"
+assert_eq "all entries appended (5 stages + 2 approvals)" "7" "$(lines)"
 rc=0; (cd "$PROJ" && sb_quality_gate_verify "$SHA" >/dev/null 2>&1) || rc=$?; assert_eq "fake artifact hash blocks verify (re-verifiable)" "1" "$rc"
 
 # Coverage: fallbacks, validation refusals, chain branches, lock protocol, expiry/status.

@@ -403,7 +403,11 @@ sb_quality_gate_append() {
     3) [[ "$_SB_QG_LATEST_2" -gt 0 ]] || need=2 ;;
     4a) [[ "$_SB_QG_LATEST_3" -gt 0 ]] || need=3 ;;
     4b)
-      [[ "$_SB_QG_LATEST_4a" -gt 0 && "$_SB_QG_LATEST_APPROVAL_4A" -gt 0 ]] || need=4a
+      if [[ "$_SB_QG_LATEST_4a" -eq 0 || "$_SB_QG_LATEST_APPROVAL_4A" -eq 0 ]]; then
+        need=4a
+      elif [[ "$_SB_QG_LATEST_APPROVAL_MANUAL_REVIEW" -eq 0 ]]; then
+        need=manual-review
+      fi
       ;;
   esac
   if [[ -n "$need" ]]; then sb_quality_gate_lock_release; return 1; fi
@@ -580,13 +584,15 @@ _sb_qg_gather() {  # SHA
     fi
     need_lines+=("$ln")
   done
-  # Approvals: 4a needs its owner approval; manual-review is reported too (the
-  # gate's human part). Both must be fresh entries for this sha+project.
+  # Approvals: 4a (manual site scan) and manual-review (stage 1 human part) are
+  # both required. Both must be fresh entries for this sha+project.
   for label in 4a manual-review; do
     if [[ "$label" == 4a ]]; then ln="$_SB_QG_LATEST_APPROVAL_4A"; else ln="$_SB_QG_LATEST_APPROVAL_MANUAL_REVIEW"; fi
     if [[ "$ln" -eq 0 ]]; then
       if [[ "$label" == 4a ]]; then
         _SB_QG_REASONS="${_SB_QG_REASONS:+$_SB_QG_REASONS; }approval 4a missing for $sha (owner must type: SB APPROVE 4a <sha-prefix>)"
+      else
+        _SB_QG_REASONS="${_SB_QG_REASONS:+$_SB_QG_REASONS; }approval manual-review missing for $sha (owner must type: SB APPROVE manual-review <sha-prefix>)"
       fi
       continue
     fi
@@ -599,8 +605,8 @@ _sb_qg_gather() {  # SHA
   done
   # Order over the chosen (latest, fresh) lines: 1 < 2 < 3 < 4a < approval4a < 4b by line.
   if [[ -z "$_SB_QG_REASONS" ]]; then
-    if (( _SB_QG_LATEST_1 >= _SB_QG_LATEST_2 || _SB_QG_LATEST_2 >= _SB_QG_LATEST_3 || _SB_QG_LATEST_3 >= _SB_QG_LATEST_4a || _SB_QG_LATEST_4a >= _SB_QG_LATEST_APPROVAL_4A || _SB_QG_LATEST_APPROVAL_4A >= _SB_QG_LATEST_4b )); then
-      _SB_QG_REASONS="stages out of order (latest fresh entries are not 1<2<3<4a<approval<4b)"
+    if (( _SB_QG_LATEST_1 >= _SB_QG_LATEST_2 || _SB_QG_LATEST_2 >= _SB_QG_LATEST_3 || _SB_QG_LATEST_3 >= _SB_QG_LATEST_4a || _SB_QG_LATEST_4a >= _SB_QG_LATEST_APPROVAL_4A || _SB_QG_LATEST_APPROVAL_4A >= _SB_QG_LATEST_4b || _SB_QG_LATEST_APPROVAL_MANUAL_REVIEW >= _SB_QG_LATEST_4b )); then
+      _SB_QG_REASONS="stages out of order (latest fresh entries are not 1<2<3<4a<approvals<4b)"
     fi
   fi
   # Policy: the chosen entries must name the policy the project config states now.
@@ -608,7 +614,7 @@ _sb_qg_gather() {  # SHA
     local want_policy="" eline
     want_policy="$(_sb_qg_policy_at "$root")"
     if [[ -n "$want_policy" ]]; then
-      for ln in "${_SB_QG_LATEST_1}" "${_SB_QG_LATEST_2}" "${_SB_QG_LATEST_3}" "${_SB_QG_LATEST_4a}" "${_SB_QG_LATEST_4b}" "${_SB_QG_LATEST_APPROVAL_4A}"; do
+      for ln in "${_SB_QG_LATEST_1}" "${_SB_QG_LATEST_2}" "${_SB_QG_LATEST_3}" "${_SB_QG_LATEST_4a}" "${_SB_QG_LATEST_4b}" "${_SB_QG_LATEST_APPROVAL_4A}" "${_SB_QG_LATEST_APPROVAL_MANUAL_REVIEW}"; do
         eline="$(sed -n "${ln}p" "$ledger")"
         local ep=""
         ep="$(printf '%s' "$eline" | jq -r '.policy // ""')"

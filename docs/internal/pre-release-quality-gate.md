@@ -247,13 +247,17 @@ say why. The ledger and key are protected by the state-tamper guard, including b
 they exist.
 
 Owner approvals for the manual parts are typed by the user on the first line of a prompt —
-`SB APPROVE 4a <first 7+ chars of HEAD sha>` (manual site scan) or
-`SB APPROVE manual-review <prefix>` — and are appended as approval entries bound to that sha,
-in the ledger only, never in the skill state file. Approvals, stage entries and the key live
-in the ledger/key files, outside the general skill state.
+`SB APPROVE 4a <first 7+ chars of HEAD sha>` (manual site scan; `site-scan` and
+`4a-site-scan` are accepted aliases) or `SB APPROVE manual-review <prefix>` (the stage 1
+human adversarial review; `adversarial` is an accepted alias) — and are appended as approval
+entries bound to that sha, in the ledger only, never in the skill state file. As with
+`SB OVERRIDE`, an approval is honoured only from a real user prompt: the payload must carry
+a host `session_id` and must not be a worker payload (`agent_id` present). Approvals, stage
+entries and the key live in the ledger/key files, outside the general skill state.
 
 `sb_quality_gate_verify <sha>` passes only when stages 1, 2, 3, 4a and 4b exist for exactly
-that sha and project in order (4b after the others and after the 4a approval), the chain and
+that sha and project in order (4b after the others and after both owner approvals — the 4a
+site-scan approval and the manual-review approval), the chain and
 HMACs verify, entries are younger than `release.quality_gate_max_age_hours` (default 24 h;
 a later fresh entry renews an expired one), the policy version is current, and every recorded
 artifact hash still matches the file at that sha. `sb_quality_gate_status <sha>` prints the

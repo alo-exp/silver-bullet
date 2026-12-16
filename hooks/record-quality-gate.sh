@@ -137,12 +137,18 @@ if [[ "$hook_event" == "UserPromptSubmit" ]]; then
   prompt="$(printf '%s' "$input" | jq -r '.prompt // "" | strings' 2>/dev/null || true)"
   [[ -n "$prompt" ]] || exit 0
   first_line="$(printf '%s\n' "$prompt" | awk 'NF { print; exit }')"
-  approve_re='^[[:space:]]*SB APPROVE[[:space:]]+(manual-review|4a)[[:space:]]+([0-9a-fA-F]{7,64})[[:space:]]*$'
+  approve_re='^[[:space:]]*SB APPROVE[[:space:]]+(manual-review|4a-site-scan|site-scan|adversarial|4a)[[:space:]]+([0-9a-fA-F]{7,64})[[:space:]]*$'
   [[ "$first_line" =~ $approve_re ]] || exit 0
-  a_stage="${BASH_REMATCH[1]}"; a_prefix="$(printf '%s' "${BASH_REMATCH[2]}" | tr '[:upper:]' '[:lower:]')"
+    a_stage="${BASH_REMATCH[1]}"; a_prefix="$(printf '%s' "${BASH_REMATCH[2]}" | tr '[:upper:]' '[:lower:]')"
+  case "$a_stage" in
+    4a-site-scan | site-scan) a_stage=4a ;;
+    adversarial) a_stage=manual-review ;;
+  esac
   # provenance (same discipline as SB OVERRIDE): a host session id must be present.
   raw_sid="$(printf '%s' "$input" | jq -r '.session_id // "" | strings' 2>/dev/null || true)"
   [[ -n "$raw_sid" ]] || { emit_msg "⚠️ SB APPROVE not recorded: the prompt payload has no host session_id, so it cannot be verified as your own message."; exit 0; }
+  raw_agent="$(printf '%s' "$input" | jq -r '.agent_id // "" | strings' 2>/dev/null || true)"
+  [[ -z "$raw_agent" ]] || { emit_msg "⚠️ SB APPROVE ${a_stage} not recorded: the payload comes from a worker agent (agent_id), not from the user, so it cannot be verified as your own message."; exit 0; }
   case "${head_sha}" in
     "${a_prefix}"*) ;;
     *)
@@ -280,6 +286,6 @@ if QG_STAGE="$stage" QG_SHA="$head_sha" QG_PERFORMER="$session_id" QG_TOOL="$too
    sb_quality_gate_append >/dev/null 2>&1; then
   emit_msg "✅ Quality-gate stage ${stage} recorded for ${head_sha}."
 else
-  emit_refusal "$stage" "the ledger refused the entry (a required prior stage or the 4a owner approval is missing for this sha, or the ledger is locked/broken/keyless)"
+  emit_refusal "$stage" "the ledger refused the entry (a required prior stage, the 4a owner approval or the manual-review approval is missing for this sha, or the ledger is locked/broken/keyless)"
 fi
 exit 0
