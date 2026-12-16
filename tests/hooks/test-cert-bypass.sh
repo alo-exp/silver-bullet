@@ -103,8 +103,11 @@ run_gate() {
   (
     cd "$TMPDIR_TEST"
     export SB_AGENT_CERT_RUN=1
+    # A file, not a pipe: with SB_AGENT_CERT_RUN=1 (and a jq-less PATH) the hook
+    # exits on its cert bypass before reading stdin, so a piped printf can die
+    # of SIGPIPE and pipefail would report 141.
     export PATH="/usr/bin:/bin"
-    printf '%s' "$input" | bash "$gate_hook" 2>/dev/null
+    printf '%s' "$input" > .hook-input.json && bash "$gate_hook" < .hook-input.json 2>/dev/null
   )
 }
 
@@ -139,7 +142,8 @@ out="$(
   export SB_ORCHESTRATOR_PARENT=0
   export SB_ORCHESTRATOR_WORKER=1
   export SILVER_BULLET_PROJECT_ROOT="$TMPDIR_TEST"
-  printf '%s' "$input" | bash "$REPO_ROOT/hooks/orchestrator-directive-guard.sh" 2>/dev/null
+  # A file, not a pipe: the cert bypass exits before reading stdin (see run_gate).
+  printf '%s' "$input" > .hook-input.json && bash "$REPO_ROOT/hooks/orchestrator-directive-guard.sh" < .hook-input.json 2>/dev/null
 )"
 assert_allow "SB_AGENT_CERT_RUN bypasses orchestrator-directive-guard" "$out"
 
