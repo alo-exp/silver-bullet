@@ -339,7 +339,10 @@ run_hook() {
   local input
   input=$(jq -n --arg e "$event" --arg c "$cmd" '{hook_event_name: $e, tool_name: "Bash", tool_input: {command: $c}}')
   # Use subshell to prevent CWD leak into test script
-  ( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null )
+  # A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+  # not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+  # can die of SIGPIPE and pipefail would report 141.
+  ( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
 }
 
 run_hook_exec_command() {
@@ -348,7 +351,7 @@ run_hook_exec_command() {
   local input
   input=$(jq -n --arg e "$event" --arg c "$shell_cmd" \
     '{hook_event_name: $e, tool_name: "exec_command", tool_input: {command: ["bash", "-lc", $c]}}')
-  ( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null )
+  ( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
 }
 
 run_hook_exec_array() {
@@ -357,7 +360,7 @@ run_hook_exec_array() {
   local input
   input=$(jq -n --arg e "$event" --argjson c "$command_json" \
     '{hook_event_name: $e, tool_name: "exec_command", tool_input: {command: $c}}')
-  ( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null )
+  ( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
 }
 
 is_blocked() {
