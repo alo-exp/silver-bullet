@@ -403,16 +403,31 @@ _sb_ci_decide_generic() {
     local clean_name label
     clean_name="$(_sb_ci_clean "$row_name")"
     label="${gpath} [${gevent}@${gbranch}]"
-    if [[ "$row_status" != "completed" ]]; then
-      diagnostics+="${diagnostics:+$'\n'}${label}: pending - ${clean_name} status=${row_status} (run ${row_wf_id}, attempt ${row_attempt})"
-      states+=" pending"
-    elif [[ "$row_conclusion" == "success" || "$row_conclusion" == "skipped" || "$row_conclusion" == "neutral" ]]; then
-      diagnostics+="${diagnostics:+$'\n'}${label}: green - ${clean_name} conclusion=${row_conclusion} (run ${row_wf_id}, attempt ${row_attempt})"
-      states+=" green"
-    else
-      diagnostics+="${diagnostics:+$'\n'}${label}: red - ${clean_name} conclusion=${row_conclusion} (run ${row_wf_id}, attempt ${row_attempt})"
-      states+=" red"
-    fi
+    # Values outside the documented sets prove nothing either way: they are reported as
+    # missing (the hook stays silent, the release gate fails closed), never red or pending.
+    local clean_status clean_conclusion
+    clean_status="$(_sb_ci_clean "$row_status")"
+    clean_conclusion="$(_sb_ci_clean "$row_conclusion")"
+    case "$row_status" in
+      completed)
+        case "$row_conclusion" in
+          success|skipped|neutral)
+            diagnostics+="${diagnostics:+$'\n'}${label}: green - ${clean_name} conclusion=${clean_conclusion} (run ${row_wf_id}, attempt ${row_attempt})"
+            states+=" green" ;;
+          failure|cancelled|timed_out|action_required|startup_failure|stale)
+            diagnostics+="${diagnostics:+$'\n'}${label}: red - ${clean_name} conclusion=${clean_conclusion} (run ${row_wf_id}, attempt ${row_attempt})"
+            states+=" red" ;;
+          *)
+            diagnostics+="${diagnostics:+$'\n'}${label}: missing - ${clean_name} unrecognised conclusion=${clean_conclusion} (run ${row_wf_id}, attempt ${row_attempt})"
+            states+=" missing" ;;
+        esac ;;
+      queued|in_progress|waiting|requested|pending)
+        diagnostics+="${diagnostics:+$'\n'}${label}: pending - ${clean_name} status=${clean_status} (run ${row_wf_id}, attempt ${row_attempt})"
+        states+=" pending" ;;
+      *)
+        diagnostics+="${diagnostics:+$'\n'}${label}: missing - ${clean_name} unrecognised status=${clean_status} (run ${row_wf_id}, attempt ${row_attempt})"
+        states+=" missing" ;;
+    esac
     idx=$((idx + 1))
   done
   local overall
