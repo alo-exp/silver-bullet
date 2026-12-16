@@ -56,7 +56,9 @@ else
     RULESETS="$(jq -c --argjson one "$one" '. + [$one]' <<<"$RULESETS")"
   done
 fi
-jq -e 'type == "array"' >/dev/null 2>&1 <<<"$RULESETS" || { echo "ERROR: rulesets are not a JSON array" >&2; exit 2; }
+if ! jq -e 'type == "array"' <<<"$RULESETS" >/dev/null 2>&1; then
+  echo "ERROR: rulesets are not a JSON array" >&2; exit 2
+fi
 
 contexts_json="$(printf '%s\n' "${REQUIRED_CONTEXTS[@]}" | jq -R . | jq -sc .)"
 
