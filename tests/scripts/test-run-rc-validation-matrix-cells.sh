@@ -25,7 +25,7 @@ exit 0
 EOS
 # Stub live helper libraries; behaviour switched by environment variables.
 cat >"$T/tests/live/lib/rc-delegate-smoke.sh" <<EOS
-rc_delegate_smoke_run() { echo "delegate \$1 wd=\$2 log=\$3" >>"$LOG"; [[ " \${DELEGATE_FAIL:-} " == *" \$1 "* ]] && return 1; return 0; }
+rc_delegate_smoke_run() { echo "delegate \$1 wd=\$2 log=\$3" >>"$LOG"; [[ " \${DELEGATE_FAIL:-} " == *" \$1 "* ]] && return 1; if [[ "\${DELEGATE_SECRET:-0}" == 1 ]]; then printf 'token=supersecrettokenvalue\\nANTHROPIC_API_KEY=sk-ant-supersecretkeyvalue\\nRC_SMOKE_OK\\n' >"\$3"; elif [[ "\${DELEGATE_NOLOG:-0}" == 1 ]]; then rm -f "\$3"; else printf 'RC_SMOKE_OK\\n' >"\$3"; fi; return 0; }
 rc_delegate_five_tool_scenarios() { echo "fivetool \$1" >>"$LOG"; [[ "\${FIVETOOL_FAIL:-}" == 1 ]] && return 1; return 0; }
 EOS
 cat >"$T/tests/scripts/lib/five-tool-prerelease.sh" <<EOS
@@ -131,5 +131,121 @@ assert_eq "live claude pass" pass "$(status_of claude-upgrade)"
 mkdir -p "$T/hooks/lib"; cp "$R/hooks/lib/runtime-paths.sh" "$T/hooks/lib/"
 mrun SB_RUNTIME_PRESERVE_STATE_DIR=1 --dry-run --host codex --mode fresh
 assert_eq "runtime-paths sourced: still ok" 0 "$TL_STATUS"
+
+# --- require-live acceptance contract (P10) -----------------------------------------------------
+# Results-file helpers: default --results path is ${SB_RUNTIME_STATE_DIR}/rc-validation-results.json
+RES="$SB_RUNTIME_STATE_DIR/rc-validation-results.json"
+res_json() { cat "$RES" 2>/dev/null || echo MISSING; }
+res_cell_count() { python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["cells"]))' "$RES" 2>/dev/null || echo 0; }
+res_cell() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); c=[x for x in d["cells"] if x["id"]==sys.argv[2]][0]; print(c[sys.argv[3]])' "$RES" "$1" "$2" 2>/dev/null || echo NA; }
+res_top() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$RES" "$1" 2>/dev/null || echo NA; }
+
+# git identity for the staged tree (the template has no .git; HEAD falls back to M)
+mkdir -p "$T/.git" 2>/dev/null || true
+git -C "$T" init -q 2>/dev/null || true
+git -C "$T" config user.email t@example.com; git -C "$T" config user.name t
+git -C "$T" add -A >/dev/null 2>&1 || true
+git -C "$T" commit -qm seed >/dev/null 2>&1 || true
+HEADSHA="$(git -C "$T" rev-parse HEAD 2>/dev/null || echo)"
+
+# 0. structural diagnostics keep a distinct status word in non-live mode
+mrun --host nosuchhostx
+assert_eq "P10 no-cells non-live exits 0" 0 "$TL_STATUS"
+assert_contains "P10 no-cells structural word" "$TL_OUT" "structural"
+assert_eq "P10 no-cells results has 0 cells" 0 "$(res_cell_count)"
+
+mrun --host codex --mode fresh
+assert_eq "P10 non-live exit 0" 0 "$TL_STATUS"
+assert_eq "P10 non-live cell is structural not skip" structural "$(res_cell codex-fresh status)"
+assert_eq "P10 non-live marker is structural" structural "$(status_of codex-fresh)"
+assert_eq "P10 non-live results commit is HEAD" "$HEADSHA" "$(res_top commit)"
+assert_eq "P10 non-live require_live recorded false" false "$(res_top require_live)"
+assert_eq "P10 non-live acceptance is false" false "$(res_top acceptance)"
+
+# CI mode structural
+mrun SB_RC_CI_MODE=1 --host claude --mode upgrade
+assert_eq "P10 CI cell is structural in results" structural "$(res_cell claude-upgrade status)"
+assert_eq "P10 CI marker is structural" structural "$(status_of claude-upgrade)"
+assert_eq "P10 CI acceptance false" false "$(res_top acceptance)"
+
+# dry-run
+mrun --dry-run --host codex --mode fresh
+assert_eq "P10 dry-run cell status dry-run" dry-run "$(res_cell codex-fresh status)"
+assert_eq "P10 dry-run acceptance false" false "$(res_top acceptance)"
+
+# 1. require-live: GitHub mode with no CLI fails (both hosts)
+mrun --require-live --host codex --mode fresh
+assert_eq "P10 require-live missing codex CLI fails" 1 "$TL_STATUS"
+assert_eq "P10 require-live missing CLI status" unavailable "$(res_cell codex-fresh status)"
+assert_eq "P10 require-live missing CLI acceptance false" false "$(res_top acceptance)"
+mrun --require-live --host codex --mode fresh
+# claude unauthenticated
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=0 --require-live --host claude --mode fresh
+assert_eq "P10 require-live unauthenticated fails" 1 "$TL_STATUS"
+assert_eq "P10 require-live unauth status" unavailable "$(res_cell claude-fresh status)"
+# CI mode + require-live: structural cannot count as live
+mrun SB_RC_CI_MODE=1 --require-live --host claude --mode fresh
+assert_eq "P10 require-live CI-mode fails" 1 "$TL_STATUS"
+assert_eq "P10 require-live CI-mode cell structural" structural "$(res_cell claude-fresh status)"
+assert_eq "P10 require-live CI-mode acceptance false" false "$(res_top acceptance)"
+# zero cells in require-live fails
+mrun --require-live --host nosuchhostx
+assert_eq "P10 require-live zero cells fails" 1 "$TL_STATUS"
+assert_contains "P10 require-live zero cells message" "$TL_OUT" "structural"
+# skip path (SB_SKIP_RC_MATRIX) in require-live still exits 0 but writes no acceptance; verify separately
+mrun SB_SKIP_RC_MATRIX=1 --require-live
+assert_eq "P10 skip bypass exits 0" 0 "$TL_STATUS"
+assert_contains "P10 skip bypass message" "$TL_OUT" "SKIP: SB_SKIP_RC_MATRIX=1"
+
+# 2. wrong wrapper: approved wrapper comes from config; compare exactly
+# Config: .silver-bullet.json release.rc_approved_wrappers {codex, claude} in staged tree root.
+# Default (no config key) approved names: agent-codex-delegate.sh / agent-claude-delegate.sh
+WRONG="$TL_TMP/wrong-wrapper.sh"; printf '#!/usr/bin/env bash\nexit 0\n' >"$WRONG"; chmod +x "$WRONG"
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 SB_RC_WRAPPER_CLAUDE="$WRONG" --require-live --host claude --mode fresh
+assert_eq "P10 wrong wrapper fails live acceptance" 1 "$TL_STATUS"
+assert_eq "P10 wrong wrapper cell status" wrong-wrapper "$(res_cell claude-fresh status)"
+assert_eq "P10 wrong wrapper acceptance false" false "$(res_top acceptance)"
+# also non-live wrong wrapper is recorded but structural still exits 0? In live mode only fail; check non-live records wrong-wrapper too
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 SB_RC_WRAPPER_CLAUDE="$WRONG" --host claude --mode fresh
+assert_contains "P10 wrong wrapper non-live recorded" "$(res_cell claude-fresh wrapper)" "wrong-wrapper"
+# correct wrapper via SB_RC_WRAPPER_CLAUDE pointing at approved name passes (stub delegate still returns 0)
+APPROVED_CLAUDE="$TL_TMP/agent-claude-delegate.sh"; printf '#!/usr/bin/env bash\nexit 0\n' >"$APPROVED_CLAUDE"; chmod +x "$APPROVED_CLAUDE"
+# delegate stub ignores wrapper env; acceptance checks the resolved wrapper string only
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 SB_RC_WRAPPER_CLAUDE="$APPROVED_CLAUDE" --require-live --host claude --mode fresh
+assert_eq "P10 approved wrapper passes" 0 "$TL_STATUS"
+assert_eq "P10 approved wrapper cell pass" pass "$(res_cell claude-fresh status)"
+assert_eq "P10 approved wrapper acceptance true" true "$(res_top acceptance)"
+
+# 3. missing log fails live acceptance (delegate succeeds but writes no log file content)
+# Stub delegate is patched per-run via DELEGATE_NOLOG=1 in the stub below (see stub def at top rewritten)
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 DELEGATE_NOLOG=1 --require-live --host claude --mode fresh
+assert_eq "P10 missing log fails live" 1 "$TL_STATUS"
+assert_eq "P10 missing log status" missing-log "$(res_cell claude-fresh status)"
+
+# 4. sha mismatch fails; sha match passes and is recorded
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 --require-live --host claude --mode fresh --sha 0000000000000000000000000000000000000000
+assert_eq "P10 sha mismatch fails" 1 "$TL_STATUS"
+assert_eq "P10 sha mismatch acceptance false" false "$(res_top acceptance)"
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 --require-live --host claude --mode fresh --sha "$HEADSHA"
+assert_eq "P10 sha match passes" 0 "$TL_STATUS"
+assert_eq "P10 sha recorded as commit M" "$HEADSHA" "$(res_top commit)"
+# --results writes to the exact path given
+CUSTOM_RES="$TL_TMP/custom-results.json"
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 --require-live --host claude --mode fresh --results "$CUSTOM_RES"
+assert_eq "P10 custom results path passes" 0 "$TL_STATUS"
+assert_file_exists "P10 custom results file exists" "$CUSTOM_RES"
+
+# 5. sanitised excerpts: secret-shaped log content never reaches the results file
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 DELEGATE_SECRET=1 --require-live --host claude --mode fresh
+assert_eq "P10 secret log run still passes (redacted)" 0 "$TL_STATUS"
+assert_not_contains "P10 results file has no token value" "$(cat "$RES")" "supersecrettokenvalue"
+assert_not_contains "P10 results file has no api key value" "$(cat "$RES")" "sk-ant-supersecretkeyvalue"
+assert_contains "P10 results file shows redaction" "$(cat "$RES")" "[REDACTED]"
+
+# 6. pass number recorded (1-4): default pass is 1
+mrun CLAUDE_LIVE=1 CLAUDE_AUTH=1 --require-live --host claude --mode fresh
+assert_eq "P10 default pass number is 1" "1" "$(res_cell claude-fresh pass)"
+assert_eq "P10 host recorded" claude "$(res_cell claude-fresh host)"
+assert_eq "P10 cell id recorded" claude-fresh "$(res_cell claude-fresh id)"
 
 tl_results

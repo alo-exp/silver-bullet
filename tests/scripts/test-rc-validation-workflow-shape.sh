@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Workflow shape for rc-validation.yml and e2e-live.yml (P10): contents:read only,
+# no delivery tokens, results artifact uploaded with if: always() before any cleanup,
+# and --sha passed to the matrix.
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
+tl_init
+R="$TL_REPO_ROOT"
+RC="$R/.github/workflows/rc-validation.yml"
+E2E="$R/.github/workflows/e2e-live.yml"
+assert_file_exists "rc-validation workflow exists" "$RC"
+assert_file_exists "e2e-live workflow exists" "$E2E"
+for f in "$RC" "$E2E"; do
+  body="$(cat "$f")"
+  name="$(basename "$f")"
+  assert_contains "$name has contents: read permission" "$body" "contents: read"
+  assert_not_contains "$name has no contents: write" "$body" "contents: write"
+  assert_not_contains "$name has no id-token write" "$body" "id-token: write"
+  assert_not_contains "$name passes no release token" "$body" "RELEASE_TOKEN"
+  assert_not_contains "$name passes no marketplace token" "$body" "MARKETPLACE_TOKEN"
+  assert_not_contains "$name passes no GH_TOKEN for delivery" "$body" "GH_TOKEN"
+  assert_contains "$name uploads an artifact" "$body" "actions/upload-artifact"
+  assert_contains "$name uploads with if: always()" "$body" "if: always()"
+done
+# rc-validation specific
+rc="$(cat "$RC")"
+assert_contains "rc-validation job name kept" "$rc" "rc-matrix:"
+assert_contains "rc-validation passes --sha github.sha" "$rc" '--sha ${{ github.sha }}'
+assert_contains "rc-validation uploads results json" "$rc" "rc-validation-results.json"
+assert_not_contains "rc-validation has no continue-on-error" "$rc" "continue-on-error"
+# ordering: upload step appears before any cleanup/remove step, and after the matrix run step
+run_line="$(grep -n "Run RC matrix" "$RC" | cut -d: -f1 | head -1)"
+up_line="$(grep -n "upload-artifact" "$RC" | cut -d: -f1 | head -1)"
+assert_eq "rc upload exists after run" 0 "$([[ -n "$run_line" && -n "$up_line" && "$up_line" -gt "$run_line" ]] && echo 0 || echo 1)"
+if grep -n -i "cleanup\|rm -rf.*sb-rc\|sb_smoke_cleanup" "$RC" >/dev/null; then
+  clean_line="$(grep -n -i "cleanup" "$RC" | cut -d: -f1 | head -1)"
+  assert_eq "rc upload before cleanup" 0 "$([[ -n "$clean_line" && "$up_line" -lt "$clean_line" ]] && echo 0 || echo 1)"
+else
+  assert_contains "rc upload present (no cleanup step)" "$rc" "actions/upload-artifact"
+fi
+# e2e specific
+e2e="$(cat "$E2E")"
+assert_contains "e2e-live job name kept" "$e2e" "e2e-live:"
+assert_contains "e2e-live passes --sha" "$e2e" '--sha ${{ github.sha }}'
+assert_contains "e2e-live uploads results json" "$e2e" "e2e-live-results.json"
+up2="$(grep -n "upload-artifact" "$E2E" | cut -d: -f1 | head -1)"
+run2="$(grep -n "Run live E2E suite\|run-e2e-live-tests" "$E2E" | cut -d: -f1 | head -1)"
+assert_eq "e2e upload after run" 0 "$([[ -n "$run2" && -n "$up2" && "$up2" -gt "$run2" ]] && echo 0 || echo 1)"
+tl_results
