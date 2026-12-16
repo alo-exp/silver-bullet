@@ -169,4 +169,116 @@ TL_OUT="$(PATH="$(tl_path_without gh)" bash "$SCRIPT" --repo owner/repo 2>&1)" |
 assert_eq "missing gh is a usage error" 2 "$TL_STATUS"
 assert_contains "missing gh message" "$TL_OUT" "ERROR: gh is required for --repo"
 
+# ---- review findings F1-F5, F7 (RED: pin the gaps before fixing) -------------
+# Each bad case is a small jq mutation of desired.json written to $TL_TMP.
+
+run_mut() {
+  TL_STATUS=0
+  TL_OUT="$(bash "$SCRIPT" --rulesets-file "$TL_TMP/$1" 2>&1)" || TL_STATUS=$?
+}
+
+# F1: exclude is ignored. A ruleset whose ref_name.exclude carves out the
+# protected ref must not count.
+jq '.[] |= if .name == "Main: pull request and required checks" then .conditions.ref_name.exclude = ["refs/heads/main"] else . end' \
+  "$FIX/desired.json" >"$TL_TMP/f1-main-exclude.json"
+run_mut f1-main-exclude.json
+assert_eq "F1: main ruleset excluding refs/heads/main fails" 1 "$TL_STATUS"
+assert_contains "F1: names the excluding main ruleset" "$TL_OUT" 'main: ruleset "Main: pull request and required checks" excludes the default branch'
+
+jq '.[] |= if .name == "Main: pull request and required checks" then .conditions.ref_name.exclude = ["~DEFAULT_BRANCH"] else . end' \
+  "$FIX/desired.json" >"$TL_TMP/f1-main-exclude-default.json"
+run_mut f1-main-exclude-default.json
+assert_eq "F1: main ruleset excluding ~DEFAULT_BRANCH fails" 1 "$TL_STATUS"
+assert_contains "F1: names the ~DEFAULT_BRANCH-excluding ruleset" "$TL_OUT" 'main: ruleset "Main: pull request and required checks" excludes the default branch'
+
+jq '.[] |= if .name == "Release tags: immutable" then .conditions.ref_name.exclude = ["refs/tags/v0.54.0"] else . end' \
+  "$FIX/desired.json" >"$TL_TMP/f1-tag-exclude.json"
+run_mut f1-tag-exclude.json
+assert_eq "F1: tag immutability ruleset with an exclude fails" 1 "$TL_STATUS"
+assert_contains "F1: names the excluding tag ruleset" "$TL_OUT" 'tags: ruleset "Release tags: immutable" excludes refs (refs/tags/v0.54.0); release-tag rulesets must not exclude any ref'
+
+jq '.[] |= if .name == "Release tags: immutable" then .conditions.ref_name.include = ["~ALL"] | .conditions.ref_name.exclude = ["refs/tags/v*"] else . end' \
+  "$FIX/desired.json" >"$TL_TMP/f1-tag-all-exclude.json"
+run_mut f1-tag-all-exclude.json
+assert_eq "F1: ~ALL tag ruleset excluding refs/tags/v* fails" 1 "$TL_STATUS"
+assert_contains "F1: names the ~ALL-and-exclude tag ruleset" "$TL_OUT" 'tags: ruleset "Release tags: immutable" excludes refs (refs/tags/v*); release-tag rulesets must not exclude any ref'
+
+# F2: bypass actors are ignored for pull_request and required_status_checks.
+jq '.[] |= if .name == "Main: pull request and required checks" then .bypass_actors = [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}] else . end' \
+  "$FIX/desired.json" >"$TL_TMP/f2-main-bypass.json"
+run_mut f2-main-bypass.json
+assert_eq "F2: bypassable main ruleset fails" 1 "$TL_STATUS"
+assert_contains "F2: names the pull_request bypass" "$TL_OUT" "main: pull_request rule has bypass actors (no one may skip it)"
+assert_contains "F2: names the required_status_checks bypass" "$TL_OUT" "main: required_status_checks rule has bypass actors (no one may skip it)"
+
+jq '
+  (map(select(.name == "Main: pull request and required checks"))[0]) as $main
+  | ($main | .name = "Main: PR only" | .rules = [.rules[] | select(.type == "pull_request")]) as $pronly
+  | ($main | .name = "Main: checks (bypassable)" | .bypass_actors = [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}] | .rules = [.rules[] | select(.type == "required_status_checks")]) as $checks
+  | map(select(.name != "Main: pull request and required checks")) + [$pronly, $checks]
+' "$FIX/desired.json" >"$TL_TMP/f2-split.json"
+run_mut f2-split.json
+assert_eq "F2: split form with bypassable checks fails" 1 "$TL_STATUS"
+assert_contains "F2 split: names the required_status_checks bypass" "$TL_OUT" "main: required_status_checks rule has bypass actors (no one may skip it)"
+
+# F3: strictness is checked across all rules at once. A context only in a
+# non-strict rule must fail even when another rule is strict.
+jq '
+  (map(select(.name == "Main: pull request and required checks"))[0]) as $main
+  | ($main | .name = "Main: all checks non-strict" | .rules = [.rules[] | if .type == "required_status_checks" then .parameters.strict_required_status_checks_policy = false else . end]) as $nonstrict
+  | ($main | .name = "Main: strict validate only" | .rules = [.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks = [.parameters.required_status_checks[] | select(.context == "validate")]]) as $strict
+  | map(select(.name != "Main: pull request and required checks")) + [$nonstrict, $strict]
+' "$FIX/desired.json" >"$TL_TMP/f3-strict-split.json"
+run_mut f3-strict-split.json
+assert_eq "F3: contexts outside the strict rule fail" 1 "$TL_STATUS"
+assert_contains "F3: names test (claude) as non-strict" "$TL_OUT" "main: required check test (claude) is not in a strict rule (branch must be up to date before merging)"
+assert_contains "F3: names test (codex) as non-strict" "$TL_OUT" "main: required check test (codex) is not in a strict rule (branch must be up to date before merging)"
+assert_contains "F3: names test-macos as non-strict" "$TL_OUT" "main: required check test-macos is not in a strict rule (branch must be up to date before merging)"
+assert_contains "F3: names coverage as non-strict" "$TL_OUT" "main: required check coverage is not in a strict rule (branch must be up to date before merging)"
+assert_contains "F3: names gitleaks as non-strict" "$TL_OUT" "main: required check gitleaks is not in a strict rule (branch must be up to date before merging)"
+
+# F4: tag creation restriction must be limited to repository admins.
+jq '.[] |= if .name == "Release tags: creation by admins only" then .bypass_actors = [{"actor_id": 999, "actor_type": "RepositoryRole", "bypass_mode": "always"}] else . end' \
+  "$FIX/desired.json" >"$TL_TMP/f4-actor999.json"
+run_mut f4-actor999.json
+assert_eq "F4: non-admin creation actor fails" 1 "$TL_STATUS"
+assert_contains "F4: names the creation restriction" "$TL_OUT" 'tags: refs/tags/v* creation must be limited to repository admins (bypass actors: [{"actor_id":999,"actor_type":"RepositoryRole","bypass_mode":"always"}])'
+
+jq '.[] |= if .name == "Release tags: creation by admins only" then .bypass_actors = [] else . end' \
+  "$FIX/desired.json" >"$TL_TMP/f4-empty.json"
+run_mut f4-empty.json
+assert_eq "F4: empty creation bypass list fails" 1 "$TL_STATUS"
+assert_contains "F4: empty bypass list is named" "$TL_OUT" "tags: refs/tags/v* creation must be limited to repository admins (bypass actors: [])"
+
+jq '.[] |= if .name == "Release tags: creation by admins only" then .bypass_actors = [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}, {"actor_id": 999, "actor_type": "RepositoryRole", "bypass_mode": "always"}] else . end' \
+  "$FIX/desired.json" >"$TL_TMP/f4-admin-plus.json"
+run_mut f4-admin-plus.json
+assert_eq "F4: admin plus another actor fails" 1 "$TL_STATUS"
+assert_contains "F4: extra creation actor is named" "$TL_OUT" "tags: refs/tags/v* creation must be limited to repository admins"
+
+# F5: an explicit refs/heads/<default> include must be recognised.
+jq '.[] |= if .name == "Main: pull request and required checks" then .conditions.ref_name.include = ["refs/heads/main"] else . end' \
+  "$FIX/desired.json" >"$TL_TMP/f5-explicit.json"
+run_mut f5-explicit.json
+assert_eq "F5: explicit refs/heads/main include passes" 0 "$TL_STATUS"
+assert_contains "F5: explicit include reports OK" "$TL_OUT" "OK"
+
+TL_STATUS=0
+TL_OUT="$(bash "$SCRIPT" --rulesets-file "$TL_TMP/f5-explicit.json" --default-branch trunk 2>&1)" || TL_STATUS=$?
+assert_eq "F5: explicit main include fails when the default branch is trunk" 1 "$TL_STATUS"
+assert_contains "F5: trunk mismatch names the pull request rule" "$TL_OUT" "pull_request"
+
+run_script --default-branch
+assert_eq "F5: --default-branch without a value is a usage error" 2 "$TL_STATUS"
+assert_contains "F5: --default-branch missing value message" "$TL_OUT" "ERROR: --default-branch requires a value"
+
+# F7: a missing bypass_actors key means the token cannot administer rulesets;
+# it must not read as "no bypass".
+jq '.[] |= if .name == "Main: pull request and required checks" then del(.bypass_actors) else . end' \
+  "$FIX/desired.json" >"$TL_TMP/f7-missing-bypass.json"
+run_mut f7-missing-bypass.json
+assert_eq "F7: a ruleset missing bypass_actors is a read error" 2 "$TL_STATUS"
+assert_contains "F7: names the ruleset and the admin requirement" "$TL_OUT" 'ERROR: ruleset "Main: pull request and required checks" has no bypass_actors field; the token needs admin access to read rulesets'
+
+
 tl_results
