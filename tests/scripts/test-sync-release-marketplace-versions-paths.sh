@@ -21,8 +21,34 @@ cd "$TL_TMP"
 # env vars (throwaway bare remotes stand in for GitHub); GH_STUB_TARGET is exported by
 # prepared_tree/release_tree with the fixture tree's tag commit.
 mkdir -p "$TL_TMP/bin2"
+cat >"$TL_TMP/bin2/gh" <<'GHSTUB'
+#!/usr/bin/env bash
+if [[ "${GH_STUB_NOT_FOUND:-0}" == "1" ]]; then
+  echo "gh: Not Found (HTTP 404)" >&2
+  exit 1
+fi
+tag=""
+for a in "$@"; do tag="$a"; done
+printf '{"tag_name":"%s","target_commitish":"%s","draft":%s,"prerelease":%s}\n' \
+  "${tag##*/}" "${GH_STUB_TARGET:-}" "${GH_STUB_DRAFT:-false}" "${GH_STUB_PRERELEASE:-false}"
+GHSTUB
 chmod +x "$TL_TMP/bin2/gh"
+cat >"$TL_TMP/bin2/fake-gpg" <<'PREFAKEGPG'
+#!/usr/bin/env bash
+cat >/dev/null
+printf '%s\n' "-----BEGIN PGP SIGNATURE-----" "" "ZmFrZQ==" "-----END PGP SIGNATURE-----"
+printf '[GNUPG:] SIG_CREATED D 1 8 00 1700000000 AAAABBBB\n' >&2
+PREFAKEGPG
+chmod +x "$TL_TMP/bin2/fake-gpg"
+# The batch clones the destination itself, so repo-local signer config cannot be seeded
+# there; carry the fake signer via env config slot 2 (j_git_identity set slots 0 and 1).
+export GIT_CONFIG_COUNT=3 GIT_CONFIG_KEY_2=gpg.program GIT_CONFIG_VALUE_2="$TL_TMP/bin2/fake-gpg"
+# make_plain_clone: like j_clone_remote but the clone inherits the working fake signer
+# via repo-local config (the batch's signed commit), without any user.key.
+make_plain_clone() { j_clone_remote "$1"; sb_sign "$1" fake-gpg; }
 export PATH="$TL_TMP/bin2:$PATH"
+# sb_sign: point a checkout at a (fake) signer.
+sb_sign() { git -C "$1" config gpg.program "$TL_TMP/bin2/$2"; git -C "$1" config user.signingkey T; }
 T="$TL_TMP/tree"
 ORIGIN="$TL_TMP/sb-origin.git"
 LOG="$TL_TMP/calls.log"
@@ -41,7 +67,7 @@ new_tree() {
     sync-codex-marketplace-version.sh; do
     cp "$TL_REPO_ROOT/scripts/$s" "$T/scripts/"
   done
-  cp "$TL_REPO_ROOT/scripts/lib/agent-plugins-common.sh" "$TL_REPO_ROOT/scripts/lib/release-bypass-audit.sh" "$T/scripts/lib/"
+  cp "$TL_REPO_ROOT/scripts/lib/agent-plugins-common.sh" "$TL_REPO_ROOT/scripts/lib/release-bypass-audit.sh" "$TL_REPO_ROOT/scripts/lib/agent-plugins-catalog.json" "$T/scripts/lib/"
   mkdir -p "$T/hooks/lib"; cp "$TL_REPO_ROOT/hooks/lib/runtime-paths.sh" "$T/hooks/lib/"
   jq -n '{version: "2.0.0"}' >"$T/package.json"
   jq -n '{name: "silver-bullet", version: "2.0.0"}' >"$T/.claude-plugin/plugin.json"
@@ -83,8 +109,9 @@ release_tree() {
 }
 SCRIPT="$T/scripts/sync-release-marketplace-versions.sh"
 run_release() {
-  tl_run env -u AGENT_PLUGINS_REPO_ROOT -u AGENT_PLUGINS_REPO_URL -u AGENT_PLUGINS_SKIP_PUSH \
+  tl_run env -u AGENT_PLUGINS_REPO_ROOT \
     -u MARKETPLACE_REPO_URL -u CODEX_MARKETPLACE_REPO_URL \
+    "AGENT_PLUGINS_REPO_URL=${J_REMOTE:-}" \
     TMPDIR="$TL_TMP/tmpdir" timeout 60 "$@"
 }
 remote_sb() { git -C "$J_REMOTE" show "main:$1" | jq -r --arg k "$2" '.plugins[] | select(.name=="silver-bullet") | getpath($k | split("."))'; }
@@ -184,17 +211,17 @@ TAGC="$(git -C "$T" rev-parse 'v2.0.0^{commit}')"
 run_release env AGENT_PLUGINS_REPO_URL="$J_REMOTE" bash "$SCRIPT" --publish v2.0.0
 assert_eq "publish exits 0" 0 "$TL_STATUS"
 assert_eq "CI checked once for the tagged commit, no pre-release gate" "ci $TAGC" "$(<"$LOG")"
-assert_contains "the push is reported" "$TL_OUT" "Pushed 2 commit(s) to origin/main"
+assert_contains "the push is reported" "$TL_OUT" "Pushed 1 commit(s) to origin/main"
 assert_contains "completion banner" "$TL_OUT" "The unified agent-plugins marketplace offers silver-bullet v2.0.0"
 assert_not_contains "no per-host banner before the push lands" "$TL_OUT" "manifest now offers silver-bullet"
-assert_contains "hosts report their commit as pending the single push" "$TL_OUT" "push pending"
+assert_contains "hosts report their preparation as pending the single commit" "$TL_OUT" "prepared in the shared checkout"
 assert_eq "remote Claude entry at 2.0.0" "2.0.0" "$(remote_sb "$CLAUDE_MF" version)"
 assert_eq "remote Codex entry at 2.0.0" "2.0.0" "$(remote_sb "$CODEX_MF" version)"
 assert_eq "remote Codex ref is the tag" "v2.0.0" "$(remote_sb "$CODEX_MF" source.ref)"
-assert_eq "one commit per host, newest first" "Bump silver-bullet Codex manifest to 2.0.0
-Bump silver-bullet Claude manifest to 2.0.0" "$(git -C "$J_REMOTE" log -2 --format=%s main)"
-assert_eq "each commit holds only its manifest" "$CODEX_MF $CLAUDE_MF" \
-  "$(for c in main main~1; do git -C "$J_REMOTE" show --name-only --format= "$c"; done | tr '\n' ' ' | sed 's/ $//')"
+assert_eq "one destination commit for both hosts (P7)" "Bump silver-bullet marketplace manifests to 2.0.0" \
+  "$(git -C "$J_REMOTE" log -1 --format=%s main)"
+assert_eq "the one commit holds both manifests" "$(printf '.agents/plugins/marketplace.json\n.claude-plugin/marketplace.json')" \
+  "$(git -C "$J_REMOTE" show --name-only --format= main | sort)"
 assert_eq "temporary clone removed" "" "$(ls -A "$TL_TMP/tmpdir")"
 assert_eq "publish leaves this repository untouched" "" "$(git -C "$T" status --porcelain)"
 
@@ -208,13 +235,13 @@ assert_eq "re-run leaves the remote alone" "$before" "$(git -C "$J_REMOTE" rev-p
 
 # --- a caller-owned marketplace checkout ---------------------------------------------------------
 j_make_remote "$TL_TMP/mk2"
-j_clone_remote "$TL_TMP/work"
+make_plain_clone "$TL_TMP/work"
 echo note >"$TL_TMP/work/notes.txt"; git -C "$TL_TMP/work" add notes.txt; git -C "$TL_TMP/work" commit -q -m "local work"
 remote_head="$(git -C "$J_REMOTE" rev-parse main)"
 : >"$LOG"
 run_release env AGENT_PLUGINS_REPO_ROOT="$TL_TMP/work" bash "$SCRIPT" --publish 2.0.0
 assert_eq "checkout with unpushed commits refused" 1 "$TL_STATUS"
-assert_contains "unpushed commits explained" "$TL_ERR" "has 1 unpushed commit(s) on top of origin/main"
+assert_contains "unpushed commits explained" "$TL_ERR" "stale destination parent"
 assert_eq "refused before any host ran" "" "$(git -C "$TL_TMP/work" status --porcelain)"
 assert_eq "unpushed commits not published" "$remote_head" "$(git -C "$J_REMOTE" rev-parse main)"
 
@@ -233,7 +260,7 @@ remote_head="$(git -C "$J_REMOTE" rev-parse main)"
 run_release env AGENT_PLUGINS_REPO_URL="$J_REMOTE" bash "$SCRIPT" --publish 2.0.0
 assert_eq "host failure fails the publish" 1 "$TL_STATUS"
 assert_contains "failing host named" "$TL_ERR" "$CODEX_MF is not valid JSON"
-assert_eq "nothing pushed after a host failure (the Claude commit stays local)" "$remote_head" "$(git -C "$J_REMOTE" rev-parse main)"
+assert_eq "nothing pushed after a host failure (no destination commit)" "$remote_head" "$(git -C "$J_REMOTE" rev-parse main)"
 assert_eq "temporary clone removed after a host failure" "" "$(ls -A "$TL_TMP/tmpdir")"
 
 # --- clone failure: nothing is published or changed (R13-19) -------------------------------------------
@@ -319,6 +346,9 @@ assert_eq "P7 re-run leaves the remote alone" "$before" "$(git -C "$J_REMOTE" re
 # Failed signature: no commit, both manifests restored byte-identical, nothing pushed.
 j_make_remote "$TL_TMP/p7mk2"
 j_clone_remote "$TL_TMP/p7work2"
+# The failing case pins a failing repo-local signer; drop the env-level working
+# signer so it cannot rescue the commit (repo-local config would win, but be explicit).
+unset GIT_CONFIG_KEY_2 GIT_CONFIG_VALUE_2; export GIT_CONFIG_COUNT=2
 sb_sign "$TL_TMP/p7work2" fail-gpg
 sb_release_tree
 p7_pre="$(sb_manifests "$TL_TMP/p7work2")"
@@ -376,7 +406,7 @@ sb_release_tree
 p7_remote="$(git -C "$J_REMOTE" rev-parse main)"
 run_release env AGENT_PLUGINS_REPO_ROOT="$TL_TMP/p7work4" AGENT_PLUGINS_REPO_URL="$J_REMOTE" bash "$SCRIPT" --publish 2.0.0
 assert_eq "P7 newer AP version exits 1" 1 "$TL_STATUS"
-assert_contains "P7 newer AP version explained" "$TL_ERR" "newer version"
+assert_contains "P7 newer AP version explained" "$TL_ERR" "forward-only"
 assert_eq "P7 newer AP version: checkout untouched" "" "$(git -C "$TL_TMP/p7work4" status --porcelain)"
 assert_eq "P7 newer AP version: remote untouched" "$p7_remote" "$(git -C "$J_REMOTE" rev-parse main)"
 

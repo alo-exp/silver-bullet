@@ -1,5 +1,7 @@
 {
   "description": "Unified alo-labs/agent-plugins catalog — Strategy A thin entries pointing at owning repos.",
+  "marketplaceRepo": "alo-labs/agent-plugins",
+  "marketplaceBranch": "main",
   "plugins": [
     {
       "name": "silver-bullet",

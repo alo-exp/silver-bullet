@@ -8,10 +8,17 @@
 #   scripts/sync-marketplace-version.sh --publish [version]
 #       Publish that version to the unified agent-plugins marketplace (defaults to
 #       alo-labs/agent-plugins): commit only .claude-plugin/marketplace.json there, push it
-#       and confirm the push. Needs the release tag v<version>; the release runs this
-#       through scripts/sync-release-marketplace-versions.sh --publish (docs/RELEASE.md).
+#       and confirm the push. Needs the release tag v<version> AND its public GitHub
+#       Release; the release runs this through
+#       scripts/sync-release-marketplace-versions.sh --publish, which prepares both hosts
+#       as one signed commit and pushes it once. --publish refuses unless the shared
+#       policy (agent_plugins_validate_release_target in agent-plugins-common.sh) passes:
+#       tag peeling to the approved commit on main, a public Release, the canonical
+#       destination checkout on its parent, and a forward-only version. An equal
+#       version/ref with a dead or different sha is REPAIRED, never a no-op.
 #
-# Exit 0 = in sync or synced; exit 1 = jq missing, invalid JSON, or a precondition failed.
+# Exit 0 = in sync or synced; exit 1 = jq missing, invalid JSON, or a precondition
+# (including the shared release-target policy) failed. No other exit codes.
 
 set -euo pipefail
 trap 'exit 1' ERR
@@ -90,6 +97,10 @@ if [[ "$AGENT_PLUGINS_PUBLISH" != "1" ]]; then
   exit 0
 fi
 
+# publish_marketplace_repo ROOT VERSION SHA: validate (policy), then align one manifest.
+# Batch runs set AGENT_PLUGINS_PREPARE_ONLY=1 and commit/push nothing: the wrapper makes
+# the single signed commit. Standalone ruins run the policy here, commit, and push with
+# the recorded destination parent.
 publish_marketplace_repo() {
   local root="$1"
   local version="$2"
@@ -108,8 +119,9 @@ publish_marketplace_repo() {
   }
 
   require_silver_bullet_entry "$manifest"
-  # Batch runs (AGENT_PLUGINS_SKIP_PUSH=1) are checked once by the release wrapper.
-  [[ "${AGENT_PLUGINS_SKIP_PUSH:-0}" == "1" ]] || agent_plugins_check_publishable "$root"
+  agent_plugins_require_unique_entries "$manifest"
+  # The shared release-target policy gates every publisher (standalone and batch alike).
+  agent_plugins_validate_release_target "$repo_root" "$version" "$release_sha" "$root" "$marketplace_rel"
   agent_plugins_require_clean_path "$root" "$marketplace_rel"
   remote_before=$(jq -r '.plugins[] | select(.name=="silver-bullet") | .version' "$manifest")
   # The unified marketplace always ships the tagged release commit.
@@ -120,8 +132,12 @@ publish_marketplace_repo() {
     return 0
   fi
 
+  if [[ "${AGENT_PLUGINS_PREPARE_ONLY:-0}" == "1" ]]; then
+    echo "✓ Claude marketplace manifest prepared in the shared checkout (the release wrapper commits both hosts once): $remote_before → $version"
+    return 0
+  fi
   agent_plugins_commit_paths "$root" "Bump silver-bullet Claude manifest to $version" "$marketplace_rel"
-  agent_plugins_push "$root"
+  agent_plugins_push "$root" "${AGENT_PLUGINS_DEST_PARENT:-}"
 
   remote_after=$(jq -r '.plugins[] | select(.name=="silver-bullet") | .version' "$manifest")
   echo "✓ Updated Claude marketplace manifest: $remote_before → $remote_after"
@@ -134,6 +150,9 @@ if [[ "$market_v" != "$plugin_v" ]]; then
   exit 1
 fi
 release_sha="$(agent_plugins_release_tag_commit "$repo_root" "$plugin_v")"
+if [[ -n "${AGENT_PLUGINS_APPROVED_SHA:-}" ]]; then
+  release_sha="$AGENT_PLUGINS_APPROVED_SHA"
+fi
 agent_plugins_require_tag_on_origin "$repo_root" "$plugin_v"
 agent_plugins_require_green_ci "$repo_root" "$plugin_v"
 
@@ -146,7 +165,9 @@ else
   publish_marketplace_repo "$tmp_repo_root" "$plugin_v" "$release_sha"
 fi
 
-if [[ "${AGENT_PLUGINS_SKIP_PUSH:-0}" == "1" ]]; then
+if [[ "${AGENT_PLUGINS_PREPARE_ONLY:-0}" == "1" ]]; then
+  echo "Claude marketplace manifest prepared in the shared checkout (the release wrapper commits both hosts once)."
+elif [[ "${AGENT_PLUGINS_SKIP_PUSH:-0}" == "1" ]]; then
   echo "Claude marketplace manifest committed in the shared checkout (push pending: the release wrapper pushes every host once)."
 else
 cat <<EOF

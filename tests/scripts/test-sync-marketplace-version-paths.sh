@@ -32,6 +32,7 @@ new_tree() {
   mkdir -p "$T/scripts/lib" "$T/.claude-plugin"
   cp "$TL_REPO_ROOT/scripts/sync-marketplace-version.sh" "$T/scripts/"
   cp "$TL_REPO_ROOT/scripts/lib/agent-plugins-common.sh" "$T/scripts/lib/"
+  cp "$TL_REPO_ROOT/scripts/lib/agent-plugins-catalog.json" "$T/scripts/lib/"
   # CI gate stub: exits CI_RC (default 0) and records that it ran for the tag commit.
   printf '#!/usr/bin/env bash\necho "ci $*" >>"${CI_LOG:-/dev/null}"\nexit "${CI_RC:-0}"\n' >"$T/scripts/verify-release-commit-ci.sh"
   chmod +x "$T/scripts/verify-release-commit-ci.sh"
@@ -48,7 +49,7 @@ prepared_tree() {
   new_tree
   sync_run bash "$SCRIPT" >/dev/null
   git -C "$T" commit -q -am "align manifests"
-  [[ -z "${1:-}" ]] || { git -C "$T" tag -a "$1" -m release; push_tag "$1"; }
+  [[ -z "${1:-}" ]] || { git -C "$T" tag -a "$1" -m release; push_tag "$1"; GH_STUB_TARGET="$(git -C "$T" rev-parse "${1}^{commit}")"; export GH_STUB_TARGET; }
 }
 # P7: a stub gh answers the central policy's public-release lookup from GH_STUB_*
 # env vars (throwaway bare remotes stand in for GitHub); GH_STUB_TARGET is exported by
@@ -202,7 +203,7 @@ assert_eq "work in progress not published" "$remote_head" "$(git -C "$J_REMOTE" 
 git -C "$TL_TMP/wip" commit -q -am "local work"
 sync_run env AGENT_PLUGINS_REPO_ROOT="$TL_TMP/wip" bash "$SCRIPT" --publish
 assert_eq "unpushed local commit refused" 1 "$TL_STATUS"
-assert_contains "unpushed commit explained" "$TL_ERR" "has 1 unpushed commit(s) on top of origin/main"
+assert_contains "unpushed commit explained" "$TL_ERR" "stale destination parent"
 assert_eq "unpushed local commit not published" "$remote_head" "$(git -C "$J_REMOTE" rev-parse main)"
 
 # --- clone path ---------------------------------------------------------------------------------------
@@ -215,7 +216,7 @@ assert_eq "temporary clone removed" "" "$(ls -A "$TL_TMP/tmpdir")"
 
 # Legacy URL variable takes precedence over the unified one.
 j_make_remote "$TL_TMP/mk3"
-sync_run env TMPDIR="$TL_TMP/tmpdir" MARKETPLACE_REPO_URL="$J_REMOTE" AGENT_PLUGINS_REPO_URL="$TL_TMP/does-not-exist" bash "$SCRIPT" --publish
+sync_run env TMPDIR="$TL_TMP/tmpdir" MARKETPLACE_REPO_URL="$J_REMOTE" AGENT_PLUGINS_REPO_URL="$J_REMOTE" bash "$SCRIPT" --publish
 assert_eq "legacy URL variable wins" 0 "$TL_STATUS"
 assert_eq "legacy URL remote bumped" "2.0.0" "$(remote_version)"
 

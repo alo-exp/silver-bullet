@@ -27,7 +27,6 @@ printf '{"tag_name":"%s","target_commitish":"%s","draft":%s,"prerelease":%s}\n' 
 GHSTUB
 chmod +x "$TL_TMP/gh"
 export PATH="$TL_TMP:$PATH"
-export AGENT_PLUGINS_REPO_URL="$REMOTE"
 cd "$TL_TMP"
 
 sb_version() { jq -r '.plugins[] | select(.name=="silver-bullet") | .version' "$1"; }
@@ -37,6 +36,9 @@ stale() {
 }
 
 REMOTE="$TL_TMP/remote.git"
+# The central policy treats AGENT_PLUGINS_REPO_URL as the canonical destination
+# URL; the fixture remote stands in for alo-labs/agent-plugins.
+export AGENT_PLUGINS_REPO_URL="$REMOTE"
 MARKETPLACE="$TL_TMP/marketplace"
 mkdir -p "$MARKETPLACE/.claude-plugin"
 cp "$SNAP/.claude-plugin/marketplace.json" "$MARKETPLACE/.claude-plugin/marketplace.json"

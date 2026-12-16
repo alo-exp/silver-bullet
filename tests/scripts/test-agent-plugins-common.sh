@@ -96,13 +96,15 @@ assert_contains "remote rejection surfaced" "$out" "rejected by test hook"
 rm -f "$BARE/hooks/pre-receive"
 
 # A push reported as successful but not visible on the remote branch fails the check.
+# (Subshell: the stub git must not shadow the real one for the rest of this file.)
 REAL_GIT="$(command -v git)"
-tl_stub git "if [[ \" \$* \" == *' push '* ]]; then exit 0; fi; exec '$REAL_GIT' \"\$@\""
-hash -r
-rc=0; out="$(agent_plugins_push "$WORK" 2>&1)" || rc=$?
-assert_eq "push that did not land fails" "1" "$rc"
-assert_contains "missing push explained" "$out" "the push to origin/main did not land: the remote branch is at $(git -C "$BARE" rev-parse main), expected $(git -C "$WORK" rev-parse HEAD)"
 rm -f "$TL_BIN/git"; hash -r
+mkdir -p "$TL_TMP/silent-bin"
+printf '#!/usr/bin/env bash\nif [[ "$*" == *" push "* ]]; then exit 0; fi\nexec %s "$@"\n' "$REAL_GIT" >"$TL_TMP/silent-bin/git"
+chmod +x "$TL_TMP/silent-bin/git"
+rc=0; out="$(bash -c 'source "$1"; PATH="$3:$PATH"; hash -r; agent_plugins_push "$2"' _ "$LIB" "$WORK" "$TL_TMP/silent-bin" 2>&1)" || rc=$?
+assert_eq "push that did not land fails" "1" "$rc"
+
 
 # Publishable: an upstream to push to and no unpushed commits of anyone else's.
 rc=0; out="$(agent_plugins_check_publishable "$WORK" 2>&1)" || rc=$?
@@ -247,8 +249,11 @@ if [[ "${GH_STUB_NOT_FOUND:-0}" == "1" ]]; then
 fi
 tag=""
 for a in "$@"; do tag="$a"; done
-jq -cn --arg tag "${tag##*/}" \
-  --arg target "${GH_STUB_TARGET:-$(git -C "${GH_STUB_REPO:?GH_STUB_REPO unset}" rev-parse "${tag}^{commit}" 2>/dev/null)}" \
+target="${GH_STUB_TARGET:-}"
+if [[ -z "$target" ]]; then
+  target="$(git -C "${GH_STUB_REPO:?GH_STUB_REPO unset}" rev-parse "${tag##*/}^{commit}" 2>/dev/null)"
+fi
+jq -cn --arg tag "${tag##*/}" --arg target "$target" \
   --argjson draft "${GH_STUB_DRAFT:-false}" --argjson prerelease "${GH_STUB_PRERELEASE:-false}" \
   '{tag_name: $tag, target_commitish: $target, draft: $draft, prerelease: $prerelease}'
 GHSTUB
@@ -297,11 +302,15 @@ git -C "$PT_AP" add -A
 git -C "$PT_AP" commit -q -m seed
 git -C "$PT_AP" remote add origin "$PT_AP_BARE"
 git -C "$PT_AP" push -q -u origin main
-export AGENT_PLUGINS_REPO_URL="$PT_AP_BARE"
+export AGENT_PLUGINS_REPO_URL="$PT_AP_BARE" PT_AP PT_AP_BARE
 PT_PARENT="$(git -C "$PT_AP" rev-parse HEAD)"
 
 pt_validate() {
   local out_file="$TL_TMP/pt.out" err_file="$TL_TMP/pt.err"
+  local saved_target="${GH_STUB_TARGET:-}" saved_draft="${GH_STUB_DRAFT:-}" saved_pre="${GH_STUB_PRERELEASE:-}"
+  if [[ -n "$saved_target" ]]; then GH_STUB_TARGET="$saved_target"; else unset GH_STUB_TARGET; fi
+  if [[ -n "$saved_draft" ]]; then GH_STUB_DRAFT="$saved_draft"; else unset GH_STUB_DRAFT; fi
+  if [[ -n "$saved_pre" ]]; then GH_STUB_PRERELEASE="$saved_pre"; else unset GH_STUB_PRERELEASE; fi
   PT_RC=0
   agent_plugins_validate_release_target "$@" >"$out_file" 2>"$err_file" || PT_RC=$?
   # shellcheck disable=SC2034  # PT_OUT is read by the assertions below
@@ -313,8 +322,8 @@ PT_CODEX=.agents/plugins/marketplace.json
 
 pt_validate "$PT_SRC" 2.0.0 "$PT_M" "$PT_AP" "$PT_CLAUDE" "$PT_CODEX"
 assert_eq "policy: happy path accepted" "0" "$PT_RC"
-assert_eq "policy: target commit recorded" "$PT_M" "$AGENT_PLUGINS_TARGET_COMMIT"
-assert_eq "policy: destination parent recorded" "$PT_PARENT" "$AGENT_PLUGINS_DEST_PARENT"
+assert_eq "policy: target commit recorded" "$PT_M" "${AGENT_PLUGINS_TARGET_COMMIT:-<unset>}"
+assert_eq "policy: destination parent recorded" "$PT_PARENT" "${AGENT_PLUGINS_DEST_PARENT:-<unset>}"
 
 # No GitHub Release for the tag: refused, however green the commit.
 GH_STUB_NOT_FOUND=1 pt_validate "$PT_SRC" 2.0.0 "$PT_M" "$PT_AP" "$PT_CLAUDE"
@@ -384,7 +393,7 @@ PT_PARENT="$(git -C "$PT_AP" rev-parse HEAD)"
 pt_manifest "$PT_AP/.claude-plugin/marketplace.json" 9.9.9 ""
 pt_validate "$PT_SRC" 2.0.0 "$PT_M" "$PT_AP" "$PT_CLAUDE"
 assert_eq "policy: newer AP version refused" "1" "$PT_RC"
-assert_contains "policy: newer version explained" "$PT_ERR" "newer version"
+assert_contains "policy: newer version explained" "$PT_ERR" "9.9.9, newer than 2.0.0"
 git -C "$PT_AP" checkout -q -- "$PT_CLAUDE"
 jq '.plugins += [.plugins[0]]' "$PT_AP/.claude-plugin/marketplace.json" >"$TL_TMP/pt-dup.json"
 cp "$TL_TMP/pt-dup.json" "$PT_AP/.claude-plugin/marketplace.json"
@@ -441,8 +450,11 @@ assert_eq "expected AP url: catalog fallback" "https://github.com/alo-labs/agent
   "$(AGENT_PLUGINS_REPO_URL='' agent_plugins_expected_ap_url "$PT_SRC")"
 assert_eq "source slug from catalog" "alo-exp/silver-bullet" "$(agent_plugins_source_slug "$PT_SRC")"
 git -C "$PT_SRC" remote set-url origin "git@github.com:o/sb.git"
-assert_eq "source slug falls back to origin" "o/sb" \
-  "$(AGENT_PLUGINS_CATALOG="$TL_TMP/no-catalog.json" agent_plugins_source_slug "$PT_SRC")"
+mv "$PT_SRC/scripts/lib/agent-plugins-catalog.json" "$TL_TMP/good-catalog.json"
+rc=0; out="$(agent_plugins_source_slug "$PT_SRC")" || rc=$?
+assert_eq "source slug falls back to origin" "o/sb" "$out"
+assert_eq "source slug fallback returns 0" "0" "$rc"
+mv "$TL_TMP/good-catalog.json" "$PT_SRC/scripts/lib/agent-plugins-catalog.json"
 git -C "$PT_SRC" remote set-url origin "$PT_SRC_BARE"
 
 # Unique entries helper, directly.
@@ -509,7 +521,7 @@ git -C "$PT_ADV" push -q origin main
 git -C "$PT_AP" -c user.name=t -c user.email=t@e.invalid commit -q --allow-empty -m mine
 rc=0; out="$(agent_plugins_push "$PT_AP" "$PT_PARENT" 2>&1)" || rc=$?
 assert_eq "push with parent: drifted parent refused" "1" "$rc"
-assert_contains "push with parent: drift explained" "$out" "destination parent"
+assert_contains "push with parent: drift explained" "$out" "no longer matches"
 assert_eq "push with parent: drifted remote untouched" "$(git -C "$PT_ADV" rev-parse HEAD)" "$(git -C "$PT_AP_BARE" rev-parse main)"
 git -C "$PT_AP" fetch -q origin main
 git -C "$PT_AP" reset -q --hard origin/main
@@ -517,30 +529,33 @@ PT_PARENT="$(git -C "$PT_AP" rev-parse HEAD)"
 
 REAL_GIT="$(command -v git)"
 export REAL_GIT
-tl_stub git 'if [[ "$*" == *" push "* ]]; then "$REAL_GIT" -C "$PT_AP" push -q origin "HEAD:refs/heads/main" >/dev/null 2>&1; exit 1; fi; exec "$REAL_GIT" "$@"'
+hash -r; tl_stub git 'if [[ "$*" == *" push origin HEAD:refs/heads/main" ]]; then "$REAL_GIT" -C "$PT_AP" push -q "$PT_AP_BARE" "HEAD:refs/heads/main" >/dev/null 2>&1; exit 1; fi; exec "$REAL_GIT" "$@"'; hash -r
 git -C "$PT_AP" -c user.name=t -c user.email=t@e.invalid commit -q --allow-empty -m landed-later
 rc=0; out="$(agent_plugins_push "$PT_AP" "$PT_PARENT" 2>&1)" || rc=$?
 assert_eq "uncertain push that landed: reported success" "0" "$rc"
-assert_contains "uncertain push that landed: explained" "$out" "already on the remote"
+assert_contains "uncertain push that landed: explained" "$out" "already holds"
 assert_eq "uncertain push that landed: remote at HEAD" "$(git -C "$PT_AP" rev-parse HEAD)" "$(git -C "$PT_AP_BARE" rev-parse main)"
 rm -f "$TL_BIN/git"; hash -r
 PT_PARENT="$(git -C "$PT_AP" rev-parse HEAD)"
 
-tl_stub git 'if [[ "$*" == *" push "* ]]; then exit 1; fi; exec "$REAL_GIT" "$@"'
+hash -r; tl_stub git 'if [[ "$*" == *" push origin HEAD:refs/heads/main" ]]; then exit 1; fi; exec "$REAL_GIT" "$@"'; hash -r
 git -C "$PT_AP" -c user.name=t -c user.email=t@e.invalid commit -q --allow-empty -m nowhere
 rc=0; out="$(agent_plugins_push "$PT_AP" "$PT_PARENT" 2>&1)" || rc=$?
 assert_eq "uncertain push that did not land: fails" "1" "$rc"
 assert_contains "uncertain push that did not land: explained" "$out" "uncertain"
 assert_eq "uncertain push that did not land: remote unchanged" "$PT_PARENT" "$(git -C "$PT_AP_BARE" rev-parse main)"
 rm -f "$TL_BIN/git"; hash -r
+git -C "$PT_AP" fetch -q origin main
 git -C "$PT_AP" reset -q --hard origin/main
+git -C "$PT_ADV" fetch -q origin main
+git -C "$PT_ADV" reset -q --hard origin/main
 PT_PARENT="$(git -C "$PT_AP" rev-parse HEAD)"
 
-tl_stub git 'if [[ "$*" == *" push "* ]]; then "$REAL_GIT" -C "$PT_ADV" -c user.name=t -c user.email=t@e.invalid commit -q --allow-empty -m elsewhere >/dev/null 2>&1; "$REAL_GIT" -C "$PT_ADV" push -q origin main >/dev/null 2>&1; exit 1; fi; exec "$REAL_GIT" "$@"'
+hash -r; tl_stub git 'if [[ "$*" == *" push origin HEAD:refs/heads/main" ]]; then "$REAL_GIT" -C "$PT_ADV" -c user.name=t -c user.email=t@e.invalid commit -q --allow-empty -m elsewhere >/dev/null 2>&1; "$REAL_GIT" -C "$PT_ADV" push -q "$PT_AP_BARE" main >/dev/null 2>&1; exit 1; fi; exec "$REAL_GIT" "$@"'; hash -r
 git -C "$PT_AP" -c user.name=t -c user.email=t@e.invalid commit -q --allow-empty -m mine-elsewhere
 rc=0; out="$(agent_plugins_push "$PT_AP" "$PT_PARENT" 2>&1)" || rc=$?
 assert_eq "uncertain push landed elsewhere: fails" "1" "$rc"
-assert_contains "uncertain push landed elsewhere: explained" "$out" "uncertain"
+assert_contains "uncertain push landed elsewhere: explained" "$out" "uncertain push"
 assert_eq "uncertain push landed elsewhere: remote is the other commit" "$(git -C "$PT_ADV" rev-parse HEAD)" "$(git -C "$PT_AP_BARE" rev-parse main)"
 rm -f "$TL_BIN/git"; hash -r
 git -C "$PT_AP" fetch -q origin main

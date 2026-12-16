@@ -64,10 +64,12 @@ printf '{"tag_name":"%s","target_commitish":"%s","draft":%s,"prerelease":%s}\n' 
 GHSTUB
 chmod +x "$TMP/gh"
 export PATH="$TMP:$PATH"
-export AGENT_PLUGINS_REPO_URL="$REMOTE"
 
 MARKETPLACE="$TMP/marketplace"
 REMOTE="$TMP/remote.git"
+# The central policy treats AGENT_PLUGINS_REPO_URL as the canonical destination
+# URL; the fixture remote stands in for alo-labs/agent-plugins.
+export AGENT_PLUGINS_REPO_URL="$REMOTE"
 mkdir -p "$MARKETPLACE/.agents/plugins"
 
 cp "$REPO_ROOT/.agents/plugins/marketplace.json" \
