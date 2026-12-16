@@ -56,14 +56,17 @@ run_hook_edit() {
   local file_path="$1"
   local input
   input=$(printf '{"tool_name":"Edit","tool_input":{"file_path":"%s"}}' "$file_path")
-  ( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null )
+  # A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+  # not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+  # can die of SIGPIPE and pipefail would report 141.
+  ( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
 }
 
 run_hook_write() {
   local file_path="$1"
   local input
   input=$(printf '{"tool_name":"Write","tool_input":{"file_path":"%s"}}' "$file_path")
-  ( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null )
+  ( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
 }
 
 run_hook_apply_patch() {
@@ -71,7 +74,7 @@ run_hook_apply_patch() {
   local input
   input=$(jq -n --arg p "$patch" \
     '{hook_event_name:"PreToolUse", tool_name:"apply_patch", tool_input:{patch:$p}}')
-  ( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null )
+  ( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
 }
 
 assert_blocks() {
@@ -258,7 +261,7 @@ run_hook_multiedit() {
   local file_path="$1"
   local input
   input=$(printf '{"tool_name":"MultiEdit","tool_input":{"file_path":"%s","edits":[]}}' "$file_path")
-  ( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null )
+  ( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
 }
 
 setup
@@ -292,7 +295,7 @@ echo "--- Group 7: owner allowance (sb:spec / sb:ingest -> REQUIREMENTS.md only,
 run_hook_bash() {
   local cmd="$1" input
   input=$(jq -n --arg c "$cmd" '{hook_event_name:"PreToolUse", tool_name:"Bash", tool_input:{command:$c}}')
-  ( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null )
+  ( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
 }
 STATE="${SB_TEST_DIR}/state"
 # The skill invoked last, sealed the way record-skill.sh does it.
