@@ -75,6 +75,13 @@ if [[ "\${STUB_CLOBBER_CONFIG:-}" == "1" ]]; then
   if [[ "$h" == "codex" ]]; then mkdir -p "\$HOME/.codex"; printf '[model]\\nname = "installer"\\n' >"\$HOME/.codex/config.toml";
   else mkdir -p "\$HOME/.claude"; printf '{"installerOnly":true}\\n' >"\$HOME/.claude/settings.json"; fi
 fi
+if [[ "\${STUB_REMOVE_PAYLOAD_ON_CALL:-}" == "\$n" ]]; then
+  rm -rf "\$cache_root"; rm -f "\$plugins_dir/installed_plugins.json"
+fi
+if [[ "\${STUB_SAME_PATH_AS_PRIOR:-}" == "1" && "\$n" -gt 1 && -f "\$HOME/.sb-stub-prior-version" ]]; then
+  prior="\$(cat "\$HOME/.sb-stub-prior-version")"
+  rm -rf "\$cache_root/\$install_ver"; ln -s "\$prior" "\$cache_root/\$install_ver"
+fi
 exit 0
 EOS
   chmod +x "$REL/scripts/install-$h.sh"
@@ -263,6 +270,15 @@ assert_not_contains "diagnostics-only happy marker never reads pass" "$(marker c
 vrun --host codex
 assert_eq "settings-preserving install passes" 0 "$TL_STATUS"
 assert_contains "settings preserved reported" "$TL_OUT" "settings: PASS"
+
+# a payload that vanishes before verification fails as stale
+vrun_pin "$TL_TMP/isolated-vanish" STUB_REMOVE_PAYLOAD_ON_CALL=1 --host codex
+assert_eq "vanishing payload fails" 1 "$TL_STATUS"
+assert_contains "vanishing payload FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (installed payload is stale)"
+# a payload at the prior path fails the distinct-path guard
+vrun_pin "$TL_TMP/isolated-samepath" STUB_SAME_PATH_AS_PRIOR=1 --host codex
+assert_eq "same-path payload fails" 1 "$TL_STATUS"
+assert_contains "same-path FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (installed payload is stale (expected 1.0.0, got 1.0.0))"
 
 # --- absent host CLI: fails in release scope, unavailable only in diagnostics-only ---
 rm -f "$TL_BIN/claude" "$TL_BIN/codex"; hash -r

@@ -299,5 +299,23 @@ assert_eq "same-version upgrade exits 0" 0 "$TL_STATUS"
 cell2 STUB_CLOBBER_CONFIG=1 -- --host codex --mode fresh --scope rc
 assert_eq "fresh config clobber fails" 1 "$TL_STATUS"
 assert_contains "fresh settings FAIL line" "$TL_OUT" "(settings not preserved)"
+# a prior tag whose tree has no readable version fails before seeding
+mkdir -p "$TL_TMP/badtag-tree"
+git -C "$TL_TMP/badtag-tree" init -q -b main
+git -C "$TL_TMP/badtag-tree" config user.email t@example.com; git -C "$TL_TMP/badtag-tree" config user.name T; git -C "$TL_TMP/badtag-tree" config commit.gpgsign false
+printf '{"name":"x"}\n' >"$TL_TMP/badtag-tree/package.json"
+cp "$WT2/scripts/install-codex.sh" "$TL_TMP/badtag-tree/install-codex.sh" 2>/dev/null || true
+git -C "$TL_TMP/badtag-tree" add -A; git -C "$TL_TMP/badtag-tree" commit -q -m bad; git -C "$TL_TMP/badtag-tree" tag v0.0.1
+cell2 SB_RC_PREVIOUS_TAG=v0.0.1 -- --host codex --mode upgrade --scope rc
+assert_eq "prior tree without a version fails the cell" 1 "$TL_STATUS"
+assert_contains "prior version unknown FAIL line" "$TL_OUT" "(prior payload version unknown: v0.0.1)"
+# an upgrade whose payload vanishes before verification fails as missing
+cell2 SB_RC_PREVIOUS_TAG=v1.0.1 STUB_REMOVE_PAYLOAD_ON_CALL=2 -- --host codex --mode upgrade --scope rc
+assert_eq "vanishing upgrade payload fails the cell" 1 "$TL_STATUS"
+assert_contains "missing upgrade payload FAIL line" "$TL_OUT" "(new payload missing after upgrade install)"
+# a reinstall payload that reports the prior path fails the distinct-path guard
+cell2 SB_RC_PREVIOUS_TAG=v1.0.1 STUB_SAME_PATH_AS_PRIOR=1 -- --host codex --mode upgrade --scope rc
+assert_eq "non-distinct upgrade path fails the cell" 1 "$TL_STATUS"
+assert_contains "distinct path FAIL line" "$TL_OUT" "(new payload path is not distinct from prior payload path)"
 
 tl_results

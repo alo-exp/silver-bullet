@@ -157,4 +157,12 @@ OP_AFTER="$(cd "$OP" && find . -type f -exec sh -c 'for f; do printf "%s " "$f";
 # lands under SB_RUNTIME_STATE_DIR (inside the sandbox HOME in tests), never in OP.
 assert_eq "operator HOME byte-identical afterwards" "$OP_BEFORE" "$OP_AFTER"
 
+# with no inherited state dir the marker copy resolves it from runtime-paths
+restore_rp="$T/hooks/lib/runtime-paths.sh"
+if [[ ! -f "$restore_rp" ]]; then cp "$TL_REPO_ROOT/hooks/lib/runtime-paths.sh" "$restore_rp"; fi
+smoke env -u SB_RUNTIME_STATE_DIR X=1 --
+assert_eq "resolved state dir run exits 0" 0 "$TL_STATUS"
+assert_contains "marker copied to the resolved state dir" "$TL_OUT" "Copied marker to ${HOME}/.claude/.silver-bullet/pre-release-host-smoke"
+assert_file_exists "resolved marker persisted" "${HOME}/.claude/.silver-bullet/pre-release-host-smoke"
+
 tl_results

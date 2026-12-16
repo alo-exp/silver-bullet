@@ -88,6 +88,19 @@ if [[ "\${STUB_KEEP_STALE_CURRENT:-}" == "1" && "\$n" -gt 1 && -f "\$HOME/.sb-st
   rm -rf "\$cache_root/current"; ln -s "\$(cat "\$HOME/.sb-stub-prior-version")" "\$cache_root/current"
   rm -f "\$registry"
 fi
+if [[ "\${STUB_SAME_PATH_AS_PRIOR:-}" == "1" && "\$n" -gt 1 && -f "\$HOME/.sb-stub-prior-version" ]]; then
+  prior="\$(cat "\$HOME/.sb-stub-prior-version")"
+  rm -rf "\$cache_root/\$install_ver"; ln -s "\$prior" "\$cache_root/\$install_ver"
+  mkdir -p "\$(dirname "\$registry")"
+  if [[ "$host" == "codex" ]]; then
+    jq -n --arg v "\$install_ver" --arg p "\$cache_root/current" --arg id "\$plugin_id" '{version:2,plugins:{(\$id):[{version:\$v,installPath:\$p}]}}' >"\$registry"
+  else
+    jq -n --arg v "\$install_ver" --arg p "\$cache_root/current" --arg id "\$plugin_id" '{plugins:{(\$id):[{version:\$v,installPath:\$p}]}}' >"\$registry"
+  fi
+fi
+if [[ "\${STUB_REMOVE_PAYLOAD_ON_CALL:-}" == "\$n" ]]; then
+  rm -rf "\$cache_root"; rm -f "\$registry"
+fi
 
 exit 0
 EOS
