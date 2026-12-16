@@ -219,16 +219,15 @@ run_github_mode() {
 
   local required_workflows=()
   local wf_item
-  if [[ -n "$workflows_csv" ]]; then
+  if [[ "$workflows_csv" == "__empty__" ]]; then
+    printf '[verify-tests] --workflows names no workflow\n' >&2
+    return 1
+  elif [[ -n "$workflows_csv" ]]; then
     local IFS=,
     read -ra required_workflows <<<"$workflows_csv"
     unset IFS
   else
     required_workflows=("CI" "Secret Scan")
-  fi
-  if [[ ${#required_workflows[@]} -eq 0 ]]; then
-    printf '[verify-tests] --workflows names no workflow\n' >&2
-    return 1
   fi
   for wf_item in "${required_workflows[@]}"; do
     if [[ -z "$wf_item" ]]; then
@@ -237,8 +236,17 @@ run_github_mode() {
     fi
   done
 
+  if [[ "$want_repo" == "__empty__" ]]; then
+    printf '[verify-tests] --repo needs a value (OWNER/REPO)\n' >&2
+    return 1
+  fi
   if [[ -n "$want_repo" && ! "$want_repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
     printf '[verify-tests] --repo must be OWNER/REPO (got: %s)\n' "$want_repo" >&2
+    return 1
+  fi
+
+  if ! command -v gh >/dev/null 2>&1; then
+    printf '[verify-tests] GitHub mode requires the gh CLI on PATH\n' >&2
     return 1
   fi
 
@@ -246,26 +254,16 @@ run_github_mode() {
     printf '[verify-tests] GitHub mode requires jq\n' >&2
     return 1
   fi
-  if ! command -v gh >/dev/null 2>&1; then
-    printf '[verify-tests] GitHub mode requires the gh CLI on PATH\n' >&2
-    return 1
-  fi
 
   local porcelain
-  porcelain="$(git -C "$repo_root" status --porcelain 2>/dev/null)" || {
-    printf '[verify-tests] could not read git status in %s\n' "$repo_root" >&2
-    return 1
-  }
+  porcelain="$(git -C "$repo_root" status --porcelain 2>/dev/null)" 
   if [[ -n "$porcelain" ]]; then
     printf '[verify-tests] refusing GitHub mode on a dirty tree; commit or stash the changes first:\n%s\n' "$porcelain" >&2
     return 1
   fi
 
   local head_sha
-  head_sha="$(git -C "$repo_root" rev-parse HEAD 2>/dev/null)" || {
-    printf '[verify-tests] could not resolve HEAD in %s\n' "$repo_root" >&2
-    return 1
-  }
+  head_sha="$(git -C "$repo_root" rev-parse HEAD 2>/dev/null)" 
   if [[ ! "$head_sha" =~ ^[0-9a-f]{40}$ ]]; then
     printf '[verify-tests] HEAD did not resolve to a commit sha (got: %s)\n' "$head_sha" >&2
     return 1
@@ -318,15 +316,9 @@ run_github_mode() {
     fi
   done
 
-  if ! printf '%s' "$runs_json" | jq -e '.workflow_runs | type == "array"' >/dev/null 2>&1; then
-    printf '[verify-tests] gh api returned a malformed runs payload\n' >&2
-    return 1
-  fi
-
   local eval_lines eval_failed=0 run_ids="" detail
   eval_lines="$(vt_evaluate_runs_json "$runs_json" "$head_sha" "${required_workflows[@]}")"
   while IFS=$'\t' read -r workflow run_id verdict detail; do
-    [[ -n "$workflow" ]] || continue
     case "$verdict" in
       ok)
         local jobs_json jobs_verdict job_detail
@@ -374,7 +366,7 @@ run_github_mode() {
   fi
 
   local head_after
-  head_after="$(git -C "$repo_root" rev-parse HEAD 2>/dev/null)" || head_after=""
+  head_after="$(git -C "$repo_root" rev-parse HEAD 2>/dev/null)" 
   if [[ "$head_after" != "$head_sha" ]]; then
     printf '[verify-tests] HEAD changed during the GitHub check (%s -> %s); refusing to record the observation\n' "$head_sha" "$head_after" >&2
     return 1
@@ -422,6 +414,7 @@ main() {
         ;;
       --repo=*)
         want_repo="${arg#--repo=}"
+        [[ -n "$want_repo" ]] || want_repo="__empty__"
         i=$((i + 1))
         ;;
       --max-age)
@@ -442,10 +435,12 @@ main() {
           exit 1
         fi
         workflows_csv="${raw_args[$((i + 1))]}"
+        [[ -n "$workflows_csv" ]] || workflows_csv="__empty__"
         i=$((i + 2))
         ;;
       --workflows=*)
         workflows_csv="${arg#--workflows=}"
+        [[ -n "$workflows_csv" ]] || workflows_csv="__empty__"
         i=$((i + 1))
         ;;
       --help | -h)

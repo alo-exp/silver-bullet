@@ -243,8 +243,13 @@ if [[ "${1:-}" == "api" ]]; then
       if [[ "$ep" == *"/jobs"* ]]; then
         # repos/{owner}/{repo}/actions/runs/{id}/jobs[?...]
         run_id="$(printf '%s' "$ep" | sed -E 's#.*/runs/([0-9]+)/jobs.*#\1#')"
-        if [[ "$run_id" == "111" ]]; then
-          if [[ "$scenario" == "skipped-job" ]]; then
+        if [[ "$run_id" == "999" ]]; then
+          printf 'stub gh: jobs unavailable' >&2
+          exit 1
+        elif [[ "$run_id" == "111" ]]; then
+          if [[ "$scenario" == "bad-jobs" ]]; then
+            printf '{"jobs": "nope"}'
+          elif [[ "$scenario" == "skipped-job" ]]; then
             printf '%s' "${GH_JOBS_SKIPPED}"
           elif [[ "$scenario" == "cancelled-job" ]]; then
             printf '%s' "${GH_JOBS_BAD}"
@@ -269,8 +274,18 @@ if [[ "${1:-}" == "api" ]]; then
         other-sha)
           printf '%s' "${GH_RUNS_OTHER_SHA}"
           ;;
+        fail-jobs-999)
+          printf '%s' "${GH_RUNS_FAILJOBS}"
+          ;;
         pr-event-only)
           printf '%s' "${GH_RUNS_PR_ONLY}"
+          ;;
+        failing)
+          printf 'stub gh: api unavailable' >&2
+          exit 1
+          ;;
+        pagecap)
+          jq -cn '{total_count:9999, workflow_runs: [range(100) | {id:(2000+.), name:"Other", head_sha:"0000000000000000000000000000000000000000", event:"push", status:"completed", conclusion:"success"}]}'
           ;;
         paged)
           if [[ "$ep" == *"page=2"* ]]; then
@@ -371,7 +386,7 @@ run_gh_verify() {
     GH_SCENARIO="$scenario" \
     GH_RUNS_OK="$GH_RUNS_OK" GH_RUNS_NO_SECRET="$GH_RUNS_NO_SECRET" \
     GH_RUNS_PENDING="$GH_RUNS_PENDING" GH_RUNS_OTHER_SHA="$GH_RUNS_OTHER_SHA" \
-    GH_RUNS_PR_ONLY="$GH_RUNS_PR_ONLY" GH_JOBS_OK="$GH_JOBS_OK" GH_JOBS_BAD="$GH_JOBS_BAD" GH_JOBS_SKIPPED="$GH_JOBS_SKIPPED" \
+    GH_RUNS_PR_ONLY="$GH_RUNS_PR_ONLY" GH_RUNS_FAILJOBS="${GH_RUNS_FAILJOBS:-}" GH_JOBS_OK="$GH_JOBS_OK" GH_JOBS_BAD="$GH_JOBS_BAD" GH_JOBS_SKIPPED="$GH_JOBS_SKIPPED" \
     GH_CALL_LOG="$GH_CALL_LOG" \
     PATH="$GH_BIN:$PATH" \
     SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$GH_MARKER" \
@@ -439,7 +454,7 @@ HOOK_OUTPUT=$(
   GH_SCENARIO="$GH_SCENARIO" \
   GH_RUNS_OK="$GH_RUNS_OK" GH_RUNS_NO_SECRET="$GH_RUNS_NO_SECRET" \
   GH_RUNS_PENDING="$GH_RUNS_PENDING" GH_RUNS_OTHER_SHA="$GH_RUNS_OTHER_SHA" \
-  GH_RUNS_PR_ONLY="$GH_RUNS_PR_ONLY" GH_JOBS_OK="$GH_JOBS_OK" GH_JOBS_BAD="$GH_JOBS_BAD" GH_JOBS_SKIPPED="$GH_JOBS_SKIPPED" \
+  GH_RUNS_PR_ONLY="$GH_RUNS_PR_ONLY" GH_RUNS_FAILJOBS="${GH_RUNS_FAILJOBS:-}" GH_JOBS_OK="$GH_JOBS_OK" GH_JOBS_BAD="$GH_JOBS_BAD" GH_JOBS_SKIPPED="$GH_JOBS_SKIPPED" \
   GH_CALL_LOG="$GH_CALL_LOG" GH_MOVE_REPO="$GH_REPO" GH_MOVE_FLAG="$GH_REPO/.gh-moved-flag" \
   PATH="$GH_BIN:$PATH" \
   SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$GH_MARKER" \
@@ -541,6 +556,22 @@ run_gh_verify "$GH_REPO" --github --workflows "NoSuchWorkflow"
 assert_eq "custom workflow list naming a missing workflow exits non-zero" "1" "$HOOK_EXIT"
 assert_file_missing "missing custom workflow writes no marker" "$GH_MARKER"
 
+echo "--- GitHub mode: --workflows with an empty name is refused by parsing ---"
+make_gh_repo gh-emptywf
+GH_SCENARIO="good"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github --workflows ","
+assert_eq "--workflows ',' exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "--workflows ',' writes no marker" "$GH_MARKER"
+
+echo "--- GitHub mode: page cap refused (runs stay full past 10 pages) ---"
+make_gh_repo gh-pagecap
+GH_SCENARIO="pagecap"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github
+assert_eq "page cap exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "page cap writes no marker" "$GH_MARKER"
+
 echo "--- GitHub mode: no gh on PATH refused ---"
 # A PATH with every tool the script needs except gh (this file predates
 # tests/lib/testlib.sh, so build it inline rather than via tl_path_without).
@@ -594,6 +625,151 @@ rm -f "$GH_MARKER"
 run_gh_verify "$GH_REPO" --help
 assert_eq "--help exits 0" "0" "$HOOK_EXIT"
 assert_contains "--help documents github mode" "$HOOK_OUTPUT" "--github"
+
+echo "--- GitHub mode: failed gh api call refused ---"
+make_gh_repo gh-apifail
+GH_SCENARIO="failing"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github
+assert_eq "failing gh api exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "failing gh api writes no marker" "$GH_MARKER"
+
+echo "--- GitHub mode: malformed jobs payload refused ---"
+make_gh_repo gh-badjobs
+GH_SCENARIO="bad-jobs"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github
+assert_eq "malformed jobs payload exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "malformed jobs payload writes no marker" "$GH_MARKER"
+
+echo "--- GitHub mode: no origin remote refused ---"
+make_gh_repo gh-noorigin
+GH_SCENARIO="good"
+git -C "$GH_REPO" remote remove origin
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github
+assert_eq "no origin exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "no origin writes no marker" "$GH_MARKER"
+
+echo "--- GitHub mode: run conclusion failure refused ---"
+make_gh_repo gh-runfailure
+# reuse the pending-scenario runs shape but with a completed failure conclusion
+GH_RUNS_OK="$(jq -cn --arg sha "$GH_SHA" '{total_count:2, workflow_runs:[
+  {id:111, name:"CI", head_sha:$sha, event:"push", status:"completed", conclusion:"failure"},
+  {id:222, name:"Secret Scan", head_sha:$sha, event:"push", status:"completed", conclusion:"success"}
+]}')"
+export GH_RUNS_OK
+GH_SCENARIO="good"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github
+assert_eq "failed run conclusion exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "failed run writes no marker" "$GH_MARKER"
+
+echo "--- GitHub mode: missing flag values refused ---"
+make_gh_repo gh-flagvals
+GH_SCENARIO="good"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github --repo
+assert_eq "--repo without value exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "--repo without value writes no marker" "$GH_MARKER"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github --max-age
+assert_eq "--max-age without value exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "--max-age without value writes no marker" "$GH_MARKER"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github --workflows
+assert_eq "--workflows without value exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "--workflows without value writes no marker" "$GH_MARKER"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github --workflows ""
+assert_eq "empty --workflows exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "empty --workflows writes no marker" "$GH_MARKER"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github --workflows "CI,,Secret Scan"
+assert_eq "--workflows with an empty name exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "--workflows with an empty name writes no marker" "$GH_MARKER"
+
+echo "--- GitHub mode: equals forms and short flags ---"
+make_gh_repo gh-equals
+GH_SCENARIO="good"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github --max-age=60 --workflows=CI
+assert_eq "--max-age=/--workflows= forms exit 0" "0" "$HOOK_EXIT"
+assert_file_exists "--max-age=/--workflows= forms write the marker" "$GH_MARKER"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" -h
+assert_eq "-h exits 0" "0" "$HOOK_EXIT"
+
+echo "--- GitHub mode: missing-value and value-validation branches ---"
+make_gh_repo gh-branches
+GH_SCENARIO="good"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github --repo=
+assert_eq "empty --repo= exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "empty --repo= writes no marker" "$GH_MARKER"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github --workflows=
+assert_eq "empty --workflows= exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "empty --workflows= writes no marker" "$GH_MARKER"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github --max-age=
+assert_eq "empty --max-age= exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "empty --max-age= writes no marker" "$GH_MARKER"
+
+echo "--- GitHub mode: jobs api failure refused (second workflow) ---"
+make_gh_repo gh-jobsfail
+GH_RUNS_FAILJOBS="$(jq -cn --arg sha "$GH_SHA" '{total_count:2, workflow_runs:[
+  {id:111, name:"CI", head_sha:$sha, event:"push", status:"completed", conclusion:"success"},
+  {id:999, name:"Secret Scan", head_sha:$sha, event:"push", status:"completed", conclusion:"success"}
+]}')"
+export GH_RUNS_FAILJOBS
+GH_SCENARIO="fail-jobs-999"
+rm -f "$GH_MARKER"
+run_gh_verify "$GH_REPO" --github
+assert_eq "failing jobs api exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "failing jobs api writes no marker" "$GH_MARKER"
+
+echo "--- GitHub mode: HEAD unresolvable refused ---"
+# A repo whose HEAD does not resolve (fresh init, no commits) cannot observe.
+EMPTY_REPO="$(mktemp -d)"
+git -C "$EMPTY_REPO" init -q -b main
+git -C "$EMPTY_REPO" config user.email "test@example.com"
+git -C "$EMPTY_REPO" config user.name "Test"
+printf '{}\n' >"$EMPTY_REPO/.silver-bullet.json"
+git -C "$EMPTY_REPO" remote add origin "https://github.com/alo-exp/silver-bullet.git"
+GH_SCENARIO="good"
+rm -f "$GH_MARKER"
+run_gh_verify "$EMPTY_REPO" --github
+assert_eq "unresolvable HEAD exits non-zero" "1" "$HOOK_EXIT"
+assert_file_missing "unresolvable HEAD writes no marker" "$GH_MARKER"
+rm -rf "$EMPTY_REPO"
+
+echo "--- GitHub mode: no jq on PATH refused ---"
+make_gh_repo gh-nojq
+GH_SCENARIO="good"
+NOJQ_BIN="$(mktemp -d)"
+for _tool in bash git date mkdir dirname printf cat head sed awk; do
+  _src="$(command -v "$_tool" 2>/dev/null || true)"
+  [[ -n "$_src" ]] && ln -s "$_src" "$NOJQ_BIN/$_tool"
+done
+unset _tool _src
+ln -s "$GH_BIN/gh" "$NOJQ_BIN/gh"
+set +e
+HOOK_OUTPUT=$(
+  cd "$GH_REPO" &&
+  PATH="$NOJQ_BIN" \
+  SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$GH_MARKER" \
+    bash "$HOOK" --github 2>&1
+)
+HOOK_EXIT=$?
+set -e
+rm -rf "$NOJQ_BIN"
+# Without jq the local-mode config read also yields no commands, but GitHub
+# mode must refuse rather than guess: it needs jq to parse the payloads.
+assert_eq "no jq exits non-zero" "1" "$HOOK_EXIT"
+assert_contains "no jq message names jq" "$HOOK_OUTPUT" "jq"
+assert_file_missing "no jq writes no marker" "$GH_MARKER"
+
 
 echo "--- default mode still runs the local commands (no gh needed) ---"
 make_gh_repo gh-default
