@@ -6,7 +6,7 @@ Handoff for the effort to bring first-party code to 100% measured coverage with 
 
 - Tooling: `tests/coverage/run-coverage.sh` (`make coverage`), engine `tests/coverage/sbcov.py`, scope `tests/coverage/scope.json`. See [../../TESTING.md](../../TESTING.md).
 - Metrics: Bash statements, lines and functions; Python statements and branches; JS/TS lines, functions and branches.
-- Target: `--fail-under 100`, enforced by the CI coverage job. It is evaluated on the denominator minus four audited statements listed in `tests/coverage/known-limits.json` (see Known measurement limits); no other statement is excluded.
+- Target: `--fail-under 100`, enforced by the CI coverage job. It is evaluated on the denominator minus six audited statements listed in `tests/coverage/known-limits.json` (see Known measurement limits); no other statement is excluded.
 - Denominator at the baseline (2026-10-17): Bash 44,168 statements in 353 files; Python 19,483 statements in 108 files; JS/TS 7 files (about 1,400 lines). Generated mirrors and test code are excluded.
 
 ## Final result
@@ -20,7 +20,7 @@ CI run 39176781413 on commit `bd0cdb2` (coverage job with `--fail-under 100`; al
 | Python | 111 files; statements 19782/19782 (100.00%), branches 8442/8442 (100.00%) |
 | JS/TS | 7 files; lines 1543/1543, functions 116/116, branches 486/486 (all 100.00%) |
 
-These totals exclude the four audited statements in `tests/coverage/known-limits.json` (see Known measurement limits). Measurement limits the report itself prints: 259 modified staged copies are ignored because their traces do not match the source; 313 bash trace hits are unattributed (eval/trap bodies or analyzer gaps); Bash parse errors near `hooks/lib/agentmemory-gate.sh` line 302, `hooks/lib/graphify-gate.sh` line 180 and `scripts/lib/global-toolstack/common.sh` lines 390 and 540 mean statements near those lines may be miscounted. Bash has no branch metric (statements, lines and functions only); JS/TS has no statement metric.
+These totals exclude the six audited statements in `tests/coverage/known-limits.json` (see Known measurement limits). Measurement limits the report itself prints: 259 modified staged copies are ignored because their traces do not match the source; 313 bash trace hits are unattributed (eval/trap bodies or analyzer gaps); Bash parse errors near `hooks/lib/agentmemory-gate.sh` line 302, `hooks/lib/graphify-gate.sh` line 180 and `scripts/lib/global-toolstack/common.sh` lines 390 and 540 mean statements near those lines may be miscounted. Bash has no branch metric (statements, lines and functions only); JS/TS has no statement metric.
 
 Final packages merged in the last round: Q-final-gaps (last Bash and Python gaps, lint-shell test), limits (known-limits mechanism, CI `--fail-under 100`), R-default-paths (tests for the sibling-directory defaults from the portability fix `f088c3f`), and the minimax-proxy test race fix (`bd0cdb2`).
 
@@ -133,7 +133,7 @@ Statements that cannot run are removed, not excluded: each removal is its own `r
 
 ### Audited known limits
 
-`tests/coverage/known-limits.json` removes exactly four statements from the Bash denominator (the covered count and the total; they are not counted as covered, and function counts are unchanged). `--fail-under 100` is enforced on the denominator minus these four statements. `sbcov.py report` validates the file on every run: an entry for a file outside `scope.json`, with no statement of that command word at that line, or whose statement was covered in the run (`stale known limit: now covered`) is an error and the report exits 3. Entries for files not measured in a `--only` run are skipped. See [../../TESTING.md](../../TESTING.md).
+`tests/coverage/known-limits.json` removes exactly six statements from the Bash denominator (the covered count and the total; they are not counted as covered, and function counts are unchanged). `--fail-under 100` is enforced on the denominator minus these six statements. `sbcov.py report` validates the file on every run: an entry for a file outside `scope.json`, with no statement of that command word at that line, or whose statement was covered in the run (`stale known limit: now covered`) is an error and the report exits 3. Entries for files not measured in a `--only` run are skipped. See [../../TESTING.md](../../TESTING.md).
 
 | File:line | Word | Kind | Why |
 |---|---|---|---|
@@ -141,3 +141,5 @@ Statements that cannot run are removed, not excluded: each removal is its own `r
 | `.planning/scripts/phase-lock.sh:490` | `exit` | unreachable | The `exit` ending the same dead arm. |
 | `hooks/lib/orchestrator-scheduler.sh:773` | `true` | unmeasurable | The `\|\| true` after `tmpl=$(jq ...)` in `sb_scheduler_mark_handoff_dispatched` is the late-reported fallback described above. It runs: removing it fails `tests/hooks/test-orchestrator-failure-paths-scheduler-lib.sh`. |
 | `scripts/enterprise-e2e/lib/core.sh:26` | `*` | unmeasurable | `done < <("$@")` in `enterprise_e2e_read_lines_to_array` runs a dynamic command; xtrace prints the resolved command, so the static word match fails. It runs: `tests/scripts/test-enterprise-e2e-core-fixture.sh` asserts the resulting array. |
+| `scripts/verify-tests.sh:268` | `printf` | unreachable | The HEAD-shape refusal after a successful `git rev-parse HEAD`: on a resolved HEAD `rev-parse` prints a 40-hex sha (or fails, which `set -e` ends), so the non-sha message cannot run. Kept as a guard if `rev-parse` output ever changes shape; `tests/hooks/test-verify-tests.sh` covers the failure exit. |
+| `scripts/verify-tests.sh:269` | `return` | unreachable | The `return` paired with the unreachable HEAD-shape refusal above. |
