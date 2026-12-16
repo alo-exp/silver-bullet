@@ -181,8 +181,11 @@ cat >"$FAKE_BIN/jq" <<'SH'
 exit 1
 SH
 chmod +x "$FAKE_BIN/jq"
-out=$(cd "$TMPDIR_TEST" && printf '{"hook_event_name":"Stop","prompt":""}' \
-  | env PATH="$FAKE_BIN:$PATH" SB_RUNTIME_PRESERVE_STATE_DIR=1 SB_RUNTIME_STATE_DIR="$SB_TEST_DIR" SILVER_BULLET_STATE_FILE="$SILVER_BULLET_STATE_FILE" bash "$HOOK" 2>/dev/null)
+# A file, not a pipe: with the fake jq this hook still reads stdin first
+# (hooks/outcomes-check.sh:27), but the pipe shape is removed so a future
+# pre-read guard cannot turn printf's SIGPIPE into a pipefail 141.
+printf '{"hook_event_name":"Stop","prompt":""}' > "$TMPDIR_TEST/.hook-input.json"
+out=$(cd "$TMPDIR_TEST" && env PATH="$FAKE_BIN:$PATH" SB_RUNTIME_PRESERVE_STATE_DIR=1 SB_RUNTIME_STATE_DIR="$SB_TEST_DIR" SILVER_BULLET_STATE_FILE="$SILVER_BULLET_STATE_FILE" bash "$HOOK" < .hook-input.json 2>/dev/null)
 if grep -q '"decision":"block"' <<<"$out"; then
   echo "  ok: outcomes-check Stop fails closed without jq when pending"
   PASS=$((PASS + 1))
