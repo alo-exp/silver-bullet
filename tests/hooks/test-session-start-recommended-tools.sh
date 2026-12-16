@@ -67,8 +67,10 @@ EOF
 }
 
 run_session() {
+  # A here-string, not a pipe: session-start only reads stdin when jq is present
+  # (hooks/session-start:33), so a piped printf can die of SIGPIPE under pipefail.
   (cd "$TMP" && export SILVER_BULLET_SESSION_SOURCE=startup SILVER_BULLET_RUNTIME=claude SILVER_BULLET_UPDATE_CHECK_DISABLED=1 CLAUDE_PLUGIN_ROOT="$REPO_ROOT" \
-    && printf '{"source":"startup"}' | bash "$SESSION" 2>/dev/null)
+    && bash "$SESSION" <<< '{"source":"startup"}' 2>/dev/null)
 }
 
 extract_ctx() {
@@ -201,7 +203,7 @@ export SB_RUNTIME_PRESERVE_STATE_DIR=1
 mkdir -p "$SB_RUNTIME_STATE_DIR"
 out="$(cd "$TMP" && export SB_RUNTIME_STATE_DIR SB_RUNTIME_PRESERVE_STATE_DIR \
   SILVER_BULLET_SESSION_SOURCE=compact SILVER_BULLET_RUNTIME=claude CLAUDE_PLUGIN_ROOT="$REPO_ROOT" \
-  && printf '{"source":"compact"}' | bash "$SESSION" 2>/dev/null)"
+  && bash "$SESSION" <<< '{"source":"compact"}' 2>/dev/null)"
 hb_file=""
 hb_file="$(find "$SB_RUNTIME_STATE_DIR/recommended-tools/heartbeats" -name '*.json' -type f 2>/dev/null | head -1 || true)"
 if [[ -n "$hb_file" ]]; then
