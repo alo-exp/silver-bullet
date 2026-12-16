@@ -89,7 +89,13 @@ check_eq "agent-plugins catalog Codex ref matches package.json" "v$PKG_V" \
 README_VERSION="$(sed -n '/^## Current Release$/,/^## /s/^- Version: `\([^`]*\)`.*/\1/p' "$REPO_ROOT/README.md" | head -1)"
 README_RELEASE="$(sed -n '/^## Current Release$/,/^## /s/^- Release: \[v\([^]]*\)\].*/\1/p' "$REPO_ROOT/README.md" | head -1)"
 check_eq "README current version matches package.json" "$PKG_V" "$README_VERSION"
-check_eq "README release link matches package.json" "$PKG_V" "$README_RELEASE"
+# A held or not-yet-cut release carries the pending form instead of a release link
+# (scripts/set-readme-release.sh; scripts/check-release-claims.sh checks it against GitHub).
+if grep -qE '^- Release: pending\. Latest published release: \[v' "$REPO_ROOT/README.md"; then
+  check_eq "README release state is pending for package.json's version" "" "$README_RELEASE"
+else
+  check_eq "README release link matches package.json" "$PKG_V" "$README_RELEASE"
+fi
 
 SUPPORTED_SERIES="$(awk -F'|' '$2 ~ /^[[:space:]]*[0-9]+\.[0-9]+\.x[[:space:]]*$/ && $3 ~ /Yes/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' "$REPO_ROOT/SECURITY.md")"
 check_eq "security policy supported series matches package.json" "${PKG_V%.*}.x" "$SUPPORTED_SERIES"
