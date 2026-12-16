@@ -179,5 +179,38 @@ post_line=$(grep -n "Post to Google Chat" "$announce_workflow" | head -1 | cut -
 assert_contains "workflow posts after CI wait step" "$([[ "$wait_line" -gt 0 && "$post_line" -gt 0 && "$wait_line" -lt "$post_line" ]] && echo pass || echo fail)" "pass"
 
 echo
+echo "--- large evaluator output: no SIGPIPE death (pipefail + head race) ---"
+# A stub evaluator (a copy of the script under test in a temp tree whose
+# hooks/lib/ci-decision.sh prints a huge diagnostic tail) exercises the
+# DECISION= parsing line. The old
+#   decision="$(printf '%s\n' "$output" | head -n 1 | cut -d= -f2)"
+# dies of SIGPIPE once the tail exceeds the 64 KB pipe buffer: head exits after
+# line 1 while printf is still writing, pipefail surfaces 141, and set -e kills
+# the script instead of honouring the decision.
+mkdir -p "$TMP/bigtest/scripts" "$TMP/bigtest/hooks/lib"
+cp "$SCRIPT" "$TMP/bigtest/scripts/verify-release-announcement-ci.sh"
+cat >"$TMP/bigtest/hooks/lib/ci-decision.sh" <<'CISTUB'
+sb_ci_decide() {
+  printf 'DECISION=%s\n' "${SB_BIG_DECISION:?}"
+  local i=0
+  while (( i < 8192 )); do printf 'diag padding line %s xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n' "$i"; i=$((i + 1)); done
+}
+CISTUB
+cat >"$TMP/bigtest/hooks/lib/github-run-list.sh" <<'FETCHSTUB'
+sb_ci_fetch_runs() { printf '[]' >"$3"; printf '' >"$4"; return 0; }
+sb_ci_fetch_jobs() { printf '{"jobs":[]}' >"$3"; printf '' >"$4"; return 0; }
+sb_ci_sb_release_requirements() { printf 'x\tpush\tmain\t\n'; }
+FETCHSTUB
+set +e
+OUT="$(SB_BIG_DECISION=green RELEASE_COMMIT_SHA_OVERRIDE="$SHA" ANNOUNCE_CI_POLL_INTERVAL_SECONDS=0 ANNOUNCE_CI_TIMEOUT_SECONDS=5 bash "$TMP/bigtest/scripts/verify-release-announcement-ci.sh" v1.2.3 2>&1)"; RC=$?
+set -e
+assert_eq "a >256 KB evaluator output still exits 0 on green" 0 "$RC"
+assert_contains "a >256 KB evaluator output still prints the success line" "fully green for announcement" "$OUT"
+set +e
+OUT="$(SB_BIG_DECISION=red=x RELEASE_COMMIT_SHA_OVERRIDE="$SHA" ANNOUNCE_CI_POLL_INTERVAL_SECONDS=0 ANNOUNCE_CI_TIMEOUT_SECONDS=5 bash "$TMP/bigtest/scripts/verify-release-announcement-ci.sh" v1.2.3 2>&1)"; RC=$?
+set -e
+assert_eq "DECISION=red=x decides red (cut field 2), exit 1 at once" 1 "$RC"
+
+
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]
