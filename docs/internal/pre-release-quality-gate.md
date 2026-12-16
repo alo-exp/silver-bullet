@@ -235,10 +235,13 @@ The markers above were hand-written by the agent, so nothing proved a stage actu
 `hooks/record-quality-gate.sh` now records each stage in an append-only, hash-chained,
 HMAC-signed ledger (`hooks/lib/quality-gate-ledger.sh`) under the SB state directory
 (`quality-gate-ledger.jsonl`, `quality-gate-ledger.key`, both `0600`). An entry is appended
-only after the real event is proven: the stage validator exited `0` in the tool payload with
-its required artifact present (stage 1 `LAUNCH-REVIEW.md`, stage 2 the SENTINEL manifest,
-stage 4a both site freshness tests, stage 4b the full-suite rerun), or the `security` skill
-completed with a sealed skill-state record (stage 3). Each entry binds the stage, the full
+only after the real event is proven: the shell analysis of the tool payload shows the stage
+validator actually ran (not merely named — `echo`/`cat` of its path records nothing, and a
+chained or piped call whose exit status belongs to another command records nothing) and
+exited `0`, with its required artifact present (stage 1 `LAUNCH-REVIEW.md`, stage 2 the
+SENTINEL manifest, stage 4a both site freshness tests, stage 4b the full-suite rerun), or
+the `security` skill completed with a sealed skill-state record (stage 3, via the Skill tool
+or the `silver-bullet invoke-skill` adapter on Codex). Each entry binds the stage, the full
 commit SHA, the project (toplevel realpath + origin URL), the policy version
 (`config_version`), the performer session/run id, the exact command and its exit code, the
 sha256 of its stdout, artifact hashes, the time, and the previous entry's HMAC. Validator-only
@@ -260,7 +263,8 @@ that sha and project in order (4b after the others and after both owner approval
 site-scan approval and the manual-review approval), the chain and
 HMACs verify, entries are younger than `release.quality_gate_max_age_hours` (default 24 h;
 a later fresh entry renews an expired one), the policy version is current, and every recorded
-artifact hash still matches the file at that sha. `sb_quality_gate_status <sha>` prints the
+artifact hash still matches the file at that sha (working tree and the blob at that sha).
+`sb_quality_gate_status <sha>` prints the
 per-stage state. Restart never clears the ledger; a restored older ledger, a tampered entry,
 a forged HMAC, a different project or a deleted key all fail verification, and the recorder
 refuses to re-key silently over an existing ledger.
