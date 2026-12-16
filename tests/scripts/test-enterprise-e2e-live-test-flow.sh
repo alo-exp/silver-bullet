@@ -400,4 +400,22 @@ assert_eq "consecutive rounds failure exits 1" "1" "$TL_STATUS"
 assert_contains "consecutive failure message" "$TL_ERR" "consecutive strict-clean round pair check failed (SB_E2E_REQUIRE_CONSECUTIVE_ROUNDS=1)"
 assert_not_contains "no checklist after failed rounds check" "$TL_OUT" "Round gate checklist"
 
+# --- P10: --sha/--results/--require-live are NOT row numbers -------------------
+# They must be consumed by live-test.sh (exported for downstream), never leak
+# into REQUESTED_ROWS (matrix args must show only real row numbers).
+_p10_live_head="$(git -C "$R" rev-parse HEAD 2>/dev/null || true)"
+[[ -n "$_p10_live_head" ]] || { git -C "$R" config user.email t@example.com; git -C "$R" config user.name t; git -C "$R" add -A >/dev/null 2>&1 || true; git -C "$R" commit -qm p10seed >/dev/null 2>&1 || true; _p10_live_head="$(git -C "$R" rev-parse HEAD 2>/dev/null || echo deadbeefdeadbeefdeadbeefdeadbeefdeadbeef)"; }
+run env SB_ENTERPRISE_E2E_LIVE=1 bash "$LIVE" --require-live --sha "$_p10_live_head" --results "$TL_TMP/live-results.json" 2
+assert_eq "P10 live-test require-live full run exits 0" "0" "$TL_STATUS"
+assert_contains "P10 live-test does not treat sha as row" "$CALLS" "matrix args=[2]"
+assert_not_contains "P10 live-test sha not in matrix args" "$CALLS" "$_p10_live_head"
+assert_not_contains "P10 live-test require-live not in matrix args" "$CALLS" "require-live"
+assert_file_exists "P10 live-test writes results before cleanup" "$TL_TMP/live-results.json"
+assert_contains "P10 live-test results bind sha" "$(cat "$TL_TMP/live-results.json" 2>/dev/null)" "$_p10_live_head"
+# sha mismatch in require-live fails before the matrix runs
+run env SB_ENTERPRISE_E2E_LIVE=1 bash "$LIVE" --require-live --sha 0000000000000000000000000000000000000000 --results "$TL_TMP/live-results.json" 2
+assert_eq "P10 live-test require-live sha mismatch fails" "1" "$TL_STATUS"
+assert_contains "P10 live-test sha mismatch message" "$TL_ERR" "sha mismatch"
+assert_not_contains "P10 live-test sha mismatch skips matrix" "$CALLS" "matrix args="
+
 tl_results

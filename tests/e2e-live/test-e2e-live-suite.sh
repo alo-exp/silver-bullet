@@ -81,6 +81,9 @@ echo "=== e2e-live suite sanity checks ==="
 assert_exists "suite runner exists" "${SCRIPT_DIR}/run-e2e-live-tests.sh"
 assert_executable "suite runner is executable" "${SCRIPT_DIR}/run-e2e-live-tests.sh"
 assert_file_contains "suite runner writes inline release marker" "${SCRIPT_DIR}/run-e2e-live-tests.sh" 'matrix=inline-full-surface'
+assert_file_contains "suite runner supports --require-live" "${SCRIPT_DIR}/run-e2e-live-tests.sh" 'SB_E2E_REQUIRE_LIVE'
+assert_file_contains "suite runner binds --sha to HEAD" "${SCRIPT_DIR}/run-e2e-live-tests.sh" 'sha mismatch'
+assert_file_contains "suite runner records unavailable in require-live" "${SCRIPT_DIR}/run-e2e-live-tests.sh" 'unavailable'
 assert_exists "shared helpers exist" "${SCRIPT_DIR}/helpers.sh"
 assert_file_contains "live suite sets bounded per-turn timeout" "${REPO_ROOT}/tests/live/run-live-tests.sh" 'CODEX_INTERACTIVE_TIMEOUT="\$\{CODEX_INTERACTIVE_TIMEOUT:-300\}"'
 assert_file_contains "enterprise e2e suite sets bounded per-turn timeout" "${SCRIPT_DIR}/run-e2e-live-tests.sh" 'CODEX_INTERACTIVE_TIMEOUT="\$\{CODEX_INTERACTIVE_TIMEOUT:-300\}"'
@@ -233,6 +236,34 @@ else
   FAIL=$((FAIL + 1))
 fi
 
+
+# --- require-live behaviour (P10): stub CLIs only, temp SB_RUNTIME_STATE_DIR ---
+_e2e_tmp="$(mktemp -d "${TMPDIR:-/tmp}/sb-e2e-p10.XXXXXX")"
+_e2e_bin="$_e2e_tmp/bin"; mkdir -p "$_e2e_bin" "$_e2e_tmp/state"
+chmod +x "$_e2e_bin" 2>/dev/null || true
+printf '#!/usr/bin/env bash\necho stub-tool\n' >"$_e2e_bin/git-stub-marker"
+# (git is real; only host CLIs are stubbed/absent below)
+_e2e_run() { # <label> <expected_status> <PATH> <env...>
+  local label="$1" expect="$2" pathv="$3"; shift 3
+  if env -u BASH_ENV SB_RUNTIME_STATE_DIR="$_e2e_tmp/state" PATH="$pathv" "$@" >"$_e2e_tmp/out" 2>"$_e2e_tmp/err"; then _rc=0; else _rc=$?; fi
+  assert_text_contains "$label (status $expect)" "$(printf 'rc=%s' "$_rc")" "rc=$expect"
+}
+# --require-live with no claude CLI on PATH: unavailable, results written, exit 1
+_no_cli_path="$_e2e_tmp/nocli"; mkdir -p "$_no_cli_path"
+for _d in /usr/bin /bin; do [[ -d "$_d" ]] && ln -s "$_d"/* "$_no_cli_path"/ 2>/dev/null || true; done
+rm -f "$_no_cli_path/claude" "$_no_cli_path/codex" "$_no_cli_path/kay"
+# Coverage runs export BASH_ENV (tracer) and may add dirs chaining it; drop it
+# for these child runs so the stub PATH is hermetic (same reason tl_path_without works).
+export -n BASH_ENV 2>/dev/null || true
+unset BASH_ENV
+_e2e_run "P10 e2e require-live no CLI fails" 1 "$_no_cli_path" bash "${SCRIPT_DIR}/run-e2e-live-tests.sh" --require-live --results "$_e2e_tmp/res-nocli.json"
+assert_exists "P10 e2e require-live no CLI writes results" "$_e2e_tmp/res-nocli.json"
+assert_file_contains "P10 e2e require-live no CLI status unavailable" "$_e2e_tmp/res-nocli.json" 'unavailable'
+# sha mismatch in require-live fails even with a stub CLI present
+printf '#!/usr/bin/env bash\nexit 0\n' >"$_e2e_bin/claude"; chmod +x "$_e2e_bin/claude"
+_e2e_run "P10 e2e require-live sha mismatch fails" 1 "$_e2e_bin:$_no_cli_path" bash "${SCRIPT_DIR}/run-e2e-live-tests.sh" --require-live --sha 0000000000000000000000000000000000000000 --results "$_e2e_tmp/res-sha.json"
+assert_file_contains "P10 e2e sha mismatch recorded" "$_e2e_tmp/res-sha.json" 'sha-mismatch'
+rm -rf "$_e2e_tmp"
 echo ""
 echo "Results: ${PASS} passed, ${FAIL} failed"
 [[ $FAIL -eq 0 ]] && exit 0 || exit 1

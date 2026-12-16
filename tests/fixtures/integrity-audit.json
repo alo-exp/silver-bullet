@@ -598,6 +598,22 @@
    "reason": "phase-lock coordination (run by phase-lock-claim.sh): the ttl and runtime tags are validated and only compared; not an enforcement decision"
   },
   {
+   "file": "scripts/run-rc-validation-matrix.sh",
+   "line": 83,
+   "kind": "config",
+   "snippet": "if [[ -f \"${REPO_ROOT}/.silver-bullet.json\" ]]; then",
+   "record": "X",
+   "reason": "user-run or skill-run script, not a hook gate"
+  },
+  {
+   "file": "scripts/run-rc-validation-matrix.sh",
+   "line": 84,
+   "kind": "config",
+   "snippet": "val=\"$(jq -r --arg h \"$host\" '.release[\"rc_approved_wrapper_\"+$h] // empty' \"${REPO_ROOT}/.silver-bullet.json\" 2>/dev/null || true)\"",
+   "record": "X",
+   "reason": "user-run or skill-run script, not a hook gate"
+  },
+  {
    "file": "scripts/sb-bootstrap.sh",
    "line": 28,
    "kind": "config",

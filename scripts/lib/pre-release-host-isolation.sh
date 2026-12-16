@@ -179,7 +179,7 @@ sb_smoke_checkout_at_tag() {
 
 sb_smoke_rc_marker_dir() { printf '%s/rc-validation\n' "${SB_RUNTIME_STATE_DIR:-${HOME}/.silver-bullet}"; }
 
-# sb_smoke_write_rc_marker HOST MODE [STATUS] [ARTIFACT]: record one RC cell. STATUS is pass|fail|skip|dry-run.
+# sb_smoke_write_rc_marker HOST MODE [STATUS] [ARTIFACT]: record one RC cell. STATUS is pass|fail|skip|dry-run|structural|unavailable|wrong-wrapper|missing-log.
 # The marker carries the commit it was written at (and the package version), so the release gate can
 # tell a marker from this release from an old one (R13-09, R8-13).
 sb_smoke_write_rc_marker() {
@@ -196,7 +196,7 @@ sb_smoke_write_rc_marker() {
 
 # sb_smoke_rc_markers_complete: every host x mode cell has a live pass for the commit being released
 # (SB_RC_RELEASE_COMMIT, else HEAD of the working directory). A dry-run, a skipped cell (no host CLI, CI
-# mode) or a marker written at another commit does not count. A human can accept skips for one commit by
+# mode, a structural diagnostic cell) or a marker written at another commit does not count. A human can accept skips/structural cells for one commit by
 # writing `commit=<sha>` into `rc-validation/skip-waiver` in the state directory.
 sb_smoke_rc_markers_complete() {
   local host mode dir file head waiver=false
@@ -211,6 +211,6 @@ sb_smoke_rc_markers_complete() {
     if grep -qxF 'status=pass' "$file"; then
       continue
     fi
-    [[ "$waiver" == true ]] && grep -qxF 'status=skip' "$file" || return 1
+    [[ "$waiver" == true ]] && { grep -qxF 'status=skip' "$file" || grep -qxF 'status=structural' "$file"; } || return 1
   done; done
 }

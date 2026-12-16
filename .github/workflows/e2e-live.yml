@@ -6,9 +6,9 @@ name: E2E Live (optional)
 # it stops at the preflight and FAILS, with the reason in the job summary, instead of
 # reporting a green run in which nothing ran. It runs the suite only on a runner that
 # provides the CLIs: dispatch it with the `runner` input set to a self-hosted runner label
-# (default ubuntu-latest). scripts/run-release-live-matrix.sh is not run
-# here: it is an operator-local release gate that needs that machine's verify-tests marker
-# (docs/RELEASE.md, step 4).
+# (default ubuntu-latest). The operator release gate (the operator release wrapper,
+# needing a local verify-tests marker) deliberately does not run here; this job
+# holds only contents: read and receives no delivery tokens.
 
 on:
   workflow_dispatch:
@@ -86,4 +86,20 @@ jobs:
           } >>"$GITHUB_ENV"
 
       - name: Run live E2E suite
-        run: bash tests/e2e-live/run-e2e-live-tests.sh
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/sb-results"
+          RES_MAIN="$RUNNER_TEMP/sb-results/e2e-live-results.json"
+          # Isolated approved runner: contents:read only, no delivery tokens.
+          # --sha binds the run to the exact commit; results are collected before cleanup.
+          bash tests/e2e-live/run-e2e-live-tests.sh --sha "$COMMIT_SHA" --results "$RES_MAIN" || e2e_status=$?
+          if [[ -f "$RES_MAIN" ]]; then cp "$RES_MAIN" e2e-live-results.json; else printf '%s\n' '{"cells":[],"commit":""}' > e2e-live-results.json; fi
+          exit ${e2e_status:-0}
+      - name: Upload E2E results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-live-results
+          path: e2e-live-results.json
+          if-no-files-found: warn

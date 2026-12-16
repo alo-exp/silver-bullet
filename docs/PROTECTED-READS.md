@@ -76,6 +76,8 @@ Every place in `hooks/` (shell and Python), `hooks/lib/`, `scripts/` and `skills
 | scripts/optimize-five-tool-stack.sh:113 | config | `[[ -z "$cfg" ]] \|\| [[ "$(jq -r '.recommended_tools.leanctx.enabled_by_user' "$cfg" 2>/de` | X | user-run or skill-run script, not a hook gate |
 | scripts/optimize-five-tool-stack.sh:121 | config | `profile="$(jq -r '.recommended_tools.leanctx.optimization_profile // "five_tool_routed"' "` | X | user-run or skill-run script, not a hook gate |
 | scripts/phase-lock.sh:129 | config | `if [[ -n "${REPO_ROOT}" ]] && [[ -f "${REPO_ROOT}/.silver-bullet.json" ]]; then` | X | phase-lock coordination (run by phase-lock-claim.sh): the ttl and runtime tags are validated and only compared; not an enforcement decision |
+| scripts/run-rc-validation-matrix.sh:83 | config | `if [[ -f "${REPO_ROOT}/.silver-bullet.json" ]]; then` | X | user-run or skill-run script, not a hook gate |
+| scripts/run-rc-validation-matrix.sh:84 | config | `val="$(jq -r --arg h "$host" '.release["rc_approved_wrapper_"+$h] // empty' "${REPO_ROOT}/` | X | user-run or skill-run script, not a hook gate |
 | scripts/sb-bootstrap.sh:28 | config | `if [[ -f "$TARGET/.silver-bullet.json" ]]; then` | X | user-run or skill-run script, not a hook gate |
 | scripts/sb-consent.sh:92 | config | `while [[ "$_sb_probe" != "/" && ! -f "$_sb_probe/.silver-bullet.json" ]]; do` | X | user-run or skill-run script, not a hook gate |
 | scripts/sb-consent.sh:95 | config | `if [[ -f "$_sb_probe/.silver-bullet.json" ]]; then` | X | user-run or skill-run script, not a hook gate |
