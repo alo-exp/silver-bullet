@@ -744,6 +744,27 @@ assert_eq "unresolvable HEAD exits non-zero" "1" "$HOOK_EXIT"
 assert_file_missing "unresolvable HEAD writes no marker" "$GH_MARKER"
 rm -rf "$EMPTY_REPO"
 
+echo "--- GitHub mode: SHA-256 repository HEAD refused ---"
+# A SHA-256 object-format repo resolves HEAD to 64 hex characters. GitHub
+# run head_sha values (and the marker consumer) are 40-hex SHA-1 names, so
+# GitHub mode must refuse rather than compare against a different shape.
+SHA256_REPO="$(mktemp -d)"
+git -C "$SHA256_REPO" init -q -b main --object-format=sha256
+git -C "$SHA256_REPO" config user.email "test@example.com"
+git -C "$SHA256_REPO" config user.name "Test"
+git -C "$SHA256_REPO" config commit.gpgsign false
+printf '{}\n' >"$SHA256_REPO/.silver-bullet.json"
+git -C "$SHA256_REPO" add .silver-bullet.json
+git -C "$SHA256_REPO" commit -q -m init
+git -C "$SHA256_REPO" remote add origin "https://github.com/alo-exp/silver-bullet.git"
+GH_SCENARIO="good"
+rm -f "$GH_MARKER"
+run_gh_verify "$SHA256_REPO" --github
+assert_eq "SHA-256 HEAD exits non-zero" "1" "$HOOK_EXIT"
+assert_contains "SHA-256 HEAD names the shape refusal" "$HOOK_OUTPUT" "did not resolve to a commit sha"
+assert_file_missing "SHA-256 HEAD writes no marker" "$GH_MARKER"
+rm -rf "$SHA256_REPO"
+
 echo "--- GitHub mode: no jq on PATH refused ---"
 make_gh_repo gh-nojq
 GH_SCENARIO="good"
