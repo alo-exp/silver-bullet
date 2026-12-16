@@ -31,7 +31,7 @@ if [[ -f "$TARGET/.silver-bullet.json" ]]; then
 else
   echo "Project: not initialized"
   echo "  1. Install the plugin in your host agent:"
-  echo "       Claude: /plugin install alo-exp/silver-bullet"
+  echo "       Claude: /plugin install silver-bullet@alo-labs (alo-labs/agent-plugins marketplace)"
   echo "       Codex:  install silver-bullet from the alo-labs-codex marketplace"
   echo "  2. In this repo, run: /sb:init"
   echo "  3. Optional: uv tool install graphifyy  (tier-1 code intelligence)"

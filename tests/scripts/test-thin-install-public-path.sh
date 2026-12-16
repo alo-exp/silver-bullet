@@ -18,9 +18,9 @@ VERSION="0.0.0-test"
 read -r SB_BARE TAG PINNED_SHA _ver <<<"$(bash "$FIXTURES/build-thin-snapshot.sh" "$TL_REPO_ROOT" "$TL_TMP/thin" "$VERSION")"
 assert_eq "thin tag" "v$VERSION" "$TAG"
 assert_file_exists "thin bare repo exists" "$SB_BARE"
-assert_file_exists "thin package hooks" "$TL_TMP/thin/work/pkg/hooks/hooks.json"
-assert_file_exists "thin package claude skills" "$TL_TMP/thin/work/pkg/agents/claude/sb/SKILL.md"
-assert_file_exists "thin package codex skills" "$TL_TMP/thin/work/pkg/skill-source/sb/SILVER_SOURCE"
+assert_file_exists "thin package hooks" "$TL_TMP/thin/work/repo/plugins/silver-bullet/hooks/hooks.json"
+assert_file_exists "thin package claude skills" "$TL_TMP/thin/work/repo/plugins/silver-bullet/agents/claude/sb/SKILL.md"
+assert_file_exists "thin package codex skills" "$TL_TMP/thin/work/repo/plugins/silver-bullet/skill-source/sb/SILVER_SOURCE"
 MP_BARE="$(bash "$FIXTURES/build-marketplace.sh" "$TL_TMP/thin" "$SB_BARE" "$TAG" "$PINNED_SHA" "$VERSION")"
 assert_file_exists "marketplace bare exists" "$MP_BARE"
 assert_contains "codex manifest pins sha" "$(<"$TL_TMP/thin/marketplace/.agents/plugins/marketplace.json")" "$PINNED_SHA"
@@ -59,7 +59,7 @@ case "$1 $2" in
     d="${HOME}/.claude/plugins/cache/alo-labs/silver-bullet/$ver"
     mkdir -p "$(dirname "$d.rclone")"
     git clone -q --branch "$ref" "$url" "$d.rclone" 2>/dev/null || exit 1
-    mkdir -p "$d"; rsync -aL "$d.rclone/" "$d/"; rm -rf "$d.rclone"
+    mkdir -p "$d"; rsync -aL "$d.rclone/plugins/silver-bullet/" "$d/"; rm -rf "$d.rclone"
     exit 0 ;;
   "plugin list") echo "[]"; exit 0 ;;
   "plugin uninstall") exit 0 ;;
@@ -106,7 +106,7 @@ for p in root.rglob("*"):
         if not t.exists(): bad.append(f"dangling symlink {p.relative_to(root)} -> {os.readlink(p)}")
         elif not inside(t) and str(t) != str(root): bad.append(f"symlink escapes install {p.relative_to(root)} -> {t}")
 # plugin manifest paths
-for rel in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
+for rel in ((".claude-plugin/plugin.json",) if host == "claude" else (".codex-plugin/plugin.json",)):
     f = root / rel
     if f.is_file():
         d = json.loads(f.read_text())

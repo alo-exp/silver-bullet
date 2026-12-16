@@ -57,6 +57,11 @@ echo "claims-audit RTK=$RTK_DISABLED" >>"$LOG"
 [[ -n "${CLAIMS_FAIL:-}" ]] && exit 2
 exit 0
 S
+  cat >"$T/scripts/validate-host-install-surface.sh" <<'S'
+#!/usr/bin/env bash
+echo "validate-host-install-surface $*" >>"$LOG"
+exit "${VALIDATE_RC:-0}"
+S
   cat >"$T/scripts/check-apo-invariants.py" <<'S'
 import os, sys
 open(os.environ["LOG"], "a").write("apo " + " ".join(sys.argv[1:]) + "\n")
@@ -88,7 +93,7 @@ for step in "codex: install-codex.sh" "codex: sb-diagnostics.sh" \
   "codex: claims-audit.sh" "codex: check-apo-invariants site-doc-freshness"; do
   assert_contains "PASS $step" "$TL_OUT" "PASS: $step"
 done
-assert_contains "summary counts checks" "$TL_OUT" "Tri-host smoke: 5 passed, 0 failed, 0 skipped (5 checks)"
+assert_contains "summary counts checks" "$TL_OUT" "Tri-host smoke: 6 passed, 0 failed, 0 skipped (6 checks)"
 assert_contains "installer ran in an isolated codex HOME" "$(<"$LOG")" "install-codex attempt=1 HOME=$TL_TMP/tmp/sb-trihost-codex."
 assert_contains "installer saw no host-config redirect" "$(<"$LOG")" "install-codex-env kay=unset claude=unset state=unset statefile=unset"
 assert_contains "codex installer ran the public path by default" "$(<"$LOG")" "MODE=public"
@@ -319,7 +324,7 @@ build_tree
 SMOKE_ARGS=()
 smoke PATH="$TL_BIN:$NOCLAUDE"
 assert_eq "all hosts pass" 0 "$TL_STATUS"
-assert_contains "all-host summary" "$TL_OUT" "Tri-host smoke: 10 passed, 0 failed, 0 skipped (10 checks)"
+assert_contains "all-host summary" "$TL_OUT" "Tri-host smoke: 11 passed, 0 failed, 1 skipped (12 checks)"
 
 build_tree
 SMOKE_ARGS=(--host)

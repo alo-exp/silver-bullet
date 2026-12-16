@@ -9,10 +9,10 @@ set -euo pipefail
 dest="${1:?dest-dir}"; sb_bare="${2:?sb-bare}"; tag="${3:?tag}"; sha="${4:?sha}"; version="${5:?version}"
 mkdir -p "$dest/marketplace/.claude-plugin" "$dest/marketplace/.agents/plugins"
 
-jq -n --arg v "$version" --arg ref "$tag" --arg sha "$sha" '{
+jq -n --arg v "$version" --arg ref "$tag" --arg sha "$sha" --arg url "file://$sb_bare" '{
   name: "alo-labs", plugins: [{
     name: "silver-bullet",
-    source: {source: "github", repo: "alo-exp/silver-bullet", ref: $ref, sha: $sha, path: "plugins/silver-bullet"},
+    source: {source: "git", url: $url, ref: $ref, sha: $sha, path: "plugins/silver-bullet"},
     version: $v
   }]
 }' >"$dest/marketplace/.claude-plugin/marketplace.json"

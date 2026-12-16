@@ -110,6 +110,29 @@ silver_bullet_cache_version_dir() {
 }
 
 
+# Bootstrap the marketplace snapshot from its registered source when the
+# default root is empty (empty HOME / first public install). Without this the
+# thin path silently depended on a pre-seeded snapshot. Fail closed and
+# never fall back to REPO_ROOT on the public path; a snapshot that already
+# carries a fat package needs no clone.
+ensure_marketplace_snapshot() {
+  local source_spec="$1"
+  local marketplace_root
+  marketplace_root="$(codex_marketplace_root)"
+  marketplace_has_fat_silver_bullet_package && return 0
+  [[ -d "${marketplace_root}/.agents/plugins" ]] && return 0
+  [[ -f "$(codex_marketplace_manifest_path)" ]] && return 0
+  if [[ "$source_spec" == /* ]]; then
+    printf 'ERROR: Codex marketplace snapshot missing at %s and the registered source is a local path (%s); refusing to invent a snapshot. Point source_type=git at the marketplace remote or seed the snapshot.' "${marketplace_root}" "${source_spec}" >&2
+    return 1
+  fi
+  mkdir -p "$(dirname "$marketplace_root")"
+  git clone -q "$source_spec" "$marketplace_root" || {
+    printf 'ERROR: could not clone Codex marketplace from %s into %s; refusing to fall back to the local checkout.\n' "$source_spec" "$marketplace_root" >&2
+    return 1
+  }
+}
+
 hydrate_silver_bullet_from_thin_manifest() {
   local marketplace_root manifest cache_dir
   marketplace_root="$(codex_marketplace_root)"
@@ -155,16 +178,31 @@ if source_type != "url":
 
 url = source.get("url", "")
 ref = source.get("ref", "")
+sha = source.get("sha", "")
 subpath = source.get("path", "")
 if not url or not subpath:
     raise SystemExit("ERROR: thin Codex url source requires url and path")
 
 tmp = pathlib.Path(tempfile.mkdtemp(prefix="sb-codex-thin-"))
-clone_args = ["git", "clone", "--depth", "1"]
+clone_args = ["git", "clone"]
 if ref:
     clone_args.extend(["--branch", ref])
+elif sha:
+    clone_args.extend(["--branch", sha])
 clone_args.extend([url, str(tmp)])
 subprocess.run(clone_args, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+if sha:
+    actual = subprocess.run(
+        ["git", "-C", str(tmp), "rev-parse", "HEAD"],
+        capture_output=True, text=True,
+    ).stdout.strip()
+    if actual != sha:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise SystemExit(
+            f"ERROR: thin Codex source sha mismatch: manifest pins {sha} "
+            f"but the fetched commit is {actual or '<unknown>'}; "
+            "refusing to install an unverified revision"
+        )
 
 src = (tmp / subpath).resolve()
 if not src.is_dir():
@@ -173,6 +211,36 @@ if not src.is_dir():
 if cache_dir.exists():
     shutil.rmtree(cache_dir)
 shutil.copytree(src, cache_dir, symlinks=True)
+# The thin package ships both hosts' surfaces; Codex must not carry the
+# Claude bundle (cross-host bleed the surface validator rejects).
+for _stale in ("agents/claude", "agents/codex", "host-bundles"):
+    _p = cache_dir / _stale
+    if _p.exists() or _p.is_symlink():
+        if _p.is_dir() and not _p.is_symlink():
+            shutil.rmtree(_p, ignore_errors=True)
+        else:
+            _p.unlink()
+# Materialise the copied package surface: committed symlinks that resolved
+# inside the full fetched tree dangle once only the subpath is copied.
+# Resolve each link against the full clone (still present) before dropping it.
+for _entry in sorted(cache_dir.iterdir(), key=lambda p: p.name):
+    if not _entry.is_symlink():
+        continue
+    _target = (tmp / subpath / _entry.name).resolve()
+    if not _target.exists():
+        raise SystemExit(f"ERROR: thin Codex package link {_entry.name} does not resolve inside the fetched source; refusing an incomplete package")
+    _materialized = _entry.with_name(f".materialized-{_entry.name}")
+    if _materialized.exists() or _materialized.is_symlink():
+        if _materialized.is_dir() and not _materialized.is_symlink():
+            shutil.rmtree(_materialized)
+        else:
+            _materialized.unlink()
+    if _target.is_dir():
+        shutil.copytree(_target, _materialized, symlinks=False)
+    else:
+        shutil.copy2(_target, _materialized)
+    _entry.unlink()
+    _materialized.rename(_entry)
 shutil.rmtree(tmp, ignore_errors=True)
 PY
 }

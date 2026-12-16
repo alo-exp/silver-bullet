@@ -61,15 +61,20 @@ rm -rf "$work/pkg/0.0.0-test"
 export GIT_AUTHOR_NAME="SB Test" GIT_AUTHOR_EMAIL="sb-test@example.invalid"
 export GIT_COMMITTER_NAME="SB Test" GIT_COMMITTER_EMAIL="sb-test@example.invalid"
 export GIT_AUTHOR_DATE="2026-01-01T00:00:00Z" GIT_COMMITTER_DATE="2026-01-01T00:00:00Z"
-git -C "$work/pkg" init -q -b main
-git -C "$work/pkg" config gc.auto 0
-git -C "$work/pkg" config maintenance.auto false
-git -C "$work/pkg" add -A
-git -C "$work/pkg" -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m "thin snapshot v$version"
-git -C "$work/pkg" -c commit.gpgsign=false tag -m "v$version" "v$version"
-sha="$(git -C "$work/pkg" rev-parse HEAD)"
+# The bare repo must mirror the real distributable layout
+# (plugins/silver-bullet/...), not a flattened package root: both marketplace
+# manifests address the package by that subpath.
+mkdir -p "$work/repo/plugins"
+mv "$work/pkg" "$work/repo/plugins/silver-bullet"
+git -C "$work/repo" init -q -b main
+git -C "$work/repo" config gc.auto 0
+git -C "$work/repo" config maintenance.auto false
+git -C "$work/repo" add -A
+git -C "$work/repo" -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m "thin snapshot v$version"
+git -C "$work/repo" -c commit.gpgsign=false tag -m "v$version" "v$version"
+sha="$(git -C "$work/repo" rev-parse HEAD)"
 bare="$dest/silver-bullet.git"
 git init --bare -q "$bare"
-git -C "$work/pkg" push -q "$bare" HEAD:main "v$version"
+git -C "$work/repo" push -q "$bare" HEAD:main "v$version"
 out_sha="${forge_sha:-$sha}"
 printf '%s %s %s %s\n' "$bare" "v$version" "$out_sha" "$version"

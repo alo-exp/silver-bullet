@@ -1399,6 +1399,9 @@ RUNTIME_CLAUDE_ALLOWED_GLOBS=(
   # Claude-host maintenance and operator-only Claude live harnesses; none of
   # them runs inside a Codex session.
   -g '!**/scripts/lib/plugin-cache-version.sh'
+  -g '!**/scripts/install-codex.sh'
+  -g '!**/scripts/lib/install-codex/**'
+  -g '!**/scripts/run-tri-host-install-smoke.sh'
   -g '!**/scripts/prune-stale-claude-user-hooks.sh'
   -g '!**/scripts/agent-claude/**'
   -g '!**/scripts/claude-interactive-invoke.expect'

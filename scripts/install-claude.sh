@@ -21,6 +21,9 @@ CLAUDE_SB_PLUGIN_CACHE="${CLAUDE_SB_PLUGIN_CACHE:-${CLAUDE_HOME}/plugins/cache/a
 CLAUDE_BIN="${CLAUDE_BIN:-$(command -v claude 2>/dev/null || echo "${HOME}/.local/bin/claude")}"
 CLAUDE_GIT_HTTPS_REWRITE="${CLAUDE_GIT_HTTPS_REWRITE:-0}"
 SB_MARKETPLACE_NAME="${SB_MARKETPLACE_NAME:-alo-labs}"
+if [[ -n "${CLAUDE_SB_MARKETPLACE_SOURCE:-}" ]]; then
+  CLAUDE_SB_MARKETPLACE_SOURCE_EXPLICIT=1
+fi
 CLAUDE_SB_MARKETPLACE_SOURCE="${CLAUDE_SB_MARKETPLACE_SOURCE:-$REPO_ROOT}"
 CLAUDE_SB_PUBLIC_MARKETPLACE_SOURCE="${CLAUDE_SB_PUBLIC_MARKETPLACE_SOURCE:-https://github.com/alo-labs/agent-plugins.git}"
 CLAUDE_SB_MARKETPLACE_PLUGIN="${CLAUDE_SB_MARKETPLACE_PLUGIN:-silver-bullet}"
@@ -33,6 +36,11 @@ TARGET_PLUGINS=(
   "silver-bullet@alo-labs"
 )
 AGENT_RENDERER="${REPO_ROOT}/scripts/render-agent-bundle.py"
+# True only when CLAUDE_SB_MARKETPLACE_SOURCE was set by the caller, never
+# when it merely holds the REPO_ROOT default assigned above.
+is_explicit_claude_source() {
+  [[ -n "${CLAUDE_SB_MARKETPLACE_SOURCE_EXPLICIT:-}" ]]
+}
 
 usage() {
   cat <<'USAGE'
@@ -345,6 +353,36 @@ refresh_silver_bullet_install_alias() {
   sb_plugin_cache_refresh_current_alias "$plugin_cache_root"
 }
 
+# Verify the marketplace pin before trusting `claude plugin install`: when
+# the registered catalog entry carries a sha, the fetched plugin must be
+# exactly that commit. A dead/forged sha (the tag moved, the pin rotted)
+# fails closed instead of silently installing whatever the ref resolves to.
+verify_claude_marketplace_sha_pin() {
+  local marketplace_json="${CLAUDE_HOME}/plugins/marketplaces/${SB_MARKETPLACE_NAME}/.claude-plugin/marketplace.json"
+  [[ -f "$marketplace_json" ]] || return 0
+  local pinned ref
+  pinned="$(jq -r --arg name "$CLAUDE_SB_MARKETPLACE_PLUGIN" '.plugins[]? | select(.name == $name) | .source.sha // empty' "$marketplace_json" 2>/dev/null || true)"
+  [[ -n "$pinned" ]] || return 0
+  ref="$(jq -r --arg name "$CLAUDE_SB_MARKETPLACE_PLUGIN" '.plugins[]? | select(.name == $name) | .source.ref // empty' "$marketplace_json" 2>/dev/null || true)"
+  local source_url
+  source_url="$(jq -r --arg name "$CLAUDE_SB_MARKETPLACE_PLUGIN" '.plugins[]? | select(.name == $name) | .source | if .url then .url elif .repo then ("https://github.com/" + .repo + ".git") else empty end' "$marketplace_json" 2>/dev/null || true)"
+  [[ -n "$source_url" ]] || return 0
+  local remote_url="$source_url"
+  if [[ "$remote_url" == file://* ]]; then
+    remote_url="${remote_url#file://}"
+  fi
+  local actual=""
+  if [[ -n "$ref" ]]; then
+    actual="$(git ls-remote "$remote_url" "refs/tags/$ref" "refs/tags/$ref^{}" "refs/heads/$ref" 2>/dev/null | awk '{ print $1 }' | awk -v p="$pinned" '$1 == p { print $1; exit }')"
+  elif git ls-remote --exit-code "$remote_url" "$pinned" >/dev/null 2>&1; then
+    actual="$pinned"
+  fi
+  if [[ "$actual" != "$pinned" ]]; then
+    printf 'ERROR: install-claude: marketplace sha mismatch: %s pins sha %s (ref %s) but the fetched source resolves to %s; refusing to install an unverified revision.\n' "$marketplace_json" "$pinned" "${ref:-<none>}" "${actual:-<unknown>}" >&2
+    return 1
+  fi
+}
+
 refresh_plugin_install() {
   local plugin_id="$1"
   local scope
@@ -355,12 +393,18 @@ refresh_plugin_install() {
   done < <(plugin_scopes "$CLAUDE_BIN" "$plugin_id")
 
   purge_plugin_cache "$plugin_id"
+  if [[ "$PUBLIC_RELEASE_ONLY" -eq 1 ]]; then
+    verify_claude_marketplace_sha_pin || return 1
+  fi
   if "$CLAUDE_BIN" plugin install "$plugin_id" --scope user >/dev/null 2>&1; then
     return 0
   fi
   if [[ "$PUBLIC_RELEASE_ONLY" -eq 0 && "$CLAUDE_SB_MARKETPLACE_SOURCE" == /* ]]; then
     materialize_local_silver_bullet_plugin_cache
     return 0
+  fi
+  if [[ "$PUBLIC_RELEASE_ONLY" -eq 1 ]]; then
+    printf 'ERROR: install-claude: public install failed and no local-checkout fallback is permitted on the public path; refusing to materialise from %s.\n' "$REPO_ROOT" >&2
   fi
   return 1
 }
@@ -456,6 +500,8 @@ fi
 
 if [[ "$PUBLIC_RELEASE_ONLY" -eq 1 ]]; then
   CLAUDE_SB_MARKETPLACE_SOURCE="$CLAUDE_SB_PUBLIC_MARKETPLACE_SOURCE"
+elif is_explicit_claude_source; then
+  printf 'install-claude: using explicitly selected marketplace source CLAUDE_SB_MARKETPLACE_SOURCE=%s\n' "$CLAUDE_SB_MARKETPLACE_SOURCE" >&2
 fi
 
 enable_scoped_github_https_rewrite
