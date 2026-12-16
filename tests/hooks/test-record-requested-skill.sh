@@ -72,7 +72,10 @@ run_hook() {
   local prompt="$1"
   local input
   input=$(jq -n --arg p "$prompt" '{hook_event_name:"UserPromptSubmit", prompt:$p}')
-  ( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null )
+  # A file, not a pipe: the hook warns-and-exits on the jq gate before reading
+  # stdin (hooks/lib/jq-gate.sh sb_jq_enforcement_warn; cat at
+  # hooks/record-requested-skill.sh:47), so a piped printf can die of SIGPIPE.
+  ( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
 }
 
 assert_in_state() {
