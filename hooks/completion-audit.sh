@@ -23,7 +23,7 @@ _lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
 source "${_lib_dir}/hook-bootstrap.sh"
 # shellcheck source=lib/trivial-bypass.sh
 source "${_lib_dir}/trivial-bypass.sh"
-for _ca_mod in classify gates state-helpers planning-tier change-class deploy-tier; do
+for _ca_mod in classify gates state-helpers planning-tier change-class release-decision deploy-tier; do
   # shellcheck source=/dev/null
   source "${_lib_dir}/completion-audit/${_ca_mod}.sh"
 done

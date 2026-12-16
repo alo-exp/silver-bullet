@@ -36,7 +36,7 @@ gh_stub() {
     printf 'printf "%%s\\n" "$*" >>%q\n' "$GHLOG"
     printf 'if [[ -f %q && " $* " == *" "*$(cat %q)*" "* ]]; then printf "gh stubbed failure\\n" >&2; exit 1; fi\n' "$GHFAIL"
     printf 'if [[ "$*" == *"releases/tags/"* ]]; then cat %q; exit 0; fi\n' "$TL_TMP/gh-release.json"
-    printf 'if [[ "$*" == *"actions/runs"* ]]; then python3 "$TL_TMP/gh-runs.py" %q; exit 0; fi\n' "$TL_TMP/gh-runs.json"
+    printf 'if [[ "$*" == *"actions/runs"* ]]; then python3 %q %q; exit 0; fi\n' "$TL_TMP/gh-runs.py" "$TL_TMP/gh-runs.json"
     printf 'exit 7\n'
   } >"$TL_BIN/gh"
   chmod +x "$TL_BIN/gh"
@@ -63,6 +63,9 @@ printf 'security audit clean\n' >"$PROJ/.planning/pre-release-SECURITY.md"
 printf 'site\n' >"$PROJ/site/landing.html"
 for f in tests/scripts/test-site-content-freshness.sh tests/scripts/test-site-doc-freshness.sh scripts/validate-launch-review.sh scripts/validate-sentinel-skills-manifest.sh; do printf '#!/usr/bin/env bash\nexit 0\n' >"$PROJ/$f"; chmod +x "$PROJ/$f"; done
 printf '{"version":"0.1.0"}\n' >"$PROJ/package.json"
+printf '# Verification\n\nEvidence from the test run:\n\n```bash\nmake test\nOK\n```\n' >"$PROJ/.planning/VERIFICATION.md"
+printf '# Review\n\nNo issues found; clean pass over the change.\n' >"$PROJ/.planning/REVIEW.md"
+printf '## Round 1\n\nclean\n\n## Round 2\n\nclean\n' >"$PROJ/.planning/REVIEW-ROUNDS.md"
 jq -n --arg v "$CFG_VERSION" '{config_version:$v, sb_initiated:true,
   project:{active_workflow:"full-dev-cycle"},
   release:{require_pre_release_quality_gate:true, require_plugin_runtime_matrix:true, require_rc_matrix:true, canonical_repo:"acme/app", approved_plugin_version:"0.54.0"},
@@ -84,12 +87,15 @@ GIT_REAL="$(command -v git)"
 {
   printf '#!/usr/bin/env bash\n'
   printf 'printf "git %%s\\n" "$*" >>%q\n' "$GHLOG"
-  printf 'if [[ "$*" == *"ls-remote"* ]]; then exec %q -C %q ls-remote "${@: -1}"; fi\n' "$GIT_REAL" "$BARE"
+  printf 'if [[ "$*" == *"ls-remote"* ]]; then exec %q -C %q ls-remote . "${@: -1}"; fi\n' "$GIT_REAL" "$BARE"
   printf 'exec %q "$@"\n' "$GIT_REAL"
 } >"$TL_BIN/git"
 chmod +x "$TL_BIN/git"
 
-state() { printf '%s\n' "$@" >"$STATE"; }
+state() {
+  printf '%s\n' "$@" >"$STATE"
+  sb_state_seal_write "$STATE"
+}
 full_state() { state inst-a inst-b verify-tests silver-create-release; }
 run_rd() { # [env assignments via "$@" after cmd]
   local cmd="$1"; shift
@@ -105,6 +111,10 @@ decision() {
 message() { jq -r '.reason // .hookSpecificOutput.permissionDecisionReason // .hookSpecificOutput.message // ""' <<<"$TL_OUT"; }
 # Seed a real quality-gate ledger through the recorder (the decision verifies with
 # sb_quality_gate_verify; hand-written markers alone must NOT satisfy it).
+# shellcheck source=../../hooks/lib/state-seal.sh
+source "$TL_REPO_ROOT/hooks/lib/state-seal.sh"
+# shellcheck source=../../hooks/lib/integrity.sh
+source "$TL_REPO_ROOT/hooks/lib/integrity.sh"
 rec_bash() {
   local json
   json="$(jq -cn --arg c "$1" --argjson ec "$2" --arg s "$3" --arg cwd "$PROJ" '{hook_event_name:"PostToolUse",tool_name:"Bash",session_id:$s,cwd:$cwd,tool_input:{command:$c},tool_response:{exit_code:$ec,stdout:"ok"}}')"
@@ -113,7 +123,8 @@ rec_bash() {
 rec_skill() {
   local json
   json="$(jq -cn --arg s "$1" --arg cwd "$PROJ" '{hook_event_name:"PostToolUse",tool_name:"Skill",session_id:$s,cwd:$cwd,tool_input:{skill:"security"},tool_response:{exit_code:0}}')"
-  printf '%s\n' security >"$SD/state"
+  printf '%s\n' security >"$STATE"
+  sb_state_seal_write "$STATE"
   tl_run_stdin "$json" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$TL_REPO_ROOT/hooks/record-quality-gate.sh"
 }
 rec_approve() {
@@ -123,6 +134,9 @@ rec_approve() {
 }
 seed_ledger() {
   rm -f "$SD/quality-gate-ledger.jsonl" "$SD/quality-gate-ledger.key" "$SD/quality-gate-pending-4a-content" "$SD/quality-gate-pending-4a-doc"
+  # Baseline BEFORE recording so every entry binds the recorded policy version.
+  sb_integrity_baseline "$(cd "$PROJ" && pwd -P)" session
+  sb_integrity_forget
   rec_bash 'bash scripts/validate-launch-review.sh' 0 sess-a
   rec_bash 'bash scripts/validate-sentinel-skills-manifest.sh' 0 sess-a
   rec_skill sess-a
@@ -132,6 +146,7 @@ seed_ledger() {
   rec_approve "SB APPROVE 4a $p7" sess-owner
   rec_approve "SB APPROVE manual-review $p7" sess-owner
   rec_bash 'bash tests/run-all-tests.sh' 0 sess-a
+  full_state
 }
 setup_gates() {
   full_state
@@ -201,11 +216,13 @@ check_block "tag push lost approval" "$TP" "ENTERPRISE POLICY BLOCK"
 check_block "release create lost approval" "$REL" "ENTERPRISE POLICY BLOCK"
 check_block "AP publish lost approval" "$AP" "ENTERPRISE POLICY BLOCK"
 approve
+full_state
 # stale quality ledger: hand markers only, no ledger entries
 rm -f "$SD/quality-gate-ledger.jsonl" "$SD/quality-gate-ledger.key"
 check_block "tag push stale quality ledger" "$TP" "quality"
 check_block "release create stale quality ledger" "$REL" "quality"
 check_block "AP publish stale quality ledger" "$AP" "quality"
+seed_ledger
 # red CI for the exact sha
 jq -cn --arg sha "$SHA" '[{id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"failure",head_branch:"main",head_sha:$sha,created_at:"2026-01-01T00:00:00Z",run_attempt:1,repository:{full_name:"acme/app"}}]' >"$TL_TMP/gh-runs.json"
 check_block "tag push red CI" "$TP" "CI"

@@ -29,7 +29,7 @@ mkproj() {
   GH_RUN_LIST_OVERRIDE="$GH_OK"
   export GH_RUN_LIST_OVERRIDE
   : >"$STATE"
-  rm -f "$SB_RUNTIME_STATE_DIR"/release-live-matrix "$SB_RUNTIME_STATE_DIR"/e2e-live-matrix "$SB_RUNTIME_STATE_DIR"/inline-e2e-matrix "$QG"
+  rm -f "$SB_RUNTIME_STATE_DIR"/release-live-matrix "$SB_RUNTIME_STATE_DIR"/e2e-live-matrix "$SB_RUNTIME_STATE_DIR"/inline-e2e-matrix "$QG" "$SB_RUNTIME_STATE_DIR"/quality-gate-ledger.jsonl "$SB_RUNTIME_STATE_DIR"/quality-gate-ledger.key
   # Once the install has made its key every project needs its record (hooks/lib/integrity.sh).
   if [[ -f "$SB_RUNTIME_STATE_DIR/seal.key" ]]; then sb_integrity_baseline "$(cd "$PROJ" && pwd -P)" session; sb_integrity_forget; fi
 }
@@ -71,11 +71,33 @@ decision() {
          elif .decision then .decision else "allow" end' <<<"$TL_OUT" 2>/dev/null || echo invalid
 }
 message() { jq -r '.reason // .hookSpecificOutput.permissionDecisionReason // .hookSpecificOutput.message // ""' <<<"$TL_OUT"; }
+# Seed a real quality-gate ledger for SHA in DIR through the ledger appends (P13:
+# the decision requires sb_quality_gate_verify; hand markers alone no longer pass).
+# $1 = project dir, $2 = sha. Artifacts are empty (vacuous hash check).
+seed_quality_ledger() {
+  local dir="$1" sha="$2"
+  (
+    cd "$dir" || exit 1
+    source "$TL_REPO_ROOT/hooks/lib/quality-gate-ledger.sh"
+    local stg
+    for stg in 1 2 3 4a; do
+      QG_STAGE="$stg" QG_SHA="$sha" QG_PERFORMER="sess-seed" QG_TOOL="Bash" \
+        QG_COMMAND="seed" QG_EXIT=0 QG_ARTIFACTS='{}' sb_quality_gate_append >/dev/null || return 1
+    done
+    QG_STAGE=4a QG_SHA="$sha" QG_PERFORMER="sess-owner" QG_PREFIX="${sha:0:7}" \
+      sb_quality_gate_append_approval >/dev/null || return 1
+    QG_STAGE=manual-review QG_SHA="$sha" QG_PERFORMER="sess-owner" QG_PREFIX="${sha:0:7}" \
+      sb_quality_gate_append_approval >/dev/null || return 1
+    QG_STAGE=4b QG_SHA="$sha" QG_PERFORMER="sess-seed" QG_TOOL="Bash" \
+      QG_COMMAND="seed" QG_EXIT=0 QG_ARTIFACTS='{}' sb_quality_gate_append >/dev/null || return 1
+  )
+}
 release_ready() {
   printf 'matrix=claude-only\n' >"$SB_RUNTIME_STATE_DIR/release-live-matrix"
   printf 'matrix=claude-only\n' >"$SB_RUNTIME_STATE_DIR/e2e-live-matrix"
   printf 'matrix=inline-full-surface\ncommit=%s\n' "$(git -C "$PROJ" rev-parse HEAD)" >"$SB_RUNTIME_STATE_DIR/inline-e2e-matrix"
   printf '%s\n' adversarial-review-clean sentinel-skills-clean quality-gate-stage-3 full-test-suite-rerun >"$QG"
+  seed_quality_ledger "$PROJ" "$(git -C "$PROJ" rev-parse HEAD)"
 }
 # write_exec <file> <exit-code>: install an executable validator atomically (write, chmod, rename)
 # so an immediate exec cannot race an open writer ("Text file busy").
