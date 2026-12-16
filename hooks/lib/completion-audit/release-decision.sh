@@ -182,7 +182,7 @@ ca_release_decision() {
       CA_RELEASE_DECISION_REASON="the local tag ${tag} (${local_ref}) and the remote tag on ${remote} (${remote_ref}) differ; fetch or re-tag so they agree, then retry"
       return 1
     fi
-  elif [[ "${CA_RELEASE_REMOTE_TAG_REQUIRED:-false}" == "true" ]]; then
+  elif [[ "$kind" == "marketplace_publish" || "${CA_RELEASE_REMOTE_TAG_REQUIRED:-false}" == "true" ]]; then
     remote_ref="$(ca_release_remote_tag "$root" "$remote" "$tag")"
     if [[ -z "$remote_ref" ]]; then
       CA_RELEASE_DECISION_REASON="the remote tag ${tag} does not exist on ${remote}; push it first (git push ${remote} ${tag}) so the release is read from the same object"
