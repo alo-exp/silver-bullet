@@ -65,8 +65,10 @@ nope() { printf '  ✗ %s — %s\n' "$1" "$2"; FAIL=$((FAIL+1)); }
 echo "--- T1: INHERITED → silent exit 0, no manifest deletion ---"
 setup
 printf 'dummy-line\n' > "$MANIFEST"
-out=$(SB_PHASE_LOCK_INHERITED=true printf '{"session_id":"test-%s"}' "$TEST_RUN_ID" \
-  | SB_PHASE_LOCK_INHERITED=true bash "$HOOK" 2>&1)
+# The hook exits on INHERITED without reading stdin, so the payload comes from a
+# file: a pipe would let printf die of SIGPIPE and pipefail would report 141.
+printf '{"session_id":"test-%s"}' "$TEST_RUN_ID" > "$TMPDIR_TEST/t1-payload.json"
+out=$(SB_PHASE_LOCK_INHERITED=true bash "$HOOK" < "$TMPDIR_TEST/t1-payload.json" 2>&1)
 rc=$?
 [[ "$rc" == "0" ]] && ok "T1: exit 0" || nope "T1: exit 0" "rc=$rc"
 [[ -z "$out" ]] && ok "T1: silent" || nope "T1: silent" "got: $out"
