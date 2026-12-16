@@ -50,7 +50,7 @@ It runs, and stops at the first failure:
 
 1. **Stage 4a site freshness** — `tests/scripts/test-site-content-freshness.sh` and `tests/scripts/test-site-doc-freshness.sh`.
 2. **Full suite** — `bash tests/run-all-tests.sh`, the local equivalent of CI.
-3. **RC validation matrix** — `bash scripts/run-rc-validation-matrix.sh` (codex, claude × fresh/upgrade on the operator machine; writes the four markers under `${SB_RUNTIME_STATE_DIR}/rc-validation/`). See `docs/testing/RC-VALIDATION-MATRIX.md`.
+3. **RC validation matrix** — `bash scripts/run-rc-validation-matrix.sh` (codex, claude × fresh/upgrade on the operator machine; writes the four markers under `${SB_RUNTIME_STATE_DIR}/rc-validation/`). See `docs/testing/RC-VALIDATION-MATRIX.md`. With `--require-live` (or `SB_RC_MATRIX_REQUIRE_LIVE=1`) every non-live outcome fails acceptance — missing/unavailable CLI, unauthenticated CLI, structural cells, wrong wrapper, zero cells, missing log, any skip — while structural diagnostics still run in non-live mode under the distinct `structural` status. Pass `--sha <M>` to bind the run to the exact commit and `--results <file>` for the sanitised JSON summary (written before cleanup); inline proof counts only when produced after the live run in the same pass.
 
 `scripts/sync-release-marketplace-versions.sh` runs this gate at startup. Bypasses are logged, not silent: `SB_SKIP_PRE_RELEASE_GATE=1` skips the whole gate and `SB_SKIP_RC_MATRIX=1` makes the RC script exit without writing markers (so the release gate still blocks); each use is printed and appended to `${SB_RUNTIME_STATE_DIR}/release-bypass-log.jsonl`.
 

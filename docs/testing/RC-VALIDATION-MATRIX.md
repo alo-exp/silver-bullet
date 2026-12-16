@@ -9,7 +9,7 @@ Four cells: codex/claude × fresh/upgrade. Markers: `${SB_RUNTIME_STATE_DIR}/rc-
 | Context | Scope |
 |---------|-------|
 | **Operator pre-release** (macOS/dev machine with host CLIs + user keys) | All four cells — live TUI delegate when CLI + auth available |
-| **GitHub CI** ([`rc-validation.yml`](../../.github/workflows/rc-validation.yml)) | Optional/non-blocking diagnostic; codex/claude structural install only (`skip` marker `ci-no-first-party-keys`) |
+| **GitHub CI** ([`rc-validation.yml`](../../.github/workflows/rc-validation.yml)) | Optional/non-blocking diagnostic; codex/claude structural install only (`structural` marker `ci-no-first-party-keys`; distinct word, never counts as live). `require_live=true` fails here. On an isolated approved runner the sanitised `rc-validation-results.json` (exact `--sha` commit M, host/cell/pass, redacted log excerpts) is uploaded with `if: always()` before cleanup; jobs hold only `contents: read` and receive no delivery tokens |
 | **Release gate** (`release.require_rc_matrix`) | Requires four operator-local live `pass` markers written at the commit being released. `--dry-run` markers (`dry-run`), skipped cells and markers for another commit do not count; a human can accept skips for one commit with `rc-validation/skip-waiver` (`commit=<sha>`). **Not** satisfied by the CI workflow alone |
 
 Codex and Claude live RC cells are **operator-local pre-release** requirements until first-party or approved proxy API keys exist in CI. Third-party key proxy is explicitly out of scope.

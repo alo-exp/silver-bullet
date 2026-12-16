@@ -14,6 +14,7 @@ M="$TL_REPO_ROOT/scripts/run-rc-validation-matrix.sh"
 
 gen() { # <dir> <inline_order: ok|bad> <passes: n> <commit>
   local dir="$1" order="$2" passes="$3" commit="$4"
+  rm -f "$dir"/pass-*.json "$dir/collected.json"
   mkdir -p "$dir"
   python3 - "$dir" "$order" "$passes" "$commit" <<'PY'
 import json, os, sys
@@ -52,7 +53,7 @@ assert_eq "collector keeps 22*2*4 cells" 176 "$n"
 gen "$D" bad 4 "$SHA"
 collect "$D" "$SHA"
 assert_eq "22-row fixture with out-of-order inline proof fails" 1 "$TL_STATUS"
-bad="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); c=[x for x in d["cells"] if x["id"]=="row-07" and x["host"]=="claude" and x["pass"]==1][0]; print(c["inline_proof"])' "$D/collected.json" 2>/dev/null || echo NA)"
+bad="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); c=[x for x in d["cells"] if x["id"]=="row-07" and x["host"]=="claude" and x["pass"]==1][0]; print(str(c["inline_proof"]).lower())' "$D/collected.json" 2>/dev/null || echo NA)"
 assert_eq "out-of-order row loses its inline proof" false "$bad"
 
 gen "$D" ok 3 "$SHA"
@@ -62,4 +63,9 @@ assert_eq "22-row fixture with only 3 passes fails" 1 "$TL_STATUS"
 gen "$D" ok 4 "1111111111111111111111111111111111111111"
 collect "$D" "$SHA"
 assert_eq "22-row fixture at a different commit fails" 1 "$TL_STATUS"
+# a stale collected.json from an earlier failing run must not mask a later
+# verdict: re-running the collector on a good fixture passes again.
+gen "$D" ok 4 "$SHA"
+collect "$D" "$SHA"
+assert_eq "collector re-run on good fixture passes after failures" 0 "$TL_STATUS"
 tl_results

@@ -104,6 +104,7 @@ run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_
 assert_eq "P10 release-live sha mismatch fails" 1 "$TL_STATUS"
 assert_file_exists "P10 release-live sha mismatch still writes results" "$TL_TMP/rel-results.json"
 printf 'verified_at=x\n' >"$(marker)"
+rm -f "$TL_TMP/rel-results.json"
 run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD='true' -- --sha "$HEAD6" --results "$TL_TMP/rel-results.json"
 assert_eq "P10 release-live sha match passes" 0 "$TL_STATUS"
 assert_contains "P10 release-live results record commit" "$(cat "$TL_TMP/rel-results.json")" "$HEAD6"
@@ -111,15 +112,18 @@ printf 'verified_at=x\n' >"$(marker)"
 run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD='true' -- --bogus
 assert_eq "P10 release-live unknown arg exits 2" 2 "$TL_STATUS"
 printf 'verified_at=x\n' >"$(marker)"
+rm -f "$TL_TMP/rel-results.json"
 run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD='true' -- --require-live --sha "$HEAD6" --results "$TL_TMP/rel-results.json"
 assert_eq "P10 release-live require-live passes" 0 "$TL_STATUS"
 assert_contains "P10 release-live require_live recorded" "$(cat "$TL_TMP/rel-results.json")" '"require_live": true'
 printf 'verified_at=x\n' >"$(marker)"
+rm -f "$TL_TMP/rel-results.json"
 run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD='exit 4' -- --sha "$HEAD6" --results "$TL_TMP/rel-results.json"
 assert_eq "P10 release-live failure status propagates" 4 "$TL_STATUS"
 assert_contains "P10 release-live failure results recorded" "$(cat "$TL_TMP/rel-results.json")" 'fail' 
 
 printf 'verified_at=x\n' >"$(marker)"
+rm -f "$TL_TMP/rel-results.json"
 run_matrix "$S0" HOME="$HOME" SILVER_BULLET_RUNTIME="$SILVER_BULLET_RUNTIME" SB_RELEASE_LIVE_MATRIX_CMD='python3 -c "import json,os; json.dump({chr(99)+chr(101)+chr(108)+chr(108)+chr(115):[{chr(105)+chr(100):chr(120)}],chr(115)+chr(116)+chr(97)+chr(116)+chr(117)+chr(115):chr(112)+chr(97)+chr(115)+chr(115)}, open(os.environ[chr(83)+chr(66)+chr(95)+chr(82)+chr(67)+chr(95)+chr(77)+chr(65)+chr(84)+chr(82)+chr(73)+chr(88)+chr(95)+chr(82)+chr(69)+chr(83)+chr(85)+chr(76)+chr(84)+chr(83)],chr(119)))"' -- --sha "$HEAD6" --results "$TL_TMP/rel-results.json"
 assert_eq "P10 child-results run passes" 0 "$TL_STATUS"
 assert_contains "P10 child results preserved by wrapper" "$(cat "$TL_TMP/rel-results.json")" '"id": "x"'

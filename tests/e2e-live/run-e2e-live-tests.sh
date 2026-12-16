@@ -87,9 +87,52 @@ if [[ ${#RUNTIMES[@]} -eq 2 ]]; then
   fi
 fi
 
-if [[ "${1:-}" == "--list" ]]; then
-  printf '%s\n' "${SCENARIOS[@]}"
-  exit 0
+# --sha/--results (P10, workflow shape): bind to the exact commit and record a
+# sanitised results file before cleanup. Unknown args other than --list fail via the
+# scenarios path; these two flags are consumed here and never reach scenarios.
+SB_E2E_EXPECTED_SHA=""
+SB_E2E_REQUIRE_LIVE="${SB_E2E_REQUIRE_LIVE:-0}"
+SB_E2E_RESULTS_FILE="${SB_RC_MATRIX_RESULTS:-}"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --sha) SB_E2E_EXPECTED_SHA="$2"; shift 2 ;;
+    --results) SB_E2E_RESULTS_FILE="$2"; shift 2 ;;
+    --require-live) SB_E2E_REQUIRE_LIVE=1; shift ;;
+    --list) printf '%s\n' "${SCENARIOS[@]}"; exit 0 ;;
+    *) break ;;
+  esac
+done
+# Require-live with no requested host CLI available is "unavailable", never a
+  # silent pass: record it before any scenario work.
+if [[ "$SB_E2E_REQUIRE_LIVE" == "1" ]]; then
+  _sb_e2e_any_cli=false
+  for _sb_e2e_rt in "${RUNTIMES[@]}"; do
+    case "$_sb_e2e_rt" in
+      claude) _sb_e2e_bin="${CLAUDE_BIN:-claude}" ;;
+      *) _sb_e2e_bin="${CODEX_BIN:-$_sb_e2e_rt}" ;;
+    esac
+    command -v "$_sb_e2e_bin" >/dev/null 2>&1 && _sb_e2e_any_cli=true
+  done
+  if [[ "$_sb_e2e_any_cli" != true ]]; then
+    echo "ERROR: e2e-live require-live: unavailable (no host CLI for: ${RUNTIMES[*]})" >&2
+    if [[ -n "$SB_E2E_RESULTS_FILE" ]]; then
+      mkdir -p "$(dirname "$SB_E2E_RESULTS_FILE")"
+      printf '{"commit":"%s","expected_sha":"%s","status":"unavailable","cells":[]}\n' \
+        "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || true)" "$SB_E2E_EXPECTED_SHA" >"$SB_E2E_RESULTS_FILE" || true
+    fi
+    exit 1
+  fi
+fi
+if [[ -n "$SB_E2E_EXPECTED_SHA" ]]; then
+  _sb_e2e_head="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || true)"
+  if [[ -n "$_sb_e2e_head" && "$SB_E2E_EXPECTED_SHA" != "$_sb_e2e_head" ]]; then
+    echo "ERROR: e2e-live sha mismatch: expected $SB_E2E_EXPECTED_SHA, HEAD is $_sb_e2e_head" >&2
+    if [[ -n "$SB_E2E_RESULTS_FILE" ]]; then
+      mkdir -p "$(dirname "$SB_E2E_RESULTS_FILE")"
+      printf '{"commit":"%s","expected_sha":"%s","status":"sha-mismatch","cells":[]}\n' "$_sb_e2e_head" "$SB_E2E_EXPECTED_SHA" >"$SB_E2E_RESULTS_FILE" || true
+    fi
+    exit 1
+  fi
 fi
 
 echo "========================================"
@@ -125,6 +168,31 @@ runner_exit() {
     if [[ "$PENDING_INLINE_MARKER" == true ]]; then
       sb_evidence_write_marker "$HOST_INLINE_E2E_MATRIX_FILE" "inline-full-surface" "$REPO_ROOT"
     fi
+  fi
+  # Results JSON survives cleanup: written before discard finishes, from the
+  # markers this run earned (status mirrors the marker outcome, no secrets).
+  if [[ -n "${SB_E2E_RESULTS_FILE:-}" ]]; then
+    mkdir -p "$(dirname "$SB_E2E_RESULTS_FILE")" 2>/dev/null || true
+    _sb_e2e_cells="[]"
+    if [[ "$rc" -eq 0 && -n "$PENDING_E2E_MARKER" ]]; then
+      _sb_e2e_cells="[\"e2e-live\"]"
+    fi
+    printf '{"commit":"%s","expected_sha":"%s","status":"%s","marker":"%s","cells":%s}\n' \
+      "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || true)" "${SB_E2E_EXPECTED_SHA:-}" \
+      "$([[ "$rc" -eq 0 ]] && printf 'pass' || printf 'fail')" "${PENDING_E2E_MARKER:-}" "$_sb_e2e_cells" >"$SB_E2E_RESULTS_FILE" 2>/dev/null || true
+    python3 - "$SB_E2E_RESULTS_FILE" "$SB_E2E_REQUIRE_LIVE" "$rc" <<'PYEOF2' >/dev/null 2>&1 || true
+import json, sys
+path, require_live, rc = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    with open(path, encoding="utf-8") as fh:
+        doc = json.load(fh)
+except Exception:
+    doc = {}
+doc["require_live"] = require_live == "1"
+doc["acceptance"] = rc == "0"
+with open(path, "w", encoding="utf-8") as fh:
+    json.dump(doc, fh, indent=2, sort_keys=True)
+PYEOF2
   fi
   sb_evidence_discard
   exit "$rc"

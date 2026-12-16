@@ -6,10 +6,13 @@ name: RC Validation (optional)
 # What it runs: scripts/run-rc-validation-matrix.sh in CI mode, i.e. the structural install
 # smoke (install + diagnostics) for codex and claude, fresh and upgrade. No host CLI
 # (codex, claude) is installed and no credentials are passed, so no live cell
-# runs: each cell ends as "skip" after its structural smoke, the job fails when a structural
-# smoke fails, and the job summary lists every cell. require_live=true demands live cells, so
-# it fails here (the cells report "unavailable") until this workflow installs and
-# authenticates a host CLI.
+# runs: each cell ends as "structural" (a distinct status word that can never count as live)
+# after its structural smoke, the job fails when a structural smoke fails, and the job summary
+# lists every cell. require_live=true demands live cells, so it fails here (structural cells
+# never satisfy live acceptance) until dispatched on an isolated approved runner that installs
+# and authenticates a host CLI through the approved wrapper. The sanitised results JSON is
+# uploaded as an artifact with if: always() before any cleanup; the job holds only
+# contents: read and receives no release/marketplace tokens.
 
 on:
   workflow_dispatch:
@@ -50,10 +53,20 @@ jobs:
           REQUIRE_LIVE: ${{ inputs.require_live }}
         run: |
           export SB_RC_CI_MODE=1
+          RESULTS="$SB_RUNTIME_STATE_DIR/rc-validation-results.json"
           if [[ "$REQUIRE_LIVE" == "true" ]]; then
             export SB_RC_MATRIX_REQUIRE_LIVE=1
           fi
-          bash scripts/run-rc-validation-matrix.sh
+          bash scripts/run-rc-validation-matrix.sh --sha ${{ github.sha }} --results "$RESULTS" || rc_status=$?
+          cp "$RESULTS" rc-validation-results.json 2>/dev/null || true
+          exit ${rc_status:-0}
+      - name: Upload RC results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rc-validation-results
+          path: rc-validation-results.json
+          if-no-files-found: warn
       - name: Cell results
         if: always()
         run: |
