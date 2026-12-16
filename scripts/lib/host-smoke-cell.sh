@@ -60,14 +60,14 @@ begin_host() { case "$1" in
 esac; }
 
 # Installed-payload identity for a host under the isolated HOME ($HOME):
-# prints "version<TAB>executable-path". Version prefers the registry
+# prints "version<TAB>executable-path<TAB>stamp". Version prefers the registry
 # record (installed_plugins.json) and falls back to the versioned cache
 # directory the `current` alias resolves to. The executable is the
 # versioned cache copy's scripts/silver-bullet, so distinct versions
 # live at distinct paths; a stale `current` alias reports the stale
 # version and path.
 installed_payload() {
-  local host="$1" registry="" plugin_id="" cache_root="" version="" exe="" alias=""
+  local host="$1" registry="" plugin_id="" cache_root="" version="" exe="" alias="" stamp="" stamp_file=""
   case "$host" in
     codex)
       registry="${HOME}/.codex/plugins/installed_plugins.json"
@@ -80,7 +80,7 @@ installed_payload() {
     *) return 1 ;;
   esac
   if [[ -f "$registry" ]]; then
-    version="$(jq -r --arg id "$plugin_id" '.plugins[$id][0].version // empty' "$registry" 2>/dev/null || true)"
+    version="$(jq -r --arg id "$plugin_id" '.plugins[$id][0].version // empty' "$registry" 2>/dev/null )"
   fi
   alias="${cache_root}/current"
   if [[ -L "$alias" ]] && [[ -d "$alias" ]]; then
@@ -90,7 +90,15 @@ installed_payload() {
     fi
   fi
   [[ -n "$version" && -n "$exe" && -x "$exe" ]] || return 1
-  printf '%s\t%s\n' "$version" "$exe"
+  # Stamp: registry mtime when present, else the executable's mtime. Two reads
+  # compare equal only when nothing was (re)installed in between, so a
+  # reinstall that exits 0 but writes nothing is still a failure (the payload
+  # left on disk reports the right version, but it is not the reinstall's).
+  stamp_file="$exe"
+  [[ -f "$registry" ]] && stamp_file="$registry"
+  # GNU stat first (%y carries nanoseconds); BSD stat has no -c and needs %Fm.
+  stamp="$(stat -c %y "$stamp_file" 2>/dev/null || stat -f %Fm "$stamp_file" 2>/dev/null || echo 0)"
+  printf '%s\t%s\t%s\n' "$version" "$exe" "$stamp"
 }
 
 repo_version() {
@@ -138,27 +146,19 @@ cell_fail() {
 
 run_install_cell() {
   local host="$1" mode="$2" tag="" checkout="" prior_version="" prior_exe=""
-  local new_version="" new_exe="" payload="" rc=0
+  local new_version="" new_exe="" new_stamp="" payload="" rc=0
   begin_host "$host"
   seed_setting "$host"
 
   if [[ "$mode" == "upgrade" ]]; then
     tag="$(sb_smoke_resolve_previous_tag 2>/dev/null || true)"
     if [[ -z "$tag" ]]; then
-      tag="${SB_RC_PREVIOUS_TAG:-}"
-      if [[ -n "$tag" ]]; then
-        cell_fail "previous tag unresolvable: ${tag}"
-      fi
-      cell_fail "previous tag unresolvable"
+      cell_fail "previous tag unresolvable: ${SB_RC_PREVIOUS_TAG:-}"
     fi
     checkout="$(sb_smoke_root)/prior-tag"
     rm -rf "$checkout"
     if ! sb_smoke_checkout_at_tag "$tag" "$checkout" >/dev/null 2>&1; then
-      # An explicit tag that does not resolve/check out is named in the failure.
-      if [[ "${SB_RC_PREVIOUS_TAG:-}" == "$tag" ]]; then
-        cell_fail "previous tag unresolvable: ${tag}"
-      fi
-      cell_fail "previous tag checkout failed: ${tag}"
+      cell_fail "previous tag unresolvable: ${tag}"
     fi
     prior_version="$(repo_version "$checkout" || true)"
     if [[ -z "$prior_version" ]]; then
@@ -168,7 +168,6 @@ run_install_cell() {
     case "$host" in
       codex) SB_PRE_RELEASE_REPO_ROOT="$checkout" bash "${checkout}/scripts/install-codex.sh" >/dev/null 2>&1 || rc=$? ;;
       claude) SB_PRE_RELEASE_REPO_ROOT="$checkout" bash "${checkout}/scripts/install-claude.sh" >/dev/null 2>&1 || rc=$? ;;
-      *) rc=1 ;;
     esac
     export SB_PRE_RELEASE_REPO_ROOT="$REPO_ROOT"
     if [[ "$rc" -ne 0 ]]; then
@@ -178,7 +177,7 @@ run_install_cell() {
     if [[ -z "$payload" ]]; then
       cell_fail "prior payload missing after seed install"
     fi
-    prior_exe="${payload#*$'\t'}"
+    prior_exe="${payload#*$'\t'}"; prior_exe="${prior_exe%%$'\t'*}"
     if [[ "${payload%%$'\t'*}" != "$prior_version" ]]; then
       cell_fail "prior payload version mismatch (expected ${prior_version}, got ${payload%%$'\t'*})"
     fi
@@ -203,12 +202,10 @@ run_install_cell() {
     if [[ -z "$payload" ]]; then
       cell_fail "new payload missing after upgrade install"
     fi
-    new_exe="${payload#*$'\t'}"
+    new_exe="${payload#*$'\t'}"; new_exe="${new_exe%%$'\t'*}"
+    new_stamp="${payload##*$'\t'}"
     if [[ "${payload%%$'\t'*}" != "$new_version" ]]; then
-      if [[ "${payload%%$'\t'*}" == "$prior_version" ]]; then
-        cell_fail "installed payload is stale (expected ${new_version}, got ${payload%%$'\t'*})"
-      fi
-      cell_fail "new payload version mismatch (expected ${new_version}, got ${payload%%$'\t'*})"
+      cell_fail "installed payload is stale (expected ${new_version}, got ${payload%%$'\t'*})"
     fi
     if [[ "$new_exe" == "$prior_exe" && "$new_version" != "$prior_version" ]]; then
       cell_fail "new payload path is not distinct from prior payload path"
@@ -223,7 +220,7 @@ run_install_cell() {
       cell_fail "re-install failed"
     fi
     payload="$(installed_payload "$host" || true)"
-    if [[ -z "$payload" || "${payload%%$'\t'*}" != "$new_version" ]]; then
+    if [[ -z "$payload" || "${payload%%$'\t'*}" != "$new_version" || "${payload##*$'\t'}" == "$new_stamp" ]]; then
       cell_fail "new payload version mismatch after re-install"
     fi
     if ! setting_preserved "$host"; then

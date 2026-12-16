@@ -268,5 +268,36 @@ assert_eq "re-install writing nothing fails" 1 "$TL_STATUS"
 assert_contains "re-install payload FAIL line" "$TL_OUT" "new payload version mismatch after re-install"
 cell2 SB_RC_PREVIOUS_TAG=v1.0.0 STUB_CLOBBER_ON_CALL=3 -- --host codex --mode upgrade --scope rc
 assert_eq "config clobbered by the re-install fails" 1 "$TL_STATUS"
+# claude upgrade exercises the claude seed-install arm and plugin.json version read
+tl_stub claude 'exit 0'; hash -r
+mkdir -p "$WT2/.claude-plugin"
+printf '{"version":"1.0.1"}\n' >"$WT2/package.json"
+printf '{"version":"1.0.1"}\n' >"$WT2/.claude-plugin/plugin.json"
+git -C "$WT2" add -A; git -C "$WT2" commit -q -m pluginprior; git -C "$WT2" tag -a v1.0.2 -m v1.0.2
+printf '{"version":"2.0.0"}\n' >"$WT2/package.json"
+printf '{"version":"2.0.0"}\n' >"$WT2/.claude-plugin/plugin.json"
+git -C "$WT2" add -A; git -C "$WT2" commit -q -m plugintwo
+cell2 SB_RC_PREVIOUS_TAG=v1.0.2 -- --host claude --mode upgrade --scope rc
+assert_eq "claude upgrade with plugin.json versions exits 0" 0 "$TL_STATUS"
+assert_contains "claude upgrade prior version from plugin.json" "$TL_OUT" "prior version=1.0.1"
+rm -f "$TL_BIN/claude"; hash -r
+# fresh cell whose install writes nothing fails as stale (none installed)
+cell2 STUB_SKIP_INSTALL_WRITE_ON_CALL=1 -- --host codex --mode fresh --scope rc
+assert_eq "fresh install writing nothing fails" 1 "$TL_STATUS"
+assert_contains "fresh no-payload FAIL line" "$TL_OUT" "installed payload is stale (none installed)"
+# an upgrade whose new version cannot be read fails before trusting payloads
+mv "$WT2/package.json" "$WT2/package.json.hold"
+printf '{"name":"x"}\n' >"$WT2/package.json"
+cell2 SB_RC_PREVIOUS_TAG=v1.0.1 -- --host codex --mode upgrade --scope rc
+assert_eq "unreadable new version fails the upgrade cell" 1 "$TL_STATUS"
+assert_contains "new version unknown FAIL line" "$TL_OUT" "new payload version unknown"
+mv "$WT2/package.json.hold" "$WT2/package.json"
+# the same-version upgrade (prior == new) keeps the distinct-path guard inert
+cell2 SB_RC_PREVIOUS_TAG=v2.0.0 -- --host codex --mode upgrade --scope rc
+assert_eq "same-version upgrade exits 0" 0 "$TL_STATUS"
+# clobbered config on a fresh cell fails settings preservation
+cell2 STUB_CLOBBER_CONFIG=1 -- --host codex --mode fresh --scope rc
+assert_eq "fresh config clobber fails" 1 "$TL_STATUS"
+assert_contains "fresh settings FAIL line" "$TL_OUT" "(settings not preserved)"
 
 tl_results
