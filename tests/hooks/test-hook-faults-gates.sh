@@ -10,7 +10,7 @@ unset GH_STATUS_OVERRIDE
 ec_project
 SD="${SB_RUNTIME_STATE_DIR:?}"
 R="$TL_REPO_ROOT/hooks"
-RED="$(jq -cn '[{id:1,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"failure",head_branch:"feature/test",head_sha:"testsha123",created_at:"2026-05-07T00:00:01Z",run_attempt:1,repository:{full_name:"o/r"}}]')" 
+RED="$(jq -cn '[{id:1,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"failure",head_branch:"feature/test",head_sha:"testsha123",created_at:"2026-05-07T00:00:01Z",run_attempt:1,repository:{full_name:"o/r"}}]')"
 
 hook() { # script cwd payload [path-to-hook-copy]
   tl_run_stdin "$3" bash -c 'cd "$1" && exec bash "$2"' _ "$2" "${4:-$R/$1}"
@@ -72,7 +72,7 @@ export TL_TMP_GHLOG="$TL_TMP/gh.log"
 : >"$TL_TMP_GHLOG"
 export TL_TMP_GHOUT='{"total_count":1,"workflow_runs":[{"id":1,"name":"CI","path":".github/workflows/ci.yml","event":"push","status":"completed","conclusion":"failure","head_branch":"feature/test","head_sha":"testsha123","created_at":"2026-05-07T00:00:01Z","run_attempt":1,"repository":{"full_name":"o/r"}}]}'
 : >"$TL_TMP_GHLOG"
-ec_fail git '*"branch --show-current"*' 
+ec_fail git '*"branch --show-current"*'
 hook ci-status-check.sh "$EC_PROJ" "$(pre 'git push')"
 ec_unfail git
 assert_not_contains "ci: unknown branch means an unscoped lookup" "$(cat "$TL_TMP_GHLOG")" "branch="

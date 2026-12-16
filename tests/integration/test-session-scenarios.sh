@@ -47,7 +47,7 @@ integration_setup
 write_default_config
 
 export GH_STATUS_OVERRIDE='[{"id":1,"name":"CI","path":".github/workflows/ci.yml","event":"push","status":"completed","conclusion":"failure","head_branch":"feature/test","head_sha":"testsha123","created_at":"2026-05-07T00:00:01Z","run_attempt":1,"repository":{"full_name":"o/r"}}]'
-export SB_CI_TEST_SHA="testsha123" 
+export SB_CI_TEST_SHA="testsha123"
 out=$(run_ci_status_check "PostToolUse" "git push origin feature/test")
 assert_blocked "S2.1: CI failure produces block decision" "$out"
 assert_contains "S2.2: CI failure output contains CI FAILURE DETECTED" "$out" "CI FAILURE DETECTED"
@@ -61,7 +61,7 @@ integration_setup
 write_default_config
 
 export GH_STATUS_OVERRIDE='[{"id":1,"name":"CI","path":".github/workflows/ci.yml","event":"push","status":"completed","conclusion":"success","head_branch":"feature/test","head_sha":"testsha123","created_at":"2026-05-07T00:00:01Z","run_attempt":1,"repository":{"full_name":"o/r"}}]'
-export SB_CI_TEST_SHA="testsha123" 
+export SB_CI_TEST_SHA="testsha123"
 out=$(run_ci_status_check "PostToolUse" "git push origin feature/test")
 # Should be empty or non-blocking
 assert_allowed "S3.1: CI success does not block" "$out"
@@ -75,7 +75,7 @@ integration_setup
 write_default_config
 
 export GH_STATUS_OVERRIDE='[{"id":1,"name":"CI","path":".github/workflows/ci.yml","event":"push","status":"completed","conclusion":"failure","head_branch":"feature/test","head_sha":"testsha123","created_at":"2026-05-07T00:00:01Z","run_attempt":1,"repository":{"full_name":"o/r"}}]'
-export SB_CI_TEST_SHA="testsha123" 
+export SB_CI_TEST_SHA="testsha123"
 out=$(run_ci_status_check "PostToolUse" "npm test")
 assert_allowed "S4.1: npm test not affected by CI check" "$out"
 unset GH_STATUS_OVERRIDE SB_CI_TEST_SHA
