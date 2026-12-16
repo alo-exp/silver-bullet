@@ -551,12 +551,17 @@ git -C "$PT_ADV" fetch -q origin main
 git -C "$PT_ADV" reset -q --hard origin/main
 PT_PARENT="$(git -C "$PT_AP" rev-parse HEAD)"
 
+PT_ADV_BEFORE="$(git -C "$PT_ADV" rev-parse HEAD)"
+PT_CWD_HEAD_BEFORE="$(git rev-parse -q --verify HEAD 2>/dev/null || true)"
 hash -r; tl_stub git 'if [[ "$*" == *" push origin HEAD:refs/heads/main" ]]; then "$REAL_GIT" -C "$PT_ADV" -c user.name=t -c user.email=t@e.invalid commit -q --allow-empty -m elsewhere >/dev/null 2>&1; "$REAL_GIT" -C "$PT_ADV" push -q "$PT_AP_BARE" main >/dev/null 2>&1; exit 1; fi; exec "$REAL_GIT" "$@"'; hash -r
 git -C "$PT_AP" -c user.name=t -c user.email=t@e.invalid commit -q --allow-empty -m mine-elsewhere
 rc=0; out="$(agent_plugins_push "$PT_AP" "$PT_PARENT" 2>&1)" || rc=$?
 assert_eq "uncertain push landed elsewhere: fails" "1" "$rc"
 assert_contains "uncertain push landed elsewhere: explained" "$out" "uncertain push"
 assert_eq "uncertain push landed elsewhere: remote is the other commit" "$(git -C "$PT_ADV" rev-parse HEAD)" "$(git -C "$PT_AP_BARE" rev-parse main)"
+if [[ "$(git -C "$PT_ADV" rev-parse HEAD)" != "$PT_ADV_BEFORE" ]]; then pt_adv_moved=moved; else pt_adv_moved=unmoved; fi
+assert_eq "uncertain push landed elsewhere: the other commit was made in the advancing clone" "moved" "$pt_adv_moved"
+assert_eq "uncertain push landed elsewhere: the working directory's HEAD is untouched" "$PT_CWD_HEAD_BEFORE" "$(git rev-parse -q --verify HEAD 2>/dev/null || true)"
 rm -f "$TL_BIN/git"; hash -r
 git -C "$PT_AP" fetch -q origin main
 git -C "$PT_AP" reset -q --hard origin/main
