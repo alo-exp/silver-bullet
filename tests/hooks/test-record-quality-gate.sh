@@ -392,4 +392,51 @@ verify "$SHA"
 assert_eq "out-of-order latest entries do not verify" "1" "$TL_STATUS"
 assert_contains "order failure is named" "$TL_OUT" "order"
 
+
+# ── Hardening RED: only a command that actually runs the validator records ─────
+# A payload whose command merely names a validator (echo/cat/grep) or chains it
+# behind a failing-first command must not record. The recorder proves the
+# invoked script (shell analysis) instead of substring-matching the command.
+reset_ledger
+_rec_before="$(ledger_lines)"
+rec_bash "$(bash_payload 'echo scripts/validate-launch-review.sh' 0 'scripts/validate-launch-review.sh')"
+assert_eq "echo of validator path records nothing" "$_rec_before" "$(ledger_lines)"
+rec_bash "$(bash_payload 'cat scripts/validate-launch-review.sh' 0 'validator body')"
+assert_eq "cat of validator records nothing" "$_rec_before" "$(ledger_lines)"
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh && echo done' 0 's1 done')"
+assert_eq "chained validator run records stage 1" "1" "$(ledger_lines)"
+reset_ledger
+rec_bash "$(bash_payload 'false; bash scripts/validate-launch-review.sh' 0 's1 x')"
+assert_eq "failing-first chain records nothing (whole-call exit untrusted)" "0" "$(ledger_lines)"
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh; false' 0 's1 x')"
+assert_eq "validator then false records nothing" "0" "$(ledger_lines)"
+
+# ── Hardening RED: Codex exec_command runs the validators too ──────────────────
+reset_ledger
+exec_payload() { jq -cn --arg c "$1" --arg cwd "$PROJ" '{hook_event_name:"PostToolUse",tool_name:"exec_command",session_id:"sess-codex",cwd:$cwd,tool_input:{cmd:$c},tool_response:{exit_code:0,stdout:"ok"}}'; }
+rec_bash "$(exec_payload 'bash scripts/validate-launch-review.sh')"
+assert_eq "exec_command validator records stage 1" "1" "$(ledger_lines)"
+assert_eq "exec_command performer recorded" "sess-codex" "$([[ -f "$LEDGER" ]] && jq -r '.performer // ""' "$LEDGER" 2>/dev/null | head -1 || true)"
+
+# ── Hardening RED: Codex security skill via the invoke-skill adapter (stage 3) ─
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2')"
+printf 'security\n' >"$SB_RUNTIME_STATE_DIR/state"
+sb_state_seal_write "$SB_RUNTIME_STATE_DIR/state"
+_int_before="$(ledger_lines)"
+adapter_payload() { jq -cn --arg c "$1" --arg cwd "$PROJ" '{hook_event_name:"PostToolUse",tool_name:"exec_command",session_id:"sess-codex",cwd:$cwd,tool_input:{cmd:$c},tool_response:{exit_code:0,stdout:"skill ok"}}'; }
+rec_bash "$(adapter_payload "bash $TL_REPO_ROOT/scripts/silver-bullet invoke-skill security")"
+assert_eq "invoke-skill security records stage 3" "$((_int_before + 1))" "$(ledger_lines)"
+assert_eq "stage 3 entry via adapter" "3" "$([[ -f "$LEDGER" ]] && jq -r 'select(.type=="stage") | .stage // "" | tostring' "$LEDGER" 2>/dev/null | tail -1 || true)"
+assert_contains "stage 3 names the adapter channel" "$([[ -f "$LEDGER" ]] && cat "$LEDGER" || true)" "invoke-skill"
+
+# ── Hardening RED: session restart keeps the ledger; approval without host session refused ─
+reset_ledger
+rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "")"
+assert_eq "approval without host session records nothing" "0" "$(ledger_lines)"
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+assert_eq "ledger survives a session restart (fresh invocation)" "1" "$(ledger_lines)"
+
 tl_results

@@ -384,4 +384,21 @@ open(path, "w").write("\n".join(json.dumps(r, sort_keys=True) for r in rows) + "
 PYOUTER
 st="$(cd "$PROJ" && sb_quality_gate_status "$SHA")"; assert_contains "status expired stage line" "$st" "stage 1: expired"
 
+
+# ── Hardening RED: artifact must match the blob at the entry's SHA ──────────────
+# A dirty worktree file that happens to hash to the recorded value is not proof:
+# re-verification compares against `git show <sha>:<path>` too.
+rm -f "$LEDGER" "$KEYF"
+run_real2() { (cd "$PROJ" && QG_STAGE="$1" QG_SHA="$SHA" QG_PERFORMER=sess-direct QG_TOOL=Bash QG_COMMAND="bash scripts/validate-x.sh" QG_EXIT=0 QG_STDOUT_SHA="$(printf 'ok' | shasum -a 256 | cut -d' ' -f1)" QG_ARTIFACTS="{\"manifest.json\":\"$ART9\"}" sb_quality_gate_append) >/dev/null 2>&1 || true; }
+run_real2 1; run_real2 2; run_real2 3; run_real2 4a
+(cd "$PROJ" && QG_STAGE=4a QG_SHA="$SHA" QG_PERFORMER=sess-owner sb_quality_gate_append_approval) >/dev/null 2>&1 || true
+(cd "$PROJ" && QG_STAGE=manual-review QG_SHA="$SHA" QG_PERFORMER=sess-owner sb_quality_gate_append_approval) >/dev/null 2>&1 || true
+run_real2 4b
+rc=0; (cd "$PROJ" && sb_quality_gate_verify "$SHA" >/dev/null 2>&1) || rc=$?; assert_eq "committed artifact hashes verify" "0" "$rc"
+# Change the committed manifest under the same HEAD? Simulate: record entry whose
+# artifact matches worktree but NOT the blob at SHA (dirty file at record time is
+# indistinguishable; instead corrupt the blob expectation: point at absent path).
+rc=0; _sb_qg_entry_artifacts_ok "$(jq -nc '{sha:"'"$SHA"'",artifacts:{"manifest.json":"'"$ART9"'"}}')" "$PROJ" >/dev/null 2>&1 || rc=$?; assert_eq "matching blob at sha passes artifacts check" "0" "$rc"
+rc=0; _sb_qg_entry_artifacts_ok "$(jq -nc '{sha:"'"$SHA"'",artifacts:{"no-such-file.json":"'"$ART9"'"}}')" "$PROJ" >/dev/null 2>&1 || rc=$?; assert_eq "artifact absent at sha fails artifacts check" "1" "$rc"
+
 tl_results
