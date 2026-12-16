@@ -59,7 +59,8 @@ Called by skills and hooks while Silver Bullet runs in a project.
 | `sync-runtime-mirrors.sh` | Verify and repair the `scripts` and `hooks` symlinks of the plugin package (`--check` for drift) |
 | `generate-hook-reference.py` | Generate `docs/HOOKS.md` from `hooks/hooks.json` (`--check` for freshness) |
 | `generate-apo-artifacts.py`, `generate-apo-catalog.py` | Generate the catalog views from `docs/apo-catalog.json`, and catalog data |
-| `generate-sentinel-skills-manifest.sh` | Scaffold the SENTINEL per-skill audit manifest |
+| `generate-sentinel-skills-manifest.sh` | Scaffold the SENTINEL per-skill audit manifest (clean rows only from valid reports; `--list-stale` names skills needing a fresh audit) |
+| `sentinel-audit-policy.json` | Current SENTINEL audit policy version; bumping it invalidates cached audit proof |
 | `site-preview.sh` | Build `site/` with the site kit and serve it on `127.0.0.1:8765` in the background (`start`, `stop`, `status`, `restart`); the site profile's `preview_script` |
 | `site-live-evidence.sh` | Fetch the site profile's `live_url`, match `--marker` texts and record live-publish evidence for the current HEAD (the sanctioned writer; the state directory is protected) |
 

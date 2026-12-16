@@ -1,0 +1,5 @@
+{
+  "audit_policy_version": "1",
+  "sentinel_version": "2.3.0",
+  "_comment": "Current SENTINEL audit policy. Bump audit_policy_version (and sentinel_version when the audit tool changes) to invalidate every cached report: validators reject reports recorded under an older policy, and the generator demotes those rows to pending."
+}
