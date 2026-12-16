@@ -89,7 +89,7 @@ run_check_tree() { # tree [args...]
 }
 seed_stage() { # tree sha stage time [performer]
   ( cd "$1" && QG_STAGE="$3" QG_SHA="$2" QG_PERFORMER="${5:-fixture}" QG_TOOL=Bash \
-      QG_COMMAND="bash fixture-$3.sh" QG_EXIT=0 QG_STDOUT_SHA= QG_ARTIFACTS='{}' QG_TIME="$4" \
+      QG_COMMAND="bash fixture-$3.sh" QG_EXIT=0 QG_STDOUT_SHA="" QG_ARTIFACTS='{}' QG_TIME="$4" \
       QG_PROJECT="$1|" bash -c 'source hooks/lib/quality-gate-ledger.sh && sb_quality_gate_append >/dev/null' )
 }
 
@@ -170,7 +170,7 @@ assert_contains "no recorded stage for M is named" "$TL_ERR$TL_OUT" "no recorded
 # recorded only there decides the fresh check for M
 rm -f "$LEDGER" "$KEYF" "$CUSTOM_LEDGER" "$CUSTOM_KEY"
 ( cd "$T" && SILVER_BULLET_QUALITY_GATE_LEDGER_FILE="$CUSTOM_LEDGER" QG_STAGE=1 QG_SHA="$M" \
-    QG_PERFORMER=fixture QG_TOOL=Bash QG_COMMAND="bash fixture-1.sh" QG_EXIT=0 QG_STDOUT_SHA= \
+    QG_PERFORMER=fixture QG_TOOL=Bash QG_COMMAND="bash fixture-1.sh" QG_EXIT=0 QG_STDOUT_SHA="" \
     QG_ARTIFACTS='{}' QG_TIME="2026-05-07T00:00:10Z" QG_PROJECT="$T|" \
     bash -c 'source hooks/lib/quality-gate-ledger.sh && sb_quality_gate_append >/dev/null' )
 assert_eq "custom ledger seeded" "yes" "$([[ -f "$CUSTOM_LEDGER" ]] && echo yes || echo no)"

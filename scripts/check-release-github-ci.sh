@@ -5,8 +5,10 @@
 # sb_ci_fetch_jobs, sb_ci_decide, sb_ci_sb_release_requirements) — never a
 # local test run, never a polling loop. One fresh read decides:
 #   green    -> 0 (all required jobs of ci.yml + secret-scan.yml green for M)
-#   pending / missing / red / transient -> 1, with the run URL(s) printed
-#   denied / invalid fetch            -> 3 at once (retrying will not help)
+#   pending / missing / red           -> 1, with the run URL(s) printed
+#   denied / invalid / transient fetch -> 3 at once (denied/invalid: retrying will
+#                                          not help; transient: re-run the check,
+#                                          never poll here)
 #   usage (bad --sha, unresolvable repo) -> 2
 #
 # Freshness (--require-fresh-after-stages): the winning green run's
@@ -36,16 +38,27 @@ if [[ -f "${REPO_ROOT}/hooks/lib/ci-decision.sh" ]]; then
   source "${REPO_ROOT}/hooks/lib/ci-decision.sh"
 fi
 if ! declare -F sb_ci_decide >/dev/null 2>&1; then
-  sb_ci_decide() { printf 'DECISION=transient\n'; return 0; }
+  sb_ci_decide() {
+    printf 'DECISION=transient\n'
+    return 0
+  }
 fi
 if ! declare -F sb_ci_fetch_runs >/dev/null 2>&1; then
-  sb_ci_fetch_runs() { printf 'transient' >"${4:-/dev/null}"; return 1; }
+  sb_ci_fetch_runs() {
+    printf 'transient' >"${4:-/dev/null}"
+    return 1
+  }
 fi
 if ! declare -F sb_ci_fetch_jobs >/dev/null 2>&1; then
-  sb_ci_fetch_jobs() { printf 'transient' >"${4:-/dev/null}"; return 1; }
+  sb_ci_fetch_jobs() {
+    printf 'transient' >"${4:-/dev/null}"
+    return 1
+  }
 fi
 if ! declare -F sb_ci_sb_release_requirements >/dev/null 2>&1; then
-  sb_ci_sb_release_requirements() { printf 'DECISION=transient\n'; }
+  sb_ci_sb_release_requirements() {
+    printf 'DECISION=transient\n'
+  }
 fi
 
 usage() { echo "usage: check-release-github-ci.sh [--sha SHA] [--require-fresh-after-stages] [--record-stage-4b]" >&2; }
@@ -55,7 +68,13 @@ REQUIRE_FRESH=0
 RECORD_4B=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --sha) COMMIT_SHA="${2:-}"; shift 2 ;;
+    --sha)
+      if [[ $# -lt 2 ]]; then
+        echo "ERROR: --sha needs a value (a 40-64 char hex sha)" >&2
+        usage
+        exit 2
+      fi
+      COMMIT_SHA="$2"; shift 2 ;;
     --require-fresh-after-stages) REQUIRE_FRESH=1; shift ;;
     --record-stage-4b) RECORD_4B=1; shift ;;
     -h | --help) usage; exit 0 ;;
@@ -133,6 +152,8 @@ evaluate_once() {
 
 latest_stage_time() {
   local ledger=""
+  # shellcheck source=/dev/null
+  source "${REPO_ROOT}/hooks/lib/quality-gate-ledger.sh" 2>/dev/null || true
   if declare -F sb_quality_gate_ledger_file >/dev/null 2>&1; then
     ledger="$(sb_quality_gate_ledger_file 2>/dev/null || true)"
   fi
@@ -155,21 +176,17 @@ freshness_ok() { # winning-run updated_at vs latest recorded stage time
   winner="$(jq -r --arg sha "$COMMIT_SHA" '
     [.[] | select(.head_sha == $sha and .status == "completed" and .conclusion == "success")]
     | map(.updated_at // .created_at // "") | max // ""' "$TMPD/runs.json" 2>/dev/null || true)"
-  if [[ -z "$winner" ]]; then
-    echo "::error::no completed green run for $COMMIT_SHA to compare against the latest recorded stage ($latest)" >&2
-    return 1
+  if [[ "$winner" > "$latest" ]]; then
+    printf 'fresh: winning run updated_at %s is newer than the latest recorded stage %s\n' "$winner" "$latest"
+    return 0
   fi
-  if [[ ! "$winner" > "$latest" ]]; then
-    echo "::error::GitHub CI for $COMMIT_SHA is not newer than the latest recorded quality-gate stage ($latest); an earlier green run cannot satisfy a later rerun" >&2
-    return 1
-  fi
-  printf 'fresh: winning run updated_at %s is newer than the latest recorded stage %s\n' "$winner" "$latest"
-  return 0
+  echo "::error::GitHub CI for $COMMIT_SHA is not newer than the latest recorded quality-gate stage ($latest); an earlier green run cannot satisfy a later rerun" >&2
+  return 1
 }
 
 print_run_urls() { # diagnostics text -> RUN_URL= lines for named runs
   local ids id url
-  ids="$(printf '%s\n' "$1" | grep -oE 'run [0-9]+' | awk '{print $2}' | sort -u || true)"
+  ids="$(grep -oE 'run [0-9]+' <<<"$1" | awk '{print $2}' | sort -u || true)"
   for id in $ids; do
     url="$(run_url_for "$id")"
     [[ -n "$url" ]] && printf 'RUN_URL=%s\n' "$url"
@@ -220,10 +237,6 @@ case "$decision" in
     exit 1
     ;;
 esac
-
-if ! print_run_urls "$diag" >/dev/null 2>&1; then
-  true
-fi
 
 if [[ "$REQUIRE_FRESH" -eq 1 ]]; then
   if ! fresh_line="$(freshness_ok 2>"$TMPD/fresh.err")"; then
