@@ -141,6 +141,8 @@ SCRIPTS_ALLOWLIST = {
     "scripts/optimize-rtk-context-mode.sh",
     "scripts/optimize-five-tool-stack.sh",
     "scripts/pre-release-gate.sh",
+    # The post-release verifier reads the live marketplace manifests and checks the retired Cursor surface is gone.
+    "scripts/verify-public-release.sh",
     "scripts/lib/rtk-cm-hosts.json",
     "scripts/lib/claude-matrix-auth.sh",
     "scripts/lib/merge-token-compression-config.py",
