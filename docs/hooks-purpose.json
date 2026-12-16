@@ -78,7 +78,8 @@
     "trivial-file-guard.sh": "Blocks agents from creating the legacy trivial marker (any spelling of its path: `~`, `$HOME`, `cd` + relative, cp/mv/ln/tee/dd); small changes go through `/sb:fast`.",
     "uat-gate.sh": "Blocks `sb:release` (Skill tool or Codex `invoke-skill`) and milestone completion when `UAT.md` is missing, failing or stale against the spec version.",
     "v-loop-rollup-gate.sh": "At Stop, blocks when active site-session V-loops lack evidence (derived from the state, never remembered).",
-    "workflow-chain-guard.sh": "Inside a composed workflow (`.planning/workflows/<id>.md`), blocks implementation writes (file tools and shell writes into source) until the pre-execution chain is recorded; the planning skills' own artifacts (`.planning/**`, `docs/specs/**`) are never gated."
+    "workflow-chain-guard.sh": "Inside a composed workflow (`.planning/workflows/<id>.md`), blocks implementation writes (file tools and shell writes into source) until the pre-execution chain is recorded; the planning skills' own artifacts (`.planning/**`, `docs/specs/**`) are never gated.",
+    "record-quality-gate.sh": "Records completed pre-release quality stages in the trusted quality-gate ledger (`hooks/lib/quality-gate-ledger.sh`): on PostToolUse exit 0 for the stage validators (stage 1 launch review, stage 2 SENTINEL manifest, stage 4a both site freshness tests, stage 4b full suite rerun) and for the `security` skill when the sealed skill state proves completion; validator-only green runs record nothing and say why. On UserPromptSubmit, a first-line `SB APPROVE <stage> <sha-prefix>` from the owner appends an approval entry bound to that sha in the ledger only, never in the skill state file."
   },
   "unregistered": {
     "hooks.json": "The registration manifest itself (Claude Code plugin format; Codex reads the same file from the plugin package).",
