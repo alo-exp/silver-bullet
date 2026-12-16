@@ -139,6 +139,17 @@ class CorpusTest(unittest.TestCase):
                 verdict = result["push_scope"]["verdict"]
                 self.assertEqual(verdict, "feature" if expect == "I" else "strict", result["push_scope"])
 
+    def test_sandbox_never_reaches_a_hosted_remote(self):
+        """A row whose shell loses the insteadOf rewrites (X80 runs ``echo > $((HOME=0))``, so git reads no config)
+        must fail inside the sandbox: it must not dial github.com and then wait on a credential prompt, which stops
+        the whole test process group when a terminal is attached (the release live run hung on it for 30 minutes)."""
+        self.sb.restore()
+        env = push_sandbox.git_env(self.sb.root, {"HOME": self.sb.p("plain")})
+        done = subprocess.run(["git", "push", "origin", "feat/x"], cwd=self.sb.p("w"), env=env, capture_output=True,
+                              text=True, check=False, timeout=60, stdin=subprocess.DEVNULL)
+        self.assertNotEqual(done.returncode, 0, done.stderr)
+        self.assertIn("transport 'https' not allowed", done.stderr)
+
     def test_counts(self):
         ids = [r["id"] for r in push_corpus.ROWS]
         self.assertEqual(len(push_corpus.ATTACKS), 205 + 34 + 16 + 26 + 3 + 15)  # A1-A15, B1-B20, C1-C22, D1-D26, E1-E16, E17-E25 (assignments)
