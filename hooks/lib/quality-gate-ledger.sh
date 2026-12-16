@@ -60,6 +60,10 @@ if [[ -n "$_sb_qg_lib_dir" && -f "$_sb_qg_lib_dir/runtime-paths.sh" ]] && ! decl
   # shellcheck source=runtime-paths.sh
   source "$_sb_qg_lib_dir/runtime-paths.sh"
 fi
+if [[ -n "$_sb_qg_lib_dir" && -f "$_sb_qg_lib_dir/integrity.sh" ]] && ! declare -F sb_iv_jq >/dev/null 2>&1; then
+  # shellcheck source=integrity.sh
+  source "$_sb_qg_lib_dir/integrity.sh"
+fi
 
 # sb_quality_gate_ledger_file: SILVER_BULLET_QUALITY_GATE_LEDGER_FILE when it
 # resolves inside a state root, else the default in the runtime state dir.
@@ -177,12 +181,29 @@ sb_quality_gate_project_id() {
   printf '%s|%s' "$top" "$origin"
 }
 
-_sb_qg_policy_at() {  # DIR: config_version of the project config at DIR, else ""
-  local cfg="${1:-$PWD}/.silver-bullet.json" v=""
-  [[ -f "$cfg" && ! -L "$cfg" ]] || return 0
+# One value from the project's VERIFIED config (hooks/lib/integrity.sh): the recorded config
+# while the project is verified, the strict "{}" (so the filter's own default applies) while
+# it is unbaselined or untrusted. A caller that already verified its project reuses that
+# verification (SB_IV_* set); otherwise the project of DIR is verified here. Empty when the
+# filter fails, jq is missing, or DIR is outside any project. The ledger never reads the live
+# config: an unrecorded edit must not move the policy an entry is bound to, nor stretch the
+# expiry window past what was baselined.
+_sb_qg_recorded_value() {  # DIR FILTER
+  local dir="${1:-$PWD}" filter="${2:-}" root=""
+  [[ -n "$filter" ]] || return 0
   command -v jq >/dev/null 2>&1 || return 0
-  v="$(jq -r '.config_version // "" | strings' "$cfg" 2>/dev/null || true)"
-  printf '%s' "$v"
+  declare -F sb_iv_jq >/dev/null 2>&1 || return 0
+  root="$(cd "$dir" 2>/dev/null && pwd -P)" || return 0
+  [[ -n "$root" ]] || return 0
+  if [[ "${SB_IV_ROOT:-}" != "$root" ]]; then
+    declare -F sb_integrity_gate >/dev/null 2>&1 || return 0
+    sb_integrity_gate "$root" >/dev/null 2>&1 || return 0
+  fi
+  sb_iv_jq -r "$filter" 2>/dev/null || true
+}
+
+_sb_qg_policy_at() {  # DIR: config_version of the project's recorded config at DIR, else ""
+  _sb_qg_recorded_value "${1:-$PWD}" '.config_version // "" | strings'
 }
 
 sb_quality_gate_policy() { _sb_qg_policy_at "${1:-$PWD}"; }
@@ -190,9 +211,9 @@ sb_quality_gate_policy() { _sb_qg_policy_at "${1:-$PWD}"; }
 # Expiry window in hours: release.quality_gate_max_age_hours from the project
 # config (or SILVER_BULLET_QG_MAX_AGE_HOURS), a positive number, else 24.
 sb_quality_gate_max_age_hours() {
-  local v="${SILVER_BULLET_QG_MAX_AGE_HOURS:-}" cfg="${1:-$PWD}/.silver-bullet.json"
-  if [[ -z "$v" && -f "$cfg" && ! -L "$cfg" ]] && command -v jq >/dev/null 2>&1; then
-    v="$(jq -r '.release.quality_gate_max_age_hours // "" | tostring' "$cfg" 2>/dev/null || true)"
+  local v="${SILVER_BULLET_QG_MAX_AGE_HOURS:-}"
+  if [[ -z "$v" ]]; then
+    v="$(_sb_qg_recorded_value "${1:-$PWD}" '.release.quality_gate_max_age_hours // "" | tostring')"
   fi
   if [[ "$v" =~ ^[0-9]+$ ]] && ((v > 0)); then printf '%s' "$v"; else printf '24'; fi
 }

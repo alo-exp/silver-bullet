@@ -45,6 +45,10 @@ if [[ -f "$_lib_dir/sb-project-gate.sh" ]]; then
   # shellcheck source=lib/sb-project-gate.sh
   source "$_lib_dir/sb-project-gate.sh"
 fi
+if [[ -f "$_lib_dir/integrity-anchor.sh" ]]; then
+  # shellcheck source=lib/integrity-anchor.sh
+  source "$_lib_dir/integrity-anchor.sh"
+fi
 
 command -v jq >/dev/null 2>&1 || exit 0
 command -v git >/dev/null 2>&1 || exit 0
@@ -69,12 +73,11 @@ if declare -f sb_find_project_root_walk_only >/dev/null 2>&1; then
 fi
 if [[ -z "$proj" ]]; then
   # Fallback walk (same shape as record-skill's): nearest dir with both files.
-  _d="$PWD"
-  while true; do
-    if [[ -f "$_d/.silver-bullet.json" && -f "$_d/silver-bullet.md" ]]; then proj="$_d"; break; fi
-    if [[ -d "$_d/.git" || "$_d" == "/" ]]; then break; fi
-    _d="$(dirname "$_d")"
-  done
+  _cfg=""
+  if declare -f sb_integrity_live_config_walk >/dev/null 2>&1; then
+    _cfg="$(sb_integrity_live_config_walk "$PWD" 2>/dev/null || true)"
+  fi
+  [[ -n "$_cfg" ]] && proj="$(dirname "$_cfg")"
 fi
 [[ -n "$proj" ]] || exit 0
 if declare -f sb_project_active >/dev/null 2>&1; then
@@ -273,7 +276,7 @@ qg_record_stage3() {  # TOOL COMMAND
   fi
   trusted=""
   if declare -F sb_state_seal_trusted >/dev/null 2>&1; then trusted="$(sb_state_seal_trusted "$state_file" 2>/dev/null || true)"; fi
-  if ! printf '%s\n' "$trusted" | grep -Fqx -- "security"; then
+  if ! grep -Fqx -- "security" <<<"$trusted"; then
     emit_refusal 3 "no sealed security completion in the skill state (record-skill.sh has not recorded it)"
     return 0
   fi
