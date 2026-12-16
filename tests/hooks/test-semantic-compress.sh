@@ -67,8 +67,10 @@ echo "# Implement authentication middleware" > "$TMP/.planning/phase1-CONTEXT.md
 printf 'auth_validate() {\n  check_token "$1"\n}\n' > "$TMP/src/auth.sh"
 printf '# Auth Docs\nDescribes authentication flow.\n' > "$TMP/docs/auth.md"
 
+# A here-string, not a pipe: the hook exits on its jq gate before reading stdin
+# (hooks/semantic-compress.sh:10), so a piped printf can die of SIGPIPE under pipefail.
 # Test 1: produces valid JSON with additionalContext
-output=$(cd "$TMP" && REPO_ROOT="$TMP" printf '{"tool_input":{"skill":"sb:execute"}}' | "$HOOK")
+output=$(cd "$TMP" && REPO_ROOT="$TMP" bash "$HOOK" <<<'{"tool_input":{"skill":"sb:execute"}}')
 assert_json_key "output is valid JSON" '.hookSpecificOutput.additionalContext' "$output"
 
 # Test 2: context contains src file and phase goal
@@ -77,11 +79,11 @@ assert_contains "context contains src/auth.sh" "src/auth.sh" "$context"
 assert_contains "context contains phase goal" "authentication middleware" "$context"
 
 # Test 3: non-phase skill produces no output
-output2=$(cd "$TMP" && REPO_ROOT="$TMP" printf '{"tool_input":{"skill":"superpowers:brainstorming"}}' | "$HOOK")
+output2=$(cd "$TMP" && REPO_ROOT="$TMP" bash "$HOOK" <<<'{"tool_input":{"skill":"superpowers:brainstorming"}}')
 assert_eq "non-phase skill: no output" "" "$output2"
 
 # Test 4: cache hit — same input returns identical output
-output3=$(cd "$TMP" && REPO_ROOT="$TMP" printf '{"tool_input":{"skill":"sb:execute"}}' | "$HOOK")
+output3=$(cd "$TMP" && REPO_ROOT="$TMP" bash "$HOOK" <<<'{"tool_input":{"skill":"sb:execute"}}')
 assert_eq "cache hit: identical output on second call" "$output" "$output3"
 
 # Test 5: cache invalidation — modify file, output changes
@@ -89,7 +91,7 @@ printf 'new_function_completely_different() { true; }\n' >> "$TMP/src/auth.sh"
 # Advance mtime by +2 s via python3 (portable: works on macOS BSD and Linux).
 # touch -d '+N seconds' is GNU-only; sleep 1 after a write doesn't change mtime.
 python3 -c "import os,time; p='$TMP/src/auth.sh'; t=time.time()+2; os.utime(p,(t,t))"
-output4=$(cd "$TMP" && REPO_ROOT="$TMP" printf '{"tool_input":{"skill":"sb:execute"}}' | "$HOOK")
+output4=$(cd "$TMP" && REPO_ROOT="$TMP" bash "$HOOK" <<<'{"tool_input":{"skill":"sb:execute"}}')
 context4=$(printf '%s' "$output4" | jq -r '.hookSpecificOutput.additionalContext')
 context1=$(printf '%s' "$output" | jq -r '.hookSpecificOutput.additionalContext')
 assert_neq "cache invalidated after file change" "$context1" "$context4"
