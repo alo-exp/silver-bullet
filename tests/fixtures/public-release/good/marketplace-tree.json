@@ -1,0 +1,23 @@
+{
+  "truncated": false,
+  "tree": [
+    {
+      "path": ".claude-plugin/marketplace.json",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "mode": "100644"
+    },
+    {
+      "path": ".agents/plugins/marketplace.json",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "mode": "100644"
+    },
+    {
+      "path": "README.md",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "mode": "100644"
+    }
+  ]
+}
