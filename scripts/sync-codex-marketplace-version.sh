@@ -8,10 +8,19 @@
 #   scripts/sync-codex-marketplace-version.sh --publish [version]
 #       Publish that version to the unified agent-plugins Codex manifest
 #       (.agents/plugins/marketplace.json, entry pinned to the release tag): commit only that
-#       file, push it and confirm the push. Needs the release tag v<version>; the release
-#       runs this through scripts/sync-release-marketplace-versions.sh --publish.
+#       file, push it and confirm the push. Needs the release tag v<version> AND its public
+#       GitHub Release; the release runs this through
+#       scripts/sync-release-marketplace-versions.sh --publish, which prepares both hosts as
+#       one signed commit and pushes it once. --publish refuses unless the shared policy
+#       (agent_plugins_validate_release_target in agent-plugins-common.sh) passes: tag
+#       peeling to the approved commit on main, a public Release, the canonical destination
+#       checkout on its parent, and a forward-only version. This entry already carries a
+#       sha (the Codex schema accepts one), backfilled with the release tag commit and
+#       always kept equal to the Claude manifest's sha; an equal version/ref with a dead
+#       or different sha is REPAIRED, never a no-op.
 #
-# Exit 0 = in sync or synced; exit 1 = jq missing, invalid JSON, or a precondition failed.
+# Exit 0 = in sync or synced; exit 1 = jq missing, invalid JSON, or a precondition
+# (including the shared release-target policy) failed. No other exit codes.
 
 set -euo pipefail
 trap 'exit 1' ERR
@@ -78,9 +87,14 @@ if [[ "$AGENT_PLUGINS_PUBLISH" != "1" ]]; then
   exit 0
 fi
 
+# publish_codex_marketplace_manifest ROOT VERSION SHA: validate (policy), then align the
+# Codex entry (version, ref and sha). Batch runs set AGENT_PLUGINS_PREPARE_ONLY=1 and
+# commit/push nothing: the wrapper makes the single signed commit. Standalone runs go
+# through the policy here, commit, and push with the recorded destination parent.
 publish_codex_marketplace_manifest() {
   local root="$1"
   local version="$2"
+  local release_sha="$3"
   local manifest="$root/$marketplace_rel"
   local remote_before
   local remote_after
@@ -105,22 +119,30 @@ publish_codex_marketplace_manifest() {
     echo "ERROR: $manifest has no silver-bullet entry to sync" >&2
     exit 1
   fi
-  # Batch runs (AGENT_PLUGINS_SKIP_PUSH=1) are checked once by the release wrapper.
-  [[ "${AGENT_PLUGINS_SKIP_PUSH:-0}" == "1" ]] || agent_plugins_check_publishable "$root"
+  agent_plugins_require_unique_entries "$manifest"
+  # The shared release-target policy gates every publisher (standalone and batch alike).
+  agent_plugins_validate_release_target "$repo_root" "$version" "$release_sha" "$root" "$marketplace_rel"
   agent_plugins_require_clean_path "$root" "$marketplace_rel"
   remote_before=$(jq -r '.plugins[] | select(.name=="silver-bullet") | .version' "$manifest")
-  # shellcheck disable=SC2016  # $v and $ref are jq variables
-  agent_plugins_json_rewrite "$manifest" --arg v "$version" --arg ref "$release_ref" \
+  # The Codex entry carries the release tag commit as its sha, so the dead-sha repair and
+  # the "both sha fields equal M" batch check apply to both hosts.
+  # shellcheck disable=SC2016  # $v, $ref and $sha are jq variables
+  agent_plugins_json_rewrite "$manifest" --arg v "$version" --arg ref "$release_ref" --arg sha "$release_sha" \
     '(.plugins[] | select(.name=="silver-bullet") | .version) = $v
-     | (.plugins[] | select(.name=="silver-bullet") | .source.ref) = $ref'
+     | (.plugins[] | select(.name=="silver-bullet") | .source.ref) = $ref
+     | (.plugins[] | select(.name=="silver-bullet") | .source.sha) = $sha'
 
   if git -C "$root" diff --quiet -- "$marketplace_rel"; then
     echo "✓ Codex marketplace manifest already at silver-bullet $version: $root"
     return 0
   fi
 
+  if [[ "${AGENT_PLUGINS_PREPARE_ONLY:-0}" == "1" ]]; then
+    echo "✓ Codex marketplace manifest prepared in the shared checkout (the release wrapper commits both hosts once): $remote_before → $version"
+    return 0
+  fi
   agent_plugins_commit_paths "$root" "Bump silver-bullet Codex manifest to $version" "$marketplace_rel"
-  agent_plugins_push "$root"
+  agent_plugins_push "$root" "${AGENT_PLUGINS_DEST_PARENT:-}"
 
   remote_after=$(jq -r '.plugins[] | select(.name=="silver-bullet") | .version' "$manifest")
   echo "✓ Updated Codex marketplace manifest: $remote_before → $remote_after"
@@ -132,20 +154,25 @@ if [[ "$(manifest_versions)" != "$plugin_v (config_version $plugin_v)" ]]; then
   echo "ERROR: $codex_plugin_rel is $(manifest_versions), not $plugin_v: run scripts/sync-codex-marketplace-version.sh $plugin_v and commit the result before publishing" >&2
   exit 1
 fi
-agent_plugins_release_tag_commit "$repo_root" "$plugin_v" >/dev/null
+approved_sha="$(agent_plugins_release_tag_commit "$repo_root" "$plugin_v")"
+if [[ -n "${AGENT_PLUGINS_APPROVED_SHA:-}" ]]; then
+  approved_sha="$AGENT_PLUGINS_APPROVED_SHA"
+fi
 agent_plugins_require_tag_on_origin "$repo_root" "$plugin_v"
 agent_plugins_require_green_ci "$repo_root" "$plugin_v"
 
 if [[ -n "$marketplace_repo_root" ]]; then
-  publish_codex_marketplace_manifest "$marketplace_repo_root" "$plugin_v"
+  publish_codex_marketplace_manifest "$marketplace_repo_root" "$plugin_v" "$approved_sha"
 else
   tmp_repo_root=$(mktemp -d "${TMPDIR:-/tmp}/sb-agent-plugins-codex.XXXXXX")
   trap 'rm -rf -- "$tmp_repo_root"' EXIT
   git clone -q "$marketplace_repo_url" "$tmp_repo_root"
-  publish_codex_marketplace_manifest "$tmp_repo_root" "$plugin_v"
+  publish_codex_marketplace_manifest "$tmp_repo_root" "$plugin_v" "$approved_sha"
 fi
 
-if [[ "${AGENT_PLUGINS_SKIP_PUSH:-0}" == "1" ]]; then
+if [[ "${AGENT_PLUGINS_PREPARE_ONLY:-0}" == "1" ]]; then
+  echo "Codex marketplace manifest prepared in the shared checkout (the release wrapper commits both hosts once)."
+elif [[ "${AGENT_PLUGINS_SKIP_PUSH:-0}" == "1" ]]; then
   echo "Codex marketplace manifest committed in the shared checkout (push pending: the release wrapper pushes every host once)."
 else
 cat <<EOF
