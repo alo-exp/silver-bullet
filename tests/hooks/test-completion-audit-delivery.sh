@@ -195,4 +195,19 @@ run_ca PreToolUse "$PR"
 assert_eq "top-level artifacts satisfy the markers" "allow" "$(decision)"
 
 
+# GitHub-mode verify markers: bound to HEAD and to their observed age
+mkproj ghfresh '.skills.required_deploy=["inst-a","verify-tests"]'
+state inst-a verify-tests
+printf 'verified_epoch=%s\nrepo_root=%s\nmode=github\nsha=%s\nrepo=alo-exp/silver-bullet\nmax_age_minutes=360\n' "$(date +%s)" "$PROJ" "$(git -C "$PROJ" rev-parse HEAD)" >"$SILVER_BULLET_VERIFY_TESTS_STATE_FILE"
+run_ca PreToolUse "$PR"
+assert_eq "fresh github marker for HEAD passes" "allow" "$(decision)"
+printf 'verified_epoch=%s\nrepo_root=%s\nmode=github\nsha=%s\nrepo=alo-exp/silver-bullet\nmax_age_minutes=360\n' "$(( $(date +%s) - 400 * 60 ))" "$PROJ" "$(git -C "$PROJ" rev-parse HEAD)" >"$SILVER_BULLET_VERIFY_TESTS_STATE_FILE"
+run_ca PreToolUse "$PR"
+assert_contains "expired github marker blocks" "$(message)" "TEST GATE STALE"
+assert_contains "expired github marker says expired" "$(message)" "expired"
+printf 'verified_epoch=%s\nrepo_root=%s\nmode=github\nsha=0000000000000000000000000000000000000000\nrepo=alo-exp/silver-bullet\nmax_age_minutes=360\n' "$(date +%s)" "$PROJ" >"$SILVER_BULLET_VERIFY_TESTS_STATE_FILE"
+run_ca PreToolUse "$PR"
+assert_contains "github marker for another sha blocks" "$(message)" "TEST GATE STALE"
+assert_contains "github marker for another sha names the sha problem" "$(message)" "another commit"
+
 tl_results
