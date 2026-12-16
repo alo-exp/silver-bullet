@@ -113,7 +113,7 @@ TMPD="$(mktemp -d "${TMPDIR:-/tmp}/sb-check-ci.XXXXXX")"
 
 run_url_for() { # run-id
   if [[ -f "${TMPD}/runs.json" ]]; then
-    jq -r --arg id "$1" '.[] | select((.id|tostring) == $id) | .html_url // "" | strings' "$TMPD/runs.json" 2>/dev/null | head -n 1 || true
+    jq -rn --arg id "$1" 'inputs | first(.[] | select((.id|tostring) == $id) | .html_url // "" | strings)' "$TMPD/runs.json" 2>/dev/null || true
   fi
 }
 

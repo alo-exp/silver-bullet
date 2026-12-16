@@ -473,8 +473,12 @@ assert_not_contains "empty requirement set never reports green" "$TL_OUT" "is gr
 # returns an unrecognised decision: both land in the catch-all arm — "GitHub
 # CI is not green for M (decision):" plus diagnostics, exit 1. The evaluate
 # || true fires on the crash. With a scalar element before the named run the
-# html_url lookup jq fails and prints no RUN_URL (its || true fires); with
-# the scalar after the named run the streamed URL is kept.
+# html_url lookup jq fails and prints no RUN_URL (its || true fires). The
+# catch-all arm never prints URLs, so the scalar-after case below uses a red
+# decision (which does): first() stops at the named run and prints its URL
+# even though a later element would fail a full scan. (The old pipeline also
+# printed it - jq had already emitted the line - so that case adds coverage
+# of the rewritten lookup, it does not go red on the old code.)
 T8="$TL_TMP/crashdecide"; mk_tree "$T8"
 M8="$(git -C "$T8" rev-parse HEAD)"
 python3 - "$T8/hooks/lib/ci-decision.sh" <<'PY'
@@ -495,11 +499,6 @@ assert_eq "unknown decision exits 1" 1 "$TL_STATUS"
 assert_contains "unknown decision is named in the catch-all" "$TL_OUT" "GitHub CI is not green for $M8 (banana):"
 assert_contains "unknown decision keeps its diagnostics" "$TL_OUT" "diag-banana"
 assert_not_contains "scalar before the named run suppresses its URL" "$TL_OUT" "RUN_URL="
-jq -n --argjson runs "[$(mk_run 101 .github/workflows/ci.yml completed success "$M8" 2026-05-07T00:00:01Z 2026-05-07T00:00:01Z), 42, $(mk_run 102 .github/workflows/secret-scan.yml completed success "$M8" 2026-05-07T00:00:01Z 2026-05-07T00:00:01Z)]" \
-  '{total_count:($runs|length), workflow_runs:$runs}' >"$GH_FX/runs.json"
-run_check_tree "$T8" --sha "$M8"
-assert_eq "unknown decision with scalar after exits 1" 1 "$TL_STATUS"
-assert_contains "jq failure after the named run keeps its URL" "$TL_OUT" "RUN_URL=https://github.com/o/r/actions/runs/101"
 python3 - "$T8/hooks/lib/ci-decision.sh" <<'PY'
 import re
 import sys
@@ -514,6 +513,28 @@ serve_green "$M8" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
 run_check_tree "$T8" --sha "$M8"
 assert_eq "empty decision exits 1" 1 "$TL_STATUS"
 assert_contains "empty decision lands in the catch-all" "$TL_OUT" "GitHub CI is not green for $M8 ():"
+
+# scalar after the named run, red decision (which prints URLs): first()
+# stops at the match, so the named run URL is printed even though a later
+# element would fail a full scan of the array.
+T8R="$TL_TMP/redscalar"; mk_tree "$T8R"
+M8R="$(git -C "$T8R" rev-parse HEAD)"
+python3 - "$T8R/hooks/lib/ci-decision.sh" <<'PY'
+import re
+import sys
+p = sys.argv[1]
+s = open(p).read()
+body = """sb_ci_decide() { printf 'DECISION=red\nci: red (run 101, attempt 1)\n'; return 0; }"""
+s2 = re.sub(r"(?m)^sb_ci_decide\(\) \{.*?^\}\n", body + "\n", s, count=1, flags=re.S)
+assert s2 != s
+open(p, "w").write(s2)
+PY
+serve_green "$M8R" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
+jq -n --argjson runs "[$(mk_run 101 .github/workflows/ci.yml completed success "$M8R" 2026-05-07T00:00:01Z 2026-05-07T00:00:01Z), 42, $(mk_run 102 .github/workflows/secret-scan.yml completed success "$M8R" 2026-05-07T00:00:01Z 2026-05-07T00:00:01Z)]" \
+  '{total_count:($runs|length), workflow_runs:$runs}' >"$GH_FX/runs.json"
+run_check_tree "$T8R" --sha "$M8R"
+assert_eq "scalar after the named run exits 1 (red)" 1 "$TL_STATUS"
+assert_contains "scalar after the named run keeps its URL" "$TL_OUT" "RUN_URL=https://github.com/o/r/actions/runs/101"
 
 # freshness against a winner lookup that fails (scalar element in runs.json,
 # green decision from a stub evaluator): the winner jq || true fires, the
