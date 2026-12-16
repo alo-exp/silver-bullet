@@ -138,7 +138,10 @@ run_edit() {
   local input
   input=$(jq -n --arg f "$TMPFILE" \
     '{hook_event_name:"PreToolUse", tool_name:"Edit", tool_input:{file_path:$f, old_string:"a", new_string:"b"}}')
-  (cd "$TMPDIR_TEST" && export PATH="${PATH:-/usr/bin:/bin}" && printf '%s' "$input" | bash "$GATE_HOOK" 2>/dev/null)
+  # A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+  # not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+  # can die of SIGPIPE and pipefail would report 141.
+  (cd "$TMPDIR_TEST" && export PATH="${PATH:-/usr/bin:/bin}" && printf '%s' "$input" > .hook-input.json && bash "$GATE_HOOK" < .hook-input.json 2>/dev/null)
 }
 
 run_bash() {
@@ -146,7 +149,7 @@ run_bash() {
   local input
   input=$(jq -n --arg c "$cmd" \
     '{hook_event_name:"PreToolUse", tool_name:"Bash", tool_input:{command:$c}}')
-  (cd "$TMPDIR_TEST" && export PATH="${PATH:-/usr/bin:/bin}" && printf '%s' "$input" | bash "$GATE_HOOK" 2>/dev/null)
+  (cd "$TMPDIR_TEST" && export PATH="${PATH:-/usr/bin:/bin}" && printf '%s' "$input" > .hook-input.json && bash "$GATE_HOOK" < .hook-input.json 2>/dev/null)
 }
 
 echo "=== graphify-gate.sh tests ==="
@@ -199,7 +202,7 @@ write_cfg true true
 touch "${TMPDIR_TEST}/graphify-out/graph.json"
 input=$(jq -n --arg f "$TMPFILE" \
   '{hook_event_name:"PreToolUse", tool_name:"Edit", tool_input:{file_path:$f, old_string:"a", new_string:"b"}}')
-out="$(cd "$TMPDIR_TEST" && export PATH="/usr/bin:/bin" && HOME="$(mktemp -d)" && export HOME && printf '%s' "$input" | bash "$GATE_HOOK" 2>/dev/null)"
+out="$(cd "$TMPDIR_TEST" && export PATH="/usr/bin:/bin" && HOME="$(mktemp -d)" && export HOME && printf '%s' "$input" > .hook-input.json && bash "$GATE_HOOK" < .hook-input.json 2>/dev/null)"
 assert_deny "CLI missing blocks when opted in" "$out"
 assert_contains "CLI missing message" "$out" "GRAPHIFY REQUIRED"
 
