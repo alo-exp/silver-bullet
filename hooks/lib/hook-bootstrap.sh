@@ -45,7 +45,7 @@ fi
 # Fail closed when the evaluator is missing (same treatment as the run list above):
 # deploy-tier blocks ("cannot verify"), the ci-status hook reports it informationally.
 if ! declare -f sb_ci_decide >/dev/null 2>&1; then
-  sb_ci_decide() { printf 'DECISION=invalid\n'; return 0; }
+  sb_ci_decide() { printf 'DECISION=invalid\n'; return 1; }
 fi
 if ! declare -f sb_ci_fetch_runs >/dev/null 2>&1; then
   sb_ci_fetch_runs() { printf 'transient' >"${4:-/dev/null}"; return 1; }

@@ -89,11 +89,14 @@ _sb_ci_classify() {
 _sb_ci_fetch_pages() {
   local base="$1" out_file="$2" err_file="$3" timeout_s="${4:-8}" label="${5:-items}"
   local page=1 total="" count=0 rc=0
-  local cat_file body_file err_raw
-  cat_file="${out_file}.collected"
-  body_file="${out_file}.page"
-  err_raw="${out_file}.pageerr"
-  : >"$cat_file" 2>/dev/null || { printf 'transient' >"$err_file"; return 1; }
+  local scratch cat_file body_file err_raw
+  # Page scratch files live in a private directory under TMPDIR, as the old run-list
+  # helper's did; no usable TMPDIR means no fetch (status 1, class transient).
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/sb-gh-runs.XXXXXX" 2>/dev/null)" || { printf 'transient' >"$err_file"; return 1; }
+  cat_file="$scratch/collected"
+  body_file="$scratch/page"
+  err_raw="$scratch/pageerr"
+  : >"$cat_file" 2>/dev/null || { printf 'transient' >"$err_file"; rm -rf -- "$scratch"; return 1; }
   local sep='&'
   [[ "$base" != *"?"* ]] && sep='?'
   # The per_page hint (100 in practice) lets the walk stop without waiting for total_count.
@@ -104,12 +107,12 @@ _sb_ci_fetch_pages() {
     sb_run_hooked_command "$timeout_s" /dev/null "$body_file" "$err_raw" gh api "${base}${sep}page=${page}" || rc=$?
     if [[ "$rc" -ne 0 ]]; then
       _sb_ci_classify "$rc" "$err_raw" >"$err_file"
-      rm -f -- "$cat_file" "$body_file" "$err_raw"
+      rm -rf -- "$scratch"
       return "$rc"
     fi
     if ! jq -e --arg l "$label" 'type == "object" and (.total_count | type == "number") and (.[$l] | type == "array")'          "$body_file" >/dev/null 2>&1; then
       printf 'invalid' >"$err_file"
-      rm -f -- "$cat_file" "$body_file" "$err_raw"
+      rm -rf -- "$scratch"
       return 22
     fi
     total="$(jq -r '.total_count' "$body_file" 2>/dev/null || echo 0)"
@@ -128,8 +131,8 @@ _sb_ci_fetch_pages() {
     fi
     page=$((page + 1))
   done
-  jq -s '.' "$cat_file" >"$out_file" 2>/dev/null || { printf 'invalid' >"$err_file"; rm -f -- "$cat_file" "$body_file" "$err_raw"; return 22; }
-  rm -f -- "$cat_file" "$body_file" "$err_raw"
+  jq -cs '.' "$cat_file" >"$out_file" 2>/dev/null || { printf 'invalid' >"$err_file"; rm -rf -- "$scratch"; return 22; }
+  rm -rf -- "$scratch"
   return 0
 }
 
@@ -160,7 +163,7 @@ sb_ci_fetch_runs() {
   fi
   if ! command -v gh >/dev/null 2>&1; then
     printf 'transient' >"$err_file"
-    return 127
+    return 1
   fi
   local base="repos/${repo}/actions/runs?head_sha=${sha}&per_page=100"
   _sb_ci_fetch_pages "$base" "$out_file" "$err_file" "$timeout_s" workflow_runs
@@ -175,7 +178,7 @@ sb_ci_fetch_jobs() {
   : "${out_file:?}" "${err_file:?}"
   if ! command -v gh >/dev/null 2>&1; then
     printf 'transient' >"$err_file"
-    return 127
+    return 1
   fi
   local base="repos/${repo}/actions/runs/${run_id}/jobs?filter=latest&per_page=100"
   _sb_ci_fetch_pages "$base" "$out_file" "$err_file" "$timeout_s" jobs
@@ -228,14 +231,25 @@ _sb_ci_overall() {
 }
 
 # The winning (newest) candidate row for a filtered runs JSON (already filtered by caller).
+# Status and conclusion are read by separate jq calls: when one cannot be read it becomes
+# the _SB_CI_UNREADABLE marker instead of taking the whole row (and a red conclusion) with it.
+_SB_CI_UNREADABLE='<unreadable>'
+_SB_CI_CLEAN_DEF='def clean: tostring | gsub("[[:cntrl:]]"; "") | .[0:80] | if . == "" then "-" else . end;'
 _sb_ci_winner() {
-  jq -r '
-    def clean: tostring | gsub("[[:cntrl:]]"; "") | .[0:80] | if . == "" then "-" else . end;
-    if length == 0 then empty else
-      (sort_by([.created_at // "", .id // 0]) | last)
-      | [(.id // 0), (.run_attempt // 1), (.created_at // "" | clean), (.status // "" | clean), (.conclusion // "" | clean), ((.name // "") | clean)] | @tsv
-    end
-  ' <<<"$1"
+  local newest base row_status row_conclusion w_id w_attempt w_created w_name
+  newest="$(jq -c 'if length == 0 then empty else (sort_by([.created_at // "", .id // 0]) | last) end' <<<"$1")" || return 0
+  [[ -n "$newest" ]] || return 0
+  base="$(jq -r "$_SB_CI_CLEAN_DEF"' [(.id // 0), (.run_attempt // 1), (.created_at // "" | clean), ((.name // "") | clean)] | @tsv' <<<"$newest")" || return 0
+  row_status="$(jq -r "$_SB_CI_CLEAN_DEF"' (.status // "") | clean' <<<"$newest")" || row_status="$_SB_CI_UNREADABLE"
+  row_conclusion="$(jq -r "$_SB_CI_CLEAN_DEF"' (.conclusion // "") | clean' <<<"$newest")" || row_conclusion="$_SB_CI_UNREADABLE"
+  IFS=$'\t' read -r w_id w_attempt w_created w_name <<<"$base"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$w_id" "$w_attempt" "$w_created" "${row_status:-$_SB_CI_UNREADABLE}" "${row_conclusion:-$_SB_CI_UNREADABLE}" "$w_name"
+}
+
+# Is CONCLUSION one of the red set?
+_sb_ci_is_red_conclusion() {
+  case "${1:-}" in failure|cancelled|timed_out|action_required|startup_failure|stale) return 0 ;; esac
+  return 1
 }
 
 # Is WORKFLOW_PATH (possibly carrying an @ref suffix) the requirement's path?
@@ -280,6 +294,16 @@ _sb_ci_decide_required() {
     IFS=$'\t' read -r row_wf_id row_attempt _ row_status row_conclusion row_name <<<"$win"
     local clean_name
     clean_name="$(_sb_ci_clean "$row_name")"
+    if [[ "$row_status" == "$_SB_CI_UNREADABLE" || "$row_conclusion" == "$_SB_CI_UNREADABLE" ]]; then
+      if _sb_ci_is_red_conclusion "$row_conclusion"; then
+        diagnostics+="${diagnostics:+$'\n'}${label}: red - ${clean_name} conclusion=${row_conclusion} (run ${row_wf_id}, attempt ${row_attempt})"
+        states+=" red"
+      else
+        diagnostics+="${diagnostics:+$'\n'}${label}: missing - ${clean_name} status or conclusion unreadable (run ${row_wf_id}, attempt ${row_attempt})"
+        states+=" missing"
+      fi
+      continue
+    fi
     if [[ "$row_status" != "completed" ]]; then
       diagnostics+="${diagnostics:+$'\n'}${label}: pending - ${clean_name} status=${row_status} (run ${row_wf_id}, attempt ${row_attempt})"
       states+=" pending"
@@ -406,6 +430,9 @@ _sb_ci_decide_generic() {
     local clean_status clean_conclusion
     clean_status="$(_sb_ci_clean "$row_status")"
     clean_conclusion="$(_sb_ci_clean "$row_conclusion")"
+    if [[ "$row_status" == "$_SB_CI_UNREADABLE" ]] && _sb_ci_is_red_conclusion "$row_conclusion"; then
+      row_status="completed"
+    fi
     case "$row_status" in
       completed)
         case "$row_conclusion" in

@@ -270,6 +270,17 @@ if grep -qE '\bgh release create\b' <<<"$cmd_first_line"; then
     fi
   fi
   [[ -n "$_ca_ci_tmp" ]] && rm -rf -- "$_ca_ci_tmp"
+  # "missing" means no runs only when every diagnostic says so; a run with a status or
+  # conclusion the evaluator does not recognise is listed as not green instead.
+  if [[ "$_ca_ci_decision" == "missing" && -n "${_ca_ci_lines:-}" ]]; then
+    while IFS= read -r _ca_line; do
+      [[ -n "$_ca_line" ]] || continue
+      case "$_ca_line" in
+        *": missing - no runs for "*) ;;
+        *) _ca_ci_decision="unrecognised"; break ;;
+      esac
+    done <<<"$_ca_ci_lines"
+  fi
   case "$_ca_ci_decision" in
     green)
       ;;

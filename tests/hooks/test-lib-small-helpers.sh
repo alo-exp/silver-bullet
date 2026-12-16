@@ -98,13 +98,13 @@ assert_eq "python missing: symlink still resolved (pure Bash)" "$TL_TMP/real" "$
 # shellcheck source=../../hooks/lib/ci-decision.sh
 source "$LIB/ci-decision.sh"
 fetched="$TL_TMP/fetched.json"; fetch_err="$TL_TMP/fetch.err"
-sb_ci_fetch_runs "o/r" abc "$fetched" "$fetch_err"; assert_eq "sandbox override feeds the fetcher" "[]" "$(cat "$fetched")"
+GH_RUN_LIST_OVERRIDE='[]' sb_ci_fetch_runs "o/r" abc "$fetched" "$fetch_err"; assert_eq "sandbox override feeds the fetcher" "[]" "$(cat "$fetched")"
 GH_RUN_LIST_OVERRIDE='[{"n":1}]' sb_ci_fetch_runs "o/r" abc "$fetched" "$fetch_err"; assert_eq "override JSON becomes the fetched runs" '[{"n":1}]' "$(cat "$fetched")"
 GH_RUN_LIST_OVERRIDE_CMD="echo '[{\"n\":2}]'" sb_ci_fetch_runs "o/r" abc "$fetched" "$fetch_err"; assert_eq "override command feeds the fetcher" '[{"n":2}]' "$(cat "$fetched")"
 if PATH="$(tl_path_without gh)" sb_ci_fetch_runs "o/r" abc "$fetched" "$fetch_err" >/dev/null; then tl_fail "no gh fails"; else tl_pass "no gh fails"; fi
 rm -f "$TL_BIN/gh"
-tl_stub gh 'printf "gh %s\n" "$*" >>"$TL_TMP/gh.log"; printf "{\"total_count\":0,\"workflow_runs\":[]}"'
 export TL_TMP_GHLOG="$TL_TMP/gh.log"; : >"$TL_TMP_GHLOG"
+tl_stub gh 'printf "gh %s\n" "$*" >>"$TL_TMP_GHLOG"; printf "{\"total_count\":0,\"workflow_runs\":[]}"'
 sb_ci_fetch_runs "o/r" abc "$fetched" "$fetch_err"; assert_eq "gh api answers are collected as one array" "[]" "$(cat "$fetched")"
 assert_contains "the runs endpoint is asked by head_sha and paged" "$(cat "$TL_TMP_GHLOG")" "api repos/o/r/actions/runs?head_sha=abc&per_page=100&page=1"
 rm -f "$TL_BIN/gh"

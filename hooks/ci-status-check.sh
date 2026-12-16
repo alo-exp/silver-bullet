@@ -186,7 +186,7 @@ if ! declare -f sb_ci_decide >/dev/null 2>&1; then
   _ci_decision="invalid"
   _ci_detail="invalid"
 elif [[ -n "${GH_STATUS_OVERRIDE:-}" || -n "${SB_CI_TEST_SHA:-}" || -n "${SB_CI_TEST_CLASS:-}" ]] && sb_github_overrides_allowed; then
-  _ci_tmp="$(mktemp -d "${TMPDIR:-/tmp}/sb-ci-status.XXXXXX")"
+  _ci_tmp="$(mktemp -d "${TMPDIR:-/tmp}/sb-ci-runs.XXXXXX")"
   if [[ -n "${SB_CI_TEST_CLASS:-}" ]]; then
     _ci_decision="$SB_CI_TEST_CLASS"
     _ci_detail="$SB_CI_TEST_CLASS"
@@ -205,7 +205,7 @@ else
     exit 0
   fi
   current_branch=$(git branch --show-current 2>/dev/null || echo "")
-  _ci_tmp="$(mktemp -d "${TMPDIR:-/tmp}/sb-ci-status.XXXXXX")"
+  _ci_tmp="$(mktemp -d "${TMPDIR:-/tmp}/sb-ci-runs.XXXXXX")"
   # First read: the newest run on this branch names the SHA (one bounded call, as today).
   _ci_url="repos/{owner}/{repo}/actions/runs?per_page=30"
   [[ -n "$current_branch" ]] && _ci_url="${_ci_url}&branch=${current_branch}"
@@ -213,7 +213,7 @@ else
   _ci_sha=""
   sb_run_hooked_command "${SB_GH_TIMEOUT_SECONDS:-8}" /dev/null "$_ci_tmp/branch.json" "$_ci_tmp/branch.err"     gh api "$_ci_url" || _ci_rc=$?
   if [[ "$_ci_rc" -eq 0 ]]; then
-    _ci_sha="$(jq -r '(.workflow_runs // [])[0].head_sha // ""' "$_ci_tmp/branch.json" 2>/dev/null || true)"
+    _ci_sha="$(jq -r '.workflow_runs // [] | .[0].head_sha // ""' "$_ci_tmp/branch.json" 2>/dev/null || true)"
   fi
   if [[ -z "$_ci_sha" ]]; then
     if [[ "$_ci_rc" -ne 0 ]]; then

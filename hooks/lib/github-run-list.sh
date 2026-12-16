@@ -31,3 +31,10 @@ sb_github_overrides_allowed() {
 sb_github_run_list_json() {
   return 1
 }
+
+# The fetchers and the evaluator live in ci-decision.sh; callers that source only this file
+# get them too, so sb_ci_fetch_runs is never an undefined command (rc 127).
+if ! declare -f sb_ci_fetch_runs >/dev/null 2>&1 && [[ -f "$_sb_gh_lib_dir/ci-decision.sh" ]]; then
+  # shellcheck source=ci-decision.sh
+  source "$_sb_gh_lib_dir/ci-decision.sh"
+fi
