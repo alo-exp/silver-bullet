@@ -65,7 +65,7 @@ for f in tests/scripts/test-site-content-freshness.sh tests/scripts/test-site-do
 printf '{"version":"0.1.0"}\n' >"$PROJ/package.json"
 jq -n --arg v "$CFG_VERSION" '{config_version:$v, sb_initiated:true,
   project:{active_workflow:"full-dev-cycle"},
-  release:{require_pre_release_quality_gate:true, require_plugin_runtime_matrix:true, require_rc_matrix:true},
+  release:{require_pre_release_quality_gate:true, require_plugin_runtime_matrix:true, require_rc_matrix:true, canonical_repo:"acme/app", approved_plugin_version:"0.54.0"},
   skills:{required_planning:["inst-a"], required_deploy:["inst-a","inst-b"], required_release:["silver-create-release"]}}' >"$PROJ/.silver-bullet.json"
 git -C "$PROJ" add -A; git -C "$PROJ" commit -q -m init
 git -C "$PROJ" tag -a v0.1.0 -m "release v0.1.0"
@@ -75,21 +75,17 @@ TAGREF_V1="$(git -C "$PROJ" rev-parse refs/tags/$TAGV)"
 # bare remote holds main and the tag at the same object initially
 git init -q --bare "$BARE"
 git -C "$PROJ" remote add origin "$BARE"
-git -C "$PROJ" push -q origin main "$TAGV"
+git -C "$PROJ" push -q "$BARE" main "$TAGV"
 git -C "$PROJ" update-ref refs/remotes/origin/main "$SHA"
 git -C "$PROJ" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
-# Origin stays the bare path: the decision reads the remote tag from origin (git ls-remote).
+git -C "$PROJ" config remote.origin.url "https://github.com/acme/app.git"
 printf 'verified\n' >"$VT"
 GIT_REAL="$(command -v git)"
 {
-  printf '#!/usr/bin/env bash
-'
-  printf 'printf "git %%s\n" "$*" >>%q
-' "$GHLOG"
-  printf 'if [[ "$*" == *"ls-remote"* ]]; then exec %q "$@"
-' "$GIT_REAL"
-  printf 'exec %q "$@"
-' "$GIT_REAL"
+  printf '#!/usr/bin/env bash\n'
+  printf 'printf "git %%s\\n" "$*" >>%q\n' "$GHLOG"
+  printf 'if [[ "$*" == *"ls-remote"* ]]; then exec %q -C %q ls-remote "${@: -1}"; fi\n' "$GIT_REAL" "$BARE"
+  printf 'exec %q "$@"\n' "$GIT_REAL"
 } >"$TL_BIN/git"
 chmod +x "$TL_BIN/git"
 
@@ -152,7 +148,9 @@ setup_gates() {
   jq -cn --arg sha "$SHA" --arg tag "$TAGV" '{tag_name:$tag,target_commitish:$sha,draft:false,prerelease:false}' >"$TL_TMP/gh-release.json"
   : >"$GHLOG"
   rm -f "$GHFAIL"
+  printf '{"plugins":{"silver-bullet@alo-labs":[{"version":"0.54.0"}]}}' >"$TL_TMP/registry.json"
 }
+export SILVER_BULLET_INSTALLED_PLUGINS_FILE="$TL_TMP/registry.json"
 approve() { : >"$SD/enterprise-human-deploy-approved"; }
 unapprove() { rm -f "$SD/enterprise-human-deploy-approved"; }
 reset_remote_tag() { # $1 = sha the remote tag should peel to (default: unchanged)
@@ -236,22 +234,21 @@ approve
 # remote tag differs from local tag
 git -C "$PROJ" -c user.email=t@e.x -c user.name=T commit -q --allow-empty -m second
 SHA2="$(git -C "$PROJ" rev-parse HEAD)"
-git -C "$PROJ" push -q origin "$SHA2:refs/heads/tmp-$SHA2" && git -C "$BARE" update-ref "refs/tags/$TAGV" "$SHA2"
+git -C "$PROJ" push -q "$BARE" "$SHA2:refs/heads/tmp-$SHA2" && git -C "$BARE" update-ref "refs/tags/$TAGV" "$SHA2"
 check_block "tag push local/remote tag differ" "$TP" "differ"
 check_block "release create local/remote tag differ" "$REL" "differ"
 check_block "AP publish local/remote tag differ" "$AP" "differ"
 reset_remote_tag
 # foreign origin: refuses (canonical slug comes from the catalog when present, else origin)
-FOREIGN="$TL_TMP/foreign.git"; git init -q --bare "$FOREIGN"
-git -C "$PROJ" remote set-url origin "$FOREIGN"
+git -C "$PROJ" config remote.origin.url "https://github.com/evil/fork.git"
 check_block "tag push foreign origin" "$TP" "origin"
 check_block "release create foreign origin" "$REL" "origin"
 check_block "AP publish foreign origin" "$AP" "origin"
-git -C "$PROJ" remote set-url origin "$BARE"
+git -C "$PROJ" config remote.origin.url "https://github.com/acme/app.git"
 # release creation needs the remote tag at that sha: tag only local
 git -C "$BARE" update-ref -d "refs/tags/$TAGV"
 check_block "release create without remote tag" "$REL" "remote tag"
-run_rd "$TP"; assert_eq "tag push still needs the local gates (remote absent is the push itself)" "deny" "$(decision)"
+run_rd "$TP"; assert_eq "tag push with no remote tag yet: allowed (the push creates it)" "allow" "$(decision)"
 reset_remote_tag
 # AP publication additionally needs the published Release (draft / missing)
 jq -cn --arg sha "$SHA" --arg tag "$TAGV" '{tag_name:$tag,target_commitish:$sha,draft:true,prerelease:false}' >"$TL_TMP/gh-release.json"
@@ -278,16 +275,14 @@ git -C "$PLUGIN" checkout -- hooks/core-rules.md 2>/dev/null || git checkout -- 
 cp "$TL_REPO_ROOT/hooks/core-rules.md" "$PLUGIN/hooks/core-rules.md"
 
 # ── stale installed plugin version ──────────────────────────────────────────
-REG="$SD/../plugins/installed_plugins.json"
-mkdir -p "$(dirname "$REG")"
+REG="$TL_TMP/registry.json"
 printf '{"plugins":{"silver-bullet@alo-labs":[{"version":"0.1.0"}]}}' >"$REG"
 run_rd "$TP" SILVER_BULLET_INSTALLED_PLUGINS_FILE="$REG"
 assert_eq "tag push stale installed plugin: denied" "deny" "$(decision)"
 assert_contains "stale installed plugin names the update command" "$(message)" "/sb:update"
 printf '{"plugins":{"silver-bullet@alo-labs":[{"version":"0.54.0"}]}}' >"$REG"
-run_rd "$TP" SILVER_BULLET_INSTALLED_PLUGINS_FILE="$REG"
+run_rd "$TP"
 assert_eq "tag push approved installed version: allowed" "allow" "$(decision)"
-rm -f "$REG"
 
 # ── tag-only resume: remote tag already at sha, local gates still required ──
 reset_remote_tag
