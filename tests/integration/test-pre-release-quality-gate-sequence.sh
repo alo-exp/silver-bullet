@@ -48,6 +48,7 @@ EOS
 chmod +x "$TL_TMP/bin/make"
 # The real gate + libraries under test, copied into the disposable project.
 cp "$TL_REPO_ROOT/scripts/pre-release-gate.sh" "$PROJ/scripts/"
+cp "$TL_REPO_ROOT/scripts/check-release-github-ci.sh" "$PROJ/scripts/"
 cp "$TL_REPO_ROOT/scripts/lib/release-bypass-audit.sh" "$PROJ/scripts/lib/"
 for lib in runtime-paths.sh ci-decision.sh github-run-list.sh hook-subproc-timeout.sh cert-bypass.sh quality-gate-ledger.sh integrity.sh integrity-anchor.sh state-seal.sh contract-unlock.sh sb-project-gate.sh skill-discovery.sh tool-input.sh hook-output.sh; do
   cp "$TL_REPO_ROOT/hooks/lib/$lib" "$PROJ/hooks/lib/" 2>/dev/null || true
@@ -60,10 +61,10 @@ LEDGER="$SB_RUNTIME_STATE_DIR/quality-gate-ledger.jsonl"
 
 # Stub gh serving one green CI run pair for exactly HEAD, runs created "now".
 mkdir -p "$TL_TMP/ghex" "$TL_TMP/ghexfx"
-CREATED="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+CREATED="$(date -u -v+1d '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -d '+1 day' '+%Y-%m-%dT%H:%M:%SZ')"
 jq -n --arg sha "$SHA" --arg ca "$CREATED" '{total_count:2,workflow_runs:[
-  {id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:$ca,run_attempt:1,html_url:"https://example.test/runs/101",repository:{full_name:"alo-exp/silver-bullet"}},
-  {id:102,name:"Secret Scan",path:".github/workflows/secret-scan.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:$ca,run_attempt:1,html_url:"https://example.test/runs/102",repository:{full_name:"alo-exp/silver-bullet"}}]}' >"$TL_TMP/ghexfx/runs.json"
+  {id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:$ca,updated_at:$ca,run_attempt:1,html_url:"https://example.test/runs/101",repository:{full_name:"alo-exp/silver-bullet"}},
+  {id:102,name:"Secret Scan",path:".github/workflows/secret-scan.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:$ca,updated_at:$ca,run_attempt:1,html_url:"https://example.test/runs/102",repository:{full_name:"alo-exp/silver-bullet"}}]}' >"$TL_TMP/ghexfx/runs.json"
 jq -n '{total_count:5,jobs:[{name:"validate",status:"completed",conclusion:"success",run_id:101},{name:"test (claude)",status:"completed",conclusion:"success",run_id:101},{name:"test (codex)",status:"completed",conclusion:"success",run_id:101},{name:"test-macos",status:"completed",conclusion:"success",run_id:101},{name:"coverage",status:"completed",conclusion:"success",run_id:101}]}' >"$TL_TMP/ghexfx/jobs-101.json"
 jq -n '{total_count:1,jobs:[{name:"gitleaks",status:"completed",conclusion:"success",run_id:102}]}' >"$TL_TMP/ghexfx/jobs-102.json"
 cat >"$TL_TMP/ghex/gh" <<'GHSTUB'
@@ -126,14 +127,14 @@ assert_eq "priors recorded before 4b (5 entries + approvals)" "6" "$before4b"
 # 4b from a fresh GitHub run: cited run must be at/after the latest recorded stage time.
 stage4b
 assert_eq "stage 4b gate command exits 0" 0 "$TL_STATUS"
-assert_contains "4b reports the GitHub check" "$TL_OUT" "GitHub CI checked"
+assert_contains "4b reports the GitHub check" "$TL_OUT" "GitHub CI for $SHA is green"
 assert_eq "4b appended exactly one ledger entry" "$((before4b + 1))" "$(ledger_lines)"
 assert_eq "no local suite or make launched" "" "$(cat "$LOG")"
 verify
 assert_eq "sb_quality_gate_verify passes after the real sequence" 0 "$TL_STATUS"
 assert_contains "verifier names the sha" "$TL_OUT" "$SHA"
 s4b="$(jq -r 'select(.type=="stage" and ((.stage|tostring)=="4b")) | .evidence.command // ""' "$LEDGER" 2>/dev/null | tail -n 1)"
-assert_contains "4b evidence names the GitHub check command" "$s4b" "verify-release-commit-ci"
+assert_contains "4b evidence names the GitHub check command" "$s4b" "check-release-github-ci.sh"
 assert_contains "4b evidence names the exact sha" "$s4b" "$SHA"
 assert_eq "hand-written full-test-suite-rerun marker never written by the gate" "" "$(grep -rl "full-test-suite-rerun" "$SB_RUNTIME_STATE_DIR/quality-gate-state" 2>/dev/null || true)"
 

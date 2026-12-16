@@ -88,7 +88,8 @@ Called by skills and hooks while Silver Bullet runs in a project.
 
 | Script | Purpose |
 |--------|---------|
-| `pre-release-gate.sh` | Local pre-release gate: site freshness, full suite, RC matrix |
+| `pre-release-gate.sh` | Pre-release gate: site freshness (local), single-shot GitHub CI check for HEAD, RC matrix; `--stage-4b` records a fresh run in the trusted ledger |
+| `check-release-github-ci.sh` | Single-shot GitHub CI check for exactly one commit (shared `ci-decision.sh` evaluator; `--require-fresh-after-stages`, `--record-stage-4b`); never polls, never runs tests locally |
 | `run-pre-release-host-smoke.sh`, `run-tri-host-install-smoke.sh` | Isolated per-host install and routing smoke tests |
 | `run-rc-validation-matrix.sh` | RC validation matrix (codex, claude × fresh/upgrade) |
 | `run-release-live-matrix.sh` | Release live matrix |
