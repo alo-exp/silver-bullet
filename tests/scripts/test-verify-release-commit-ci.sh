@@ -60,9 +60,14 @@ case "$mode" in
   deniedtext) echo "Resource not accessible by integration" >&2; exit 1 ;;
   badjson) printf 'this is not json'; exit 0 ;;
 esac
-pick() { # pick BASE [ROUND]
-  local base="$1" round="${2:-}"
-  [[ -n "$round" && -f "$GH_STUB_DIR/$base-$round.json" ]] && { printf '%s' "$GH_STUB_DIR/$base-$round.json"; return; }
+pick() { # pick BASE [ROUND]: highest numbered fixture at or below ROUND, else BASE.json
+  local base="$1" round="${2:-1}" best="" n
+  local k=1
+  while (( k <= round )); do
+    [[ -f "$GH_STUB_DIR/$base-$k.json" ]] && best="$GH_STUB_DIR/$base-$k.json"
+    k=$((k + 1))
+  done
+  [[ -n "$best" ]] && { printf '%s' "$best"; return; }
   printf '%s' "$GH_STUB_DIR/$base.json"
 }
 page_of() { case "$args" in *"page="*) a="${args##*page=}"; a="${a%%[^0-9]*}"; printf '%s' "${a:-1}" ;; *) printf '1' ;; esac; }
@@ -72,7 +77,9 @@ case "$endpoint" in
   *actions/runs\?head_sha=*)
     if [[ "$args" == *"page=1"* ]]; then printf '%s' "$round" >"$GH_STUB_STATE"; fi
     f="$(pick runs "$round")"
-    case "$args" in *"page=2"*) f="${f%.json}-2.json"; [[ -f "$f" ]] || { printf '{"total_count":0,"workflow_runs":[]}'; exit 0; } ;; esac
+    page_n="${args##*page=}"
+    if [[ "$page_n" == "2" ]]; then f="$GH_STUB_DIR/runs-page2.json"; [[ -f "$f" ]] || { printf '{"total_count":0,"workflow_runs":[]}'; exit 0; };
+    elif [[ "$page_n" =~ ^[0-9]+$ && "$page_n" -gt 2 ]]; then printf '{"total_count":130,"workflow_runs":[]}'; exit 0; fi
     cat "$f" ;;
   *actions/runs/*/jobs*)
     id="${endpoint#*actions/runs/}"; id="${id%%/*}"
@@ -164,14 +171,16 @@ serve_jobs_green; reset_calls
 run_script RELEASE_CI_TIMEOUT_SECONDS=1
 assert_eq "a missing Secret Scan run never goes green" 1 "$RC"
 assert_contains "the missing Secret Scan requirement is named" "$OUT" "no push run of .github/workflows/secret-scan.yml on main for $SHA"
-serve_runs "[$(ci_run 201 completed failure push main), $(ci_run 202 completed success push main '{"path":".github/workflows/other.yml"}'), $(secret_run 102 completed success push main)]"
+serve_runs "[$(ci_run 201 completed failure push main), $(ci_run 202 completed success push main 2026-05-07T00:00:01Z '{"path":".github/workflows/other.yml"}'), $(secret_run 102 completed success push main)]"
 serve_jobs_green; reset_calls
 run_script
 assert_eq "a same-name unrelated workflow does not turn a red release green" 1 "$RC"
 
 echo "--- pagination reaches page 2 ---"
 serve_runs "[$(secret_run 102 completed success push main)]"
-jq -n --argjson runs "[$(ci_run 101 completed success push main)]" '{total_count:130, workflow_runs:$runs}' >"$TMP/fx/runs-2.json"
+# Page 1 must be full (per_page=100) for paging to continue: pad with 99 fillers.
+jq -n --argjson fillers "[$(printf '%s,' $(seq 1 99) | sed 's/,$//')]" --argjson secret "$(secret_run 102 completed success push main)" '{total_count:130, workflow_runs:([range(1;100) | {id:(1000+.), name:"Filler", path:".github/workflows/filler.yml", event:"push", status:"completed", conclusion:"success", head_branch:"main", head_sha:"abc123def456", created_at:"2026-05-07T00:00:01Z", run_attempt:1, repository:{full_name:"alo-exp/silver-bullet"}}] + [$secret])}' >"$TMP/fx/runs.json"
+jq -n --argjson runs "[$(ci_run 101 completed success push main)]" '{total_count:130, workflow_runs:$runs}' >"$TMP/fx/runs-page2.json"
 serve_jobs_green; reset_calls
 run_script
 assert_eq "the real CI run on page 2 is found" 0 "$RC"
@@ -282,10 +291,10 @@ cp "$(cd "$(dirname "$0")/../.." && pwd)"/hooks/lib/hook-subproc-timeout.sh "$TM
 cp "$(cd "$(dirname "$0")/../.." && pwd)"/hooks/lib/cert-bypass.sh "$TMP/derive/hooks/lib/" 2>/dev/null || true
 git init -q "$TMP/derive"
 git -C "$TMP/derive" remote add origin "git@github.com:acme/widget.git"
-serve_runs "[$(ci_run 101 completed success push main), $(secret_run 102 completed success push main)]"
+serve_runs "[$(ci_run 101 completed success push main 2026-05-07T00:00:01Z '{"repository":{"full_name":"acme/widget"}}'), $(secret_run 102 completed success push main 2026-05-07T00:00:02Z '{"repository":{"full_name":"acme/widget"}}')]"
 serve_jobs_green; reset_calls
 set +e
-OUT="$(cd "$TMP/derive" && RELEASE_COMMIT_SHA_OVERRIDE="$SHA" env -u GITHUB_REPOSITORY PATH="$TMP/bin:$PATH" bash "$TMP/derive/scripts/verify-release-commit-ci.sh" 2>&1)"; RC=$?
+OUT="$(cd "$TMP/derive" && RELEASE_COMMIT_SHA_OVERRIDE="$SHA" RELEASE_CI_POLL_INTERVAL_SECONDS=0 RELEASE_CI_TIMEOUT_SECONDS=5 env -u GITHUB_REPOSITORY PATH="$TMP/bin:$PATH" bash "$TMP/derive/scripts/verify-release-commit-ci.sh" 2>&1)"; RC=$?
 set -e
 assert_eq "the repository is derived from origin when unset" 0 "$RC"
 assert_contains "the derived-repo run is green" "$OUT" "fully green"

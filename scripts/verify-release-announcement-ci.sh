@@ -2,6 +2,16 @@
 # Verify the CI workflows for a release commit are fully settled before announcing it.
 # This is intentionally narrower than the release gate: it checks the release-critical
 # CI workflows only, so the announcement workflow never self-blocks on its own run.
+#
+# One shared evaluator (hooks/lib/ci-decision.sh, required mode), same contract as
+# verify-release-commit-ci.sh: red exits 1 at once, denied/invalid exit 3 at once
+# (callers only test non-zero), pending/missing/transient poll to the deadline, and
+# green is re-read once more fresh before exit 0.
+#
+# Arguments and environment are unchanged: [TAG] or RELEASE_TAG,
+# RELEASE_COMMIT_SHA_OVERRIDE, ANNOUNCE_CI_POLL_INTERVAL_SECONDS (30),
+# ANNOUNCE_CI_TIMEOUT_SECONDS (1800), GITHUB_REPOSITORY (required).
+# Exit codes: 0 green, 1 red or deadline, 2 usage, 3 denied/invalid.
 
 set -euo pipefail
 
@@ -10,6 +20,22 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ -f "$ROOT/hooks/lib/github-run-list.sh" ]]; then
   # shellcheck source=/dev/null
   source "$ROOT/hooks/lib/github-run-list.sh"
+fi
+if [[ -f "$ROOT/hooks/lib/ci-decision.sh" ]]; then
+  # shellcheck source=/dev/null
+  source "$ROOT/hooks/lib/ci-decision.sh"
+fi
+if ! declare -f sb_ci_decide >/dev/null 2>&1; then
+  sb_ci_decide() { printf 'DECISION=transient\n'; return 0; }
+fi
+if ! declare -f sb_ci_fetch_runs >/dev/null 2>&1; then
+  sb_ci_fetch_runs() { printf 'transient' >"${4:-/dev/null}"; return 1; }
+fi
+if ! declare -f sb_ci_fetch_jobs >/dev/null 2>&1; then
+  sb_ci_fetch_jobs() { printf 'transient' >"${4:-/dev/null}"; return 1; }
+fi
+if ! declare -f sb_ci_sb_release_requirements >/dev/null 2>&1; then
+  sb_ci_sb_release_requirements() { printf 'DECISION=transient\n'; }
 fi
 
 TAG="${1:-${RELEASE_TAG:-}}"
@@ -24,10 +50,10 @@ if [[ -z "$REPO" ]]; then
   exit 2
 fi
 
-required_workflows=("CI" "Secret Scan")
 poll_interval_seconds="${ANNOUNCE_CI_POLL_INTERVAL_SECONDS:-30}"
 timeout_seconds="${ANNOUNCE_CI_TIMEOUT_SECONDS:-1800}"
 deadline=$(( $(date +%s) + timeout_seconds ))
+WORK_BRANCH="${ANNOUNCE_CI_BRANCH:-main}"
 
 resolve_release_commit_sha() {
   if [[ -n "${RELEASE_COMMIT_SHA_OVERRIDE:-}" ]]; then
@@ -57,86 +83,94 @@ commit_sha="$(resolve_release_commit_sha)" || {
   exit 1
 }
 
-status_summary() {
-  local runs_json="$1"
-  local ready_lines=""
-  local waiting_lines=""
-  local missing_workflows=()
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/sb-announce-ci.XXXXXX")"
+trap 'rm -rf "$TMPD"' EXIT
 
-  for workflow in "${required_workflows[@]}"; do
-    latest_run=$(
-      printf '%s' "$runs_json" | jq -r --arg commit_sha "$commit_sha" --arg workflow "$workflow" '
-        [ .[]
-          | select((.headSha // "") == $commit_sha and ((.workflowName // .name // "unknown") == $workflow))
-        ]
-        | if length == 0 then empty else
-            sort_by(.createdAt // "")
-            | last
-            | [.workflowName // .name // "unknown", (.status // ""), (.conclusion // ""), (.createdAt // "")]
-            | @tsv
-          end
-      '
-    )
-
-    if [[ -z "$latest_run" ]]; then
-      missing_workflows+=("$workflow")
-      continue
+evaluate_once() {
+  local fetch_rc=0
+  sb_ci_fetch_runs "$REPO" "$commit_sha" "$TMPD/runs.json" "$TMPD/fetch.err" || fetch_rc=$?
+  if [[ "$fetch_rc" -ne 0 ]]; then
+    local cls
+    cls="$(cat "$TMPD/fetch.err" 2>/dev/null || echo transient)"
+    case "$cls" in transient|denied|invalid) ;; *) cls="transient" ;; esac
+    printf 'DECISION=%s\nfetch: %s\n' "$cls" "$cls"
+    return 0
+  fi
+  sb_ci_sb_release_requirements "$WORK_BRANCH" >"$TMPD/reqs.tsv"
+  : >"$TMPD/jobfiles.tsv"
+  local run_id
+  run_id="$(jq -r --arg sha "$commit_sha" --arg repo "$REPO" '
+    [.[] | select((.head_sha // "") == $sha and ((.repository.full_name // "") == $repo)
+                  and (.status // "") == "completed" and (.conclusion // "") == "success")]
+    | map(.id) | .[]' "$TMPD/runs.json" 2>/dev/null || true)"
+  local jf_rc=0
+  for run_id in $run_id; do
+    jf_rc=0
+    sb_ci_fetch_jobs "$REPO" "$run_id" "$TMPD/jobs-$run_id.json" "$TMPD/fetch.err" || jf_rc=$?
+    if [[ "$jf_rc" -ne 0 ]]; then
+      local jcls
+      jcls="$(cat "$TMPD/fetch.err" 2>/dev/null || echo transient)"
+      case "$jcls" in transient|denied|invalid) ;; *) jcls="transient" ;; esac
+      printf 'DECISION=%s\nfetch: %s\n' "$jcls" "$jcls"
+      return 0
     fi
-
-    IFS=$'\t' read -r wf status conclusion created_at <<< "$latest_run"
-    if [[ "$status" == "completed" && " success skipped neutral " == *" $conclusion "* ]]; then
-      ready_lines+="${ready_lines:+$'\n'}  • ${wf} — status=${status} conclusion=${conclusion} created=${created_at}"
-    else
-      waiting_lines+="${waiting_lines:+$'\n'}  • ${wf} — status=${status} conclusion=${conclusion} created=${created_at}"
-    fi
+    printf '%s\t%s\n' "$run_id" "$TMPD/jobs-$run_id.json" >>"$TMPD/jobfiles.tsv"
   done
-
-  if [[ ${#missing_workflows[@]} -gt 0 ]]; then
-    printf 'missing\t%s\n' "${missing_workflows[*]}"
-    return 0
-  fi
-
-  if [[ -n "$waiting_lines" ]]; then
-    printf 'waiting\t%s\n' "$waiting_lines"
-    return 0
-  fi
-
-  printf 'ready\t%s\n' "$ready_lines"
+  sb_ci_decide required "$commit_sha" "$REPO" "" "$TMPD/runs.json" "$TMPD/reqs.tsv" "$TMPD/jobfiles.tsv"
 }
 
+green_confirmed=0
 while true; do
-  if ! runs_json=$(sb_github_run_list_json "$commit_sha"); then
-    echo "::error::Unable to verify GitHub Actions status for release tag $TAG (commit $commit_sha)"
-    exit 1
-  fi
-
-  if ! printf '%s' "$runs_json" | jq empty >/dev/null 2>&1; then
-    echo "::error::GitHub Actions status payload for release tag $TAG is invalid"
-    exit 1
-  fi
-
-  summary="$(status_summary "$runs_json")"
-  state="${summary%%$'\t'*}"
-  details="${summary#*$'\t'}"
-
-  case "$state" in
-    ready)
-      echo "✓ Release commit $commit_sha is fully green for announcement"
-      exit 0
+  output="$(evaluate_once)"
+  decision="$(printf '%s\n' "$output" | head -n 1 | cut -d= -f2)"
+  diag_lines="$(printf '%s\n' "$output" | tail -n +2)"
+  case "$decision" in
+    green)
+      if [[ "$green_confirmed" -eq 1 ]]; then
+        echo "✓ Release commit $commit_sha is fully green for announcement"
+        exit 0
+      fi
+      green_confirmed=1
+      continue
+      ;;
+    red)
+      echo "::error::Release CI is red for release commit $commit_sha — a terminal failure will not turn green by waiting:"
+      printf '%s\n' "$diag_lines"
+      exit 1
+      ;;
+    denied)
+      echo "::error::Unable to verify GitHub Actions status for release tag $TAG (commit $commit_sha) (denied): permission problem — retrying will not help."
+      printf '%s\n' "$diag_lines"
+      exit 3
+      ;;
+    invalid)
+      echo "::error::GitHub Actions status payload for release tag $TAG is invalid — retrying will not help."
+      printf '%s\n' "$diag_lines"
+      exit 3
       ;;
     *)
-      # Anything but "ready" (missing, waiting, or any unexpected state) keeps polling
-      # until the deadline, so the loop can never spin without sleeping.
+      green_confirmed=0
       if (( $(date +%s) >= deadline )); then
-        if [[ "$state" == "missing" ]]; then
-          echo "::error::Release announcement timed out waiting for CI workflow runs for tag $TAG: $details"
-        else
-          echo "::error::Release announcement timed out waiting for release commit $commit_sha to become fully green"
-          printf '%s\n' "$details"
-        fi
+        case "$decision" in
+          missing)
+            echo "::error::Release announcement timed out waiting for CI workflow runs for tag $TAG — the run never started:"
+            printf '%s\n' "$diag_lines"
+            ;;
+          transient)
+            echo "::error::Release announcement timed out waiting for release commit $commit_sha — gh kept timing out (transient):"
+            printf '%s\n' "$diag_lines"
+            ;;
+          pending)
+            echo "::error::Release announcement timed out waiting for release commit $commit_sha to become fully green — still queued:"
+            printf '%s\n' "$diag_lines"
+            ;;
+          *)
+            echo "::error::Release announcement timed out waiting for release commit $commit_sha to become fully green ($decision):"
+            printf '%s\n' "$diag_lines"
+            ;;
+        esac
         exit 1
       fi
-
       echo "Waiting for release commit $commit_sha to settle before posting announcement..."
       sleep "$poll_interval_seconds"
       ;;

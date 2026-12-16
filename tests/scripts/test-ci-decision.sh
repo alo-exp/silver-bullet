@@ -105,13 +105,13 @@ assert_eq "Secret Scan run absent: missing" "missing" "$(decision_of "$out")"
 assert_contains "the missing requirement is named" "$out" "$(printf '.github/workflows/secret-scan.yml [push@main]: missing')"
 
 echo "--- required mode: display names never match ---"
-write_runs "[$(ci_run 201 completed failure push main), $(ci_run 202 completed success push main '{"path":".github/workflows/other.yml"}'), $(secret_run 102 completed success push main)]"
+write_runs "[$(ci_run 201 completed failure push main), $(ci_run 202 completed success push main 2026-05-07T00:00:01Z '{"path":".github/workflows/other.yml"}'), $(secret_run 102 completed success push main)]"
 out="$(run_decide required "$REQS" "$TL_TMP/jobfiles.txt")"
 assert_eq "a same-name unrelated workflow does not satisfy the requirement" "red" "$(decision_of "$out")"
-write_runs "[$(ci_run 202 completed success push main '{"path":".github/workflows/other.yml"}'), $(secret_run 102 completed success push main)]"
+write_runs "[$(ci_run 202 completed success push main 2026-05-07T00:00:01Z '{"path":".github/workflows/other.yml"}'), $(secret_run 102 completed success push main)]"
 out="$(run_decide required "$REQS" "$TL_TMP/jobfiles.txt")"
 assert_eq "only the unrelated same-name workflow: missing" "missing" "$(decision_of "$out")"
-write_runs "[$(ci_run 101 completed success push main '{"path":".github/workflows/ci.yml@refs/heads/main"}'), $(secret_run 102 completed success push main)]"
+write_runs "[$(ci_run 101 completed success push main 2026-05-07T00:00:01Z '{"path":".github/workflows/ci.yml@refs/heads/main"}'), $(secret_run 102 completed success push main)]"
 out="$(run_decide required "$REQS" "$TL_TMP/jobfiles.txt")"
 assert_eq "a path carrying an @ref suffix still matches its workflow path" "green" "$(decision_of "$out")"
 
@@ -139,7 +139,7 @@ for cc in skipped neutral cancelled timed_out action_required startup_failure st
   out="$(run_decide required "$REQS" "$TL_TMP/jobfiles.txt")"
   assert_eq "conclusion $cc is red in required mode" "red" "$(decision_of "$out")"
 done
-write_runs "[$(ci_run 101 completed success push main '[email protected]'), $(secret_run 102 completed success push main)]"
+write_runs "[$(ci_run 101 completed success push main), $(secret_run 102 completed success push main)]"
 write_jobs "$TL_TMP/j101.json" 101 '.jobs |= map(if .name=="test (codex)" then .conclusion="cancelled" else . end)'
 out="$(run_decide required "$REQS" "$TL_TMP/jobfiles.txt")"
 assert_eq "a cancelled matrix cell inside a success run is red" "red" "$(decision_of "$out")"
@@ -160,6 +160,8 @@ echo '{"total_count":1,"jobs":[{"id":9,"name":"bogus","status":"completed","conc
 out="$(run_decide required "$REQS" "$TL_TMP/jobfiles.txt")"
 assert_eq "unrelated successful jobs do not satisfy the requirements" "red" "$(decision_of "$out")"
 
+write_jobs "$TL_TMP/j101.json" 101 '.'
+write_jobs "$TL_TMP/j102.json" 102 '.'
 echo "--- fork runs are never evidence ---"
 write_runs "[$(ci_run 101 completed success push main 2026-05-07T00:00:01Z '{"repository":{"full_name":"someone/fork"}}'), $(secret_run 102 completed success push main)]"
 out="$(run_decide required "$REQS" "$TL_TMP/jobfiles.txt")"
@@ -202,12 +204,11 @@ echo "--- fetch paging ---"
 cat >"$TL_BIN/gh" <<'GHSTUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$GH_CALLLOG"
+args="$*"; page="${args##*page=}"
 case "$*" in
-  *actions/runs?head_sha=*page=1*) printf '{"total_count":3,"workflow_runs":[{"id":1}]}' ;;
-  *actions/runs?head_sha=*page=2*) printf '{"total_count":3,"workflow_runs":[{"id":2}]}' ;;
-  *actions/runs?head_sha=*page=3*) printf '{"total_count":3,"workflow_runs":[{"id":3}]}' ;;
-  *actions/runs*"/jobs?filter=latest"*"page=1"*) printf '{"total_count":2,"jobs":[{"id":1},{"id":2}]}' ;;
-  *actions/runs*"/jobs?filter=latest"*"page=2"*) printf '{"total_count":4,"jobs":[{"id":3},{"id":4}]}' ;;
+  *actions/runs?head_sha=*"page=$page") printf '{"total_count":3,"workflow_runs":[{"id":%s}]}' "$page" ;;
+  *actions/runs*"/jobs?filter=latest"*"page=1") printf '{"total_count":4,"jobs":[{"id":1},{"id":2}]}' ;;
+  *actions/runs*"/jobs?filter=latest"*"page=$page") printf '{"total_count":4,"jobs":[{"id":3},{"id":4}]}' ;;
   *) echo "unexpected gh call: $*" >&2; exit 1 ;;
 esac
 GHSTUB
@@ -222,7 +223,7 @@ sb_ci_fetch_jobs "o/r" 77 "$OUTF" "$ERRF" 5
 assert_eq "jobs page until total_count is collected" '[1,2,3,4]' "$(jq -c '[.[].id]' "$OUTF")"
 assert_contains "jobs use filter=latest and per_page=100" "$(cat "$GH_CALLLOG")" "jobs?filter=latest&per_page=100&page=2"
 # an empty page stops paging even below total_count
-tl_stub gh 'if [[ "$*" == *"page=1"* ]]; then printf "{\"total_count\":9,\"workflow_runs\":[{\"id\":1}]}"; else printf "{\"total_count\":9,\"workflow_runs\":[]}"; fi'
+tl_stub gh 'args="$*"; p="${args##*page=}"; if [[ "$p" == "1" ]]; then printf "{\"total_count\":9,\"workflow_runs\":[{\"id\":1}]}"; else printf "{\"total_count\":9,\"workflow_runs\":[]}"; fi'
 sb_ci_fetch_runs "o/r" "$SHA" "$OUTF" "$ERRF" 5
 assert_eq "an empty page stops the walk" '[1]' "$(jq -c '[.[].id]' "$OUTF")"
 rm -f "$TL_BIN/gh"

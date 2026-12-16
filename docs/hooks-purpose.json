@@ -148,6 +148,7 @@
         "evidence-schema-gate.sh",
         "enterprise-policy.sh",
         "github-run-list.sh",
+        "ci-decision.sh",
         "e2e-matrix-routing.sh"
       ]
     },

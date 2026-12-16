@@ -40,9 +40,14 @@ case "$mode" in
   http403) echo "gh: HTTP 403" >&2; exit 1 ;;
   badjson) printf 'this is not json'; exit 0 ;;
 esac
-pick() {
-  local base="$1" round="${2:-}"
-  [[ -n "$round" && -f "$GH_STUB_DIR/$base-$round.json" ]] && { printf '%s' "$GH_STUB_DIR/$base-$round.json"; return; }
+pick() { # pick BASE [ROUND]: highest numbered fixture at or below ROUND, else BASE.json
+  local base="$1" round="${2:-1}" best="" n
+  local k=1
+  while (( k <= round )); do
+    [[ -f "$GH_STUB_DIR/$base-$k.json" ]] && best="$GH_STUB_DIR/$base-$k.json"
+    k=$((k + 1))
+  done
+  [[ -n "$best" ]] && { printf '%s' "$best"; return; }
   printf '%s' "$GH_STUB_DIR/$base.json"
 }
 round=1
@@ -51,7 +56,9 @@ case "$endpoint" in
   *actions/runs\?head_sha=*)
     if [[ "$args" == *"page=1"* ]]; then printf '%s' "$round" >"$GH_STUB_STATE"; fi
     f="$(pick runs "$round")"
-    case "$args" in *"page=2"*) f="${f%.json}-2.json"; [[ -f "$f" ]] || { printf '{"total_count":0,"workflow_runs":[]}'; exit 0; } ;; esac
+    page_n="${args##*page=}"
+    if [[ "$page_n" == "2" ]]; then f="$GH_STUB_DIR/runs-page2.json"; [[ -f "$f" ]] || { printf '{"total_count":0,"workflow_runs":[]}'; exit 0; };
+    elif [[ "$page_n" =~ ^[0-9]+$ && "$page_n" -gt 2 ]]; then printf '{"total_count":130,"workflow_runs":[]}'; exit 0; fi
     cat "$f" ;;
   *actions/runs/*/jobs*)
     id="${endpoint#*actions/runs/}"; id="${id%%/*}"

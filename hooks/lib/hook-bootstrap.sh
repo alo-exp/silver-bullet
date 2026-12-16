@@ -37,6 +37,22 @@ fi
 if ! declare -f sb_github_run_list_json >/dev/null 2>&1; then
   sb_github_run_list_json() { return 1; }
 fi
+# shellcheck source=lib/ci-decision.sh
+if [[ -f "$_lib_dir/ci-decision.sh" ]]; then
+  # shellcheck disable=SC1091
+  source "$_lib_dir/ci-decision.sh"
+fi
+# Fail closed when the evaluator is missing (same treatment as the run list above):
+# deploy-tier blocks ("cannot verify"), the ci-status hook reports it informationally.
+if ! declare -f sb_ci_decide >/dev/null 2>&1; then
+  sb_ci_decide() { printf 'DECISION=invalid\n'; return 0; }
+fi
+if ! declare -f sb_ci_fetch_runs >/dev/null 2>&1; then
+  sb_ci_fetch_runs() { printf 'transient' >"${4:-/dev/null}"; return 1; }
+fi
+if ! declare -f sb_ci_fetch_jobs >/dev/null 2>&1; then
+  sb_ci_fetch_jobs() { printf 'transient' >"${4:-/dev/null}"; return 1; }
+fi
 
 # shellcheck source=lib/doc-scheme-gate.sh
 if [[ -f "$_lib_dir/doc-scheme-gate.sh" ]]; then
