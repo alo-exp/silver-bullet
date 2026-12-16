@@ -17,7 +17,7 @@
   ]
  },
  "counts": {
-  "X": 113,
+  "X": 115,
   "A": 22
  },
  "rows": [
@@ -775,7 +775,7 @@
   },
   {
    "file": "scripts/verify-tests.sh",
-   "line": 20,
+   "line": 29,
    "kind": "config",
    "snippet": "if [[ -f \"$start/.silver-bullet.json\" ]]; then",
    "record": "X",
@@ -783,7 +783,7 @@
   },
   {
    "file": "scripts/verify-tests.sh",
-   "line": 43,
+   "line": 52,
    "kind": "config",
    "snippet": "if command -v jq >/dev/null 2>&1 && [[ -f \"$config_file\" ]]; then",
    "record": "X",
@@ -791,9 +791,25 @@
   },
   {
    "file": "scripts/verify-tests.sh",
-   "line": 44,
+   "line": 53,
    "kind": "config",
    "snippet": "jq -r '.verify_commands[]? // empty' \"$config_file\" 2>/dev/null || true",
+   "record": "X",
+   "reason": "user-run or skill-run script, not a hook gate"
+  },
+  {
+   "file": "scripts/verify-tests.sh",
+   "line": 59,
+   "kind": "config",
+   "snippet": "if command -v jq >/dev/null 2>&1 && [[ -f \"$config_file\" ]]; then",
+   "record": "X",
+   "reason": "user-run or skill-run script, not a hook gate"
+  },
+  {
+   "file": "scripts/verify-tests.sh",
+   "line": 60,
+   "kind": "config",
+   "snippet": "jq -r '.verify.mode // empty' \"$config_file\" 2>/dev/null || true",
    "record": "X",
    "reason": "user-run or skill-run script, not a hook gate"
   },

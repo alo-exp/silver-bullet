@@ -98,9 +98,11 @@ Every place in `hooks/` (shell and Python), `hooks/lib/`, `scripts/` and `skills
 | scripts/stamp-interface-state.sh:28 | config | `if [[ -f "$root/.silver-bullet.json" ]]; then` | X | user-run or skill-run script, not a hook gate |
 | scripts/stamp-interface-state.sh:29 | config | `stack="$(jq -r '.project.tech_stack // ""' "$root/.silver-bullet.json" 2>/dev/null \|\| tr` | X | user-run or skill-run script, not a hook gate |
 | scripts/stamp-interface-state.sh:30 | config | `workflow="$(jq -r '.project.active_workflow // ""' "$root/.silver-bullet.json" 2>/dev/null` | X | user-run or skill-run script, not a hook gate |
-| scripts/verify-tests.sh:20 | config | `if [[ -f "$start/.silver-bullet.json" ]]; then` | X | user-run or skill-run script, not a hook gate |
-| scripts/verify-tests.sh:43 | config | `if command -v jq >/dev/null 2>&1 && [[ -f "$config_file" ]]; then` | X | user-run or skill-run script, not a hook gate |
-| scripts/verify-tests.sh:44 | config | `jq -r '.verify_commands[]? // empty' "$config_file" 2>/dev/null \|\| true` | X | user-run or skill-run script, not a hook gate |
+| scripts/verify-tests.sh:29 | config | `if [[ -f "$start/.silver-bullet.json" ]]; then` | X | user-run or skill-run script, not a hook gate |
+| scripts/verify-tests.sh:52 | config | `if command -v jq >/dev/null 2>&1 && [[ -f "$config_file" ]]; then` | X | user-run or skill-run script, not a hook gate |
+| scripts/verify-tests.sh:53 | config | `jq -r '.verify_commands[]? // empty' "$config_file" 2>/dev/null \|\| true` | X | user-run or skill-run script, not a hook gate |
+| scripts/verify-tests.sh:59 | config | `if command -v jq >/dev/null 2>&1 && [[ -f "$config_file" ]]; then` | X | user-run or skill-run script, not a hook gate |
+| scripts/verify-tests.sh:60 | config | `jq -r '.verify.mode // empty' "$config_file" 2>/dev/null \|\| true` | X | user-run or skill-run script, not a hook gate |
 | skills/silver-add/SKILL.md:50 | config | `TRACKER=$(jq -r '.issue_tracker // "local"' .silver-bullet.json)` | X | agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard |
 | skills/silver-add/SKILL.md:51 | config | `ADAPTER_TYPE=$(jq -r '.issue_tracker_adapter.type // "local"' .silver-bullet.json)` | X | agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard |
 | skills/silver-add/SKILL.md:52 | config | `CACHE=$(jq -r '._github_project // empty' .silver-bullet.json)` | X | agent-run skill instruction (not a hook gate): it reads tracker, consent or verify keys, and every write goes through the contract guard |
