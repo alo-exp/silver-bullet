@@ -50,7 +50,12 @@ Replaces the former Stage 1 (code review loop) and Stage 2 (big-picture consiste
 3. Each DISCOVERY round: all manifest rows `REVIEWED` or documented `SKIP`.
 4. Exit: **2 consecutive DISCOVERY clean rounds** — zero accepted CRITICAL/HIGH/MEDIUM,
    `LAUNCH-REVIEW.md` frontmatter `status: clean`, `discovery_clean_streak: 2`,
-   `manifest_completion: "1177/1177"`, `git_clean: true`.
+   `manifest_completion: "1177/1177"`, `git_clean: true`, plus the reviewed
+   input set recorded in the frontmatter (`reviewed_inputs` file list with
+   per-file `sha256` hashes, or `reviewed_commit_sha`) and a `rounds:` list
+   whose last two entries are clean DISCOVERY rounds over that input. The
+   validator recomputes every recorded hash against the current tree and
+   compares the recorded commit with HEAD; a replaced input fails.
 
 ### Hook marker
 
@@ -85,7 +90,16 @@ empty; diverged copies require their own pass.
 
 - Human-readable: `docs/audits/sentinel-skills/MANIFEST.md`
 - Machine-readable: `docs/audits/sentinel-skills/manifest.json`
-- Scaffold: `bash scripts/generate-sentinel-skills-manifest.sh`
+- Scaffold: `bash scripts/generate-sentinel-skills-manifest.sh` (writes a
+  clean row only when a valid report backs it; `--list-stale` names every
+  skill that needs a fresh audit)
+- Audit policy: `scripts/sentinel-audit-policy.json` — each report records
+  `Audit policy version` and `SENTINEL version`; a report made under an
+  older policy fails validation, so a policy bump invalidates cached proof.
+  Each manifest row records the skill `content_sha256` and its
+  `audit_report`; the validator recomputes the hash, requires the report to
+  exist, name that skill and hash, and be clean. An unchanged skill with a
+  valid referenced prior report passes without a re-audit.
 
 ### Hook marker (aggregate)
 

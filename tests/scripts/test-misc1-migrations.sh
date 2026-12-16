@@ -198,6 +198,7 @@ assert_eq "goal: no .planning dir" "" "$TL_OUT"; assert_eq "goal: exit 0 without
 SG="$TL_TMP/sg"
 mkdir -p "$SG/scripts" "$SG/skills/alpha" "$SG/skills/beta" "$SG/skills/nested/deeper" "$SG/skills/empty-dir"
 cp "$R/scripts/generate-sentinel-skills-manifest.sh" "$SG/scripts/"
+cp "$R/scripts/sentinel-audit-policy.json" "$SG/scripts/"
 touch "$SG/skills/alpha/SKILL.md" "$SG/skills/beta/SKILL.md" "$SG/skills/nested/deeper/SKILL.md"
 GEN="$SG/scripts/generate-sentinel-skills-manifest.sh"
 tl_run bash "$GEN" -h
@@ -208,7 +209,7 @@ tl_run env PATH="$NOJQ" bash "$GEN" --out-dir "$SG/o"
 assert_eq "manifest: jq missing -> 1" 1 "$TL_STATUS"; assert_contains "manifest: jq msg" "$TL_ERR" "jq required"
 
 OUTD="$SG/out"
-tl_run bash "$GEN" --out-dir "$OUTD" --release-tag v1.2.3
+tl_run bash "$GEN" --project-root "$SG" --out-dir "$OUTD" --release-tag v1.2.3
 assert_eq "manifest: generates" 0 "$TL_STATUS"
 assert_contains "manifest: summary" "$TL_OUT" "wrote $OUTD/manifest.json (2 skills)"
 MF="$OUTD/manifest.json"
@@ -221,25 +222,25 @@ assert_file_absent "manifest: tmp cleaned" "$MF.tmp"
 # preserve existing row data; new tag overrides; rows for new skills are pending
 jq '.[0] |= (.status="audited" | .verdict="PASS" | .audited_at="2026-01-01" | .findings_open=0 | .agent_bundles_parity="ok" | .content_sha256="abc" | .evidence_note="n" | .release_tag="old")' "$MF" >"$MF.new" && mv "$MF.new" "$MF"
 touch "$SG/skills/nested/SKILL.md"
-tl_run bash "$GEN" --out-dir "$OUTD"
+tl_run bash "$GEN" --project-root "$SG" --out-dir "$OUTD"
 assert_contains "manifest: now 3 skills" "$TL_OUT" "(3 skills)"
-assert_eq "manifest: preserved row" '{"status":"audited","verdict":"PASS","audited_at":"2026-01-01","findings_open":0,"agent_bundles_parity":"ok","content_sha256":"abc","evidence_note":"n","release_tag":"old"}' \
+assert_eq "manifest: unbacked row demoted to pending (tag kept)" '{"status":"pending","verdict":"","audited_at":"","findings_open":1,"agent_bundles_parity":"pending","content_sha256":"","evidence_note":"","release_tag":"old"}' \
   "$(jq -c '.[0] | {status,verdict,audited_at,findings_open,agent_bundles_parity,content_sha256,evidence_note,release_tag}' "$MF")"
 assert_eq "manifest: new skill pending" pending "$(jq -r '.[] | select(.skill=="nested") | .status' "$MF")"
-tl_run bash "$GEN" --out-dir "$OUTD" --release-tag v2
+tl_run bash "$GEN" --project-root "$SG" --out-dir "$OUTD" --release-tag v2
 assert_eq "manifest: tag overrides preserved" v2 "$(jq -r '.[0].release_tag' "$MF")"
 # corrupt existing manifest -> treated as empty
 echo 'garbage' >"$MF"
-tl_run bash "$GEN" --out-dir "$OUTD"
+tl_run bash "$GEN" --project-root "$SG" --out-dir "$OUTD"
 assert_eq "manifest: corrupt existing tolerated" 0 "$TL_STATUS"
 assert_eq "manifest: regenerated pending" pending "$(jq -r '.[0].status' "$MF")"
 # no skills
 SG2="$TL_TMP/sg2"; mkdir -p "$SG2/scripts" "$SG2/skills"
 cp "$GEN" "$SG2/scripts/"
-tl_run bash "$SG2/scripts/generate-sentinel-skills-manifest.sh" --out-dir "$SG2/o"
+tl_run bash "$SG2/scripts/generate-sentinel-skills-manifest.sh" --project-root "$SG2" --out-dir "$SG2/o"
 assert_eq "manifest: no skills -> 1" 1 "$TL_STATUS"; assert_contains "manifest: no skills msg" "$TL_ERR" "no skills found under skills/"
 # default out-dir lives under the repo root
-tl_run bash "$GEN"
+tl_run bash "$GEN" --project-root "$SG"
 assert_file_exists "manifest: default out dir" "$SG/docs/audits/sentinel-skills/manifest.json"
 
 tl_results

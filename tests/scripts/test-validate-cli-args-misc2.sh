@@ -55,6 +55,12 @@ status: clean
 discovery_clean_streak: 2
 manifest_completion: "12/12"
 git_clean: true
+reviewed_commit_sha: abc123
+rounds:
+  - type: DISCOVERY
+    result: clean
+  - type: DISCOVERY
+    result: clean
 nested:
   status: dirty
 orphan line without colon
@@ -65,7 +71,7 @@ tl_run env PATH="$NOPY" bash "$LR" --file "$TL_TMP/lr-good.md"
 assert_eq "launch without python3 exits 1" 1 "$TL_STATUS"
 assert_contains "launch python3 message" "$TL_ERR" "validate-launch-review: python3 required"
 
-tl_run bash "$LR" --file "$TL_TMP/lr-good.md"
+tl_run bash "$LR" --file "$TL_TMP/lr-good.md" --project-root "$TL_TMP"
 assert_eq "launch good review passes" 0 "$TL_STATUS"
 assert_contains "launch OK line" "$TL_OUT" "(status=clean, streak=2, manifest=12/12)"
 
@@ -81,9 +87,10 @@ status: 'clean'
 consecutive_clean_discovery_rounds: 3
 manifest_completion: 5/5
 git_clean: TRUE
+reviewed_commit_sha: abc123
 ---
 MD
-tl_run bash "$LR" --file "$TL_TMP/lr-alt.md"
+tl_run bash "$LR" --file "$TL_TMP/lr-alt.md" --project-root "$TL_TMP"
 assert_eq "launch legacy streak key + quoted status + TRUE passes" 0 "$TL_STATUS"
 assert_contains "launch legacy streak reported" "$TL_OUT" "streak=3"
 
@@ -103,17 +110,45 @@ assert_contains "launch bad manifest format" "$TL_ERR" "manifest_completion must
 assert_contains "launch quoted true is a string, not true" "$TL_ERR" "git_clean must be true (got 'true')"
 
 # --- sentinel manifest -----------------------------------------------------
+# The strict validator needs a real project (skills/ + manifest + reports), so
+# the passing cases run against a temp project; error-shape cases (missing
+# file, jq, invalid JSON, count mismatch) keep the bare-manifest form.
 SM="$S/validate-sentinel-skills-manifest.sh"
-mkrows() { # mkrows FILE COUNT [status] [open] [tag]
-  jq -n --argjson n "$2" --arg st "${3:-clean}" --argjson op "${4:-0}" --arg tag "${5:-v1}" \
-    '[range($n) | {skill:("s\(.)"), status:$st, findings_open:$op, release_tag:$tag}]' >"$1"
+SPROJ="$TL_TMP/sproj"
+mkdir -p "$SPROJ/skills/alpha" "$SPROJ/skills/beta" "$SPROJ/docs/audits/sentinel-skills" "$SPROJ/scripts"
+printf "# Alpha
+" >"$SPROJ/skills/alpha/SKILL.md"
+printf "# Beta
+" >"$SPROJ/skills/beta/SKILL.md"
+cp "$TL_REPO_ROOT/tests/fixtures/sentinel/policy.json" "$SPROJ/scripts/sentinel-audit-policy.json"
+spol="$(jq -r .audit_policy_version "$SPROJ/scripts/sentinel-audit-policy.json")"
+ssen="$(jq -r .sentinel_version "$SPROJ/scripts/sentinel-audit-policy.json")"
+sreport() {
+  local name="$1" st="$2" h
+  h="$(shasum -a 256 "$SPROJ/skills/$name/SKILL.md" | awk '{print $1}')"
+  {
+    printf '# SENTINEL Audit — %s\n\n' "$name"
+    printf '**Skill:** `skills/%s/SKILL.md`\n' "$name"
+    printf '**Content-SHA256:** `%s`\n' "$h"
+    printf '**SENTINEL version:** %s\n' "$ssen"
+    printf '**Audit policy version:** %s\n' "$spol"
+    printf '**Verdict:** %s\n' "$st"
+  } >"$SPROJ/docs/audits/sentinel-skills/SENTINEL-audit-$name.md"
 }
+srows() {
+  local ha hb
+  ha="$(shasum -a 256 "$SPROJ/skills/alpha/SKILL.md" | awk '{print $1}')"
+  hb="$(shasum -a 256 "$SPROJ/skills/beta/SKILL.md" | awk '{print $1}')"
+  jq -n --arg ha "$ha" --arg hb "$hb" --arg sen "$ssen" --arg pol "$spol" --arg st "${1:-clean}" --argjson op "${2:-0}" --arg tag "${3:-v1}" \
+    '[{skill:"alpha",status:$st,findings_open:$op,release_tag:$tag,content_sha256:$ha,sentinel_version:$sen,audit_policy_version:$pol,audit_report:"docs/audits/sentinel-skills/SENTINEL-audit-alpha.md"},{skill:"beta",status:$st,findings_open:$op,release_tag:$tag,content_sha256:$hb,sentinel_version:$sen,audit_policy_version:$pol,audit_report:"docs/audits/sentinel-skills/SENTINEL-audit-beta.md"}]' \
+    >"$SPROJ/docs/audits/sentinel-skills/manifest.json"
+}
+sreport alpha clean; sreport beta clean; srows
 tl_run bash "$SM" --manifest "$TL_TMP/absent.json"
 assert_eq "sentinel missing manifest exits 1" 1 "$TL_STATUS"
 assert_contains "sentinel missing message" "$TL_ERR" "validate-sentinel-skills-manifest: missing $TL_TMP/absent.json"
 
-mkrows "$TL_TMP/m3.json" 3
-tl_run env PATH="$(tl_path_without jq)" bash "$SM" --manifest "$TL_TMP/m3.json" --expected-count 3
+tl_run env PATH="$(tl_path_without jq)" bash "$SM" --manifest "$SPROJ/docs/audits/sentinel-skills/manifest.json"
 assert_eq "sentinel without jq exits 1" 1 "$TL_STATUS"
 assert_contains "sentinel jq message" "$TL_ERR" "validate-sentinel-skills-manifest: jq required"
 
@@ -122,33 +157,31 @@ tl_run bash "$SM" --manifest "$TL_TMP/broken.json"
 assert_eq "sentinel invalid JSON exits 1" 1 "$TL_STATUS"
 assert_contains "sentinel invalid JSON message" "$TL_ERR" "invalid JSON in $TL_TMP/broken.json"
 
-tl_run bash "$SM" --manifest "$TL_TMP/m3.json" --expected-count 4
+tl_run bash "$SM" --project-root "$SPROJ" --expected-count 3
 assert_eq "sentinel count mismatch exits 1" 1 "$TL_STATUS"
-assert_contains "sentinel count message" "$TL_ERR" "expected 4 rows, found 3"
+assert_contains "sentinel count message" "$TL_ERR" "expected 3 rows, found 2"
 
-tl_run bash "$SM" --manifest "$TL_TMP/m3.json" --expected-count 3
+tl_run bash "$SM" --project-root "$SPROJ"
 assert_eq "sentinel clean manifest passes" 0 "$TL_STATUS"
-assert_contains "sentinel OK line" "$TL_OUT" "OK — 3/3 clean rows in $TL_TMP/m3.json"
+assert_contains "sentinel OK line" "$TL_OUT" "OK — 2/2 clean rows in $SPROJ/docs/audits/sentinel-skills/manifest.json"
 
-tl_run bash "$SM" --manifest "$TL_TMP/m3.json" --expected-count 3 --release-tag v1
+tl_run bash "$SM" --project-root "$SPROJ" --release-tag v1
 assert_eq "sentinel matching release tag passes" 0 "$TL_STATUS"
-tl_run bash "$SM" --manifest "$TL_TMP/m3.json" --expected-count 3 --release-tag v2
+tl_run bash "$SM" --project-root "$SPROJ" --release-tag v2
 assert_eq "sentinel release tag mismatch exits 1" 1 "$TL_STATUS"
-assert_contains "sentinel tag mismatch row listed" "$TL_ERR" "s0: status=clean findings_open=0 release_tag=v1"
+assert_contains "sentinel tag mismatch row listed" "$TL_ERR" "alpha: status=clean findings_open=0 release_tag=v1"
 
-mkrows "$TL_TMP/dirty.json" 2 dirty 3
-tl_run bash "$SM" --manifest "$TL_TMP/dirty.json" --expected-count 2
+srows dirty 3
+tl_run bash "$SM" --project-root "$SPROJ"
 assert_eq "sentinel dirty rows exit 1" 1 "$TL_STATUS"
-assert_contains "sentinel dirty heading" "$TL_ERR" "incomplete or dirty rows:"
-assert_contains "sentinel dirty row detail" "$TL_ERR" "s1: status=dirty findings_open=3"
+assert_contains "sentinel dirty row detail" "$TL_ERR" "beta: status=dirty findings_open=3"
 
-# findings_open > 0 on an otherwise clean status, and rows missing fields entirely
-mkrows "$TL_TMP/open.json" 1 clean 2
-tl_run bash "$SM" --manifest "$TL_TMP/open.json" --expected-count 1
+srows clean 2
+tl_run bash "$SM" --project-root "$SPROJ"
 assert_eq "sentinel open findings exit 1" 1 "$TL_STATUS"
 echo '{"a":{}}' >"$TL_TMP/missing-fields.json"
 tl_run bash "$SM" --manifest "$TL_TMP/missing-fields.json" --expected-count 1
 assert_eq "sentinel row without fields exit 1" 1 "$TL_STATUS"
-assert_contains "sentinel falls back to key and 'missing'" "$TL_ERR" "a: status=missing findings_open=missing"
+assert_contains "sentinel falls back to key and 'missing'" "$TL_ERR" "status=missing findings_open=missing"
 
 tl_results
