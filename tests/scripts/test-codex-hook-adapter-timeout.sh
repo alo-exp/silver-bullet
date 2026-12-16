@@ -189,8 +189,14 @@ done
 rm -f "$slow2"
 
 # --timeout without a value or a command is a usage error (exit 2).
+# A file, not a pipe: the adapter exits 2 on this usage error before reading
+# stdin (hooks/codex-hook-adapter.sh:23; cat at :44), so a piped printf can die
+# of SIGPIPE and rc would read 141 instead of 2.
+usage_input="$(mktemp)"
+printf '{}' >"$usage_input"
 rc=0
-printf '{}' | "$ADAPTER" PreToolUse --timeout >/dev/null 2>&1 || rc=$?
+"$ADAPTER" PreToolUse --timeout <"$usage_input" >/dev/null 2>&1 || rc=$?
+rm -f "$usage_input"
 if [[ "$rc" -eq 2 ]]; then
   pass "--timeout without value/command: usage error (exit 2)"
 else
