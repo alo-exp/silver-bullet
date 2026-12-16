@@ -103,7 +103,9 @@ else
   fail "integration: edit allowed after query recorded"
 fi
 
-prompt_out="$(cd "$TMP" && export SILVER_BULLET_PROJECT_ROOT="$TMP" && jq -n '{hook_event_name:"UserPromptSubmit",prompt:"ship"}' | bash "$PROMPT" 2>/dev/null)"
+# A file, not a pipe: prompt-reminder warns-and-exits on the jq gate before its
+# stdin read (hooks/lib/jq-gate.sh; cat at hooks/prompt-reminder.sh:78).
+prompt_out="$(cd "$TMP" && export SILVER_BULLET_PROJECT_ROOT="$TMP" && jq -n '{hook_event_name:"UserPromptSubmit",prompt:"ship"}' > .hook-input.json && bash "$PROMPT" < .hook-input.json 2>/dev/null)"
 ctx="$(printf '%s' "$prompt_out" | jq -r '.hookSpecificOutput.additionalContext // ""' 2>/dev/null || true)"
 if grep -q 'fresh query recorded' <<<"$ctx"; then
   pass "integration: prompt-reminder reports fresh query"
