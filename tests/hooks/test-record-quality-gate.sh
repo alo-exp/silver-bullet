@@ -1,0 +1,314 @@
+#!/usr/bin/env bash
+# Behavioural tests for hooks/record-quality-gate.sh (PostToolUse Bash recorder +
+# SB APPROVE owner approval) driving hooks/lib/quality-gate-ledger.sh.
+# Every case pipes a realistic host payload, as the other record-* tests do.
+set -euo pipefail
+# shellcheck source=../lib/testlib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/testlib.sh"
+tl_init
+
+LEDGER="$SB_RUNTIME_STATE_DIR/quality-gate-ledger.jsonl"
+KEYF="$SB_RUNTIME_STATE_DIR/quality-gate-ledger.key"
+PEND="${SB_RUNTIME_STATE_DIR}/quality-gate-pending-4a-content"
+PENDD="${SB_RUNTIME_STATE_DIR}/quality-gate-pending-4a-doc"
+CFG_VERSION="$(jq -r '.config_version' "$TL_REPO_ROOT/templates/silver-bullet.config.json.default")"
+
+# A project with the artifacts the stage validators read, on a clean commit.
+# $1 = dir, $2 = origin url (empty: no remote)
+mkproj() {
+  local dir="$1" origin="${2:-}"
+  rm -rf "$dir"; mkdir -p "$dir"
+  git -C "$dir" init -q -b main
+  git -C "$dir" config user.email "test@example.com"
+  git -C "$dir" config user.name "Test"
+  git -C "$dir" config commit.gpgsign false
+  if [[ -n "$origin" ]]; then git -C "$dir" remote add origin "$origin"; fi
+  printf '# Silver Bullet\n' >"$dir/silver-bullet.md"
+  jq -n --arg v "$CFG_VERSION" --arg sf "$SB_RUNTIME_STATE_DIR/state" \
+    '{config_version:$v, sb_initiated:true, project:{active_workflow:"full-dev-cycle"},
+      skills:{required_deploy:["silver-quality-gates","silver-context","silver-plan","silver-execute","silver-verify","silver-ship","silver-review","security","silver-secure","silver-validate","silver-review-request","silver-review-triage","silver-triage","silver-branch-finish","silver-completion-audit","tdd","verify-tests"]},
+      state:{state_file:$sf},
+      release:{require_pre_release_quality_gate:true}}' >"$dir/.silver-bullet.json"
+  mkdir -p "$dir/.planning/phases/launch-readiness-adversarial-review" \
+           "$dir/docs/audits/sentinel-skills" "$dir/site/content/help" "$dir/tests/scripts" "$dir/scripts"
+  cat >"$dir/.planning/phases/launch-readiness-adversarial-review/LAUNCH-REVIEW.md" <<'EOF'
+---
+status: clean
+discovery_clean_streak: 2
+manifest_completion: "1177/1177"
+git_clean: true
+---
+body
+EOF
+  printf '{"audit-skill":{"status":"clean","findings_open":0}}\n' >"$dir/docs/audits/sentinel-skills/manifest.json"
+  printf 'security audit clean\n' >"$dir/.planning/pre-release-SECURITY.md"
+  printf 'site\n' >"$dir/site/landing.html"
+  printf '#!/usr/bin/env bash\nexit 0\n' >"$dir/tests/scripts/test-site-content-freshness.sh"; chmod +x "$dir/tests/scripts/test-site-content-freshness.sh"
+  printf '#!/usr/bin/env bash\nexit 0\n' >"$dir/tests/scripts/test-site-doc-freshness.sh"; chmod +x "$dir/tests/scripts/test-site-doc-freshness.sh"
+  printf '#!/usr/bin/env bash\nexit 0\n' >"$dir/scripts/validate-launch-review.sh"; chmod +x "$dir/scripts/validate-launch-review.sh"
+  printf '#!/usr/bin/env bash\nexit 0\n' >"$dir/scripts/validate-sentinel-skills-manifest.sh"; chmod +x "$dir/scripts/validate-sentinel-skills-manifest.sh"
+  git -C "$dir" add -A
+  git -C "$dir" commit -q -m init
+}
+
+PROJ="$TL_TMP/project"
+mkproj "$PROJ" "https://example.com/silver-bullet.git"
+SHA="$(git -C "$PROJ" rev-parse HEAD)"
+REALPROJ="$(cd "$PROJ" && pwd -P)"
+
+ledger_lines() { [[ -f "$LEDGER" ]] && wc -l <"$LEDGER" | tr -d ' ' || echo 0; }
+ledger_stage1_sha() { [[ -f "$LEDGER" ]] || { echo ""; return 0; }; jq -r --arg s "$1" 'select(.stage==$s) | .sha' "$LEDGER" 2>/dev/null | head -1; }
+
+# PostToolUse Bash payload: $1 command, $2 exit_code, $3 stdout body, $4 session_id
+bash_payload() {
+  local cmd="$1" ec="${2:-0}" out="${3:-validator ok}" sid="${4:-sess-a}"
+  jq -cn --arg c "$cmd" --argjson ec "$ec" --arg o "$out" --arg s "$sid" --arg cwd "$PROJ" \
+    '{hook_event_name:"PostToolUse",tool_name:"Bash",session_id:$s,cwd:$cwd,tool_input:{command:$c},tool_response:{exit_code:$ec,stdout:$o}}'
+}
+# PostToolUse Skill payload for the security skill: $1 skill, $2 session_id
+skill_payload() {
+  jq -cn --arg sk "$1" --arg s "${2:-sess-a}" --arg cwd "$PROJ" \
+    '{hook_event_name:"PostToolUse",tool_name:"Skill",session_id:$s,cwd:$cwd,tool_input:{skill:$sk},tool_response:{exit_code:0}}'
+}
+# UserPromptSubmit payload: $1 first line (+ rest), $2 session_id
+ups_payload() {
+  jq -cn --arg p "$1" --arg s "${2:-sess-a}" \
+    '{hook_event_name:"UserPromptSubmit",tool_name:"",session_id:$s,prompt:$p,cwd:"'"$PROJ"'"}'
+}
+# Run the recorder in $PROJ with $1 payload; captures TL_OUT/TL_STATUS.
+rec_bash() { tl_run_stdin "$1" bash -c 'cd "$1" && shift && exec bash "$@"' _ "$PROJ" "$TL_REPO_ROOT/hooks/record-quality-gate.sh"; }
+verify() {  # $1 sha (default HEAD); prints verifier stdout, status in TL_STATUS
+  local sha="${1:-$SHA}"
+  tl_run bash -c 'cd "$1" && shift && source "$2" && sb_quality_gate_verify "$3"' _ "$PROJ" "$TL_REPO_ROOT/hooks/lib/quality-gate-ledger.sh" "$sha"
+}
+status_of() { (cd "$PROJ" && source "$TL_REPO_ROOT/hooks/lib/quality-gate-ledger.sh" && sb_quality_gate_status "$1"); }
+
+reset_ledger() { rm -f "$LEDGER" "$KEYF" "$PEND" "$PENDD"; }
+
+# ── Stage 1 via its validator; artifact ready ─────────────────────────────────
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 'launch clean')"
+assert_eq "stage 1 validator green records one entry" "1" "$(ledger_lines)"
+assert_contains "stage 1 recorded message" "$TL_OUT" "stage 1"
+assert_contains "entry 1 binds the HEAD sha" "$TL_OUT" "$(printf '%s' "$SHA" | cut -c1-7)"
+assert_eq "entry 1 sha is HEAD" "$SHA" "$(ledger_stage1_sha 1)"
+entry1="$(sed -n '1p' "$LEDGER" 2>/dev/null || true)"
+assert_eq "entry is chain genesis" "" "$(printf '%s' "$entry1" | jq -r '.prev // ""')"
+assert_match "entry 1 carries an HMAC" '^[0-9a-f]{64}$' "$(printf '%s' "$entry1" | jq -r '.hmac // ""')"
+assert_eq "entry 1 performer is the payload session" "sess-a" "$(printf '%s' "$entry1" | jq -r '.performer // ""')"
+assert_eq "entry 1 policy version comes from config" "$CFG_VERSION" "$(printf '%s' "$entry1" | jq -r '.policy // ""')"
+assert_eq "entry 1 project is the toplevel" "$REALPROJ" "$(printf '%s' "$entry1" | jq -r '.project // ""')"
+assert_contains "entry 1 keeps the origin url" "$entry1" "example.com/silver-bullet"
+assert_eq "entry 1 exit code recorded" "0" "$(printf '%s' "$entry1" | jq -r '.evidence.exit_code // ""')"
+assert_contains "entry 1 keeps the exact validator command" "$entry1" "scripts/validate-launch-review.sh"
+assert_match "entry 1 evidence is a sha256 of stdout" '^[0-9a-f]{64}$' "$(printf '%s' "$entry1" | jq -r '.evidence.stdout_sha256 // ""')"
+assert_contains "entry 1 binds the launch manifest hash" "$entry1" "LAUNCH-REVIEW.md"
+assert_eq "ledger key file exists" "present" "$([[ -f "$KEYF" ]] && echo present || echo absent)"
+assert_eq "ledger key is 0600" "600" "$(tl_stat %a "$KEYF")"
+assert_eq "ledger 0600 too" "600" "$(tl_stat %a "$LEDGER")"
+
+# ── Validator-only green, artifact missing: records nothing, says why ─────────
+reset_ledger
+rm "$PROJ/.planning/phases/launch-readiness-adversarial-review/LAUNCH-REVIEW.md"
+git -C "$PROJ" add -A; git -C "$PROJ" commit -q -m drop-launch
+SHA="$(git -C "$PROJ" rev-parse HEAD)"
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 'launch clean')"
+assert_eq "missing launch artifact records nothing" "0" "$(ledger_lines)"
+assert_contains "missing artifact explains itself" "$TL_OUT" "LAUNCH-REVIEW"
+git -C "$PROJ" checkout -q HEAD~1 -- .planning/phases/launch-readiness-adversarial-review/LAUNCH-REVIEW.md
+git -C "$PROJ" add -A; git -C "$PROJ" commit -q -m restore-launch
+SHA="$(git -C "$PROJ" rev-parse HEAD)"
+
+# ── Non-zero / unknown exit / unrelated command: nothing ──────────────────────
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 1 'launch dirty')"
+assert_eq "non-zero validator exit records nothing" "0" "$(ledger_lines)"
+rec_bash "$(bash_payload 'echo hello' 0 'hello')"
+assert_eq "unrelated command records nothing" "0" "$(ledger_lines)"
+assert_eq "unrelated command is silent" "" "$TL_OUT"
+unknown_ec="$(jq -cn --arg c 'bash scripts/validate-launch-review.sh' '{hook_event_name:"PostToolUse",tool_name:"Bash",session_id:"sess-a",tool_input:{command:$c},tool_response:{stdout:"x"}}')"
+rec_bash "$unknown_ec"
+assert_eq "missing exit code records nothing (never taken as success)" "0" "$(ledger_lines)"
+
+# ── Full ordered completion, then verification passes ─────────────────────────
+reset_ledger
+mkproj "$PROJ" "https://example.com/silver-bullet.git"
+SHA="$(git -C "$PROJ" rev-parse HEAD)"; REALPROJ="$(cd "$PROJ" && pwd -P)"
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1 ok')"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2 ok')"
+assert_contains "stage 2 message" "$TL_OUT" "stage 2"
+# security skill completion (sealed state written by record-skill in the real flow)
+printf 'security\n' >"$SB_RUNTIME_STATE_DIR/state"
+rec_bash "$(skill_payload security)"
+assert_contains "stage 3 security message" "$TL_OUT" "stage 3"
+for t in test-site-content-freshness test-site-doc-freshness; do
+  rec_bash "$(bash_payload "bash tests/scripts/${t}.sh" 0 "${t} ok")"
+done
+assert_contains "stage 4a content test recorded" "$TL_OUT" "stage 4a"
+first7="$(printf '%s' "$SHA" | cut -c1-7)"
+rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner")"
+assert_contains "owner approval for 4a recorded" "$TL_OUT" "SB APPROVE"
+approval="$([[ -f "$LEDGER" ]] && jq -r 'select(.type=="approval" and .stage=="4a") | .approve_sha' "$LEDGER" 2>/dev/null | head -1 || true)"
+assert_eq "approval binds the full sha" "$SHA" "$approval"
+rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle ok')"
+assert_contains "stage 4b message" "$TL_OUT" "stage 4b"
+assert_eq "bundle contains exactly 8 entries (6 stages + 4a halves + approval)" "8" "$(ledger_lines)"
+verify "$SHA"
+assert_eq "ordered completion verifies" "0" "$TL_STATUS"
+assert_contains "verifier names the sha" "$TL_OUT" "$SHA"
+st="$(status_of "$SHA")"
+assert_contains "status reports stage 1 done" "$st" "stage 1: done"
+assert_contains "status reports approval done" "$st" "approval 4a: done"
+assert_contains "status reports complete" "$st" "complete"
+
+# ── Out of order: 4b before 4a approval must not verify ───────────────────────
+# (fresh full run minus the approval; 4b present, approval absent)
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2')"
+rec_bash "$(skill_payload security)"
+for t in test-site-content-freshness test-site-doc-freshness; do rec_bash "$(bash_payload "bash tests/scripts/${t}.sh" 0 ok)"; done
+rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle')"
+verify "$SHA"
+assert_eq "missing 4a approval blocks verification" "1" "$TL_STATUS"
+assert_contains "verifier names the missing approval" "$TL_OUT" "4a"
+
+# ── Interrupted run: stage 1 only ──────────────────────────────────────────────
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+verify "$SHA"
+assert_eq "interrupted run (stage 1 only) does not verify" "1" "$TL_STATUS"
+st="$(status_of "$SHA")"
+assert_contains "status shows stage 2 pending after interrupt" "$st" "stage 2: pending"
+
+# ── Wrong sha / different project ──────────────────────────────────────────────
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+verify "0000000000000000000000000000000000000000"
+assert_eq "wrong sha does not verify" "1" "$TL_STATUS"
+OTHER="$TL_TMP/other"; mkproj "$OTHER" "https://example.com/other.git"
+OSHA="$(git -C "$OTHER" rev-parse HEAD)"
+verify "$OSHA"
+assert_eq "entries for another project do not verify" "1" "$TL_STATUS"
+# approval for another sha never satisfies this one
+rec_bash "$(ups_payload "SB APPROVE 4a deadbee" "sess-owner")"
+assert_contains "approval with a wrong prefix is refused audibly" "$TL_OUT" "SB APPROVE"
+assert_eq "wrong-sha approval adds no entry" "1" "$(ledger_lines)"
+
+# ── Tampering, key deletion, truncated/stale restore ───────────────────────────
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2')"
+cp "$LEDGER" "$TL_TMP/ledger-good" 2>/dev/null || : >"$TL_TMP/ledger-good"
+# tamper one entry's evidence
+jq -c 'if .stage==2 then .evidence.exit_code=9 else . end' "$TL_TMP/ledger-good" >"$LEDGER"
+verify "$SHA"
+assert_eq "tampered entry fails verification" "1" "$TL_STATUS"
+# restore good, then delete the key
+cp "$TL_TMP/ledger-good" "$LEDGER"
+rm "$KEYF"
+verify "$SHA"
+assert_eq "deleted key fails verification" "1" "$TL_STATUS"
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+assert_eq "recorder refuses to re-key silently" "0" "$(ledger_lines)"
+# restore, then truncate the chain (stale restore: an older prefix)
+cp "$TL_TMP/ledger-good" "$LEDGER"
+head -n 1 "$TL_TMP/ledger-good" >"$LEDGER"
+verify "$SHA"
+assert_eq "truncated (stale-restored) ledger does not verify" "1" "$TL_STATUS"
+# append a forged entry with a wrong HMAC to the good ledger
+cp "$TL_TMP/ledger-good" "$LEDGER"
+jq -c '{stage:3,sha:"'"$SHA"'",type:"stage",hmac:"0000000000000000000000000000000000000000000000000000000000000000",prev:"x"}' >>"$LEDGER" 2>/dev/null || true
+verify "$SHA"
+assert_eq "forged HMAC entry fails verification" "1" "$TL_STATUS"
+
+# ── Expiry and renewal ─────────────────────────────────────────────────────────
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2')"
+rec_bash "$(skill_payload security)"
+for t in test-site-content-freshness test-site-doc-freshness; do rec_bash "$(bash_payload "bash tests/scripts/${t}.sh" 0 ok)"; done
+rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner")"
+rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle')"
+verify "$SHA"
+assert_eq "fresh completion verifies before expiry" "0" "$TL_STATUS"
+# age every entry past the configured max age (31 days > default 24h)
+python3 - "$LEDGER" <<'PY'
+import json, sys, datetime
+path = sys.argv[1]
+rows = [json.loads(l) for l in open(path) if l.strip()]
+for r in rows: r["time"] = "2000-01-01T00:00:00Z"
+open(path, "w").write("\n".join(json.dumps(r, sort_keys=True) for r in rows) + "\n")
+PY
+verify "$SHA"
+assert_eq "expired entries do not verify" "1" "$TL_STATUS"
+assert_contains "expiry is named" "$TL_OUT" "expired"
+# renewal: a fresh stage-1 run now; stage 2+ still expired → still blocked, then all renewed
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1 fresh')"
+verify "$SHA"
+assert_eq "partial renewal still blocked by expired later stages" "1" "$TL_STATUS"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2 fresh')"
+rec_bash "$(skill_payload security)"
+for t in test-site-content-freshness test-site-doc-freshness; do rec_bash "$(bash_payload "bash tests/scripts/${t}.sh" 0 'fresh ok')"; done
+rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner")"
+rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle fresh')"
+verify "$SHA"
+assert_eq "full renewal verifies again (later entry replaces expired)" "0" "$TL_STATUS"
+
+# ── Nested sessions (two performers) ───────────────────────────────────────────
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1' sess-a)"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2' sess-b)"
+rec_bash "$(skill_payload security sess-b)"
+for t in test-site-content-freshness test-site-doc-freshness; do rec_bash "$(bash_payload "bash tests/scripts/${t}.sh" 0 ok sess-a)"; done
+rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner")"
+rec_bash "$(bash_payload 'bash tests/run-all-tests.sh' 0 'bundle' sess-b)"
+verify "$SHA"
+assert_eq "two performers (nested sessions) verify together" "0" "$TL_STATUS"
+assert_eq "both performers are recorded" "sess-a sess-b" "$([[ -f "$LEDGER" ]] && jq -r '.performer // ""' "$LEDGER" 2>/dev/null | sort -u | tr '\n' ' ' | sed 's/ $//' || true)"
+
+# ── Restart does not clear; session-start leaves the ledger alone ─────────────
+before="$(ledger_lines)"
+assert_eq "ledger survives across recorder invocations (restart)" "8" "$before"
+# approval text inside a quoted/mention context is not an approval (first line only)
+reset_ledger
+rec_bash "$(ups_payload "please run SB APPROVE 4a ${first7} now" "sess-owner")"
+assert_eq "SB APPROVE not on the first line records nothing" "0" "$(ledger_lines)"
+rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-worker")"
+assert_eq "SB APPROVE with a valid prefix records the approval" "1" "$(ledger_lines)"
+# the approval never lands in the general skill state file
+assert_not_contains "approval is not in the skill state file" "$(cat "$SB_RUNTIME_STATE_DIR/state" 2>/dev/null)" "SB APPROVE"
+
+# ── Stage 4a needs BOTH freshness halves; doc half alone is not 4a ────────────
+reset_ledger
+rec_bash "$(bash_payload 'bash tests/scripts/test-site-doc-freshness.sh' 0 ok)"
+assert_eq "one freshness half records no stage entry yet" "0" "$(ledger_lines)"
+assert_file_exists "half progress kept in pending file" "$PENDD"
+rec_bash "$(bash_payload 'bash tests/scripts/test-site-content-freshness.sh' 0 ok)"
+assert_eq "second freshness half completes stage 4a entry" "1" "$(ledger_lines)"
+assert_eq "4a entry stage" "4a" "$(jq -r '.stage // ""' "$LEDGER" | head -1)"
+assert_file_absent "pending halves cleared after 4a" "$PENDD"
+
+# ── Stage 3 requires the security skill record, not a bare claim ──────────────
+reset_ledger
+printf 'silver-quality-gates\n' >"$SB_RUNTIME_STATE_DIR/state"
+rec_bash "$(skill_payload security)"
+assert_eq "security payload without a sealed record records nothing" "0" "$(ledger_lines)"
+# with the record sealed (record-skill's own seal), the payload records stage 3
+# shellcheck source=../../hooks/lib/state-seal.sh
+source "$TL_REPO_ROOT/hooks/lib/state-seal.sh"
+printf 'security\n' >"$SB_RUNTIME_STATE_DIR/state"
+sb_state_seal_write "$SB_RUNTIME_STATE_DIR/state"
+rec_bash "$(skill_payload security)"
+assert_eq "security with sealed record records stage 3" "1" "$(ledger_lines)"
+assert_eq "stage 3 entry" "3" "$([[ -f "$LEDGER" ]] && jq -r '.stage // ""' "$LEDGER" 2>/dev/null | head -1 || true)"
+assert_contains "stage 3 names the skill channel" "$([[ -f "$LEDGER" ]] && cat "$LEDGER" || true)" "security"
+
+# ── Manual review approval (stage 1 human part) ────────────────────────────────
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+rec_bash "$(ups_payload "SB APPROVE manual-review ${first7}" "sess-owner")"
+assert_contains "manual-review approval recorded" "$TL_OUT" "SB APPROVE"
+assert_eq "manual-review approval entry" "manual-review" "$([[ -f "$LEDGER" ]] && jq -r 'select(.type=="approval") | .stage' "$LEDGER" 2>/dev/null | head -1 || true)"
+
+tl_results
