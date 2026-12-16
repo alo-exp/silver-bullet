@@ -64,7 +64,10 @@ sb_token_tool_usage_is_fresh "$TMPCFG" rtk && pass "usage fresh after record" ||
 GATE="$REPO_ROOT/hooks/token-compression-tools-gate.sh"
 input=$(jq -n --arg f "${TMPDIR_TEST}/src/app.js" \
   '{hook_event_name:"PreToolUse", tool_name:"Edit", tool_input:{file_path:$f, old_string:"a", new_string:"b"}}')
-out="$(cd "$TMPDIR_TEST" && export SILVER_BULLET_PROJECT_ROOT="$TMPDIR_TEST" SILVER_BULLET_RUNTIME=claude && printf '%s' "$input" | bash "$GATE" 2>/dev/null)"
+# A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+# not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+# can die of SIGPIPE and pipefail would report 141.
+out="$(cd "$TMPDIR_TEST" && export SILVER_BULLET_PROJECT_ROOT="$TMPDIR_TEST" SILVER_BULLET_RUNTIME=claude && printf '%s' "$input" > .hook-input.json && bash "$GATE" < .hook-input.json 2>/dev/null)"
 if [[ -z "$out" ]] || ! printf '%s' "$out" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null 2>&1; then
   pass "gate allows edit when rtk usage fresh"
 else
