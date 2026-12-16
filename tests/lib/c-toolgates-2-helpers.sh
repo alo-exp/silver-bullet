@@ -49,7 +49,12 @@ tg2_mcp_input() { # server tool [tool-name-field] [event]
 tg2_run() {
   local hook="$1" input="$2"
   shift 2
-  local out="$TL_TMP/.tg2.out" err="$TL_TMP/.tg2.err"
+  # Per-call files: concurrent callers (background subshells) would otherwise
+  # overwrite one fixed payload/output pair before the hook reads it.
+  local out err in_file
+  out="$(mktemp "$TL_TMP/.tg2.out.XXXXXX")"
+  err="$(mktemp "$TL_TMP/.tg2.err.XXXXXX")"
+  in_file="$(mktemp "$TL_TMP/.tg2.in.XXXXXX")"
   TL_STATUS=0
   if [[ -z "${TG2_PROJECT_ROOT-$TG2_PROJ}" ]]; then rm -f "$SB_RUNTIME_STATE_DIR/project-root"; fi
   # Fault-injection stubs (tg2_fault_stub) are only on PATH for runs that pass a fault
@@ -71,17 +76,18 @@ tg2_run() {
       # A file, not a pipe: farms with excluded libraries make the hook exit on
       # its missing-prelude guard before reading stdin; a piped printf can then
       # die of SIGPIPE and TL_STATUS would read 141 instead of the hook exit.
-      printf '%s' "$input" >"$TL_TMP/.tg2.in"
+      printf '%s' "$input" >"$in_file"
       env \
         PATH="$run_path" \
         SILVER_BULLET_PROJECT_ROOT="${TG2_PROJECT_ROOT-$TG2_PROJ}" \
         SILVER_BULLET_HOOK_AUDIT_LOG="$TG2_AUDIT" \
         SILVER_BULLET_RUNTIME="${SILVER_BULLET_RUNTIME:-claude}" \
-        "$@" bash "${TG2_REPO}/$hook" <"$TL_TMP/.tg2.in"
+        "$@" bash "${TG2_REPO}/$hook" <"$in_file"
     fi
   ) >"$out" 2>"$err" || TL_STATUS=$?
   TL_OUT="$(<"$out")"
   TL_ERR="$(<"$err")"
+  rm -f "$out" "$err" "$in_file"
 }
 
 tg2_decision() {

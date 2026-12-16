@@ -41,7 +41,12 @@ gh_bash_input() { # command [tool] [event]
 gh_run() {
   local hook="$1" input="$2"
   shift 2
-  local out="$TL_TMP/.gh.out" err="$TL_TMP/.gh.err" in_file="$TL_TMP/.gh.in"
+  # Per-call files: a caller running concurrently would otherwise overwrite
+  # the fixed payload/output pair before the hook reads it.
+  local out err in_file
+  out="$(mktemp "$TL_TMP/.gh.out.XXXXXX")"
+  err="$(mktemp "$TL_TMP/.gh.err.XXXXXX")"
+  in_file="$(mktemp "$TL_TMP/.gh.in.XXXXXX")"
   TL_STATUS=0
   # A file, not a pipe: gh_farm runs point GH_REPO at a farm with libraries
   # excluded, where the hook exits on its missing-prelude guard before reading
@@ -59,6 +64,7 @@ gh_run() {
   ) >"$out" 2>"$err" || TL_STATUS=$?
   TL_OUT="$(<"$out")"
   TL_ERR="$(<"$err")"
+  rm -f "$out" "$err" "$in_file"
 }
 
 gh_decision() { # prints permissionDecision or decision from TL_OUT ("" when none)
