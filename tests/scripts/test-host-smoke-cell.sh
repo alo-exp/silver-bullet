@@ -213,4 +213,60 @@ assert_eq "unknown mode runs nothing" "" "$LOG"
 assert_eq "unknown mode exits 1" 1 "$TL_STATUS"
 assert_contains "unknown mode FAIL line" "$TL_OUT" "FAIL: host-smoke-cell codex bogus (unknown mode)"
 
+# ---- coverage: untestable-in-place branches via per-call stub behaviours ----
+# (the CLAUDE_BIN absolute-path gate is exercised by the next two cases)
+cell CLAUDE_BIN="$TL_TMP/nope-claude-bin" -- --host claude --mode fresh --scope rc
+assert_eq "absolute-path CLAUDE_BIN missing fails the cell" 1 "$TL_STATUS"
+assert_contains "absolute-path CLAUDE_BIN FAIL line" "$TL_OUT" "host CLI unavailable: claude"
+tl_stub claude 'exit 0'; hash -r
+cell CLAUDE_BIN="$(command -v claude)" -- --host claude --mode fresh --scope rc
+assert_eq "absolute-path CLAUDE_BIN present runs the cell" 0 "$TL_STATUS"
+rm -f "$TL_BIN/claude"; hash -r
+# Upgrade branches whose only trigger is the nth install call (T is the
+# staged tree; restage it with git history because .git was removed above).
+
+WT2="$TL_TMP/wt2-tree"
+k2_stage_smoke_tree "$WT2"
+printf '{"version":"1.0.0"}\n' >"$WT2/package.json"
+git -C "$WT2" init -q -b main
+git -C "$WT2" config user.email t@example.com; git -C "$WT2" config user.name T; git -C "$WT2" config commit.gpgsign false
+git -C "$WT2" config gc.auto 0
+git -C "$WT2" add -A; git -C "$WT2" commit -q -m one; git -C "$WT2" tag v1.0.0
+sed -i.bak 's/"version":"1.0.0"/"version":"1.0.1"/' "$WT2/package.json"; rm -f "$WT2/package.json.bak"
+git -C "$WT2" add -A; git -C "$WT2" commit -q -m prior; git -C "$WT2" tag v1.0.1
+printf '{"version":"2.0.0"}\n' >"$WT2/package.json"
+echo two >"$WT2/two.txt"; git -C "$WT2" add -A; git -C "$WT2" commit -q -m two; git -C "$WT2" tag v2.0.0
+CELL2="$WT2/scripts/lib/host-smoke-cell.sh"
+cell2() {
+  local envs=()
+  while [[ "$1" != "--" ]]; do envs+=("$1"); shift; done
+  shift
+  : >"$STUB_LOG"
+  tl_run env "${envs[@]}" bash "$CELL2" "$@"
+  LOG="$(cat "$STUB_LOG")"
+}
+# explicit tag whose checkout cannot be produced names the tag as unresolvable
+cell2 SB_RC_PREVIOUS_TAG=v1.0.0 STUB_SKIP_INSTALL_WRITE_ON_CALL=1 -- --host codex --mode upgrade --scope rc
+assert_eq "seed payload missing fails the cell" 1 "$TL_STATUS"
+assert_contains "prior payload missing FAIL line" "$TL_OUT" "prior payload missing after seed install"
+assert_not_contains "seed payload missing: no upgrade attempted silently" "$TL_OUT" "PASS: host-smoke-cell"
+cell2 SB_RC_PREVIOUS_TAG=v1.0.1 STUB_KEEP_STALE_CURRENT=1 -- --host codex --mode upgrade --scope rc
+assert_eq "upgrade that leaves the prior payload current fails as stale" 1 "$TL_STATUS"
+assert_contains "stale-after-upgrade FAIL line" "$TL_OUT" "installed payload is stale (expected 2.0.0, got 1.0.1)"
+cell2 SB_RC_PREVIOUS_TAG=v1.0.0 STUB_CLOBBER_ON_CALL=2 -- --host codex --mode upgrade --scope rc
+assert_eq "config clobbered by the upgrade install fails" 1 "$TL_STATUS"
+assert_contains "settings lost on upgrade FAIL line" "$TL_OUT" "(settings not preserved)"
+cell2 SB_RC_PREVIOUS_TAG=v1.0.0 STUB_WRONG_VERSION=1.0.1 -- --host codex --mode upgrade --scope rc
+assert_eq "seed reporting the prior version twice is a prior mismatch" 1 "$TL_STATUS"
+assert_contains "prior mismatch FAIL line" "$TL_OUT" "prior payload version mismatch"
+cell2 SB_RC_PREVIOUS_TAG=v1.0.0 STUB_PAYLOAD_MODE=bare -- --host codex --mode fresh --scope rc
+assert_eq "fresh cell with no registry and stale current fails stale" 1 "$TL_STATUS"
+cell2 SB_RC_PREVIOUS_TAG=v1.0.0 STUB_SKIP_INSTALL_WRITE_ON_CALL=2 -- --host codex --mode upgrade --scope rc
+assert_eq "upgrade install writing nothing fails" 1 "$TL_STATUS"
+cell2 SB_RC_PREVIOUS_TAG=v1.0.0 STUB_SKIP_INSTALL_WRITE_ON_CALL=3 -- --host codex --mode upgrade --scope rc
+assert_eq "re-install writing nothing fails" 1 "$TL_STATUS"
+assert_contains "re-install payload FAIL line" "$TL_OUT" "new payload version mismatch after re-install"
+cell2 SB_RC_PREVIOUS_TAG=v1.0.0 STUB_CLOBBER_ON_CALL=3 -- --host codex --mode upgrade --scope rc
+assert_eq "config clobbered by the re-install fails" 1 "$TL_STATUS"
+
 tl_results

@@ -44,6 +44,9 @@ count_file="\$HOME/.sb-stub-install-count"
 n="\$(cat "\$count_file" 2>/dev/null || echo 0)"; n="\$((n + 1))"; echo "\$n" >"\$count_file"
 [[ -n "\${STUB_FAIL_INSTALL:-}" ]] && exit 1
 [[ "\${STUB_FAIL_ON_CALL:-}" == "\$n" ]] && exit 1
+if [[ -n "\${STUB_SKIP_INSTALL_WRITE_ON_CALL:-}" && "\${STUB_SKIP_INSTALL_WRITE_ON_CALL}" == "\$n" ]]; then
+  exit 0
+fi
 case "$host" in
   codex) cache_root="\$HOME/.codex/plugins/cache/alo-labs-codex/silver-bullet"; registry="\$HOME/.codex/plugins/installed_plugins.json"; plugin_id="silver-bullet@alo-labs-codex" ;;
   claude) cache_root="\$HOME/.claude/plugins/cache/alo-labs/silver-bullet"; registry="\$HOME/.claude/plugins/installed_plugins.json"; plugin_id="silver-bullet@alo-labs" ;;
@@ -73,6 +76,19 @@ if [[ "\${STUB_CLOBBER_CONFIG:-}" == "1" ]]; then
     mkdir -p "\$HOME/.claude"; printf '{"installerOnly":true}\n' >"\$HOME/.claude/settings.json"
   fi
 fi
+if [[ "\${STUB_CLOBBER_ON_CALL:-}" == "\$n" ]]; then
+  if [[ "$host" == "codex" ]]; then
+    mkdir -p "\$HOME/.codex"; printf '[model]\nname = "installer"\n' >"\$HOME/.codex/config.toml"
+  else
+    mkdir -p "\$HOME/.claude"; printf '{"installerOnly":true}\n' >"\$HOME/.claude/settings.json"
+  fi
+fi
+if [[ "\$n" == 1 ]]; then echo "\$ver" >"\$HOME/.sb-stub-prior-version"; fi
+if [[ "\${STUB_KEEP_STALE_CURRENT:-}" == "1" && "\$n" -gt 1 && -f "\$HOME/.sb-stub-prior-version" ]]; then
+  rm -rf "\$cache_root/current"; ln -s "\$(cat "\$HOME/.sb-stub-prior-version")" "\$cache_root/current"
+  rm -f "\$registry"
+fi
+
 exit 0
 EOS
     chmod +x "$d/scripts/install-$host.sh"

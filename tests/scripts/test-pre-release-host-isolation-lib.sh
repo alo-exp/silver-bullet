@@ -208,4 +208,10 @@ assert_eq "previous tag resolves in a linked worktree" "v1.0.0" "$(SB_PRE_RELEAS
 WTCO="$TL_TMP/wtco"
 assert_eq "checkout at tag works from a linked worktree" "yes" "$(SB_PRE_RELEASE_REPO_ROOT="$TL_TMP/wtlink" sub "sb_smoke_checkout_at_tag v1.0.0 '$WTCO' >/dev/null 2>&1 && [[ -f '$WTCO/package.json' ]] && echo yes || echo no")"
 
+# checkout_at_tag from a directory with no .git at all fails (common-dir probe)
+NOTREPO="$TL_TMP/notrepo"; mkdir -p "$NOTREPO"
+assert_eq "checkout from a non-repo directory fails" 1 "$(SB_PRE_RELEASE_REPO_ROOT="$NOTREPO" sub 'sb_smoke_checkout_at_tag v1.0.0 "$TL_TMP/co-norepo" >/dev/null 2>&1; echo $?' || true)"
+# resolve_previous_tag from a directory with no .git at all fails too
+assert_eq "previous tag from a non-repo directory fails" 1 "$(SB_PRE_RELEASE_REPO_ROOT="$NOTREPO" sub 'sb_smoke_resolve_previous_tag >/dev/null 2>&1; echo $?' || true)"
+
 tl_results

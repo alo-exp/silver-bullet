@@ -47,6 +47,7 @@ echo "install $h args=[\$*] from=\$root code=\$(cat "\$root/code.txt") version=\
 count_file="\$HOME/.sb-stub-install-count"
 n="\$(cat "\$count_file" 2>/dev/null || echo 0)"; n="\$((n + 1))"; echo "\$n" >"\$count_file"
 [[ "\${INSTALL_FAIL_ON_CALL:-}" == "\$n" ]] && exit 1
+[[ -n "\${STUB_SKIP_INSTALL_WRITE_ON_CALL:-}" && "\${STUB_SKIP_INSTALL_WRITE_ON_CALL}" == "\$n" ]] && exit 0
 install_ver="\$ver"
 [[ -n "\${STUB_WRONG_VERSION:-}" ]] && install_ver="\$STUB_WRONG_VERSION"
 if [[ "$h" == "codex" ]]; then
@@ -245,6 +246,18 @@ assert_contains "stale cache FAIL line" "$TL_OUT" "FAIL: post-release-verify cod
 vrun_pin "$TL_TMP/isolated-clobber" STUB_CLOBBER_CONFIG=1 --host codex
 assert_eq "clobbered settings fail" 1 "$TL_STATUS"
 assert_contains "settings FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (settings not preserved)"
+
+# an install that writes no payload at all fails as a stale/missing payload
+vrun_pin "$TL_TMP/isolated-nopayload" STUB_SKIP_INSTALL_WRITE_ON_CALL=1 --host codex
+assert_eq "install writing no payload fails" 1 "$TL_STATUS"
+assert_contains "no-payload FAIL line" "$TL_OUT" "FAIL: post-release-verify codex (installed payload is stale)"
+assert_eq "no-payload marker detail" stale-payload "$(mfield codex detail)"
+assert_not_contains "no green diagnostics after no-payload install" "$TL_OUT" "diagnostics: PASS"
+# a fully passing diagnostics-only run still never writes a pass marker
+vrun_pin "$TL_TMP/isolated-diagpass" SB_DIAGNOSTICS_ONLY=1 --host codex
+assert_eq "diagnostics-only happy path exits 0" 0 "$TL_STATUS"
+assert_eq "diagnostics-only happy marker is not pass" diagnostics-only "$(mfield codex status)"
+assert_not_contains "diagnostics-only happy marker never reads pass" "$(marker codex)" "status=pass"
 
 # settings preservation: a user setting seeded before install survives
 vrun --host codex

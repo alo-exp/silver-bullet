@@ -86,6 +86,10 @@ assert_contains "non-executable CLAUDE_BIN FAIL line" "$TL_OUT" "FAIL: claude: C
 smoke PATH="$(tl_path_without claude)" SB_DIAGNOSTICS_ONLY=1 -- claude
 assert_eq "diagnostics-only absent claude exits 0" 0 "$TL_STATUS"
 assert_contains "diagnostics-only skip line" "$TL_OUT" "SKIP: claude: CLI not available"
+smoke PATH="$(tl_path_without codex)" SB_DIAGNOSTICS_ONLY=1 -- codex
+assert_eq "diagnostics-only absent codex exits 0" 0 "$TL_STATUS"
+assert_contains "diagnostics-only codex skip line" "$TL_OUT" "SKIP: codex: CLI not available"
+assert_contains "diagnostics-only codex writes no persistent marker" "$TL_OUT" "No marker written:"
 smoke PATH="$(tl_path_without codex)" -- codex
 assert_eq "codex CLI absent fails the release smoke" 1 "$TL_STATUS"
 assert_contains "codex absent FAIL line" "$TL_OUT" "FAIL: codex: CLI not available — install codex CLI or set CODEX_BIN"
@@ -132,6 +136,13 @@ assert_eq "no runtime-paths exits 0" 0 "$TL_STATUS"
 assert_not_contains "no copy step without runtime-paths" "$TL_OUT" "Copied marker"
 rm -f "$SB_RUNTIME_STATE_DIR/pre-release-host-smoke"
 assert_file_exists "marker still written" "$TL_TMP/keep/codex/.silver-bullet/pre-release-host-smoke"
+
+# a fully passing diagnostics-only run never writes the persistent marker
+smoke SB_DIAGNOSTICS_ONLY=1 --
+assert_eq "diagnostics-only full pass exits 0" 0 "$TL_STATUS"
+assert_contains "diagnostics-only full pass reports no persistent marker" "$TL_OUT" "persistent marker not written"
+assert_not_contains "diagnostics-only full pass copies no marker" "$TL_OUT" "Copied marker to "
+assert_file_exists "diagnostics-only isolated marker still written" "$TL_TMP/keep/codex/.silver-bullet/pre-release-host-smoke"
 
 # ---- operator HOME snapshot: a full run touches only isolated homes ----
 OP="$TL_TMP/operator-home"; mkdir -p "$OP/.codex" "$OP/.claude"
