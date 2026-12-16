@@ -87,6 +87,8 @@ else
   fail "command-timeout expected <8s and rc 124 (elapsed ${helper_elapsed}ms, rc=$helper_rc, bin=$(sb_timeout_bin))"
 fi
 
+# SB_TRIHOST_SOURCE=local: this offline snapshot exercises the fat checkout path;
+# the public marketplace path is covered by test-thin-install-public-path.sh.
 # The smoke runs the real installers. They rewrite the checkout they run from
 # and default to GitHub sources, the Codex installer needs a codex CLI, and the
 # Claude installer drives the real claude CLI against GitHub. Run everything
@@ -104,6 +106,7 @@ mkdir -p "${TRIHOST_TMP}/bin"
 printf '#!/usr/bin/env bash\nexit 0\n' >"${TRIHOST_TMP}/bin/codex"
 chmod +x "${TRIHOST_TMP}/bin/codex"
 export PATH="${TRIHOST_TMP}/bin:${PATH}"
+export SB_TRIHOST_SOURCE=local
 
 # Short overall timeout must loud-fail instead of hanging forever.
 overall_start=$(python3 -c 'import time; print(int(time.time()*1000))')

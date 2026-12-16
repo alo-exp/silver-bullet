@@ -77,10 +77,16 @@ repair_silver_bullet_duplicate_trust_tables
 remove_marketplace_if_present "${CODEX_MARKETPLACE_LEGACY_NAME}"
 if [[ "$PUBLIC_RELEASE_ONLY" -eq 1 ]]; then
   ensure_marketplace_registered "${CODEX_MARKETPLACE_SOURCE}"
+  ensure_marketplace_snapshot "${CODEX_MARKETPLACE_SOURCE}"
 else
+  if [[ -n "${SB_CODEX_LOCAL_MARKETPLACE_SOURCE:-}" ]]; then
+    printf 'install-codex: using explicitly selected local marketplace source SB_CODEX_LOCAL_MARKETPLACE_SOURCE=%s\n' "${SB_CODEX_LOCAL_MARKETPLACE_SOURCE}" >&2
+  fi
   ensure_marketplace_registered "${SB_CODEX_LOCAL_MARKETPLACE_SOURCE:-$REPO_ROOT}"
 fi
-seed_marketplace_snapshot_if_missing
+if [[ "$PUBLIC_RELEASE_ONLY" -eq 0 ]]; then
+  seed_marketplace_snapshot_if_missing
+fi
 refresh_marketplace "alo-labs-codex"
 cleanup_legacy_marketplace_picker_surfaces
 purge_legacy_silver_bullet_codex_alias
@@ -94,7 +100,36 @@ if [[ "$PUBLIC_RELEASE_ONLY" -eq 0 ]]; then
   fi
 fi
 if ! marketplace_has_fat_silver_bullet_package; then
-  hydrate_silver_bullet_from_thin_manifest
+  prune_stale_silver_bullet_cache_versions
+  if ! hydrate_silver_bullet_from_thin_manifest; then
+    printf 'ERROR: Codex thin marketplace source could not be fetched/materialised; refusing to fall back to the local checkout on the public path.\n' >&2
+    printf 'ERROR: Silver Bullet installed package is missing internal skill-source/ at %s\n' "$(silver_bullet_cache_version_dir 2>/dev/null || echo '<unknown cache dir>')" >&2
+    exit 1
+  fi
+  if [[ "$PUBLIC_RELEASE_ONLY" -eq 1 ]]; then
+    thin_cache_dir="$(silver_bullet_cache_version_dir 2>/dev/null || true)"
+    if [[ -n "$thin_cache_dir" && -d "$thin_cache_dir" ]]; then
+      # Preserve the legacy package-surface wording for structurally broken
+      # packages; the installer still fails closed on any violation.
+      if [[ ! -d "${thin_cache_dir}/skill-source" ]]; then
+        validate_silver_bullet_skill_surface "installed package" "$thin_cache_dir" || true
+      fi
+      if [[ ! -f "${SCRIPT_DIR}/validate-host-install-surface.sh" ]]; then
+        printf 'ERROR: Codex thin install cannot be validated; missing %s.\n' "${SCRIPT_DIR}/validate-host-install-surface.sh" >&2
+        if [[ ! -d "${thin_cache_dir}/skill-source" ]]; then
+          printf 'ERROR: Silver Bullet installed package is missing internal skill-source/ at %s\n' "${thin_cache_dir}/skill-source" >&2
+        fi
+        exit 1
+      fi
+      bash "${SCRIPT_DIR}/validate-host-install-surface.sh" --cache-root "$thin_cache_dir" --host codex >/dev/null || {
+        printf 'ERROR: Codex thin install failed validation; refusing to keep an unresolved install.\n' >&2
+        if [[ ! -d "${thin_cache_dir}/skill-source" ]]; then
+          printf 'ERROR: Silver Bullet installed package is missing internal skill-source/ at %s\n' "${thin_cache_dir}/skill-source" >&2
+        fi
+        exit 1
+      }
+    fi
+  fi
 fi
 materialize_silver_bullet_package
 if [[ "$PUBLIC_RELEASE_ONLY" -eq 0 ]] && marketplace_has_fat_silver_bullet_package; then
@@ -104,11 +139,37 @@ sanitize_codex_package_surface
 sync_codex_cache_package_surface
 prune_stale_silver_bullet_cache_versions
 refresh_silver_bullet_current_alias
+if [[ ! -e "${CODEX_HOME_ROOT}/.codex/plugins/cache/alo-labs-codex/silver-bullet/current" ]]; then
+  refresh_silver_bullet_current_alias || true
+fi
 prune_legacy_silver_bullet_picker_surfaces
 if [[ "$PURGE_LEGACY_SKILLS" -eq 1 ]]; then
   purge_legacy_silver_bullet_standalone_skills
 fi
 sync_silver_bullet_skill_cache
+if [[ "$PUBLIC_RELEASE_ONLY" -eq 1 ]]; then
+  "$CODEX_BIN" plugin add silver-bullet@alo-labs-codex >/dev/null 2>&1 || true
+  # The host CLI re-materialises the package verbatim (including any
+  # Claude-only agents/* surface the thin snapshot carries, which the text
+  # sanitizer does not prune); re-apply the Codex sanitizer so the installed
+  # cache stays Codex-clean.
+  codex_cache_dir="$(silver_bullet_cache_version_dir 2>/dev/null || true)"
+  if [[ -n "$codex_cache_dir" && -d "$codex_cache_dir" ]]; then
+    rm -rf -- "$codex_cache_dir/agents" "$codex_cache_dir/host-bundles"
+    sanitize_codex_cache_copy "$codex_cache_dir"
+    # The host re-materialises the raw package; prove the re-pruned copy
+    # still validates before reporting success.
+    if [[ -f "${SCRIPT_DIR}/validate-host-install-surface.sh" ]]; then
+      if ! bash "${SCRIPT_DIR}/validate-host-install-surface.sh" --cache-root "$codex_cache_dir" --host codex >/dev/null; then
+        printf 'ERROR: Codex public install failed validation after host re-materialisation; refusing to keep an unresolved install.\n' >&2
+        exit 1
+      fi
+    else
+      printf 'ERROR: Codex public install cannot be validated; missing %s.\n' "${SCRIPT_DIR}/validate-host-install-surface.sh" >&2
+      exit 1
+    fi
+  fi
+fi
 sync_silver_bullet_native_codex_skill_mirror
 install_silver_bullet_codex_cli
 rewrite_codex_bundle_host_paths

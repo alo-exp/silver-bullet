@@ -23,7 +23,9 @@ build_tree() {
   cat >"$T/scripts/install-codex.sh" <<'S'
 #!/usr/bin/env bash
 n=$(( $(cat "$COUNT" 2>/dev/null || echo 0) + 1 )); echo "$n" >"$COUNT"
-echo "install-codex attempt=$n HOME=$HOME RUNTIME=$SILVER_BULLET_RUNTIME SKIP=${RT_SKIP_POST_INSTALL-}" >>"$LOG"
+pub="fat"; case " $* " in *" --public-release "*) pub="public" ;; esac
+echo "install-codex attempt=$n HOME=$HOME RUNTIME=$SILVER_BULLET_RUNTIME SKIP=${RT_SKIP_POST_INSTALL-} MODE=$pub ARGS=$*" >>"$LOG"
+[[ -n "${VALIDATE_LOG:-}" ]] && printf 'codex-install MODE=%s\n' "$pub" >>"$VALIDATE_LOG"
 echo "install-codex-env kay=${KAY_HOME-unset} claude=${CLAUDE_CONFIG_DIR-unset} state=${SB_RUNTIME_STATE_DIR-unset} statefile=${SILVER_BULLET_STATE_FILE-unset}" >>"$LOG"
 [[ -n "${CODEX_PID_FILE:-}" ]] && printf '%s %s\n' "$$" "$PPID" >"$CODEX_PID_FILE"
 [[ -n "${CODEX_IGNORE_TERM:-}" ]] && trap '' TERM
@@ -39,7 +41,8 @@ exit 0
 S
   cat >"$T/scripts/install-claude.sh" <<'S'
 #!/usr/bin/env bash
-echo "install-claude HOME=$HOME BIN=$CLAUDE_BIN RUNTIME=$SILVER_BULLET_RUNTIME" >>"$LOG"
+pub="fat"; case " $* " in *" --public-release "*) pub="public" ;; esac
+echo "install-claude HOME=$HOME BIN=$CLAUDE_BIN RUNTIME=$SILVER_BULLET_RUNTIME MODE=$pub ARGS=$*" >>"$LOG"
 exit "${CLAUDE_INSTALL_RC:-0}"
 S
   cat >"$T/scripts/sb-diagnostics.sh" <<'S'
@@ -54,6 +57,11 @@ echo "claims-audit RTK=$RTK_DISABLED" >>"$LOG"
 [[ -n "${CLAIMS_FAIL:-}" ]] && exit 2
 exit 0
 S
+  cat >"$T/scripts/validate-host-install-surface.sh" <<'S'
+#!/usr/bin/env bash
+echo "validate-host-install-surface $*" >>"$LOG"
+exit "${VALIDATE_RC:-0}"
+S
   cat >"$T/scripts/check-apo-invariants.py" <<'S'
 import os, sys
 open(os.environ["LOG"], "a").write("apo " + " ".join(sys.argv[1:]) + "\n")
@@ -63,8 +71,10 @@ S
   : >"$LOG"
 }
 
+VALIDATE_LOG="$TL_TMP/validate.log"
 run_smoke() {
-  tl_run env LOG="$LOG" COUNT="$COUNT" CODEX_PID_FILE="$PIDS" TMPDIR="$TL_TMP/tmp" SB_TRIHOST_OVERALL_TIMEOUT=60 \
+  : >"$VALIDATE_LOG"
+  tl_run env LOG="$LOG" VALIDATE_LOG="$VALIDATE_LOG" COUNT="$COUNT" CODEX_PID_FILE="$PIDS" TMPDIR="$TL_TMP/tmp" SB_TRIHOST_OVERALL_TIMEOUT=60 \
     SB_TRIHOST_CMD_TIMEOUT=30 SB_TRIHOST_DIAG_TIMEOUT=30 "$@"
 }
 smoke() { run_smoke "$@" bash "$T/scripts/run-tri-host-install-smoke.sh" "${SMOKE_ARGS[@]}"; }
@@ -83,9 +93,10 @@ for step in "codex: install-codex.sh" "codex: sb-diagnostics.sh" \
   "codex: claims-audit.sh" "codex: check-apo-invariants site-doc-freshness"; do
   assert_contains "PASS $step" "$TL_OUT" "PASS: $step"
 done
-assert_contains "summary counts checks" "$TL_OUT" "Tri-host smoke: 5 passed, 0 failed, 0 skipped (5 checks)"
+assert_contains "summary counts checks" "$TL_OUT" "Tri-host smoke: 6 passed, 0 failed, 0 skipped (6 checks)"
 assert_contains "installer ran in an isolated codex HOME" "$(<"$LOG")" "install-codex attempt=1 HOME=$TL_TMP/tmp/sb-trihost-codex."
 assert_contains "installer saw no host-config redirect" "$(<"$LOG")" "install-codex-env kay=unset claude=unset state=unset statefile=unset"
+assert_contains "codex installer ran the public path by default" "$(<"$LOG")" "MODE=public"
 assert_contains "installer ran as the codex runtime" "$(<"$LOG")" "RUNTIME=codex"
 assert_contains "diagnostics in smoke mode" "$(<"$LOG")" "diag runtime=codex smoke=1"
 assert_contains "claims audit runs with RTK disabled" "$(<"$LOG")" "claims-audit RTK=1"
@@ -294,6 +305,7 @@ assert_eq "claude host passes" 0 "$TL_STATUS"
 assert_contains "claude install verdict" "$TL_OUT" "PASS: claude: install-claude.sh"
 assert_contains "claude diagnostics verdict" "$TL_OUT" "PASS: claude: sb-diagnostics.sh"
 assert_contains "installer got the CLI path and an isolated HOME" "$(<"$LOG")" "install-claude HOME=$TL_TMP/tmp/sb-trihost-claude."
+assert_contains "claude installer ran the public path by default" "$(<"$LOG")" "MODE=public"
 assert_contains "installer got the resolved CLI" "$(<"$LOG")" "BIN=$TL_BIN/claude"
 
 build_tree
@@ -312,7 +324,7 @@ build_tree
 SMOKE_ARGS=()
 smoke PATH="$TL_BIN:$NOCLAUDE"
 assert_eq "all hosts pass" 0 "$TL_STATUS"
-assert_contains "all-host summary" "$TL_OUT" "Tri-host smoke: 10 passed, 0 failed, 0 skipped (10 checks)"
+assert_contains "all-host summary" "$TL_OUT" "Tri-host smoke: 11 passed, 0 failed, 1 skipped (12 checks)"
 
 build_tree
 SMOKE_ARGS=(--host)
@@ -326,5 +338,18 @@ SMOKE_ARGS=(--host nonsense)
 smoke PATH="$TL_BIN:$NOCLAUDE"
 assert_eq "unknown host exits 2" 2 "$TL_STATUS"
 assert_contains "unknown host message" "$TL_ERR" "Unknown host: nonsense (use all|codex|claude)"
+
+# --- P5: SB_TRIHOST_SOURCE=local opts back into the fat checkout path ---
+build_tree
+SMOKE_ARGS=(--host codex)
+smoke PATH="$NOCLAUDE" SB_TRIHOST_SOURCE=local
+assert_eq "local source codex passes" 0 "$TL_STATUS"
+assert_contains "local source codex uses fat installer" "$(<"$LOG")" "MODE=fat"
+build_tree
+SMOKE_ARGS=(--host claude)
+smoke PATH="$TL_BIN:$NOCLAUDE" SB_TRIHOST_SOURCE=local
+assert_eq "local source claude passes" 0 "$TL_STATUS"
+assert_contains "local source claude uses fat installer" "$(<"$LOG")" "MODE=fat"
+
 
 tl_results

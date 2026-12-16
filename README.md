@@ -122,6 +122,18 @@ SILVER_BULLET_RUNTIME=codex bash scripts/sb-diagnostics.sh   # or force claude |
 
 Or use the public marketplace: `alo-labs/agent-plugins` (`alo-labs` catalog).
 
+The public path is fail-closed: the marketplace entry pins both the release
+ref (`vX.Y.Z`) and its commit (`sha`), and the installers verify the fetched
+commit before trusting it (`install-claude.sh --public-release`,
+`install-codex.sh --public-release`). If the pinned source cannot be fetched
+or its sha does not match, the install refuses — it never falls back to a
+local checkout. A local source is used only when explicitly selected
+(`CLAUDE_SB_MARKETPLACE_SOURCE` / `SB_CODEX_LOCAL_MARKETPLACE_SOURCE`, logged
+on stderr) for development. The thin snapshot is covered offline by
+`tests/scripts/test-thin-install-public-path.sh`; real host CLIs run only on
+approved CI via `scripts/run-tri-host-install-smoke.sh` (public by default,
+`SB_TRIHOST_SOURCE=local` for the fat path).
+
 Optional code-intelligence tooling:
 
 ```text

@@ -284,6 +284,88 @@ else:
     print(f"validate-host-install-surface: unknown host for cache check: {host}", file=sys.stderr)
     raise SystemExit(2)
 
+# Resolver (P5 thin install): every symlink and every path the installed
+# manifests reference must resolve INSIDE this cache root. A dangling or
+# escaping link means the install silently depends on files outside it
+# (e.g. a developer checkout), which a fat-tree smoke cannot see.
+def _inside(path):
+    try:
+        return path.resolve().is_relative_to(cache_root.resolve())
+    except Exception:
+        return False
+
+for entry in sorted(cache_root.rglob("*")):
+    if entry.is_symlink():
+        target = entry.resolve()
+        if not target.exists():
+            failures.append(f"[{host}] dangling symlink: {entry.relative_to(cache_root)}")
+        elif not _inside(target) and target != cache_root.resolve():
+            failures.append(f"[{host}] symlink escapes install: {entry.relative_to(cache_root)}")
+
+import re as _re
+_manifests = (".claude-plugin/plugin.json",) if host == "claude" else (".codex-plugin/plugin.json",)
+for manifest_rel in _manifests:
+    manifest = cache_root / manifest_rel
+    if not manifest.is_file():
+        continue
+    try:
+        mdata = json.loads(manifest.read_text())
+    except Exception:
+        continue
+    for key in ("skills", "hooks", "agents"):
+        val = mdata.get(key)
+        if isinstance(val, str) and val:
+            target = (cache_root / val).resolve()
+            if not target.exists():
+                failures.append(f"[{host}] {manifest_rel} {key}={val} missing")
+            elif not _inside(target):
+                failures.append(f"[{host}] {manifest_rel} {key} escapes install")
+
+hooks_file = cache_root / "hooks" / "hooks.json"
+if hooks_file.is_file():
+    try:
+        hdata = json.loads(hooks_file.read_text())
+    except Exception:
+        hdata = {}
+    def _walk(obj):
+        if isinstance(obj, dict):
+            cmd = obj.get("command")
+            if isinstance(cmd, str):
+                # The placeholder form must resolve inside this cache. An
+                # absolute hooks/ path inside the cache must exist; one
+                # outside it is judged by the host rules below.
+                for prog in _re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}(/[^\s\"']+)", cmd):
+                    if not (cache_root / prog.lstrip("/")).exists():
+                        failures.append(f"[{host}] hook command missing: {prog}")
+                for prog in _re.findall(r"(?:^|[\s\"'])((?:/[^\s\"']*?/hooks/[^\s\"']+))", cmd):
+                    resolved = Path(prog)
+                    try:
+                        inside = resolved.resolve().is_relative_to(cache_root.resolve())
+                    except Exception:
+                        inside = False
+                    if inside:
+                        if not resolved.exists():
+                            failures.append(f"[{host}] hook command missing: {prog}")
+                    elif host == "codex" and not resolved.exists():
+                        # A dangling absolute hook path is broken in every
+                        # layout. An existing one outside this cache is the
+                        # fat checkouts' documented shape (the installer
+                        # rewrites cache hooks to the marketplace package it
+                        # keeps as source of truth, R7-09), so: only the
+                        # public/thin cache, whose hooks must be
+                        # self-contained, fails on an outside path. The
+                        # public installer validates before the rewrite, on
+                        # the placeholder form, so this never fires there.
+                        failures.append(f"[{host}] hook command missing: {prog}")
+                    elif host != "codex":
+                        failures.append(f"[{host}] hook command escapes install: {prog}")
+            for v in obj.values():
+                _walk(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                _walk(v)
+    _walk(hdata.get("hooks", {}))
+
 if failures:
     print(f"validate-host-install-surface: cache violations ({host}):", file=sys.stderr)
     for line in failures:

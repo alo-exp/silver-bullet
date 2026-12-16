@@ -91,6 +91,27 @@ else
 fi
 rm -rf "$bad_surface_root"
 
+
+# --- thin-install resolver negatives (P5): escaping/dangling links fail ----
+resolve_root="$(mktemp -d)"
+seed_good_fixture "$resolve_root"
+mkdir -p "$resolve_root/hooks"
+ln -s /etc/hosts "$resolve_root/hooks/escape-link"
+if bash "$SCRIPT" --cache-root "$resolve_root" --host codex >/dev/null 2>&1; then fail "cache: escaping symlink fails"; else pass "cache: escaping symlink fails"; fi
+rm -f "$resolve_root/hooks/escape-link"
+ln -s "$resolve_root/nonexistent-target" "$resolve_root/hooks/dangling-link"
+if bash "$SCRIPT" --cache-root "$resolve_root" --host codex >/dev/null 2>&1; then fail "cache: dangling symlink fails"; else pass "cache: dangling symlink fails"; fi
+rm -f "$resolve_root/hooks/dangling-link"
+mkdir -p "$resolve_root/agents/claude"
+printf 'bad\n' >"$resolve_root/agents/claude/leftover"
+if bash "$SCRIPT" --cache-root "$resolve_root" --host codex >/dev/null 2>&1; then fail "cache: codex agents/claude bleed fails"; else pass "cache: codex agents/claude bleed fails"; fi
+rm -rf "$resolve_root/agents/claude"
+mkdir -p "$resolve_root/hooks"
+cat >"$resolve_root/hooks/hooks.json" <<'JSON'
+{"hooks":{"PreToolUse":[{"matcher":".*","hooks":[{"type":"command","command":"\"${CLAUDE_PLUGIN_ROOT}/hooks/missing-hook.sh\""}]}]}}
+JSON
+if bash "$SCRIPT" --cache-root "$resolve_root" --host codex >/dev/null 2>&1; then fail "cache: missing hook command path fails"; else pass "cache: missing hook command path fails"; fi
+rm -rf "$resolve_root"
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

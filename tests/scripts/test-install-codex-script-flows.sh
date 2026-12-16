@@ -29,6 +29,7 @@ make_pkg() {
 {"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"${CLAUDE_PLUGIN_ROOT}/hooks/a.sh","async":true}]}]}}
 JSON
   printf '#!/usr/bin/env bash\necho sb\n' >"$root/scripts/silver-bullet"
+  printf '#!/usr/bin/env bash\n' >"$root/hooks/a.sh"
 }
 fresh() { rm -rf "$CH"; mkdir -p "$CH/.codex"; make_pkg "$MP/plugins/silver-bullet"; }
 # run_install <cwd> [env assignments...] -- <install args>

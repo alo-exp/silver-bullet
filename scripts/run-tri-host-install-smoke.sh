@@ -19,6 +19,8 @@
 #   SB_TRIHOST_CMD_TIMEOUT=5 RTK_DISABLED=1 bash scripts/run-tri-host-install-smoke.sh --host codex
 #
 # Claude host is skipped only when claude CLI is unavailable (first-class when present).
+# By default the installers run --public-release (the real marketplace path);
+# SB_TRIHOST_SOURCE=local selects the fat checkout path instead.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -36,6 +38,17 @@ SB_TRIHOST_OVERALL_TIMEOUT="${SB_TRIHOST_OVERALL_TIMEOUT:-900}"
 SB_TRIHOST_CMD_TIMEOUT="${SB_TRIHOST_CMD_TIMEOUT:-180}"
 SB_TRIHOST_DIAG_TIMEOUT="${SB_TRIHOST_DIAG_TIMEOUT:-90}"
 export RT_SKIP_POST_INSTALL="${RT_SKIP_POST_INSTALL:-1}"
+# The smoke exercises the PUBLIC install path by default (marketplace ref+sha,
+# empty/stale homes, no checkout fallback). SB_TRIHOST_SOURCE=local opts back
+# into the fat checkout path for offline development smoke runs.
+SB_TRIHOST_SOURCE="${SB_TRIHOST_SOURCE:-public}"
+if [[ "$SB_TRIHOST_SOURCE" != "public" && "$SB_TRIHOST_SOURCE" != "local" ]]; then
+  echo "Unknown SB_TRIHOST_SOURCE: $SB_TRIHOST_SOURCE (use public|local)" >&2
+  exit 2
+fi
+sb_trihost_install_args() {
+  if [[ "$SB_TRIHOST_SOURCE" == "public" ]]; then printf '%s\n' --public-release; fi
+}
 
 # sb_trihost_snapshot <pid> [exclude-pid]: "pid|start time" for <pid> and every descendant, from a
 # single ps call (timeout wrappers move their child into a group of its own, so process groups
@@ -213,8 +226,10 @@ smoke_codex() {
   local attempt=0 install_ok=0 last_rc=0
   while [[ $attempt -lt 3 ]]; do
     last_rc=0
+    smoke_args=()
+    while IFS= read -r _a; do [[ -n "$_a" ]] && smoke_args+=("$_a"); done < <(sb_trihost_install_args)
     if run_timed "codex: install-codex.sh (attempt $((attempt + 1)))" "$SB_TRIHOST_CMD_TIMEOUT" \
-      bash "${REPO_ROOT}/scripts/install-codex.sh"; then
+      bash "${REPO_ROOT}/scripts/install-codex.sh" "${smoke_args[@]}"; then
       install_ok=1
       break
     else
@@ -232,6 +247,24 @@ smoke_codex() {
   else
     smoke_fail "codex: install-codex.sh"
     return
+  fi
+  # Validate the versioned cache the installer rewrote (and the `current`
+  # alias's target), not the alias path itself: the alias resolves into the
+  # version dir, whose hooks carry the installer-rewritten absolute paths.
+  codex_cache_root="$tmp_home/.codex/plugins/cache/alo-labs-codex/silver-bullet"
+  codex_version_dir=""
+  shopt -s nullglob
+  for _d in "${codex_cache_root}"/*; do
+    [[ -d "$_d" && "$(basename "$_d")" != "current" ]] || continue
+    if [[ -z "$codex_version_dir" || "$_d" > "$codex_version_dir" ]]; then codex_version_dir="$_d"; fi
+  done
+  shopt -u nullglob
+  if [[ -z "$codex_version_dir" ]]; then codex_version_dir="${codex_cache_root}/current"; fi
+  if run_timed "codex: validate-host-install-surface.sh" "$SB_TRIHOST_DIAG_TIMEOUT" \
+    bash "${REPO_ROOT}/scripts/validate-host-install-surface.sh" --cache-root "$codex_version_dir" --host codex; then
+    smoke_pass "codex: validate-host-install-surface.sh"
+  else
+    smoke_fail "codex: validate-host-install-surface.sh"
   fi
   if run_timed "codex: sb-diagnostics.sh" "$SB_TRIHOST_DIAG_TIMEOUT" \
     env SB_DIAG_SMOKE=1 SILVER_BULLET_RUNTIME=codex bash "${REPO_ROOT}/scripts/sb-diagnostics.sh"; then
@@ -258,12 +291,29 @@ smoke_claude() {
   trap 'rm -rf "$tmp_home"' RETURN
 
   smoke_pass "claude: isolated HOME ${tmp_home}"
+  smoke_args=()
+  while IFS= read -r _a; do [[ -n "$_a" ]] && smoke_args+=("$_a"); done < <(sb_trihost_install_args)
   if run_timed "claude: install-claude.sh" "$SB_TRIHOST_CMD_TIMEOUT" \
-    env HOME="$tmp_home" CLAUDE_BIN="$claude_bin" bash "${REPO_ROOT}/scripts/install-claude.sh"; then
+    env HOME="$tmp_home" CLAUDE_BIN="$claude_bin" bash "${REPO_ROOT}/scripts/install-claude.sh" "${smoke_args[@]}"; then
     smoke_pass "claude: install-claude.sh"
   else
     smoke_fail "claude: install-claude.sh"
     return
+  fi
+  # Derive the Claude home the way install-claude.sh does, so a relocated
+  # CLAUDE_CONFIG_DIR is honoured and this script carries no host-home
+  # literal into the Codex package surface (test-install-codex.sh audits it).
+  claude_home="${CLAUDE_HOME:-${CLAUDE_CONFIG_DIR:-${tmp_home}/.claude}}"
+  claude_cache_root="${claude_home}/plugins/cache/alo-labs/silver-bullet/current"
+  if [[ -d "$claude_cache_root" ]]; then
+    if run_timed "claude: validate-host-install-surface.sh" "$SB_TRIHOST_DIAG_TIMEOUT" \
+      bash "${REPO_ROOT}/scripts/validate-host-install-surface.sh" --cache-root "$claude_cache_root" --host claude; then
+      smoke_pass "claude: validate-host-install-surface.sh"
+    else
+      smoke_fail "claude: validate-host-install-surface.sh"
+    fi
+  else
+    smoke_skip "claude: validate-host-install-surface.sh (no installed cache)"
   fi
   if run_timed "claude: sb-diagnostics.sh" "$SB_TRIHOST_DIAG_TIMEOUT" \
     env SB_DIAG_SMOKE=1 SILVER_BULLET_RUNTIME=claude HOME="$tmp_home" \
@@ -278,6 +328,7 @@ smoke_claude() {
 echo "=== Tri-host install smoke ==="
 echo "REPO_ROOT=${REPO_ROOT}"
 echo "timeouts: overall=${SB_TRIHOST_OVERALL_TIMEOUT}s cmd=${SB_TRIHOST_CMD_TIMEOUT}s diag=${SB_TRIHOST_DIAG_TIMEOUT}s (via $(sb_timeout_bin))"
+echo "install source: ${SB_TRIHOST_SOURCE} (SB_TRIHOST_SOURCE=local for the fat checkout path)"
 echo ""
 
 case "$HOST_FILTER" in
