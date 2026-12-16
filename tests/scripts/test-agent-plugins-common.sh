@@ -528,7 +528,8 @@ git -C "$PT_AP" reset -q --hard origin/main
 PT_PARENT="$(git -C "$PT_AP" rev-parse HEAD)"
 
 REAL_GIT="$(command -v git)"
-export REAL_GIT
+# the git stubs below run in a child shell: everything they use must be exported
+export REAL_GIT PT_ADV
 hash -r; tl_stub git 'if [[ "$*" == *" push origin HEAD:refs/heads/main" ]]; then "$REAL_GIT" -C "$PT_AP" push -q "$PT_AP_BARE" "HEAD:refs/heads/main" >/dev/null 2>&1; exit 1; fi; exec "$REAL_GIT" "$@"'; hash -r
 git -C "$PT_AP" -c user.name=t -c user.email=t@e.invalid commit -q --allow-empty -m landed-later
 rc=0; out="$(agent_plugins_push "$PT_AP" "$PT_PARENT" 2>&1)" || rc=$?
