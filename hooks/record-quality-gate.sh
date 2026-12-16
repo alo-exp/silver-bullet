@@ -8,11 +8,13 @@ trap 'exit 0' ERR
 # The AGENT no longer hand-writes the stage markers: when the tool call that
 # just ran is one of the stage validators (stage 1 launch review, stage 2
 # SENTINEL manifest, the two stage-4a site freshness tests, the stage-4b full
-# suite rerun) and the payload proves it exited 0, this hook appends a signed
+# suite rerun) and the payload proves it exited 0 (the shell analysis shows
+# the validator actually ran — not merely named — as the whole call), this hook
 # entry to the quality-gate ledger (hooks/lib/quality-gate-ledger.sh) binding
 # the stage to HEAD, the project, the policy and the performer (the payload's
 # session id). The security skill's completion (stage 3) records the same way
-# when the sealed skill state (record-skill.sh) proves it ran. A validator-
+# when the sealed skill state (record-skill.sh) proves it ran, via the Skill
+# tool or the silver-bullet invoke-skill adapter (Codex). A validator-
 # only green run — artifact missing, prior stage missing, non-zero exit —
 # records nothing and says why. Owner approvals for the manual parts are
 # typed by the user as a first line `SB APPROVE <stage> <sha-prefix>` (the
@@ -31,6 +33,10 @@ _lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd 2>/dev/null)" || _lib
 source "$_lib_dir/runtime-paths.sh"
 # shellcheck source=lib/quality-gate-ledger.sh
 source "$_lib_dir/quality-gate-ledger.sh"
+if [[ -f "$_lib_dir/tool-input.sh" ]]; then
+  # shellcheck source=lib/tool-input.sh
+  source "$_lib_dir/tool-input.sh"
+fi
 if [[ -f "$_lib_dir/hook-output.sh" ]]; then
   # shellcheck source=lib/hook-output.sh
   source "$_lib_dir/hook-output.sh"
@@ -132,6 +138,82 @@ artifacts_json() {  # REL...
 }
 emit_refusal() { emit_msg "ℹ️ Quality-gate stage $1 not recorded: $2"; }
 
+# The analysis JSON of the payload already loaded by sb_tool_input_load ({} if none).
+qg_sa_json() {
+  local j="${SB_SA_JSON:-}"
+  [[ -n "$j" ]] || j='{}'
+  printf '%s' "$j"
+}
+
+# qg_invoke_index BASENAME: print the index into .commands[] of the first command
+# whose argv's second word names a validator script BASENAME (bash X.sh / ./X.sh /
+# X.sh). Empty when no command invokes it. Prints "v" when the invoked script that
+# the analysis found is a basename match but argv carries no such second word.
+qg_invoke_index() {  # BASENAME
+  local out=""
+  out="$(printf '%s' "$(qg_sa_json)" | jq -r --arg b "$1" '
+    def base: split("/") | last;
+    def is_interp: test("^(bash|sh|zsh)$");
+    (.commands // []) as $cs
+    | ([$cs | to_entries[] | select(
+         (((.value.argv // []) | length) >= 2)
+         and (if ((.value.argv[0] | base) | is_interp) then ((.value.argv[1] | base) == $b)
+              else ((.value.argv[0] | base) == $b) end))
+       | .key] | first // -1) as $i
+    | if $i >= 0 then $i
+      elif ((.invoked_script // "") | split("/") | last) == $b then "v"
+      else -1 end' 2>/dev/null || true)"
+  [[ "$out" =~ ^(-1|[0-9]+|v)$ ]] || out=-1
+  printf '%s\n' "$out"
+}
+
+# qg_chain_ok INDEX: the validator at commands[INDEX] ran first (only cd/env/rtk
+# prefixes before it) and every later command is a benign display/exit command,
+# so the whole-call exit code speaks for the validator (or only for it).
+# INDEX "v" (invoked script found without an argv second word): the first
+# non-prefix command must be that script; trailing benign commands still allowed.
+qg_chain_ok() {  # INDEX
+  # INDEX is a command position (0-based), "v" for the invoked-script fallback,
+  # or a validator basename when INDEX starts with "v:" (then the validator is
+  # the first non-prefix command).
+  local idx="$1" js='""'
+  if [[ "$idx" == v:* ]]; then
+    js="\"${idx#v:}\""
+  elif [[ "$idx" == "v" ]]; then
+    js='null'
+  else
+    js="$idx"
+  fi
+  printf '%s' "$(qg_sa_json)" | jq -e --argjson tgt "$js" '
+    def base: split("/") | last;
+    def progs: [.commands[]? | .program | base];
+    def isprefix: IN("cd","env","rtk","command","time","nice","ionice");
+    def isdisplay: IN("echo","printf","true","tail","head","cat","wc","grep","sort","uniq");
+    def stripped: [progs[] | select(isprefix | not)];
+    if (progs | length) == 0 then false
+    elif ($tgt | type) == "number" then
+      ((progs[0:$tgt] | all(isprefix)) and ($tgt < (progs | length)) and (progs[$tgt+1:] | all(isdisplay)))
+    elif ($tgt | type) == "string" then
+      ((stripped | length) >= 1) and ((stripped[0]) | IN("cd","env","rtk","command","time","nice","ionice") | not)
+      and ((stripped[1:] | all(isdisplay)))
+    else
+      ((stripped | length) >= 1) and ((stripped[1:] | all(isdisplay)))
+    end' >/dev/null 2>&1
+}
+
+# qg_no_chain_separators COMMAND: no ; | $( ` <( redirection that would let a
+# second command own the exit status. && / || are judged from .commands[]
+# (with trailing display commands allowed); the rest refuses outright. A quoted
+# separator inside an argument also refuses (safe direction: records nothing).
+qg_no_chain_separators() {  # COMMAND
+  local c="$1" bad
+  # shellcheck disable=SC2016  # the patterns are literals to match, not expansions
+  for bad in ';' '|' '$(' '`' '<(' '>'; do
+    case "$c" in *"$bad"*) return 1 ;; esac
+  done
+  return 0
+}
+
 # ── UserPromptSubmit: SB APPROVE <stage> <sha-prefix> ──────────────────────────
 if [[ "$hook_event" == "UserPromptSubmit" ]]; then
   prompt="$(printf '%s' "$input" | jq -r '.prompt // "" | strings' 2>/dev/null || true)"
@@ -139,7 +221,7 @@ if [[ "$hook_event" == "UserPromptSubmit" ]]; then
   first_line="$(printf '%s\n' "$prompt" | awk 'NF { print; exit }')"
   approve_re='^[[:space:]]*SB APPROVE[[:space:]]+(manual-review|4a-site-scan|site-scan|adversarial|4a)[[:space:]]+([0-9a-fA-F]{7,64})[[:space:]]*$'
   [[ "$first_line" =~ $approve_re ]] || exit 0
-    a_stage="${BASH_REMATCH[1]}"; a_prefix="$(printf '%s' "${BASH_REMATCH[2]}" | tr '[:upper:]' '[:lower:]')"
+  a_stage="${BASH_REMATCH[1]}"; a_prefix="$(printf '%s' "${BASH_REMATCH[2]}" | tr '[:upper:]' '[:lower:]')"
   case "$a_stage" in
     4a-site-scan | site-scan) a_stage=4a ;;
     adversarial) a_stage=manual-review ;;
@@ -169,17 +251,18 @@ fi
 [[ "$hook_event" == "PostToolUse" ]] || exit 0
 
 # ── Skill completion: the security skill is stage 3 ────────────────────────────
-if [[ "$tool_name" == "Skill" || "$tool_name" == "skill" ]]; then
-  raw_skill="$(printf '%s' "$input" | jq -r '.tool_input.skill // .tool_input.skillName // "" | strings' 2>/dev/null || true)"
-  canon="$raw_skill"
-  if [[ -f "$_lib_dir/skill-discovery.sh" ]]; then
-    # shellcheck source=lib/skill-discovery.sh
-    source "$_lib_dir/skill-discovery.sh"
-    if declare -F sb_skill_canonical_name >/dev/null 2>&1; then canon="$(sb_skill_canonical_name "$raw_skill" 2>/dev/null || printf '%s' "$raw_skill")"; fi
-  fi
-  [[ "$canon" == "security" ]] || exit 0
-  # The sealed skill state record-skill.sh keeps is the proof this skill ran;
-  # a bare payload claiming it records nothing.
+if [[ -f "$_lib_dir/skill-discovery.sh" ]]; then
+  # shellcheck source=lib/skill-discovery.sh
+  source "$_lib_dir/skill-discovery.sh"
+fi
+sb_qg_canon_skill() {  # RAW_SKILL
+  local c="$1"
+  if declare -F sb_skill_canonical_name >/dev/null 2>&1; then c="$(sb_skill_canonical_name "$c" 2>/dev/null || printf '%s' "$c")"; fi
+  printf '%s' "$c"
+}
+# Shared stage-3 tail: prove the sealed security completion, then append.
+qg_record_stage3() {  # TOOL COMMAND
+  local qtool="$1" qcmd="$2"
   if [[ -f "$_lib_dir/state-seal.sh" ]]; then
     # shellcheck source=lib/state-seal.sh
     source "$_lib_dir/state-seal.sh"
@@ -192,19 +275,27 @@ if [[ "$tool_name" == "Skill" || "$tool_name" == "skill" ]]; then
   if declare -F sb_state_seal_trusted >/dev/null 2>&1; then trusted="$(sb_state_seal_trusted "$state_file" 2>/dev/null || true)"; fi
   if ! printf '%s\n' "$trusted" | grep -Fqx -- "security"; then
     emit_refusal 3 "no sealed security completion in the skill state (record-skill.sh has not recorded it)"
-    exit 0
+    return 0
   fi
   ec="$(tool_exit_code)"
-  if [[ -n "$ec" && "$ec" != "0" ]]; then emit_refusal 3 "the skill call reported exit $ec"; exit 0; fi
+  if [[ -z "$ec" ]]; then emit_refusal 3 "the payload shows no exit code, so the run is never taken as success"; return 0; fi
+  if [[ "$ec" != "0" ]]; then emit_refusal 3 "exit $ec (only exit 0 records)"; return 0; fi
   sha_out="$(tool_stdout | _sb_qg_sha256 2>/dev/null || true)"
+  [[ "$sha_out" =~ ^[0-9a-f]{64}$ ]] || sha_out=""
   arts="$(artifacts_json ".planning/pre-release-SECURITY.md" "SECURITY.md" ".planning/SECURITY.md")"
-  if QG_STAGE=3 QG_SHA="$head_sha" QG_PERFORMER="$session_id" QG_TOOL="Skill" \
-     QG_COMMAND="Skill security" QG_EXIT=0 QG_STDOUT_SHA="$sha_out" QG_ARTIFACTS="$arts" \
+  if QG_STAGE=3 QG_SHA="$head_sha" QG_PERFORMER="$session_id" QG_TOOL="$qtool" \
+     QG_COMMAND="$qcmd" QG_EXIT=0 QG_STDOUT_SHA="$sha_out" QG_ARTIFACTS="$arts" \
      sb_quality_gate_append >/dev/null 2>&1; then
     emit_msg "✅ Quality-gate stage 3 recorded for ${head_sha}."
   else
     emit_refusal 3 "the ledger refused the entry (a prior stage is missing for this sha, or the ledger is locked/broken/keyless)"
   fi
+}
+if [[ "$tool_name" == "Skill" || "$tool_name" == "skill" ]]; then
+  raw_skill="$(printf '%s' "$input" | jq -r '.tool_input.skill // .tool_input.skillName // "" | strings' 2>/dev/null || true)"
+  canon="$(sb_qg_canon_skill "$raw_skill")"
+  [[ "$canon" == "security" ]] || exit 0
+  qg_record_stage3 "Skill" "Skill security"
   exit 0
 fi
 
@@ -213,17 +304,49 @@ case "$tool_name" in Bash | Shell | shell | exec_command) ;; *) exit 0 ;; esac
 cmd="$(tool_command)"
 [[ -n "$cmd" ]] || exit 0
 
-stage=""; kind=""
+# Prove the validator actually ran: one shell analysis of the payload gives the
+# invoked script and every command in the call. A call that merely names a
+# validator (echo/cat/grep) never invokes it; a chained call whose exit status
+# belongs to another command (false; validator, validator; false, a pipe) never
+# records, because the payload exit code would speak for the wrong command.
+# Short-circuit: only analyse commands that mention a stage validator or the
+# skill adapter, so ordinary tool calls stay cheap.
+if declare -F sb_tool_input_load >/dev/null 2>&1; then
+  sb_tool_input_load "$input" "$proj"
+fi
+stage=""; kind=""; vbase=""
 case "$cmd" in
-  *validate-launch-review.sh*) stage=1; kind=launch ;;
-  *validate-sentinel-skills-manifest.sh*) stage=2; kind=sentinel ;;
-  *test-site-content-freshness.sh*) stage=4a; kind=site-content ;;
-  *test-site-doc-freshness.sh*) stage=4a; kind=site-doc ;;
-  *run-all-tests.sh*) stage=4b; kind=bundle ;;
-  *) exit 0 ;;
+  *validate-launch-review.sh*) stage=1; kind=launch; vbase=validate-launch-review.sh ;;
+  *validate-sentinel-skills-manifest.sh*) stage=2; kind=sentinel; vbase=validate-sentinel-skills-manifest.sh ;;
+  *test-site-content-freshness.sh*) stage=4a; kind=site-content; vbase=test-site-content-freshness.sh ;;
+  *test-site-doc-freshness.sh*) stage=4a; kind=site-doc; vbase=test-site-doc-freshness.sh ;;
+  *run-all-tests.sh*) stage=4b; kind=bundle; vbase=run-all-tests.sh ;;
+  *)
+    # Codex: silver-bullet invoke-skill security is stage 3 (the sealed skill
+    # state is the proof it ran; this only routes the call there).
+    if [[ "$cmd" == *"invoke-skill"* ]]; then
+      _qg_adapter_skill="$(printf '%s' "$cmd" | awk '{ for (i=1; i<=NF; i++) if ($i == "invoke-skill" && i < NF) { print $(i+1); exit } }')"
+      if [[ "$(sb_qg_canon_skill "$_qg_adapter_skill")" == "security" ]]; then
+        qg_record_stage3 "$tool_name" "$cmd"
+      fi
+    fi
+    exit 0
+    ;;
 esac
-# A chained command that merely mentions a validator among others does not prove
-# it ran green on its own; the payload exit code judged here is the whole call's.
+qg_idx="$(qg_invoke_index "$vbase")"
+if [[ "$qg_idx" == "-1" ]]; then
+  emit_refusal "$stage" "the command names $vbase but does not run it (no invoked-script proof)"
+  exit 0
+fi
+if [[ "$qg_idx" == "v" ]]; then qg_idx="v:$vbase"; fi
+if ! qg_chain_ok "$qg_idx"; then
+  emit_refusal "$stage" "the validator is not the whole call (chained or piped), so the payload exit code cannot prove it passed"
+  exit 0
+fi
+if ! qg_no_chain_separators "$cmd"; then
+  emit_refusal "$stage" "the command carries a separator or redirection that owns the exit status"
+  exit 0
+fi
 ec="$(tool_exit_code)"
 if [[ -z "$ec" ]]; then emit_refusal "$stage" "the payload shows no exit code, so the run is never taken as success"; exit 0; fi
 if [[ "$ec" != "0" ]]; then emit_refusal "$stage" "exit $ec (only exit 0 records)"; exit 0; fi

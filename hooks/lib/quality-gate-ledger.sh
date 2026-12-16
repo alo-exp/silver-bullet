@@ -520,18 +520,34 @@ _sb_qg_chain_ok_now() {
   return 0
 }
 
-# Artifact re-verification for one entry line at its sha: every recorded
-# project-relative path must exist in the working tree with the recorded hash,
-# and (when the object exists) git cat-file at the sha must hash identically.
+# sha256 of the blob bytes at "<sha>:<path>" in the repo at ROOT, or "" when the
+# object is absent (not a blob, or the sha is unknown). Streamed through the
+# same sha256 helper, so no temp file and no size assumptions.
+_sb_qg_blob_sha256() {  # ROOT SHA PATH
+  local root="$1" sha="$2" path="$3" err
+  err="$(git -C "$root" cat-file blob "${sha}:${path}" 2>/dev/null | _sb_qg_sha256 2>/dev/null || true)"
+  printf '%s' "$err"
+}
+
+# Artifact re-verification for one entry line: every recorded project-relative
+# path must hash to the recorded value BOTH in the working tree at ROOT and, when
+# the entry's sha object exists in this repo, as the blob at that sha. A dirty
+# worktree file that happens to match is not proof the artifact was that hash at
+# the commit; a shallow clone without the object falls back to the tree check.
 _sb_qg_entry_artifacts_ok() {  # LINE PROJECT_ROOT
-  local line="$1" root="$2" path want have blob
+  local line="$1" root="$2" path want have blob esha
   [[ -n "$root" && -d "$root" ]] || return 1
+  esha="$(printf '%s' "$line" | jq -r '.sha // "" | strings' 2>/dev/null || true)"
   while IFS=$'\t' read -r path want; do
     [[ -n "$path" ]] || continue
     [[ "$want" =~ ^[0-9a-f]{64}$ ]] || return 1
     case "$path" in /* | *".."* | *$'\n'*) return 1 ;; esac
     have="$(_sb_qg_file_sha256 "$root/$path" 2>/dev/null || true)"
     [[ "$have" == "$want" ]] || return 1
+    if [[ "$esha" =~ ^[0-9a-f]{40,64}$ ]] && git -C "$root" cat-file -e "${esha}^{commit}" 2>/dev/null; then
+      blob="$(_sb_qg_blob_sha256 "$root" "$esha" "$path")"
+      [[ "$blob" == "$want" ]] || return 1
+    fi
   done < <(printf '%s' "$line" | jq -r '.artifacts | to_entries[] | [.key, .value] | @tsv' 2>/dev/null)
   return 0
 }
