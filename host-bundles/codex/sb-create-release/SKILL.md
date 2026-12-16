@@ -193,22 +193,15 @@ If `CHANGELOG.md` does not exist, create it with:
 
 ---
 
-## Step 5b — Update README.md Version Badge
+## Step 5b — Update README.md Release State
 
-Find the version badge line in `README.md` and update both the badge URL and the release link to the new version. Use a portable tmpfile+mv pattern:
+Switch README's version badge and Current Release block from the pending form to the published form:
 
 ```bash
-TMP=$(mktemp)
-awk -v new_ver="$VERSION" '
-  /img\.shields\.io\/badge\/version-v/ {
-    sub(/version-v[^-]*-/, "version-" new_ver "-")
-    sub(/releases\/tag\/v[^)]*/, "releases/tag/" new_ver)
-  }
-  { print }
-' README.md > "$TMP" && mv "$TMP" README.md
+bash scripts/set-readme-release.sh published "$VERSION"
 ```
 
-If `README.md` has no version badge, skip this step silently.
+This is the only window in which README names a release before it exists: the release commit carries the published form, and Step 6 publishes the release right after CI is green on it. Whenever `package.json` names a version that is not released yet (the version bump, or a held release), README carries the pending form instead: `bash scripts/set-readme-release.sh pending <version> <latest published>`. After Step 6, `bash scripts/check-release-claims.sh --repo alo-exp/silver-bullet` must print `OK`; it fails on any README or CHANGELOG claim that an unpublished version is released.
 
 ---
 

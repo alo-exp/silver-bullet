@@ -1,6 +1,6 @@
 # Silver Bullet
 
-[![version](https://img.shields.io/badge/version-v0.54.0-blue)](https://github.com/alo-exp/silver-bullet/releases/tag/v0.54.0)
+[![version](https://img.shields.io/badge/version-v0.54.0_pending-orange)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-BUSL--1.1-blue)](LICENSE)
 [![website](https://img.shields.io/badge/site-sb.alolabs.dev-green)](https://sb.alolabs.dev)
 
@@ -293,7 +293,7 @@ Run `bash scripts/sb-doctor.sh` for an install and activation audit and `bash sc
 ## Current Release
 
 - Version: `0.54.0`
-- Release: [v0.54.0](https://github.com/alo-exp/silver-bullet/releases/tag/v0.54.0)
+- Release: pending. Latest published release: [v0.33.0](https://github.com/alo-exp/silver-bullet/releases/tag/v0.33.0)
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
 
 ## License

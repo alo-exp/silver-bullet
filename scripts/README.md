@@ -52,6 +52,7 @@ Called by skills and hooks while Silver Bullet runs in a project.
 
 | Script | Purpose |
 |--------|---------|
+| `set-readme-release.sh` | Writes README's release state (version badge and Current Release line): `published <version>` or `pending <version> <latest published>` |
 | `sync-codex-package.sh` | Render `skills/` into `agents/claude/`, `host-bundles/codex/` and `plugins/silver-bullet/skill-source/`, refresh the package symlinks and template mirror |
 | `render-agent-bundle.py` | The per-host skill renderer used by the sync scripts |
 | `sync-templates.sh`, `codex-sanitize-package.sh` | Mirror `templates/` byte-for-byte into `plugins/silver-bullet/templates/`; `codex-sanitize-package.sh` rewrites a Codex install copy (never the checkout) |
@@ -70,6 +71,7 @@ Called by skills and hooks while Silver Bullet runs in a project.
 | `audit-protected-reads.py` | Protected-read audit: every place in hooks, scripts and skills that reads the state file, the trivial marker, the config, `silver-bullet.md`, the roadmap or an instruction file directly, classified Y/A/X/N (`--json`, `--markdown`, `--check [FIXTURE]` (default `tests/fixtures/integrity-audit.json`), `--rev REV`); `tests/hooks/test-integrity-audit.sh` fails on an N row, output in `docs/PROTECTED-READS.md` |
 | `check-repo-invariants.sh` | Repository invariants CI's `validate` job checks: manifests and versions, hook executability and references, template placeholders, required-skill lists, workflow mirror (`--list`, `--check NAME`) |
 | `check-github-protections.sh` | Release precondition: verifies the effective GitHub rulesets (PR and strict required checks on the default branch, signed commits, immutable `v*` tags with creation limited to repository admins; no excluding `ref_name`, no bypass actors on the counted PR/checks rules); `--repo OWNER/REPO` or `--rulesets-file FILE`, optional `--min-approvals N`, `--default-branch NAME` |
+| `check-release-claims.sh` | README and CHANGELOG claim only published releases: Current Release is pending (naming the latest published release) until the version's GitHub Release exists; `--repo OWNER/REPO` or `--published-file FILE`; `--slug OWNER/REPO` pins release links (else package.json `repository`) |
 | `check-git-key-drift.sh` | Non-blocking drift check: lists the `git help -c` keys of the installed git that the vendored snapshot lacks (so they get classified in the push-gate mechanism tables); `--update` rewrites the snapshot |
 | `validate-plugin-mirror.sh` | The plugin package mirrors source hooks and skills |
 | `validate-host-agnostic-core.sh`, `validate-host-install-surface.sh`, `validate-host-skill-surface.sh` | Host-neutral core, per-host install layout, namespaced skill surfaces |
