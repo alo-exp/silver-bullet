@@ -7,8 +7,9 @@
 # published: badge "version-vX.Y.Z-blue" linking the release; "- Release: [vX.Y.Z](URL/releases/tag/vX.Y.Z)".
 # pending:   badge "version-vX.Y.Z_pending-orange" linking CHANGELOG.md;
 #            "- Release: pending. Latest published release: [vL](URL/releases/tag/vL)".
-# Versions may be given with or without the leading v. scripts/check-release-claims.sh checks
-# the result against the published GitHub Releases.
+# Versions may be given with or without the leading v. A pending write prints a NOTE to stderr
+# that the latest version was not checked against GitHub Releases. scripts/check-release-claims.sh
+# checks the result against the published GitHub Releases.
 set -euo pipefail
 
 README="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/README.md"
@@ -20,7 +21,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --readme) README="$2"; shift 2 ;;
     --repo-url) REPO_URL="${2%/}"; shift 2 ;;
-    -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) break ;;
   esac
 done
@@ -57,3 +58,6 @@ awk -v badge="$badge" -v release="$release" '
 ' "$README" > "$tmp" || { printf 'ERROR: %s has no version badge or Current Release "- Release:" line\n' "$README" >&2; exit 1; }
 mv -- "$tmp" "$README"
 trap - EXIT
+if [[ "$mode" == "pending" ]]; then
+  printf 'NOTE: %s was not checked against GitHub Releases; run scripts/check-release-claims.sh next.\n' "$latest" >&2
+fi

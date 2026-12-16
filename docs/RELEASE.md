@@ -36,7 +36,7 @@ Update `package.json`, then reconcile every release-identity surface:
 - the README badge and **Current Release** block, in the pending form until the GitHub Release exists: `bash scripts/set-readme-release.sh pending <version> <latest published>` (the release commit switches it to the published form, Step 5b of `sb:create-release`)
 - the supported release series in root `SECURITY.md`
 
-`bash tests/scripts/test-release-version-alignment.sh` derives the expected value from `package.json` and fails on drift in any of these surfaces. `bash scripts/check-release-claims.sh --repo alo-exp/silver-bullet` compares README and CHANGELOG with the published GitHub Releases and fails on any claim that an unpublished version is released (an install instruction, a release link, the badge).
+`bash tests/scripts/test-release-version-alignment.sh` derives the expected value from `package.json` and fails on drift in any of these surfaces. `bash scripts/check-release-claims.sh --repo alo-exp/silver-bullet` compares README and CHANGELOG with the published GitHub Releases and fails on any claim that an unpublished version is released (an install instruction, a release link, the badge, or a release link to another repository; `--slug OWNER/REPO` pins the expected slug, otherwise it is derived from `package.json`'s `repository`).
 
 Update the root `CHANGELOG.md` with features, fixes, and breaking changes: one `## [X.Y.Z] — YYYY-MM-DD` heading per release with `###` subsections. The website links to this file for its changelog and reads the version from `package.json` at build time, so the release needs no site edit for either. `docs/CHANGELOG.md` is the task log, not the release notes surface.
 

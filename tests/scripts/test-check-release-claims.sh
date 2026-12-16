@@ -193,7 +193,7 @@ for opt in --help -h; do
   TL_STATUS=0
   TL_OUT="$(bash "$SCRIPT" "$opt" 2>&1)" || TL_STATUS=$?
   assert_eq "checker: $opt exits 0" 0 "$TL_STATUS"
-  assert_contains "checker: $opt prints the usage header" "$TL_OUT" "check-release-claims.sh [--root DIR] (--repo OWNER/REPO | --published-file FILE)"
+  assert_contains "checker: $opt prints the usage header" "$TL_OUT" "check-release-claims.sh [--root DIR] (--repo OWNER/REPO | --published-file FILE) [--slug OWNER/REPO]"
   assert_contains "checker: $opt documents the exit codes" "$TL_OUT" "Exit 0 = consistent, 1 = a false or"
 done
 
