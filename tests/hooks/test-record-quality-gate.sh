@@ -439,4 +439,125 @@ assert_eq "approval without host session records nothing" "0" "$(ledger_lines)"
 rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
 assert_eq "ledger survives a session restart (fresh invocation)" "1" "$(ledger_lines)"
 
+# ── Coverage: inert guards and payload fallbacks ───────────────────────────────
+run_hook_raw() { tl_run_stdin "$1" bash -c 'cd "$1" && shift && exec bash "$@"' _ "$PROJ" "$TL_REPO_ROOT/hooks/record-quality-gate.sh"; }
+run_hook_raw ""
+assert_eq "empty payload is inert" "0" "$TL_STATUS"
+run_hook_raw "not json"
+assert_eq "non-JSON payload is inert" "0" "$TL_STATUS"
+run_hook_raw '[]'
+assert_eq "non-object payload is inert" "0" "$TL_STATUS"
+run_hook_raw "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",session_id:"sess-a",tool_input:{command:"bash scripts/validate-launch-review.sh"},tool_response:{exit_code:0}}')"
+assert_eq "non-PostToolUse event is inert" "0" "$TL_STATUS"
+run_hook_raw "$(jq -cn --arg cwd "$PROJ" '{hook_event_name:"PostToolUse",tool_name:"Read",session_id:"sess-a",cwd:$cwd,tool_input:{file_path:"x"},tool_response:{exit_code:0}}')"
+assert_eq "non-shell tool is inert" "0" "$TL_STATUS"
+run_hook_raw "$(jq -cn --arg cwd "$PROJ" '{hook_event_name:"PostToolUse",tool_name:"Bash",session_id:"sess-a",cwd:$cwd,tool_input:{command:""},tool_response:{exit_code:0}}')"
+assert_eq "empty command is inert" "0" "$TL_STATUS"
+# Outside any SB project: inert (run from a bare temp dir).
+BARE9="$TL_TMP/bare9"; mkdir -p "$BARE9"
+tl_run_stdin "$(jq -cn --arg cwd "$BARE9" '{hook_event_name:"PostToolUse",tool_name:"Bash",session_id:"sess-a",cwd:$cwd,tool_input:{command:"bash scripts/validate-launch-review.sh"},tool_response:{exit_code:0}}')" bash -c 'cd "$1" && shift && exec bash "$@"' _ "$BARE9" "$TL_REPO_ROOT/hooks/record-quality-gate.sh"
+assert_eq "outside an SB project is inert" "0" "$TL_STATUS"
+# Inactive project: sb_initiated false.
+INACT9="$TL_TMP/inact9"; mkdir -p "$INACT9"
+git -C "$INACT9" init -q -b main; git -C "$INACT9" config user.email "t@e.c"; git -C "$INACT9" config user.name T; git -C "$INACT9" config commit.gpgsign false
+printf '# SB\n' >"$INACT9/silver-bullet.md"; jq -n '{config_version:"0.54.0", sb_initiated:false}' >"$INACT9/.silver-bullet.json"
+git -C "$INACT9" add -A; git -C "$INACT9" commit -qm init
+tl_run_stdin "$(jq -cn --arg cwd "$INACT9" '{hook_event_name:"PostToolUse",tool_name:"Bash",session_id:"sess-a",cwd:$cwd,tool_input:{command:"bash scripts/validate-launch-review.sh"},tool_response:{exit_code:0}}')" bash -c 'cd "$1" && shift && exec bash "$@"' _ "$INACT9" "$TL_REPO_ROOT/hooks/record-quality-gate.sh"
+assert_eq "inactive project is inert" "0" "$TL_STATUS"
+# Missing jq / git: inert (PATH without them).
+NOJQ_QG="$(tl_path_without jq)"
+NOGIT_QG="$(tl_path_without git)"
+reset_ledger
+rec_path() { tl_run_stdin "$1" /usr/bin/env PATH="$2" bash -c 'cd "$1" && shift && exec bash "$@"' _ "$PROJ" "$TL_REPO_ROOT/hooks/record-quality-gate.sh"; }
+rec_path "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 'x')" "$NOJQ_QG"
+assert_eq "without jq the recorder stays inert" "0" "$(ledger_lines)"
+rec_path "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 'x')" "$NOGIT_QG"
+assert_eq "without git the recorder stays inert" "0" "$(ledger_lines)"
+# Odd session ids are sanitised to a safe performer.
+reset_ledger
+odd_sid="$(printf 'bad sid!%s' "$(printf 'x%.0s' $(seq 1 80))")"
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1' "$odd_sid")"
+assert_eq "long odd session records with sanitised performer" "unknown" "$(jq -r '.performer // ""' "$LEDGER" 2>/dev/null | head -1)"
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1' 'bad sid!')"
+assert_eq "second odd-session run also records" "2" "$(ledger_lines)"
+# Separator owns the exit status: validator piped refuses even though argv matches.
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh | tail -5' 0 's1')"
+assert_eq "piped validator records nothing" "0" "$(ledger_lines)"
+assert_contains "pipe refusal says why" "$TL_OUT" "not recorded"
+# Stage-3 tail refusals: missing exit code and non-zero exit on the Skill call.
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2')"
+printf 'security\n' >"$SB_RUNTIME_STATE_DIR/state"
+skill_noec="$(jq -cn --arg cwd "$PROJ" '{hook_event_name:"PostToolUse",tool_name:"Skill",session_id:"sess-a",cwd:$cwd,tool_input:{skill:"security"},tool_response:{stdout:"x"}}')"
+rec_bash "$skill_noec"
+assert_eq "security skill without exit code records nothing" "2" "$(ledger_lines)"
+rec_bash "$(skill_payload_ec security sess-a 3)"
+assert_eq "security skill non-zero exit records nothing" "2" "$(ledger_lines)"
+assert_contains "non-zero skill refusal says why" "$TL_OUT" "exit 3"
+# Non-security skill payloads are ignored quietly.
+rec_bash "$(skill_payload silver-plan)"
+assert_eq "other skill payloads record nothing" "2" "$(ledger_lines)"
+# Tool payloads without stdout still record (empty hash is fine).
+reset_ledger
+nostdout="$(jq -cn --arg cwd "$PROJ" '{hook_event_name:"PostToolUse",tool_name:"Bash",session_id:"sess-a",cwd:$cwd,tool_input:{command:"bash scripts/validate-launch-review.sh"},tool_response:{exit_code:0}}')"
+rec_bash "$nostdout"
+assert_eq "validator without stdout evidence still records" "1" "$(ledger_lines)"
+# exitCode spelling (Codex) is honoured.
+reset_ledger
+rec_bash "$(jq -cn --arg cwd "$PROJ" '{hook_event_name:"PostToolUse",tool_name:"exec_command",session_id:"sess-a",cwd:$cwd,tool_input:{cmd:"bash scripts/validate-launch-review.sh"},tool_response:{exitCode:0,output:"ok"}}')"
+assert_eq "exitCode spelling records" "1" "$(ledger_lines)"
+# Approval failure message when the prefix does not match (already covered) and
+# the empty-prompt UserPromptSubmit path.
+reset_ledger
+rec_bash "$(ups_payload '' 'sess-owner')"
+assert_eq "empty prompt records nothing" "0" "$(ledger_lines)"
+
+# ── Coverage: 4a pending halves, approval failure, missing-artifact branches ────
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2')"
+rec_bash "$(skill_payload security)"
+rec_bash "$(bash_payload 'bash tests/scripts/test-site-doc-freshness.sh' 0 ok)"
+rec_bash "$(bash_payload 'bash tests/scripts/test-site-content-freshness.sh' 0 ok)"
+assert_eq "4a completes from doc-first order" "4" "$(ledger_lines)"
+assert_contains "4a completion names both halves" "$TL_OUT" "both freshness halves"
+# Other half pending for a different sha: refused and cleared.
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2')"
+rec_bash "$(skill_payload security)"
+rec_bash "$(bash_payload 'bash tests/scripts/test-site-doc-freshness.sh' 0 ok)"
+printf 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef\n' >"$PENDD"
+_lines_before_4a="$(ledger_lines)"
+rec_bash "$(bash_payload 'bash tests/scripts/test-site-content-freshness.sh' 0 ok)"
+assert_eq "stale pending half for another sha records nothing new" "$_lines_before_4a" "$(ledger_lines)"
+assert_contains "stale half refusal names the sha problem" "$TL_OUT" "different sha"
+assert_file_absent "stale pending half cleared" "$PENDD"
+# Approval append failure message: broken ledger (tampered) refuses the approval.
+reset_ledger
+rec_bash "$(bash_payload 'bash scripts/validate-launch-review.sh' 0 's1')"
+printf 'garbage\n' >>"$LEDGER"
+rec_bash "$(ups_payload "SB APPROVE 4a ${first7}" "sess-owner")"
+assert_contains "approval on a broken ledger is refused audibly" "$TL_OUT" "could not be recorded"
+# Missing sentinel artifact (validator-only green) records nothing.
+reset_ledger
+rm -f "$PROJ/docs/audits/sentinel-skills/manifest.json"
+rec_bash "$(bash_payload 'bash scripts/validate-sentinel-skills-manifest.sh' 0 's2')"
+assert_eq "missing sentinel manifest records nothing" "0" "$(ledger_lines)"
+printf '{"audit-skill":{"status":"clean","findings_open":0}}\n' >"$PROJ/docs/audits/sentinel-skills/manifest.json"
+# Stage 3 ledger refusal (prior stages missing) names the prior stage.
+reset_ledger
+rec_bash "$(skill_payload security)"
+assert_eq "stage 3 before stages 1-2 records nothing" "0" "$(ledger_lines)"
+assert_contains "stage 3 refusal names the missing prior stage" "$TL_OUT" "prior stage"
+# Array cmd (exec_command argv form) joins into a command string.
+reset_ledger
+rec_bash "$(jq -cn --arg cwd "$PROJ" '{hook_event_name:"PostToolUse",tool_name:"exec_command",session_id:"sess-a",cwd:$cwd,tool_input:{cmd:["bash","scripts/validate-launch-review.sh"]},tool_response:{exit_code:0,output:"ok"}}')"
+assert_eq "argv-form cmd records stage 1" "1" "$(ledger_lines)"
+# Numeric-string exit codes and tool_response output fallback.
+reset_ledger
+rec_bash "$(jq -cn --arg cwd "$PROJ" '{hook_event_name:"PostToolUse",tool_name:"Bash",session_id:"sess-a",cwd:$cwd,tool_input:{command:"bash scripts/validate-launch-review.sh"},tool_response:{exit_code:"0",output:"ok"}}')"
+assert_eq "string exit code records" "1" "$(ledger_lines)"
 tl_results
