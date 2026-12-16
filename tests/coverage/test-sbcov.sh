@@ -105,6 +105,35 @@ done
 check_eq "skew: every statement credited" \
   "" "$(field "$cov" "$FIX_REL/skew.sh" "$missing_expr")"
 
+# 2f. Pipeline stages share the trace descriptor and bash flushes a long record in
+#     several writes, so a stage's short record can land inside another stage's
+#     long one (seen on main CI: `head` inside its pipeline's `printf` record).
+#     The embedded record must still be counted.
+cov="$TMP/interleave"
+mkdir -p "$cov/raw"
+(cd "$TMP" && SB_COV_DIR="$cov" BASH_ENV="$ENV_FILE" bash "${REPO_ROOT}/${FIX_REL}/interleave.sh" >/dev/null 2>&1) || true
+spliced="$(python3 - "$cov/raw" "${REPO_ROOT}/${FIX_REL}/interleave.sh" <<'PY'
+import pathlib, re, sys
+raw, src = pathlib.Path(sys.argv[1]), sys.argv[2].encode()
+head = re.compile(rb"^\++\x1f" + re.escape(src) + rb"\x1f6\x1f[^\n]*\x1fhead -c 10$")
+printf = re.compile(rb"^\++\x1f" + re.escape(src) + rb"\x1f6\x1f[^\n]*\x1fprintf ")
+for trace in raw.glob("*.trace"):
+    lines = trace.read_bytes().split(b"\n")
+    hi = [i for i, line in enumerate(lines) if head.match(line)]
+    pi = [i for i, line in enumerate(lines) if printf.match(line)]
+    if len(hi) == 1 and len(pi) == 1 and len(lines[pi[0]]) > 5000:
+        record = lines.pop(hi[0])
+        p = pi[0] - (1 if hi[0] < pi[0] else 0)
+        lines[p] = lines[p][:4096] + record + b"\n" + lines[p][4096:]
+        trace.write_bytes(b"\n".join(lines))
+        print("spliced")
+PY
+)"
+check_eq "interleave: the fixture trace holds the embedded record" "spliced" "$spliced"
+python3 "$SBCOV" collect --cov-dir "$cov" >/dev/null
+check_eq "interleave: a record written inside another record is still counted" \
+  "" "$(field "$cov" "$FIX_REL/interleave.sh" "$missing_expr")"
+
 # 3. Relative invocation from the repo root maps back to the source file.
 cov="$TMP/relative"
 trace "$cov" "$REPO_ROOT" "${FIX_REL}/fallback.sh" false

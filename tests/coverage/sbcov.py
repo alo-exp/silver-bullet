@@ -510,8 +510,12 @@ def load_scope():
 
 # "+" repeats once per subshell/substitution level; pid and function depth are
 # absent in traces written before they were added to PS4.
+# A record can also start mid-line: pipeline stages share the trace descriptor and
+# bash flushes a long record in several writes, so another stage's record can land
+# inside it. xtrace prints a 0x1f byte in a word as \037, so "+...\x1f" after any
+# other character can only be such an embedded record.
 HIT_RE = re.compile(
-    rb"^(\++)\x1f([^\x1f\n]*)\x1f(\d+)\x1f(?:(\d+)\x1f(\d*)\x1f(?:([^\x1f\n]*)\x1f)?)?([^\n]{0,200})", re.M
+    rb"(?:^|(?<=[^+\n]))(\++)\x1f([^\x1f\n]*)\x1f(\d+)\x1f(?:(\d+)\x1f(\d*)\x1f(?:([^\x1f\n]*)\x1f)?)?([^\n]{0,200})", re.M
 )
 FN_KEY = "\x04"  # FN_KEY + function + "\x1f" + word or signature: per-function multiplicity
 RUN_KEY = "\x03"  # RUN_KEY + function + "\x1e" + words: one process's run of records for a line
