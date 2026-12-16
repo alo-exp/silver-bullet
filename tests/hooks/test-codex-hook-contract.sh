@@ -52,7 +52,10 @@ run_adapter() {
 cat '${json_file}'
 STUB
   chmod +x "$stub"
-  printf '{}' | bash "$ADAPTER" "$event" "$stub"
+  # A file, not a pipe: the adapter exits 2 on a usage error before reading stdin
+  # (hooks/codex-hook-adapter.sh:31-33; stdin is consumed at line 44), so a piped
+  # printf can die of SIGPIPE and pipefail would report 141.
+  printf '{}' > "$TMP/.adapter-input.json" && bash "$ADAPTER" "$event" "$stub" < "$TMP/.adapter-input.json"
 }
 
 TMP="$(mktemp -d)"
