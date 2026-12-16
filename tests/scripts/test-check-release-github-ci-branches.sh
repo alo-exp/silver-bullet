@@ -10,7 +10,9 @@
 # no-commit rev-parse, scalar/empty-id run payloads, unknown fetch classes,
 # unavailable or empty requirement sets, crashing/unknown evaluator
 # decisions, unreadable winner and corrupt-ledger freshness, ledger-lib
-# fallbacks, append refusal text, and the gate's corrupt-ledger refusal).
+# fallbacks, append refusal text, the gate's corrupt-ledger refusal, the
+# fetch-jobs fallback reached with requirements available, and the
+# unparsable-runs run-url lookup).
 # Every case runs the real scripts in a temp tree
 # with a stub gh on PATH; the real gh is never called.
 set -euo pipefail
@@ -214,17 +216,19 @@ assert_contains "missing ci-decision: transient is named" "$TL_OUT" "transient"
 run_check_tree "$T2" --sha "$M2" --record-stage-4b
 assert_eq "missing ci-decision: record attempt still exits 3 (transient first)" 3 "$TL_STATUS"
 
-# partial library: ci-decision.sh present but with sb_ci_fetch_jobs and
-# sb_ci_sb_release_requirements removed, so those two fallbacks fire while the
-# real fetch-runs and decide run. A stubbed decide fallback is unreachable in
-# that shape (decide exists), so seed a decide-less copy for it below.
+# partial library: ci-decision.sh present but with only sb_ci_fetch_jobs
+# removed, so the real fetch-runs and requirements run, a completed required
+# run for the sha is fetched, and the jobs loop calls the fetch-jobs fallback
+# stub (check lines 55-56), whose transient class exits 3. Removing the
+# requirements function too would exit 3 at the requirements guard first and
+# never reach the jobs loop.
 T3="$TL_TMP/partial"; mk_tree "$T3"
 python3 - "$T3/hooks/lib/ci-decision.sh" <<'PY'
 import re
 import sys
 p = sys.argv[1]
 s = open(p).read()
-for fn in ("sb_ci_fetch_jobs", "sb_ci_sb_release_requirements"):
+for fn in ("sb_ci_fetch_jobs",):
     s = re.sub(r"(?m)^%s\(\) \{.*?^\}\n" % fn, "", s, count=1, flags=re.S)
 open(p, "w").write(s)
 PY
@@ -233,6 +237,7 @@ serve_green "$M3" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
 run_check_tree "$T3" --sha "$M3"
 assert_eq "missing fetch-jobs fallback exits 3 (transient)" 3 "$TL_STATUS"
 assert_contains "missing fetch-jobs fallback is transient" "$TL_OUT" "transient"
+assert_contains "missing fetch-jobs fallback names the fetch failure" "$TL_OUT" "fetch kept failing (transient)"
 
 # decide-less library: sb_ci_decide removed, so the decide fallback prints
 # DECISION=transient after a real fetch; exit 3
@@ -494,7 +499,7 @@ jq -n --argjson runs "[$(mk_run 101 .github/workflows/ci.yml completed success "
   '{total_count:($runs|length), workflow_runs:$runs}' >"$GH_FX/runs.json"
 run_check_tree "$T8" --sha "$M8"
 assert_eq "unknown decision with scalar after exits 1" 1 "$TL_STATUS"
-assert_not_contains "jq failure after the named run still suppresses its URL" "$TL_OUT" "RUN_URL="
+assert_contains "jq failure after the named run keeps its URL" "$TL_OUT" "RUN_URL=https://github.com/o/r/actions/runs/101"
 python3 - "$T8/hooks/lib/ci-decision.sh" <<'PY'
 import re
 import sys
@@ -580,25 +585,32 @@ assert_eq "append refusal with a reason exits 1" 1 "$TL_STATUS"
 assert_contains "append refusal is named" "$TL_ERR$TL_OUT" "stage 4b not recorded"
 assert_contains "append refusal reason is surfaced" "$TL_ERR" "refusal-reason-xyz"
 
-# cd "$REPO_ROOT" failing (exported failing cd, the fault-injection pattern
-# the hook fault tests use): the || true fires and both scripts carry on via
-# the absolute REPO_ROOT — the check still decides, the gate still passes.
+# cd "$REPO_ROOT" failing (exported failing cd keyed on CD_FAIL_TARGET, the
+# fault-injection pattern the hook fault tests use): the check's || true
+# fires and it carries on via the absolute REPO_ROOT (still green); the gate
+# has no fallback - REPO_ROOT was just produced by a successful cd && pwd,
+# so a failing cd there aborts under set -e before any stage runs.
 serve_green "$M" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
-cd() { case "${1:-}" in "$(pwd -P)") return 1 ;; esac; builtin cd "$@"; }
+cd() { case "${1:-}" in "${CD_FAIL_TARGET:-__none__}") return 1 ;; esac; builtin cd "$@"; }
 export -f cd
+export CD_FAIL_TARGET="$T"
 run_check_tree "$T" --sha "$M"
 unset -f cd
+unset CD_FAIL_TARGET
 assert_eq "cd failure: check still decides green" 0 "$TL_STATUS"
 assert_contains "cd failure: green still reported" "$TL_OUT" "GitHub CI for $M is green"
 rm -f "$LEDGER" "$KEYF" "$CUSTOM_LEDGER" "$CUSTOM_KEY"
 serve_green "$M" "2026-05-07T00:00:01Z" "2026-05-07T00:00:01Z"
 : >"$LOG"
-cd() { case "${1:-}" in "$(pwd -P)") return 1 ;; esac; builtin cd "$@"; }
+cd() { case "${1:-}" in "${CD_FAIL_TARGET:-__none__}") return 1 ;; esac; builtin cd "$@"; }
 export -f cd
+export CD_FAIL_TARGET="$T"
 run_gate_tree "$T"
 unset -f cd
-assert_eq "cd failure: gate still passes" 0 "$TL_STATUS"
-assert_contains "cd failure: gate reaches the rc matrix" "$TL_OUT" "RC validation matrix passed."
+unset CD_FAIL_TARGET
+assert_eq "cd failure: gate aborts" 1 "$TL_STATUS"
+assert_not_contains "cd failure: gate never reports green" "$TL_OUT" "RC validation matrix passed."
+assert_eq "cd failure: gate runs no stage" "" "$(cat "$LOG")"
 
 # an unparsable quality-gate ledger must not silently downgrade the gate to
 # a plain green-for-M check: the gate refuses (exit 1, before the RC matrix)
@@ -626,6 +638,34 @@ assert_eq "gate with red CI exits 1" 1 "$TL_STATUS"
 assert_contains "gate keeps the check stdout" "$TL_OUT" "(red)"
 assert_contains "gate keeps the check output on stderr too" "$TL_ERR" "(red)"
 assert_eq "gate with red CI stops before the rc matrix" "content doc" "$(awk '{printf "%s%s", (NR>1?" ":""), $1}' "$LOG")"
+
+
+# run-url lookup against an unparsable runs.json: the fetch stub writes
+# garbage but reports success and the evaluator stub names run 101 as
+# pending, so print_run_urls calls run_url_for on the garbage file. The
+# lookup must yield no URL (never a bogus one), the pending decision is
+# still reported, exit 1.
+T12="$TL_TMP/badrunsurl"; mk_tree "$T12"
+M12="$(git -C "$T12" rev-parse HEAD)"
+python3 - "$T12/hooks/lib/ci-decision.sh" <<'PY'
+import re
+import sys
+p = sys.argv[1]
+s = open(p).read()
+body = """sb_ci_fetch_runs() { printf 'not json' >"$3"; return 0; }"""
+s2 = re.sub(r"(?m)^sb_ci_fetch_runs\(\) \{.*?^\}\n", body + "\n", s, count=1, flags=re.S)
+assert s2 != s
+s = s2
+body = """sb_ci_decide() { printf 'DECISION=pending\nci run pending (run 101, attempt 1)\n'; return 0; }"""
+s2 = re.sub(r"(?m)^sb_ci_decide\(\) \{.*?^\}\n", body + "\n", s, count=1, flags=re.S)
+assert s2 != s
+open(p, "w").write(s2)
+PY
+run_check_tree "$T12" --sha "$M12"
+assert_eq "unparsable runs at url lookup exits 1 (pending)" 1 "$TL_STATUS"
+assert_contains "unparsable runs at url lookup is pending" "$TL_OUT" "GitHub CI pending for $M12"
+assert_not_contains "unparsable runs at url lookup prints no URL" "$TL_OUT" "RUN_URL="
+assert_not_contains "unparsable runs at url lookup never reports green" "$TL_OUT" "is green"
 
 
 tl_results
