@@ -235,20 +235,6 @@ if [[ -n "$ca_release_kind" ]]; then
     ca_release_ok=false
     ca_release_reason="this command pushes more than once; one release delivery per command"
   fi
-  if [[ "$ca_release_kind" == "tag_push" && -z "${ca_release_reason:-}" ]]; then
-    _rd_is_tag=false
-    if git -C "$project_root" rev-parse --verify --quiet "refs/tags/${ca_release_tag}" >/dev/null 2>&1; then
-      _rd_is_tag=true
-    fi
-    if git -C "$project_root" rev-parse --verify --quiet "refs/heads/${ca_release_tag}" >/dev/null 2>&1; then
-      _rd_is_tag=false
-      ca_release_ok=false
-      ca_release_reason="cannot determine release tag: ${ca_release_tag} is both a branch and a tag in this checkout; push the tag explicitly as refs/tags/${ca_release_tag}"
-    fi
-    if [[ "$_rd_is_tag" != true ]]; then
-      ca_release_kind=""
-    fi
-  fi
 fi
 if [[ -n "$ca_release_kind" ]]; then
   # Unreadable release delivery blocks before any other gate reads the command.
