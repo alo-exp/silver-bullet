@@ -114,13 +114,13 @@ assert_eq "a non-numeric ancestor never matches" "no" "$TL_OUT"
 # stays alive until every run has tried (30 s at most), so a slow starter on a busy machine can never
 # find the winner gone and rightly take a lock that really is stale by then.
 race() {
-  local out="$TL_TMP/race-$1" setup="${2:-:}" _
+  local out="$TL_TMP/race-$1" setup="${2:-:}" wait_polls="${RACE_WAIT_POLLS:-300}" _
   rm -f "$out.won" "$out.tried"
   printf '99999999\n' >"$LOCK"
   for _ in 1 2 3 4 5 6 7 8; do
-    ( env -u SB_E2E_FIXTURE_RUN_LOCK SB_TEST_ENTERPRISE_APP_ROOT="$APP" bash -c \
+    ( env -u SB_E2E_FIXTURE_RUN_LOCK RACE_I="$_" SB_TEST_ENTERPRISE_APP_ROOT="$APP" bash -c \
         "source '$CORE'; $setup; won=; enterprise_e2e_acquire_fixture_run_lock 2>/dev/null && won=1; echo tried >>'$out.tried'
-         if [[ -n \$won ]]; then echo won >>'$out.won'; w=0; until (( \$(grep -c . '$out.tried') >= 8 || w++ >= 300 )); do sleep 0.1; done; fi" ) &
+         if [[ -n \$won ]]; then echo won >>'$out.won'; w=0; until (( \$(grep -c . '$out.tried') >= 8 || w++ >= $wait_polls )); do sleep 0.1; done; fi" ) &
   done
   wait
   grep -c won "$out.won" 2>/dev/null || echo 0
@@ -129,6 +129,12 @@ race() {
 # racing runs that find the same stale lock: exactly one takes it
 assert_eq "racing runs on one stale lock: exactly one wins" 1 "$(race plain)"
 assert_file_absent "the race leaves no guard behind" "$LOCK.guard"
+
+# a starter delayed past the winner's wait (RACE_WAIT_POLLS polls): the winner's wait expires, it
+# exits, and the slow starter then rightly takes a lock that really is stale — two winners. The
+# winner must stay alive until every contender has tried, however slow a starter is.
+assert_eq "racing runs with a starter delayed past the winner's wait: exactly one wins" 1 "$(RACE_WAIT_POLLS=5 race slow '[[ $RACE_I == 8 ]] && sleep 2')"
+assert_file_absent "the slow-starter race leaves no guard behind" "$LOCK.guard"
 
 # `ps -o lstart=` is not a fixed identity on Linux: procps adds the process's start (in ticks since
 # boot) to /proc/stat's whole-second btime, and btime moves by a second when the wall clock is
