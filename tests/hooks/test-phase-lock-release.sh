@@ -65,8 +65,9 @@ nope() { printf '  ✗ %s — %s\n' "$1" "$2"; FAIL=$((FAIL+1)); }
 echo "--- T1: INHERITED → silent exit 0, no manifest deletion ---"
 setup
 printf 'dummy-line\n' > "$MANIFEST"
-out=$(SB_PHASE_LOCK_INHERITED=true printf '{"session_id":"test-%s"}' "$TEST_RUN_ID" \
-  | SB_PHASE_LOCK_INHERITED=true bash "$HOOK" 2>&1)
+# A here-string, not a pipe: the hook exits without reading stdin here, and a
+# writer that loses the race dies of EPIPE and fails the pipeline.
+out=$(SB_PHASE_LOCK_INHERITED=true bash "$HOOK" <<<"{\"session_id\":\"test-$TEST_RUN_ID\"}" 2>&1)
 rc=$?
 [[ "$rc" == "0" ]] && ok "T1: exit 0" || nope "T1: exit 0" "rc=$rc"
 [[ -z "$out" ]] && ok "T1: silent" || nope "T1: silent" "got: $out"
@@ -78,7 +79,7 @@ teardown
 # ── T2: no manifest → silent no-op ──────────────────────────────────────────
 echo "--- T2: no manifest → silent exit 0 ---"
 setup
-printf '{"hook_event_name":"Stop","session_id":"missing"}' | bash "$HOOK" >/dev/null 2>&1
+bash "$HOOK" <<<'{"hook_event_name":"Stop","session_id":"missing"}' >/dev/null 2>&1
 rc=$?
 [[ "$rc" == "0" ]] && ok "T2: exit 0 with no manifest" || nope "T2: exit 0" "rc=$rc"
 teardown
