@@ -211,7 +211,7 @@ assert_contains "handoff names the release-create command" "$(message)" "gh rele
 new_ready cov10 "$(readme_green)"
 MISS_LIB="$TL_TMP/cov10-lib"
 mkdir -p "$MISS_LIB/completion-audit"
-MISS_OUT="$(env -i PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" MISS_LIB="$MISS_LIB" PROJ="$PROJ" SB_RUNTIME_STATE_DIR="$SB_RUNTIME_STATE_DIR" SB_ENTERPRISE_HUMAN_DEPLOY_APPROVAL=1 SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$SILVER_BULLET_VERIFY_TESTS_STATE_FILE" SILVER_BULLET_STATE_FILE="$STATE" SILVER_BULLET_SKILL_ROOTS="$SILVER_BULLET_SKILL_ROOTS" GH_RUN_LIST_OVERRIDE="$GH_RUN_LIST_OVERRIDE" bash -c '
+MISS_OUT="$(env PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" MISS_LIB="$MISS_LIB" PROJ="$PROJ" SB_RUNTIME_STATE_DIR="$SB_RUNTIME_STATE_DIR" SB_ENTERPRISE_HUMAN_DEPLOY_APPROVAL=1 SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$SILVER_BULLET_VERIFY_TESTS_STATE_FILE" SILVER_BULLET_STATE_FILE="$STATE" SILVER_BULLET_SKILL_ROOTS="$SILVER_BULLET_SKILL_ROOTS" GH_RUN_LIST_OVERRIDE="$GH_RUN_LIST_OVERRIDE" bash -c '
   set -euo pipefail
   cd "$PROJ" || exit 70
   source "$TL_REPO_ROOT/hooks/lib/completion-audit/deploy-tier.sh"
@@ -295,6 +295,13 @@ new_ready cov13 "$(readme_green)"
 run_ca PreToolUse "gh pr create --fill" PATH="$NOPY_PYTHON"
 assert_block_contains "no python3 through the hook: delivery still blocks (176, 250)" "COMPLETION BLOCKED"
 assert_contains "no python3 through the hook: the missing skill is named" "$(message)" "/inst-a"
+# parse_failed (the analyser rejects the syntax) is NOT helper_unavailable, so the
+# release-facts block (classify 176 then, closed at 250 fi) runs and the regex
+# fallback at 251 judges the command. An unterminated quote is the rejected input.
+new_ready cov13p "$(readme_green)"
+: >"$STATE"
+run_ca PreToolUse 'gh pr create --fill "unterminated'
+assert_block_contains "unparseable delivery command is held at the strictest floor (176 then, 250 fi)" "cannot inspect: parse error: unterminated double quote"
 # 195 false arm: release facts with ok=false and a kind present (unreadable
 # delivery) through the real hook.
 new_ready cov13b "$(readme_green)"
@@ -333,7 +340,7 @@ assert_block_contains "--target via refs/tags/<target> resolves (96-98)" "the re
 # pattern): source the real deploy-tier.sh, craft SB_SA_JSON / ca_release_*
 # globals, stub the emit/skill helpers, and assert the emitted block.
 new_ready cov15 "$(readme_green)"
-SRC_OUT="$(env -i PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" PROJ="$PROJ" SB_SA_JSON='{"release":{"ok":false,"reason":"the flag --bogus is not one Silver Bullet reads","tag":"","target":""}}' bash -c '
+SRC_OUT="$(env PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" PROJ="$PROJ" SB_SA_JSON='{"release":{"ok":false,"reason":"the flag --bogus is not one Silver Bullet reads","tag":"","target":""}}' bash -c '
   set -euo pipefail
   source "$TL_REPO_ROOT/hooks/lib/completion-audit/deploy-tier.sh"
   out="$(ca_release_commit_sha "$PROJ")" && rc=0 || rc=$?
@@ -341,7 +348,7 @@ SRC_OUT="$(env -i PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" PROJ="$
 ' 2>/dev/null || true)"
 assert_contains "unreadable release scope: commit read fails with its reason (89-90)" "$SRC_OUT" "rc=1 out=the flag --bogus is not one Silver Bullet reads"
 new_ready cov15b "$(readme_green)"
-CC_OUT="$(env -i PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" MISS_LIB="$MISS_LIB" PROJ="$PROJ" SB_RUNTIME_STATE_DIR="$SB_RUNTIME_STATE_DIR" SB_ENTERPRISE_HUMAN_DEPLOY_APPROVAL=1 SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$SILVER_BULLET_VERIFY_TESTS_STATE_FILE" SILVER_BULLET_STATE_FILE="$STATE" SILVER_BULLET_SKILL_ROOTS="$SILVER_BULLET_SKILL_ROOTS" GH_RUN_LIST_OVERRIDE="$GH_RUN_LIST_OVERRIDE" SB_SA_JSON='{"release":{"ok":false,"reason":"the flag --bogus is not one Silver Bullet reads","tag":"","target":""}}' bash -c '
+CC_OUT="$(env PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" MISS_LIB="$MISS_LIB" PROJ="$PROJ" SB_RUNTIME_STATE_DIR="$SB_RUNTIME_STATE_DIR" SB_ENTERPRISE_HUMAN_DEPLOY_APPROVAL=1 SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$SILVER_BULLET_VERIFY_TESTS_STATE_FILE" SILVER_BULLET_STATE_FILE="$STATE" SILVER_BULLET_SKILL_ROOTS="$SILVER_BULLET_SKILL_ROOTS" GH_RUN_LIST_OVERRIDE="$GH_RUN_LIST_OVERRIDE" SB_SA_JSON='{"release":{"ok":false,"reason":"the flag --bogus is not one Silver Bullet reads","tag":"","target":""}}' bash -c '
   set -euo pipefail
   cd "$PROJ" || exit 70
   source "$TL_REPO_ROOT/hooks/lib/completion-audit/deploy-tier.sh"
@@ -378,7 +385,7 @@ CC_OUT="$(env -i PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" MISS_LIB
 ' 2>/dev/null || true)"
 assert_contains "unreadable commit read blocks with its reason (265)" "$CC_OUT" "cannot determine release commit: the flag --bogus is not one Silver Bullet reads"
 new_ready cov15c "$(readme_green)"
-HANDOFF_OUT="$(env -i PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" MISS_LIB="$MISS_LIB" PROJ="$PROJ" SB_RUNTIME_STATE_DIR="$SB_RUNTIME_STATE_DIR" SB_ENTERPRISE_HUMAN_DEPLOY_APPROVAL=1 SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$SILVER_BULLET_VERIFY_TESTS_STATE_FILE" SILVER_BULLET_STATE_FILE="$STATE" SILVER_BULLET_SKILL_ROOTS="$SILVER_BULLET_SKILL_ROOTS" GH_RUN_LIST_OVERRIDE="$GH_RUN_LIST_OVERRIDE" bash -c '
+HANDOFF_OUT="$(env PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" MISS_LIB="$MISS_LIB" PROJ="$PROJ" SB_RUNTIME_STATE_DIR="$SB_RUNTIME_STATE_DIR" SB_ENTERPRISE_HUMAN_DEPLOY_APPROVAL=1 SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$SILVER_BULLET_VERIFY_TESTS_STATE_FILE" SILVER_BULLET_STATE_FILE="$STATE" SILVER_BULLET_SKILL_ROOTS="$SILVER_BULLET_SKILL_ROOTS" GH_RUN_LIST_OVERRIDE="$GH_RUN_LIST_OVERRIDE" bash -c '
   set -euo pipefail
   cd "$PROJ" || exit 70
   source "$TL_REPO_ROOT/hooks/lib/completion-audit/deploy-tier.sh"
