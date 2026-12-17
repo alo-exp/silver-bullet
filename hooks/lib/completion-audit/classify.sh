@@ -172,7 +172,7 @@ ca_classify_command() {
   # Reset the release-delivery facts (hooks/lib/tool-input/release_delivery.py):
   # kind is tag_push|release_create|marketplace_publish ("" when the command is not
   # release delivery); ok=false means the tag/version cannot be read with certainty.
-  ca_release_kind="" ca_release_ok=true ca_release_tag="" ca_release_version="" ca_release_reason=""
+  ca_release_kind="" ca_release_ok=true ca_release_tag="" ca_release_version="" ca_release_reason="" ca_release_extra_tags=""
   if [[ "$ca_analysis_status" != "helper_unavailable" ]]; then
     [[ "${SB_SA_SKILL_ADAPTER:-}" == "true" ]] && return 1
     ca_tier="$(sb_shell_analysis_effective_tier)"
@@ -186,12 +186,12 @@ ca_classify_command() {
     # never intermediate; a plain name that resolves to a tag only is decided in the deploy
     # tier (release-decision.sh), where the checkout's tags are available.
     local _rd_kv=""
-    _rd_kv="$(printf '%s' "${SB_SA_JSON:-}" | jq -rR 'try (fromjson | (.release_delivery // {}) | [(.kind // ""), (.ok | if . == null then true else . end | tostring), (.tag // ""), (.version // ""), (.reason // "")] | join("\u001f")) catch ""' 2>/dev/null)"
+    _rd_kv="$(printf '%s' "${SB_SA_JSON:-}" | jq -rR 'try (fromjson | (.release_delivery // {}) | [(.kind // ""), (.ok | if . == null then true else . end | tostring), (.tag // ""), (.version // ""), (.reason // ""), ((.extra_tags // []) | join(" "))] | join("\u001f")) catch ""' 2>/dev/null)"
     if [[ -n "$_rd_kv" ]]; then
-      local _rd_kind="" _rd_ok="" _rd_tag="" _rd_ver="" _rd_reason=""
-      IFS=$'\037' read -r _rd_kind _rd_ok _rd_tag _rd_ver _rd_reason <<<"$_rd_kv"
+      local _rd_kind="" _rd_ok="" _rd_tag="" _rd_ver="" _rd_reason="" _rd_extra=""
+      IFS=$'\037' read -r _rd_kind _rd_ok _rd_tag _rd_ver _rd_reason _rd_extra <<<"$_rd_kv"
       if [[ -n "$_rd_kind" ]]; then
-        ca_release_kind="$_rd_kind" ca_release_tag="$_rd_tag" ca_release_version="$_rd_ver" ca_release_reason="$_rd_reason"
+        ca_release_kind="$_rd_kind" ca_release_tag="$_rd_tag" ca_release_version="$_rd_ver" ca_release_reason="$_rd_reason" ca_release_extra_tags="$_rd_extra"
         [[ "$_rd_ok" == "true" ]] && ca_release_ok=true || ca_release_ok=false
         # A proven tag push (ok=true from refs/tags/) is completion. A mere
         # candidate (a plain name) stays intermediate here; the deploy tier
@@ -215,6 +215,20 @@ ca_classify_command() {
     # stays intermediate (the planning tier); a name that is both blocks as
     # unreadable. Marketplace publishes and Release creations are already
     # completion actions.
+    if [[ "$ca_release_kind" == "release_create" && -n "${ca_release_extra_tags:-}" ]]; then
+      local _rd_base2="${base:-$PWD}" _rd_extra_name=""
+      for _rd_extra_name in $ca_release_extra_tags; do
+        if [[ "$_rd_extra_name" == "$ca_release_tag" ]] \
+          || git -C "$_rd_base2" rev-parse --verify --quiet "refs/tags/${_rd_extra_name}" >/dev/null 2>&1 \
+          || { ! git -C "$_rd_base2" rev-parse --verify --quiet "refs/heads/${_rd_extra_name}" >/dev/null 2>&1 \
+               && [[ "$_rd_extra_name" == *.* ]]; }; then
+          ca_release_ok=false
+          ca_release_reason="this command performs more than one release delivery (the push of ${_rd_extra_name} beside the Release creation); one release delivery per command"
+          ca_tier="completion"
+          break
+        fi
+      done
+    fi
     if [[ "$ca_release_kind" == "tag_push" && -z "${ca_release_reason:-}" && -n "${ca_release_tag:-}" ]]; then
       local _rd_base="${base:-$PWD}" _rd_is_tag=false _rd_is_branch=false
       if git -C "$_rd_base" rev-parse --verify --quiet "refs/tags/${ca_release_tag}" >/dev/null 2>&1; then

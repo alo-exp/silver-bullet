@@ -8,6 +8,10 @@ for _ca_var in $(compgen -e | grep -E '^GIT_(DIR|WORK_TREE|COMMON_DIR|NAMESPACE|
   unset "$_ca_var"
 done
 unset _ca_var ENV
+# The real git binary, resolved once before any git stub exists on PATH. Every stub execs this path: resolving
+# `command -v git` after a stub is installed returns the stub, and the stub then execs itself (an endless loop).
+CA_REAL_GIT="$(command -v git)"
+export CA_REAL_GIT
 _ca_tpl() {
   if [[ -z "${_CA_TPL:-}" ]]; then
     _CA_TPL="$TL_TMP/.tpl"
@@ -23,15 +27,19 @@ _ca_tpl() {
     git -C "$_CA_TPL" tag -a v1.0.0 -m "release v1.0.0"
     git -C "$_CA_TPL" push -q "$_CA_BARE" main v1.0.0
     git -C "$_CA_TPL" tag -d v1.0.0 >/dev/null
-    local _git_real=""
-    _git_real="$(command -v git)"
-    {
-      printf '#!/usr/bin/env bash\n'
-      printf 'if [[ "$*" == *"ls-remote"* ]]; then exec %q -C %q ls-remote . "${@: -1}"; fi\n' "$_git_real" "$_CA_BARE"
-      printf 'exec %q "$@"\n' "$_git_real"
-    } >"$TL_BIN/git"
-    chmod +x "$TL_BIN/git"
+    ca_install_git_stub
   fi
+}
+# ca_install_git_stub: a git on PATH that redirects ls-remote to the bare remote and execs the real git otherwise.
+# Safe to call again: it always execs CA_REAL_GIT, never the stub it replaces.
+ca_install_git_stub() {
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf 'if [[ "$*" == *"ls-remote"* ]]; then exec %q -C %q ls-remote . "${@: -1}"; fi\n' "$CA_REAL_GIT" "$_CA_BARE"
+    printf 'exec %q "$@"\n' "$CA_REAL_GIT"
+  } >"$TL_BIN/git"
+  chmod +x "$TL_BIN/git"
+  hash -r
 }
 # ca_sync_remote_tag DIR TAG: make the bare remote's TAG the same object as
 # the local one (P13c fixture sync for Release-creation allows).

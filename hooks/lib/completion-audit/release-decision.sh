@@ -24,9 +24,9 @@
 #
 # Stage inputs (the caller asks; the decision only judges the named stage):
 #   tag_push            the five checks above.
-#   release_create      adds: the remote tag exists at that sha when the
-#                       command verifies it with --verify-tag (gh refuses
-#                       otherwise); without it gh creates the tag itself.
+#   release_create      adds: the remote tag exists at that sha (and equals
+#                       the local tag when one exists), whatever flags the
+#                       command carries -- gh must never create the tag itself.
 #   marketplace_publish adds: a public GitHub Release for that sha.
 #
 # Owner approval: the deploy tier's enterprise-policy check runs before this
@@ -76,8 +76,7 @@ ca_release_slug() {
 #      for it.
 # Printed on stdout; status 1 when nothing can be read.
 ca_release_canonical_slug() {
-  # shellcheck disable=SC2034  # CA_RELEASE_CANONICAL_SLUG is an output read by ca_release_decision
-  local slug="" catalog="" pkg_repo=""
+  local root="${1:-}" slug="" catalog="" pkg_repo=""
   if declare -f sb_iv_jq >/dev/null 2>&1; then
     slug="$(sb_iv_jq -r '.release.canonical_repo // "" | strings' 2>/dev/null || true)"
   fi
@@ -182,7 +181,7 @@ ca_release_decision() {
       CA_RELEASE_DECISION_REASON="the local tag ${tag} (${local_ref}) and the remote tag on ${remote} (${remote_ref}) differ; fetch or re-tag so they agree, then retry"
       return 1
     fi
-  elif [[ "$kind" == "marketplace_publish" || "${CA_RELEASE_REMOTE_TAG_REQUIRED:-false}" == "true" ]]; then
+  elif [[ "$kind" == "marketplace_publish" || "$kind" == "release_create" ]]; then
     remote_ref="$(ca_release_remote_tag "$root" "$remote" "$tag")"
     if [[ -z "$remote_ref" ]]; then
       CA_RELEASE_DECISION_REASON="the remote tag ${tag} does not exist on ${remote}; push it first (git push ${remote} ${tag}) so the release is read from the same object"
@@ -196,6 +195,7 @@ ca_release_decision() {
     else
       local _rd_peeled=""
       _rd_peeled="$(git -C "$root" ls-remote "$remote" "refs/tags/${tag}^{}" 2>/dev/null | awk -v r="refs/tags/${tag}^{}" '$2 == r { print $1; exit }')"
+      [[ -n "$_rd_peeled" ]] || _rd_peeled="$remote_ref"
       if [[ "$_rd_peeled" != "$sha" ]]; then
         CA_RELEASE_DECISION_REASON="the remote tag ${tag} on ${remote} does not point at the release commit ${sha}${_rd_peeled:+ (it points at ${_rd_peeled})}; fetch or re-tag so they agree, then retry"
         return 1

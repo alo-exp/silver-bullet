@@ -330,9 +330,11 @@ check_block "release create plus another tag push" "gh release create $TAGV --ti
 check_block "release create plus many-tags push" "gh release create $TAGV --title $TAGV --notes x; git push origin --tags" "one release delivery per command"
 check_block "release create plus marketplace publish" "gh release create $TAGV --title $TAGV --notes x && bash scripts/sync-release-marketplace-versions.sh --publish 0.1.0" "one release delivery per command"
 check_block "release create plus same-tag plain push" "gh release create $TAGV --title $TAGV --notes x && git push origin $TAGV" "one release delivery per command"
-check_block "two tag pushes" "git push origin $TAGV && git push origin refs/tags/$TAGV" "one release delivery per command"
+check_block "release create plus proven push of another tag" "gh release create $TAGV --title $TAGV --notes x && git push origin refs/tags/v9.9.9" "one release delivery per command"
+check_block "two proven tag pushes" "git push origin refs/tags/$TAGV && git push origin refs/tags/$TAGV" "one release delivery per command"
 run_rd "gh release create $TAGV --title $TAGV --notes x && git push origin refs/tags/$TAGV"
 assert_eq "release create plus proven push of the same tag: allowed" "allow" "$(decision)"
+git -C "$PROJ" branch -f feature/x HEAD 2>/dev/null || git -C "$PROJ" branch feature/x HEAD
 run_rd "gh release create $TAGV --title $TAGV --notes x && git push origin feature/x"
 assert_eq "release create plus branch push: allowed (not a release delivery)" "allow" "$(decision)"
 

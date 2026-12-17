@@ -12,6 +12,8 @@ trap 'printf "FAIL: unexpected exit %s at line %s: %s\n" "$?" "$LINENO" "$BASH_C
 REL='gh release create v1.0.0'
 mkproj rel '.release={require_plugin_runtime_matrix:true} | .skills.required_release=["inst-b"]'
 state inst-a inst-b
+ca_install_git_stub
+ca_tag_at "$PROJ" v1.0.0 HEAD
 run_ca PreToolUse "$REL"
 assert_contains "no matrix files: release blocked" "$(message)" "plugin-runtime release matrix"
 for f in release-live-matrix e2e-live-matrix inline-e2e-matrix; do printf 'something else\n' >"$SB_RUNTIME_STATE_DIR/$f"; done
@@ -47,6 +49,8 @@ unset RUN_DIR
 # pre-release quality sequence
 mkproj qg '.release={require_pre_release_quality_gate:true}'
 state inst-a inst-b silver-create-release
+ca_install_git_stub
+ca_tag_at "$PROJ" v1.0.0 HEAD
 run_ca PreToolUse "$REL"
 assert_contains "missing quality gate state" "$(message)" "pre-release quality sequence has not been completed"
 printf 'adversarial-review-clean\n' >"$QG"
@@ -85,6 +89,8 @@ write_exec "$PLUGIN/scripts/validate-sentinel-skills-manifest.sh" 0
 # RC matrix: the predicate is the plugin's own; markers must be live passes for the commit being released
 mkproj rc '.release={require_rc_matrix:true}'
 state inst-a inst-b silver-create-release
+ca_install_git_stub
+ca_tag_at "$PROJ" v1.0.0 HEAD
 mkdir -p "$PROJ/scripts/lib"
 printf 'sb_smoke_rc_markers_complete() { return 0; }\n' >"$PROJ/scripts/lib/pre-release-host-isolation.sh"
 run_ca PreToolUse "$REL"
@@ -121,6 +127,8 @@ rm -rf "$RCDIR"
 # release skill lists
 mkproj relskills '.skills.required_release=["inst-b"]'
 state inst-a
+ca_install_git_stub
+ca_tag_at "$PROJ" v1.0.0 HEAD
 run_ca PreToolUse "$REL"
 assert_contains "configured release skill is required" "$(message)" "/inst-b"
 mkproj relbad '.skills.required_release="oops"'
@@ -143,6 +151,8 @@ assert_contains "devops release default list applies" "$(message)" "silver-creat
 # ── more release matrix variants and CI listings ─────────────────────────────
 mkproj matrices '.release={require_plugin_runtime_matrix:true} | .skills.required_release=["inst-b"]'
 state inst-a inst-b
+ca_install_git_stub
+ca_tag_at "$PROJ" v1.0.0 HEAD
 set_matrix() { printf 'matrix=%s\n' "$1" >"$SB_RUNTIME_STATE_DIR/release-live-matrix"; printf 'matrix=%s\n' "$2" >"$SB_RUNTIME_STATE_DIR/e2e-live-matrix"; printf 'matrix=%s\ncommit=%s\n' "$3" "$(git -C "$PROJ" rev-parse HEAD)" >"$SB_RUNTIME_STATE_DIR/inline-e2e-matrix"; }
 set_matrix full-claude-codex full-claude-codex inline-full-surface
 run_ca PreToolUse "$REL"; assert_eq "full claude+codex matrix accepted" "allow" "$(decision)"
@@ -154,6 +164,8 @@ set_matrix codex-only claude-only inline-full-surface
 run_ca PreToolUse "$REL"; assert_eq "inconsistent matrix pair rejected" "deny" "$(decision)"
 set_matrix claude-only claude-only inline-partial
 run_ca PreToolUse "$REL"; assert_eq "inline matrix must be the full surface" "deny" "$(decision)"
+set_matrix claude-only claude-only inline-full-surface
+set_matrix claude-only claude-only inline-full-surface
 # ── R14-16: the inline marker must be bound to the tree being released ─────────────────────────────
 INL="$SB_RUNTIME_STATE_DIR/inline-e2e-matrix"
 GC=(git -C "$PROJ" -c user.email=t@e.x -c user.name=t)
@@ -185,12 +197,34 @@ run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="$(green)"; assert_eq "commit= equ
 # The branch name is a counter, never $RANDOM: 15 random bits collide among 20 variants about once in 170 runs
 # ("fatal: a branch named ... already exists", exit 128), and each variant branch is deleted when it is judged.
 VARIANT_N=0
+ca_install_git_stub() {
+  local _real="${CA_REAL_GIT:-}"
+  if [[ -z "$_real" || "$_real" == "$TL_BIN/git" ]]; then
+    local _p=""
+    for _p in ${PATH//:/ }; do
+      if [[ -x "$_p/git" && "$_p/git" != "$TL_BIN/git" ]]; then
+        _real="$_p/git"
+        break
+      fi
+    done
+  fi
+  [[ -n "$_real" ]] || _real="$(command -v git)"
+  CA_REAL_GIT="$_real"
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf 'if [[ "$*" == *"ls-remote"* ]]; then exec %q -C %q ls-remote . "${@: -1}"; fi\n' "$_real" "$_CA_BARE"
+    printf 'exec %q "$@"\n' "$_real"
+  } >"$TL_BIN/git"
+  chmod +x "$TL_BIN/git"
+  hash -r
+}
 variant() {
   local name="$1" expect="$2" setup="$3" vb
   VARIANT_N=$((VARIANT_N + 1)); vb="variant-$$-$VARIANT_N"
   git -C "$PROJ" checkout -q -b "$vb" "$OLD_SHA"
   ( cd "$PROJ" && eval "$setup" )
   "${GC[@]}" add -A; "${GC[@]}" commit -q -m "variant" --allow-empty
+  ca_install_git_stub
   ca_tag_at "$PROJ" v1.0.0 HEAD
   printf 'matrix=inline-full-surface\ncommit=%s\n' "$OLD_SHA" >"$INL"
   run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="$(green)"
@@ -228,28 +262,40 @@ git -C "$PROJ" config advice.addEmbeddedRepo false
 variant "a submodule (gitlink) added at an allowlisted prose path is rejected" deny 'git init -q site/sub.html && git -C site/sub.html -c user.email=t@e.x -c user.name=t commit -q --allow-empty -m sub'
 rm -rf "$PROJ/site/sub.html"   # the nested repository the variant created is untracked on the base branch: keep it out of later variants
 # fail closed: the diff file cannot be created (mktemp fails for it only), the marker is rejected
-GIT_REAL="$(command -v git)"
 MKTEMP_REAL="$(command -v mktemp)"
 tl_stub mktemp "case \"\$*\" in *sb-surface-diff*) exit 1 ;; esac; exec $MKTEMP_REAL \"\$@\""
 variant "an uncreatable surface-diff temp file rejects the marker (fail closed)" deny 'echo more >>CHANGELOG.md'
 rm -f "$TL_BIN/mktemp"
 # fail closed: the allowlisted JSON cannot be read at the marker's commit, or at the released commit
 variant_json_bump='jq ".version=\"1.1.0\"" package.json >p.tmp && mv p.tmp package.json'
-tl_stub git "if [[ \"\$*\" == *' show ${OLD_SHA}:package.json'* ]]; then exit 1; fi; exec $GIT_REAL \"\$@\""
+# ca_git_fault PATTERN: a git stub that fails for commands matching PATTERN (a case glob) and execs the real git otherwise.
+# It keeps the ls-remote redirect, so the gate still reads the bare remote's tag while only PATTERN fails.
+ca_git_fault() {
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf 'if [[ "$*" == *"ls-remote"* ]]; then exec %q -C %q ls-remote . "${@: -1}"; fi\n' "$CA_REAL_GIT" "$_CA_BARE"
+    printf 'if [[ "$*" == %s ]]; then exit 1; fi\n' "$1"
+    printf 'exec %q "$@"\n' "$CA_REAL_GIT"
+  } >"$TL_BIN/git"
+  chmod +x "$TL_BIN/git"
+  hash -r
+}
+ca_git_fault "*' show ${OLD_SHA}:package.json'*"
 variant "an allowlisted JSON unreadable at the marker's commit rejects the marker (fail closed)" deny "$variant_json_bump"
-tl_stub git "if [[ \"\$*\" == *' show '*':package.json'* && \"\$*\" != *' show ${OLD_SHA}:package.json'* ]]; then exit 1; fi; exec $GIT_REAL \"\$@\""
+ca_git_fault "*' show '*':package.json'*"
 variant "an allowlisted JSON unreadable at the released commit rejects the marker (fail closed)" deny "$variant_json_bump"
-rm -f "$TL_BIN/git"
+ca_install_git_stub
 variant "the same JSON bump with working git is still accepted" allow "$variant_json_bump"
 # fail closed: when git cannot produce the diff since the marker's commit, the marker is rejected
-tl_stub git "if [[ \"\$*\" == *'diff '* ]]; then exit 1; fi; exec $GIT_REAL \"\$@\""
+ca_git_fault "*'diff '*"
 printf 'matrix=inline-full-surface\ncommit=%s\n' "$OLD_SHA" >"$INL"
 "${GC[@]}" commit -q --allow-empty -m "next"
 run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="$(green)"; assert_eq "an unreadable diff since the marker's commit is rejected (fail closed)" "deny" "$(decision)"
-rm -f "$TL_BIN/git"
+ca_install_git_stub
 # a squash/rebase equivalent: a new commit with the same tree and no ancestry is accepted
 SQ="$("${GC[@]}" commit-tree "HEAD^{tree}" -m squash)"
 git -C "$PROJ" update-ref refs/tags/v1.0.0 "$SQ"
+ca_install_git_stub
 ca_sync_remote_tag "$PROJ" v1.0.0
 git -C "$PROJ" checkout -q --detach "$SQ"
 ca_sync_remote_tag "$PROJ" v1.0.0
@@ -276,6 +322,7 @@ set_matrix claude-only claude-only inline-full-surface
 set_matrix claude-only claude-only inline-full-surface
 SHA="$(git -C "$PROJ" rev-parse HEAD)"
 git -C "$PROJ" tag -f v1.0.0 HEAD
+ca_install_git_stub
 ca_sync_remote_tag "$PROJ" v1.0.0
 run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="[{\"id\":101,\"name\":\"CI\",\"path\":\".github/workflows/ci.yml\",\"event\":\"push\",\"status\":\"in_progress\",\"conclusion\":null,\"head_branch\":\"main\",\"head_sha\":\"$SHA\",\"created_at\":\"1\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}},{\"id\":102,\"name\":\"Lint\",\"path\":\".github/workflows/lint.yml\",\"event\":\"push\",\"status\":\"completed\",\"conclusion\":\"failure\",\"head_branch\":\"main\",\"head_sha\":\"$SHA\",\"created_at\":\"2\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}},{\"id\":103,\"name\":\"Old\",\"path\":\".github/workflows/old.yml\",\"event\":\"push\",\"status\":\"completed\",\"conclusion\":\"failure\",\"head_branch\":\"main\",\"head_sha\":\"other\",\"created_at\":\"3\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}}]"
 assert_contains "several non-green workflows are all listed" "$(message)" ".github/workflows/lint.yml [push@main]: red"
@@ -290,6 +337,8 @@ assert_eq "only the latest run per workflow counts" "allow" "$(decision)"
 mkproj mkkey
 sb_integrity_baseline "$(cd "$PROJ" && pwd -P)" session
 mkproj relrec '.skills.required_release=["inst-b"] | .skills.required_deploy=["inst-a"]'
+ca_install_git_stub
+ca_tag_at "$PROJ" v1.0.0 HEAD
 state inst-a
 run_ca PreToolUse "$REL"
 assert_contains "recorded release skill is required" "$(message)" "/inst-b"
@@ -298,6 +347,8 @@ run_ca PreToolUse "$REL"
 assert_contains "an emptied live release list does not lift it: the drift stops delivery" "$(message)" "ENFORCEMENT CONTRACT CHANGED"
 assert_contains "and tells the agent to ask the user" "$(message)" "Ask the user"
 mkproj reldevopsrec '.project.active_workflow="devops-cycle" | .skills.required_deploy_devops=["inst-a"] | .skills.required_release_devops=["inst-b"]'
+ca_install_git_stub
+ca_tag_at "$PROJ" v1.0.0 HEAD
 state inst-a
 run_ca PreToolUse "$REL"
 assert_contains "recorded devops release list is used" "$(message)" "/inst-b"

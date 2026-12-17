@@ -127,6 +127,24 @@ def _classify_marketplace(entries):
             "version": bare, "remote": "", "tags": ["v" + bare]}
 
 
+def _push_tags(info):
+    """(proven, candidates) tag names one push entry delivers; None when the
+    entry pushes many refs or a computed/glob/delete refspec (the caller raises
+    Deny for those). A plain name is a candidate the caller resolves."""
+    proven, candidates = [], []
+    for spec in info.get("refspecs") or []:
+        if not isinstance(spec, str):
+            return None
+        if spec.startswith(":") or _computed(spec) or "*" in spec:
+            return None
+        dst = spec.lstrip("+").split(":", 1)[-1] if ":" in spec else spec
+        if dst.startswith("refs/tags/"):
+            proven.append(dst[len("refs/tags/"):])
+        elif ":" not in spec and dst:
+            candidates.append(dst)
+    return proven, candidates
+
+
 def _classify_tag_push(pushes):
     """The tag_push facts from the push records (shell_analysis ``push``), or None.
 
@@ -137,22 +155,34 @@ def _classify_tag_push(pushes):
     if not pushes:
         return None
     if len(pushes) > 1:
-        # Several pushes in one command: release delivery only when one of them
-        # provably delivers a tag (a refs/tags/ destination, a computed refspec,
-        # or a many-tags push). Plain branch chains stay ordinary delivery.
-        def _tagish(info):
+        # Several pushes in one command: readable only when every push is a
+        # proven (refs/tags/) push of the SAME single tag (e.g. a Release
+        # creation paired with pushing its own tag); the caller judges that
+        # one delivery. Any other tag-ish push (a plain candidate name, a
+        # computed refspec, many refs) is more than one delivery. Plain
+        # branch chains stay ordinary delivery (None).
+        proven_tags = []
+        tagish = False
+        for info in pushes:
             if info.get("all") or info.get("mirror") or info.get("follow_tags"):
-                return True
-            for spec in info.get("refspecs") or []:
-                if not isinstance(spec, str):
-                    continue
-                if _computed(spec):
-                    return True
-                dst = spec.lstrip("+").split(":", 1)[-1] if ":" in spec else spec
-                if dst.startswith("refs/tags/"):
-                    return True
-            return False
-        if any(_tagish(info) for info in pushes):
+                tagish = True
+                continue
+            got = _push_tags(info)
+            if got is None:
+                tagish = True
+                continue
+            proven, candidates = got
+            if candidates:
+                tagish = True
+            proven_tags.extend(proven)
+        if proven_tags and not tagish and len(set(proven_tags)) == 1:
+            remote = pushes[0].get("remote") or ""
+            tag = proven_tags[0]
+            return {"kind": "tag_push", "ok": True, "reason": "", "tag": tag,
+                    "version": tag[1:] if tag.startswith("v") else tag,
+                    "remote": remote, "tags": [tag], "paired": True,
+                    "extra_tags": []}
+        if tagish or proven_tags:
             raise Deny("this command pushes %d times; one release delivery per command" % len(pushes))
         return None
     info = pushes[0]
@@ -160,6 +190,8 @@ def _classify_tag_push(pushes):
     refspecs = [r for r in (info.get("refspecs") or [])]
     if info.get("all") or info.get("mirror") or info.get("follow_tags"):
         raise Deny("a push of many refs (--all/--mirror/--tags) cannot be read as one tag")
+    # Per-refspec Deny texts are preserved by scanning here (the shared helper
+    # only reports unreadable as None); keep the loop for the exact reasons.
     proven, candidates = [], []
     for spec in refspecs:
         if not isinstance(spec, str):
@@ -183,7 +215,8 @@ def _classify_tag_push(pushes):
     tag = tags[0]
     return {"kind": "tag_push", "ok": bool(proven), "reason": "", "tag": tag,
             "version": tag[1:] if tag.startswith("v") else tag,
-            "remote": remote, "tags": [tag]}
+            "remote": remote, "tags": [tag], "paired": bool(proven),
+            "extra_tags": list(candidates)}
 
 
 def _release_create_kind(result):
@@ -233,11 +266,12 @@ def release_delivery(result, base_dir=None, environ=None):
         try:
             tag = _classify_tag_push(result.get("push") or [])
         except Deny as exc:
-            # A readable Release creation in the same command governs (below);
-            # a tag-push deny only stands when it is the sole delivery.
-            if not any(k["kind"] == "release_create" and k.get("ok") for k in kinds):
-                raise
-            tag = None
+            # A Release creation (or marketplace publish) in the same command
+            # makes this more than one delivery: name the rule instead of the
+            # push-local reason. A solo push keeps its exact Deny.
+            if kinds:
+                raise Deny("this command performs more than one release delivery; one release delivery per command") from exc
+            raise
         if tag is not None:
             kinds.append(tag)
         elif push_entries and not kinds:
@@ -250,14 +284,34 @@ def release_delivery(result, base_dir=None, environ=None):
         return _deny(kind, reason)
     if not kinds:
         return {"kind": "", "ok": True, "reason": "", "tag": "", "version": "", "remote": "", "tags": []}
+    # "paired" stays on during the pairing decision below and is stripped
+    # from whatever is returned. (The Deny path uses _deny, never "paired".)
     if len(kinds) > 1:
-        # A readable Release creation alongside other pushes: judge the Release
-        # (its tag/commit rules govern); the pushes ride the same floor. Only
-        # when no kind is individually readable does the command deny here.
-        for k in kinds:
-            if k["kind"] == "release_create" and k.get("ok"):
-                return k
+        # More than one delivery kind. Readable only as a Release paired with
+        # its own proven (refs/tags/) push of the same tag. A plain-name push
+        # beside a Release is a second delivery only when it names the release
+        # tag (a branch push of any other name rides the Release floor).
+        # Every other combination blocks as more than one delivery.
+        rel = next((k for k in kinds if k["kind"] == "release_create"), None)
+        others = [k for k in kinds if k["kind"] != "release_create"]
+        if rel is not None and rel.get("ok"):
+            def _ok_pair(k):
+                return bool(k.get("paired") and k.get("tag") == rel.get("tag"))
+            def _ok_extra(k):
+                return bool(k["kind"] == "tag_push" and not k.get("paired"))
+            if all(_ok_pair(k) or _ok_extra(k) for k in others):
+                extra = []
+                for k in others:
+                    extra.extend(k.get("extra_tags") or [])
+                    if not k.get("paired") and k.get("tag"):
+                        extra.append(k["tag"])
+                rel["extra_tags"] = list(dict.fromkeys(extra))
+                rel.pop("paired", None)
+                return rel
         return _deny(kinds[0]["kind"],
-                     "this command performs more than one release delivery (%s); do one at a time"
+                     "this command performs more than one release delivery (%s); one release delivery per command"
                      % ", ".join(sorted({k["kind"] for k in kinds})))
+    for k in kinds:
+        k.pop("paired", None)
+        k.pop("extra_tags", None)
     return kinds[0]
