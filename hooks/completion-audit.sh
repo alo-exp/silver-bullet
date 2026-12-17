@@ -67,7 +67,7 @@ for _ca_mod in classify gates state-helpers planning-tier change-class release-d
   fi
 done
 if [[ -n "$_ca_missing_mod" ]]; then
-  sb_missing_module_delivery_gate "completion-audit" "$_ca_missing_mod" "" "$input" ca_classify_command
+  sb_missing_module_delivery_gate "completion-audit" "$_ca_missing_mod" "$input" ca_classify_command
   exit 0
 fi
 
