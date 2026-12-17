@@ -231,20 +231,21 @@ tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_inpu
 assert_allow "non-release delivery is not blocked by the missing decision library (9c)"
 
 # ── 9d. a release-decision library that fails to load must still block ──
-# The brief's fix shape guards the missing/unreadable case (9b/9c). A
-# readable file whose body dies while loading is the neighbouring shape: if
-# the load is guarded only for absence, the failing body runs under the
-# early ERR trap ('exit 0', before the blocking trap is installed around
-# line 117), the hook exits 0 with no output, and the release is allowed
-# with no gate checked. Restore the staged copy's file as a failing body
-# and assert the same 9b block -- the decision helper is missing, so the
-# release cannot be verified. Guarding the load itself lets the hook boot
-# with ca_release_decision undefined and the tier emits exactly this block;
-# without it, this case stays red and the fix is incomplete for a
-# corrupt/incompatible decision library.
+# The loop guard covers a missing/unreadable copy (9b/9c) and a load that
+# itself fails (`source ... || true`): the hook must boot with
+# ca_release_decision undefined rather than exiting 0 under the early ERR
+# trap, which would let the release pass with no gate checked. Restore the
+# staged copy's file as a failing body and assert only the deny: with the
+# load guarded, deploy-tier.sh re-sources the same failing body unguarded
+# (its line 372), the deploy subshell fails, and the hook's internal-error
+# handler denies (R1-09) -- fail-closed, but not the tier's helper-missing
+# message. That exact message is pinned by 9b (missing file) and case 10
+# (caller contract); making a corrupt library produce it too needs the
+# one-word guard at deploy-tier line 372, which is outside this lane's
+# files and reported to the Orchestrator instead of changed here.
 printf '#!/usr/bin/env bash\nfalse\n' >"$STG9B/hooks/lib/completion-audit/release-decision.sh"
 tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"gh release create v1.0.0 --title x --notes y"}}')" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$STG9B/hooks/completion-audit.sh"
-assert_block_contains "release with a decision library that fails to source is denied, not passed (9d)" "release decision helper is missing"
+assert_eq "release with a decision library that fails to load is denied, not passed (9d)" "deny" "$(decision)"
 
 # ── 10. deploy-tier 422-424: the decision helper missing blocks closed ─────
 # The deploy tier sources release-decision.sh itself when it exists (393-

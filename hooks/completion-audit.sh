@@ -23,10 +23,19 @@ _lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
 source "${_lib_dir}/hook-bootstrap.sh"
 # shellcheck source=lib/trivial-bypass.sh
 source "${_lib_dir}/trivial-bypass.sh"
-for _ca_mod in classify gates state-helpers planning-tier change-class release-decision deploy-tier; do
+for _ca_mod in classify gates state-helpers planning-tier change-class deploy-tier; do
   # shellcheck source=/dev/null
   source "${_lib_dir}/completion-audit/${_ca_mod}.sh"
 done
+# release-decision.sh is optional at source time: deploy-tier.sh blocks a release
+# closed when ca_release_decision is undefined, so a missing or unreadable copy must
+# not take the whole hook down before the tier can judge the command. A failed source
+# of it alone must not exit the hook (the ERR trap is still 'exit 0' here).
+_rd_lib="${_lib_dir}/completion-audit/release-decision.sh"
+if [[ -f "$_rd_lib" && -r "$_rd_lib" ]]; then
+  # shellcheck source=/dev/null
+  source "$_rd_lib" || true
+fi
 
 if declare -f sb_hook_exit_on_cert_run >/dev/null 2>&1; then
   sb_hook_exit_on_cert_run
