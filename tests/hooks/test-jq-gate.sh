@@ -187,6 +187,16 @@ assert_eq "module gate: the caller's classifier decides" deny "$(verdict)"
 tl_run bash -c 'cd "$1"; source "$2"; ship_cls(){ [[ $1 == *ship* ]]; }; sb_missing_module_delivery_gate t x.sh "$3" ship_cls; echo ALLOWED' _ "$SB" "$GATE" "$(payload PreToolUse Bash 'git push')"
 assert_eq "module gate: the caller's classifier can also allow" allow "$(verdict)"
 
+# Without hook-output.sh (SOLO has no neighbours): a static deny, event-aware, names kept apart and
+# stripped to safe characters (a quote or backslash can never break the JSON).
+modgate_solo() { # EVENT FILES
+  tl_run bash -c 'cd "$1"; source "$4"; source "$2"; sb_missing_module_delivery_gate "h\"x" "$5" "$3"; echo ALLOWED' _ "$SB" "$SOLO/jq-gate.sh" "$(payload "$1" Bash 'git push')" "$LIBDIR/sb-project-gate.sh" "$2"
+}
+modgate_solo PreToolUse 'ca/a"b.sh ca/c\d.sh'
+assert_eq "module gate without hook-output.sh: static PreToolUse deny, names kept apart" '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Silver Bullet module missing (ca/ab.sh ca/cd.sh) for hx — reinstall Silver Bullet"}}' "$TL_OUT"
+modgate_solo PostToolUse 'ca/a.sh'
+assert_eq "module gate without hook-output.sh: static PostToolUse block" '{"decision":"block","reason":"Silver Bullet module missing (ca/a.sh) for hx — reinstall Silver Bullet"}' "$TL_OUT"
+
 # ---- real hooks without jq --------------------------------------------------
 run_hook_nojq() { # hook payload
   tl_run_stdin "$2" env PATH="$NOJQ" bash -c 'cd "$1" && exec bash "$2"' _ "$SB" "$TL_REPO_ROOT/hooks/$1"
