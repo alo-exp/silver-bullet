@@ -27,12 +27,18 @@ _lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
 # and a delivery verb anywhere in the payload (the pattern of jq-gate.sh's _SB_JQ_DELIVERY_RE; a JSON
 # "\n" counts as a line break) get a static deny, for the event the payload names.
 if [[ ! -r "${_lib_dir}/jq-gate.sh" ]]; then
+  # A directory is a project when it holds both contract files.
+  _ca_contract_files=(.silver-bullet.json silver-bullet.md)
+  _ca_has_contract() {
+    local f
+    for f in "${_ca_contract_files[@]}"; do [[ -f "${1}/${f}" ]] || return 1; done
+  }
   _ca_dir="${PWD}"
   _ca_in_project=false
   _ca_root="${SILVER_BULLET_PROJECT_ROOT:-}"
-  [[ -n "$_ca_root" && -f "${_ca_root%/}/.silver-bullet.json" && -f "${_ca_root%/}/silver-bullet.md" ]] && _ca_in_project=true
+  [[ -n "$_ca_root" ]] && _ca_has_contract "${_ca_root%/}" && _ca_in_project=true
   while [[ "$_ca_in_project" == false && -n "$_ca_dir" ]]; do
-    [[ -f "${_ca_dir}/.silver-bullet.json" && -f "${_ca_dir}/silver-bullet.md" ]] && _ca_in_project=true
+    _ca_has_contract "$_ca_dir" && _ca_in_project=true
     [[ -d "${_ca_dir}/.git" ]] && break
     _ca_dir="${_ca_dir%/*}"
   done
