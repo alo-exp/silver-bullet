@@ -366,13 +366,6 @@ fi
 # Success falls through to the normal floor below, so the delivery is allowed
 # exactly once.
 if [[ -n "${ca_release_kind:-}" ]]; then
-  # shellcheck disable=SC2154  # set by completion-audit.sh (the sourced lib dir)
-  if [[ -f "${_lib_dir}/completion-audit/release-decision.sh" ]]; then
-    # shellcheck source=completion-audit/release-decision.sh
-    # Guarded: a copy that fails to load leaves ca_release_decision undefined, and the
-    # helper-missing block below then blocks closed instead of killing the tier subshell.
-    source "${_lib_dir}/completion-audit/release-decision.sh" || true
-  fi
   if declare -f ca_release_decision >/dev/null 2>&1; then
     # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
     CA_RELEASE_REQUIRED_SKILLS="$required_skills"

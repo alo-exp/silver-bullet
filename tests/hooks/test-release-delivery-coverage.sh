@@ -25,7 +25,8 @@
 #   deploy-tier.sh 249-255   both-branch-and-tag recheck in the deploy tier
 #   deploy-tier.sh 272-283   release-commit resolution blocks and the
 #                            empty-sha (no HEAD) block
-#   deploy-tier.sh 393-396   the release-decision library is sourced
+#   deploy-tier.sh 368-369   (P13o removed the tier re-source; the
+#                            decision is preloaded by completion-audit.sh)
 #   deploy-tier.sh 416-420   a decision failure emits the handoff block
 #   deploy-tier.sh 422-424   the decision helper missing blocks closed
 #   deploy-tier.sh 548-571   GitHub-mode /verify-tests freshness arms
@@ -79,7 +80,7 @@ assert_block_contains() { # name needle
 # ── 1. a proven tag push is completion at classify (195) and allowed ───────
 new_ready cov1 "$(readme_green)"
 run_ca PreToolUse "git push origin refs/tags/v1.0.0"
-assert_allow "proven refs/tags push with every gate satisfied (195, 393-396)"
+assert_allow "proven refs/tags push with every gate satisfied (195)"
 run_ca PreToolUse "git push origin HEAD:refs/tags/v1.0.0"
 assert_allow "HEAD:refs/tags push with every gate satisfied (195)"
 
@@ -323,8 +324,8 @@ tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_inpu
 assert_block_contains "release with a decision library defining no helper is denied by the tier (9h, retrospective)" "the release decision helper is missing"
 
 # ── 10. deploy-tier 422-424: the decision helper missing blocks closed ─────
-# The deploy tier sources release-decision.sh itself when it exists (393-
-# 396) and blocks when ca_release_decision is still undefined (422-424).
+# The deploy tier blocks when ca_release_decision is still undefined
+# (the declare -f check); it no longer re-sources the library (P13o).
 # A staged hook without the file never boots (completion-audit.sh sources
 # it unconditionally at line 28), so drive the tier function through its
 # caller contract instead (the release-decision-coverage pattern): source
