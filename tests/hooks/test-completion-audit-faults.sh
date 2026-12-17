@@ -110,4 +110,35 @@ assert_eq "project gate refusing: hook exits quietly" "none" "$(decision)"
 assert_eq "exit status 0" 0 "$TL_STATUS"
 unstage
 
+
+# ── a missing completion-audit module must fail closed (P13i) ────────────────
+# A partial plugin copy (a module file gone) used to source-fail, trip the ERR
+# trap, and exit 0 — letting release and push through. In an initiated SB
+# project a delivery command must instead deny, naming the missing file and
+# telling the user to reinstall; read-only commands and non-SB repos pass.
+REL_FULL='gh release create v1.0.0 --title x --notes y'
+PUSH='git push origin main'
+for _missing_mod in release-decision deploy-tier; do
+  stage "s5-$_missing_mod"
+  rm -f "$STG/hooks/lib/completion-audit/$_missing_mod.sh"
+  mkproj "c5-$_missing_mod"
+  run_ca PreToolUse "$REL_FULL"
+  assert_eq "missing $_missing_mod: release create is denied" "deny" "$(decision)"
+  assert_contains "missing $_missing_mod: the deny names the file" "$(message)" "completion-audit/$_missing_mod.sh"
+  assert_contains "missing $_missing_mod: the deny says to reinstall" "$(message)" "Reinstall Silver Bullet"
+  run_ca PreToolUse "$PUSH"
+  assert_eq "missing $_missing_mod: push is denied" "deny" "$(decision)"
+  assert_contains "missing $_missing_mod: the push deny names the file" "$(message)" "completion-audit/$_missing_mod.sh"
+  run_ca PreToolUse 'git status'
+  assert_eq "missing $_missing_mod: read-only commands still pass" "none" "$(decision)"
+  assert_eq "missing $_missing_mod: exit status 0" 0 "$TL_STATUS"
+  OTHER="$TL_TMP/other-$_missing_mod"
+  tl_git_repo "$OTHER"
+  RUN_DIR="$OTHER" run_ca PreToolUse "$REL_FULL"
+  assert_eq "missing $_missing_mod: a non-SB repository still passes" "none" "$(decision)"
+  assert_eq "missing $_missing_mod: non-SB exit status 0" 0 "$TL_STATUS"
+  unstage
+done
+unset _missing_mod REL_FULL PUSH OTHER RUN_DIR
+
 tl_results
