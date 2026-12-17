@@ -354,17 +354,31 @@ def release_delivery(result, base_dir=None, environ=None):
     # from whatever is returned. (The Deny path uses _deny, never "paired".)
     if len(kinds) > 1:
         # More than one delivery kind. Readable only as a Release paired with
-        # its own proven (refs/tags/) push of the same tag. A plain-name push
-        # beside a Release is a second delivery only when it names the release
-        # tag (a branch push of any other name rides the Release floor).
-        # Every other combination blocks as more than one delivery.
+        # its own proven (refs/tags/) push of the same tag. An unpaired
+        # plain-name push beside a Release is another possible release
+        # delivery and blocks: this module holds no checkout facts, so a
+        # name is proven a branch only by its shape -- a ``/`` (feature/x)
+        # never looks like a version tag, while the release tag itself, a
+        # version name, or any dotted name may be a tag and must block
+        # (fail-closed, mirroring classify.sh's extra_tags fallback, which
+        # blocks a dot-containing name that is not a known branch). A plain
+        # name with neither shape stays readable here and is handed to
+        # classify.sh as an extra tag for checkout resolution. Every other
+        # combination blocks as more than one delivery.
         rel = next((k for k in kinds if k["kind"] == "release_create"), None)
         others = [k for k in kinds if k["kind"] != "release_create"]
         if rel is not None and rel.get("ok"):
             def _ok_pair(k):
                 return bool(k.get("paired") and k.get("tag") == rel.get("tag"))
             def _ok_extra(k):
-                return bool(k["kind"] == "tag_push" and not k.get("paired"))
+                if k["kind"] != "tag_push" or k.get("paired"):
+                    return False
+                name = k.get("tag") or ""
+                if "/" in name:
+                    return True
+                if name == rel.get("tag") or VERSION_RE.match(name) or "." in name:
+                    return False
+                return True
             if all(_ok_pair(k) or _ok_extra(k) for k in others):
                 extra = []
                 for k in others:
