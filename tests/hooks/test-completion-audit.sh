@@ -20,6 +20,24 @@ source "$REPO_ROOT/tests/lib/testlib.sh"
 TL_TMP="$(mktemp -d "${TMPDIR:-/tmp}/ca-plugin.XXXXXX")"
 # the hook runs from a copy of the plugin: validators and the RC predicate are loaded from the plugin root
 HOOK="$(tl_fake_plugin_root)/hooks/completion-audit.sh"
+# P13c: every project gets a real bare remote holding v1.0.0 at its HEAD, so
+# allowed Release creations read a remote tag. setup() syncs it per project.
+CA_BARE="$TL_TMP/ca-bare.git"
+git init -q --bare "$CA_BARE"
+GIT_REAL_BIN="$(command -v git)"
+{
+  printf '#!/usr/bin/env bash\n'
+  printf 'if [[ "$*" == *"ls-remote"* ]]; then exec %q -C %q ls-remote . "${@: -1}"; fi\n' "$GIT_REAL_BIN" "$CA_BARE"
+  printf 'exec %q "$@"\n' "$GIT_REAL_BIN"
+} >"$TL_TMP/git-stub"
+mkdir -p "$TL_TMP/bin"
+mv "$TL_TMP/git-stub" "$TL_TMP/bin/git"
+chmod +x "$TL_TMP/bin/git"
+export PATH="$TL_TMP/bin:$PATH"
+ca_sync_release_tag() { # DIR: (re)tag v1.0.0 at DIR HEAD and push it to the bare remote
+  "$GIT_REAL_BIN" -C "$1" tag -f v1.0.0 HEAD
+  "$GIT_REAL_BIN" -C "$1" push -q -f "$CA_BARE" "refs/tags/v1.0.0:refs/tags/v1.0.0"
+}
 CURRENT_CONFIG_VERSION="$(jq -r '.config_version' "$REPO_ROOT/templates/silver-bullet.config.json.default")"
 PASS=0
 FAIL=0
@@ -325,6 +343,7 @@ EOF
   # an origin whose default branch is known locally: the push scope needs refs/remotes/origin/HEAD
   base_branch="$(git -C "$TMPGIT" symbolic-ref --short HEAD)"
   git -C "$TMPGIT" remote add origin https://example.test/acme/app.git
+  ca_sync_release_tag "$TMPGIT"
   git -C "$TMPGIT" update-ref "refs/remotes/origin/${base_branch}" HEAD
   git -C "$TMPGIT" symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/${base_branch}"
   git -C "$TMPGIT" checkout -q -b feature/test 2>/dev/null || true

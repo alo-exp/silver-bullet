@@ -768,6 +768,28 @@ class ReleaseDeliveryClassificationTest(unittest.TestCase):
             self.assertIn("marketplace_publish", r["actions"], cmd)
             self.assertFalse(r.get("release_delivery", {}).get("ok", True), cmd)
 
+    def test_multiple_release_deliveries_block_as_one_per_command(self):
+        # P13c gap 2: a readable Release creation must not hide another delivery.
+        for cmd in ("gh release create v0.1.0 --title v0.1.0 --notes x && git push origin v9.9.9",
+                    "gh release create v0.1.0 --title v0.1.0 --notes x; git push origin --tags",
+                    "gh release create v0.1.0 --title v0.1.0 --notes x && git push origin v0.1.0",
+                    "gh release create v0.1.0 --notes x && bash scripts/sync-release-marketplace-versions.sh --publish 0.1.0",
+                    "git push --tags && gh release create v0.1.0 --generate-notes"):
+            r = self.go(cmd)
+            self.assertEqual(r["tier"], "completion", cmd)
+            self.assertFalse(r["release_delivery"]["ok"], cmd)
+            self.assertIn("one release delivery per command", r["release_delivery"]["reason"], cmd)
+
+    def test_release_create_with_proven_same_tag_push_stays_readable(self):
+        r = self.go("gh release create v0.1.0 --title v0.1.0 --notes x && git push origin refs/tags/v0.1.0")
+        self.assertEqual(r["release_delivery"]["kind"], "release_create")
+        self.assertTrue(r["release_delivery"]["ok"], r["release_delivery"])
+
+    def test_release_create_with_branch_push_stays_readable(self):
+        r = self.go("gh release create v0.1.0 --title v0.1.0 --notes x && git push origin feature/x")
+        self.assertEqual(r["release_delivery"]["kind"], "release_create")
+        self.assertTrue(r["release_delivery"]["ok"], r["release_delivery"])
+
 
 if __name__ == "__main__":
     unittest.main()

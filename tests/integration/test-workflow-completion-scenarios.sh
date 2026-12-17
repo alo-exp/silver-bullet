@@ -76,6 +76,7 @@ write_e2e_live_matrix_marker
 write_inline_e2e_matrix_marker
 write_quality_gate_state_marker
 write_release_ci_runs_marker
+ca_sync_release_tag "$TMPDIR_TEST"
 out=$(run_completion_audit "PreToolUse" "gh release create v1.0.0")
 assert_allowed "S3.2: release allowed with all skills" "$out"
 

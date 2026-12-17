@@ -109,6 +109,19 @@ decision() {
          elif .decision then .decision else "allow" end' <<<"$TL_OUT" 2>/dev/null || echo invalid
 }
 message() { jq -r '.reason // .hookSpecificOutput.permissionDecisionReason // .hookSpecificOutput.message // ""' <<<"$TL_OUT"; }
+# assert_no_delivery_write LABEL: the hook judged but never performed the action
+# itself, so its gh/git logs show no write call for this run (P13c).
+assert_no_delivery_write() {
+  local label="$1" hits=""
+  hits="$(grep -E 'release create|releases.*-X POST|releases.*--method[= ]POST| push ' "$GHLOG" 2>/dev/null || true)"
+  assert_eq "$label: hook performed no delivery write" "" "$hits"
+}
+# assert_remote_tag_reads LABEL N: exactly N ls-remote reads this run (P13c).
+assert_remote_tag_reads() {
+  local label="$1" want="$2" got=""
+  got="$(grep -c 'ls-remote' "$GHLOG" || true)"
+  assert_eq "$label: remote tag read $want time(s)" "$want" "$got"
+}
 # Seed a real quality-gate ledger through the recorder (the decision verifies with
 # sb_quality_gate_verify; hand-written markers alone must NOT satisfy it).
 # shellcheck source=../../hooks/lib/state-seal.sh
@@ -181,18 +194,41 @@ setup_gates
 approve
 
 # ── fully satisfied: exactly one action allowed per kind ────────────────────
+: >"$GHLOG"
 run_rd "git push origin $TAGV"
 assert_eq "tag push: fully satisfied allows" "allow" "$(decision)"
+assert_no_delivery_write "tag push"
+assert_remote_tag_reads "tag push" 1
+: >"$GHLOG"
 run_rd "gh release create $TAGV --verify-tag --title $TAGV --notes x"
 assert_eq "release create: fully satisfied allows" "allow" "$(decision)"
+assert_no_delivery_write "release create"
+assert_remote_tag_reads "release create (--verify-tag)" 1
+: >"$GHLOG"
+run_rd "gh release create $TAGV --title $TAGV --notes x"
+assert_eq "release create without --verify-tag: fully satisfied allows" "allow" "$(decision)"
+assert_no_delivery_write "release create without --verify-tag"
+assert_remote_tag_reads "release create without --verify-tag" 1
+: >"$GHLOG"
+run_rd "gh api repos/{owner}/{repo}/releases -f tag_name=$TAGV -f target_commitish=$SHA"
+assert_eq "gh api release: fully satisfied allows" "allow" "$(decision)"
+assert_no_delivery_write "gh api release"
+assert_remote_tag_reads "gh api release" 1
+: >"$GHLOG"
 run_rd "bash scripts/sync-release-marketplace-versions.sh --publish 0.1.0"
 assert_eq "AP publish: fully satisfied allows" "allow" "$(decision)"
+assert_no_delivery_write "AP publish"
+assert_remote_tag_reads "AP publish" 1
+: >"$GHLOG"
 run_rd "bash scripts/sync-marketplace-version.sh --publish 0.1.0"
 assert_eq "AP publish (claude sync): fully satisfied allows" "allow" "$(decision)"
+assert_no_delivery_write "AP publish (claude sync)"
+assert_remote_tag_reads "AP publish (claude sync)" 1
+: >"$GHLOG"
 run_rd "bash scripts/sync-codex-marketplace-version.sh --publish v0.1.0"
 assert_eq "AP publish (codex sync): fully satisfied allows" "allow" "$(decision)"
-# the marketplace script must not have run (hook only judges): no gh write beyond decision reads
-assert_eq "tag/release gates read remote tag once each" "yes" "$([[ "$(grep -c 'ls-remote' "$GHLOG" || true)" -ge 1 ]] && echo yes || echo no)"
+assert_no_delivery_write "AP publish (codex sync)"
+assert_remote_tag_reads "AP publish (codex sync)" 1
 
 # ── each missing gate blocks every kind ─────────────────────────────────────
 check_block() { # name cmd needle
@@ -266,6 +302,13 @@ git -C "$PROJ" config remote.origin.url "https://github.com/acme/app.git"
 git -C "$BARE" update-ref -d "refs/tags/$TAGV"
 check_block "release create without remote tag" "$REL" "remote tag"
 run_rd "$TP"; assert_eq "tag push with no remote tag yet: allowed (the push creates it)" "allow" "$(decision)"
+# P13c gap 1: Release creation always needs the remote tag, whatever flags are given.
+check_block "release create without --verify-tag and no remote tag" "gh release create $TAGV --title $TAGV --notes x" "remote tag"
+check_block "gh api release and no remote tag" "gh api repos/{owner}/{repo}/releases -f tag_name=$TAGV -f target_commitish=$SHA" "remote tag"
+reset_remote_tag
+git -C "$BARE" update-ref "refs/tags/$TAGV" "$SHA2"
+check_block "release create without --verify-tag and differing remote tag" "gh release create $TAGV --title $TAGV --notes x" "differ"
+check_block "gh api release and differing remote tag" "gh api repos/{owner}/{repo}/releases -f tag_name=$TAGV -f target_commitish=$SHA" "differ"
 reset_remote_tag
 # AP publication additionally needs the published Release (draft / missing)
 jq -cn --arg sha "$SHA" --arg tag "$TAGV" '{tag_name:$tag,target_commitish:$sha,draft:true,prerelease:false}' >"$TL_TMP/gh-release.json"
@@ -281,6 +324,19 @@ check_block "computed release tag" 'gh release create "v$(cat VERSION)"' "cannot
 check_block "computed AP version" 'bash scripts/sync-release-marketplace-versions.sh --publish "$VER"' "cannot determine"
 check_block "ambiguous --tags push" 'git push --tags origin' "cannot determine"
 check_block "multiple tags push" "git push origin $TAGV v9.9.9" "exactly one"
+# P13c gap 2: one release delivery per command; a readable Release creation
+# must not hide another delivery in the same command.
+check_block "release create plus another tag push" "gh release create $TAGV --title $TAGV --notes x && git push origin v9.9.9" "one release delivery per command"
+check_block "release create plus many-tags push" "gh release create $TAGV --title $TAGV --notes x; git push origin --tags" "one release delivery per command"
+check_block "release create plus marketplace publish" "gh release create $TAGV --title $TAGV --notes x && bash scripts/sync-release-marketplace-versions.sh --publish 0.1.0" "one release delivery per command"
+check_block "release create plus same-tag plain push" "gh release create $TAGV --title $TAGV --notes x && git push origin $TAGV" "one release delivery per command"
+check_block "release create plus proven push of another tag" "gh release create $TAGV --title $TAGV --notes x && git push origin refs/tags/v9.9.9" "one release delivery per command"
+check_block "two proven tag pushes" "git push origin refs/tags/$TAGV && git push origin refs/tags/$TAGV" "one release delivery per command"
+run_rd "gh release create $TAGV --title $TAGV --notes x && git push origin refs/tags/$TAGV"
+assert_eq "release create plus proven push of the same tag: allowed" "allow" "$(decision)"
+git -C "$PROJ" branch -f feature/x HEAD 2>/dev/null || git -C "$PROJ" branch feature/x HEAD
+run_rd "gh release create $TAGV --title $TAGV --notes x && git push origin feature/x"
+assert_eq "release create plus branch push: allowed (not a release delivery)" "allow" "$(decision)"
 
 # ── core-rules integrity ────────────────────────────────────────────────────
 printf 'tampered\n' >>"$PLUGIN/hooks/core-rules.md"
@@ -297,17 +353,35 @@ printf '{"plugins":{"silver-bullet@alo-labs":[{"version":"0.1.0"}]}}' >"$REG"
 run_rd "$TP" SILVER_BULLET_INSTALLED_PLUGINS_FILE="$REG"
 assert_eq "tag push stale installed plugin: denied" "deny" "$(decision)"
 assert_contains "stale installed plugin names the update command" "$(message)" "/sb:update"
+run_rd "$REL" SILVER_BULLET_INSTALLED_PLUGINS_FILE="$REG"
+assert_eq "release create stale installed plugin: denied" "deny" "$(decision)"
+assert_contains "release create stale plugin names the update command" "$(message)" "/sb:update"
+run_rd "$AP" SILVER_BULLET_INSTALLED_PLUGINS_FILE="$REG"
+assert_eq "AP publish stale installed plugin: denied" "deny" "$(decision)"
+assert_contains "AP publish stale plugin names the update command" "$(message)" "/sb:update"
 printf '{"plugins":{"silver-bullet@alo-labs":[{"version":"0.54.0"}]}}' >"$REG"
 run_rd "$TP"
 assert_eq "tag push approved installed version: allowed" "allow" "$(decision)"
+run_rd "$REL"
+assert_eq "release create approved installed version: allowed" "allow" "$(decision)"
+run_rd "$AP"
+assert_eq "AP publish approved installed version: allowed" "allow" "$(decision)"
 
 # ── tag-only resume: remote tag already at sha, local gates still required ──
 reset_remote_tag
 state inst-a inst-b verify-tests silver-create-release
 run_rd "$TP"
 assert_eq "tag-only resume still requires every gate" "allow" "$(decision)"
+run_rd "$REL"
+assert_eq "tag-only resume: release create with every gate allowed" "allow" "$(decision)"
+run_rd "$AP"
+assert_eq "tag-only resume: AP publish with every gate allowed" "allow" "$(decision)"
 state inst-a
 run_rd "$TP"
 assert_eq "tag-only resume with gates lost: denied" "deny" "$(decision)"
+run_rd "$REL"
+assert_eq "tag-only resume: release create with gates lost denied" "deny" "$(decision)"
+run_rd "$AP"
+assert_eq "tag-only resume: AP publish with gates lost denied" "deny" "$(decision)"
 
 tl_results

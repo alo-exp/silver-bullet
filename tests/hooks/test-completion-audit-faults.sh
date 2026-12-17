@@ -86,6 +86,8 @@ state inst-a
 run_ca PreToolUse "$PR"
 assert_contains "default deploy list applies when none is configured" "$(message)" "/silver-execute"
 mkproj c3e '.skills.required_release=["inst-b"]'
+git -C "$PROJ" tag v1 HEAD
+ca_sync_remote_tag "$PROJ" v1
 state inst-a inst-b
 run_ca PreToolUse "$REL"
 assert_eq "configured release list satisfied: allowed" "allow" "$(decision)"
