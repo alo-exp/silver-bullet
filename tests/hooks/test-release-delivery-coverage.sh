@@ -48,7 +48,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/cov-a-ca.sh"
 set -E
 trap 'printf "FAIL: unexpected exit %s at line %s: %s\n" "$?" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
-REAL_GIT="$(command -v git)"
 SHA=""
 readme_green() { # echo the cfg filter that makes the default template green
   printf '.skills.required_deploy=["inst-a","inst-b","verify-tests"] | .skills.required_release=["silver-create-release"]'
