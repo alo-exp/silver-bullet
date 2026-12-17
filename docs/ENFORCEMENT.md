@@ -168,7 +168,7 @@ Silver Bullet enforces two **distinct** tiers:
 
 In the `devops-cycle` workflow the `_devops` variants (`required_planning_devops`, `required_deploy_devops`, `required_release_devops`) apply.
 
-The same fail-closed policy applies to a missing `completion-audit` module: when any of the hook's `hooks/lib/completion-audit/*.sh` modules is missing or unreadable, `completion-audit.sh` blocks delivery commands in an initiated project with a reinstall message naming the missing file (classified with `ca_classify_command` when `classify.sh` itself loaded, otherwise the jq-gate's fallback delivery pattern), while read-only commands, other tools and non-SB repositories pass.
+The same fail-closed policy applies to a missing `completion-audit` module: when any of the hook's `hooks/lib/completion-audit/*.sh` modules is missing or unreadable, `completion-audit.sh` blocks delivery commands in an initiated project with a reinstall message naming the missing file (classified with `ca_classify_command` when `classify.sh` itself loaded, otherwise the jq-gate's fallback delivery pattern), while read-only commands, other tools and non-SB repositories pass. `hooks/lib/jq-gate.sh` is one more required file: when it is missing or unreadable the hook decides on the raw payload with plain Bash (an initiated project found from the working directory or `SILVER_BULLET_PROJECT_ROOT`, a shell tool, a delivery verb) and emits a static deny for the event the payload names.
 
 ### Stop-gate details
 
