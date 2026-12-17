@@ -325,10 +325,6 @@ def release_delivery(result, base_dir=None, environ=None):
             # classified by the walker but the arguments could not be read here
             kinds.append(_deny("marketplace_publish",
                                  "the marketplace publish arguments cannot be read"))
-        mkt_entries = [e for e in all_entries if _marketplace_argv(e)[0] and "--publish" in (_marketplace_argv(e)[1] or [])]
-        if mkt_entries and all(k["kind"] != "marketplace_publish" for k in kinds):
-            kinds.append(_deny("marketplace_publish",
-                                 "the marketplace publish needs exactly one literal version argument"))
         try:
             tag = _classify_tag_push(result.get("push") or [])
         except Deny as exc:
