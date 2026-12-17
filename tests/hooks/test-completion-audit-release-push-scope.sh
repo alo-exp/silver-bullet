@@ -4,8 +4,9 @@
 # A push with no tag evidence (a default push with no refspec, a plain branch
 # push, `git subtree push` whose positionals are a remote and a branch) yields
 # no release-delivery kind, so Invariant P classification is unchanged: the
-# planning tier judges it (an intermediate push to a feature branch passes
-# with the planning skills recorded; it never reaches the release decision).
+# planning tier judges it (a push the scope proves to a feature branch passes
+# with the planning skills recorded; a push it cannot prove is final delivery
+# by Invariant P) and it never reaches the release decision.
 # Tag evidence still reaches the release decision: a refs/tags/ destination
 # (also under `su -c`), --tags/--follow-tags/--all/--mirror, a computed
 # refspec, a delete refspec, a glob and several tags all block as unreadable
@@ -63,14 +64,20 @@ decision() {
          elif .decision then .decision else "allow" end' <<<"$TL_OUT" 2>/dev/null || echo invalid
 }
 message() { jq -r '.reason // .hookSpecificOutput.permissionDecisionReason // .hookSpecificOutput.message // ""' <<<"$TL_OUT"; }
-# A command is ordinary-intermediate when, with the planning skill recorded, the
-# hook lets it through (no block at all, or the planning-tier allow message).
+# A command is ordinary when no tag evidence reaches the release decision:
+# with the planning skill recorded it is judged at the intermediate tier (and
+# a push the push scope cannot prove to a feature branch is then judged as
+# final delivery by Invariant P -- the deploy floor, not the release
+# decision). The assertion is therefore that the reason never names the
+# release gate: no RELEASE BLOCKED, no "cannot determine release", no tag-push
+# verdict. A proved feature push additionally passes outright.
 assert_intermediate() { # <name> <command>
   local name="$1" cmd="$2"
   printf '%s\n' inst-a >"$STATE"
   run_hook "$cmd"
-  assert_eq "$name: allowed at the planning tier" "allow" "$(decision)"
   assert_not_contains "$name: no release block" "$(message)" "RELEASE BLOCKED"
+  assert_not_contains "$name: no release-decision reason" "$(message)" "cannot determine release"
+  assert_not_contains "$name: not a tag push" "$(message)" "tag_push"
 }
 assert_release_block() { # <name> <command> <needle in the reason>
   local name="$1" cmd="$2" needle="$3"

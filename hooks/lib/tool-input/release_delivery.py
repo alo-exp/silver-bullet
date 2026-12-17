@@ -17,6 +17,20 @@ without exactly one literal version argument, or an unknown ``--publish``
 shape. The deploy tier blocks (``cannot determine release ...``) when ``ok`` is
 false, so an unresolvable command is never waved through.
 
+A push with no tag evidence -- a default push with no refspec, a plain branch
+push, or a ``git subtree push`` (whose positionals are a remote and a branch;
+the subtree split commit lands on that branch ref and never delivers a tag,
+even when the branch name looks like a version) -- is not release delivery:
+kind "" with ``ok`` true, so the Invariant P classification is unchanged.
+Tag evidence is a ``refs/tags/`` destination, ``--tags`` / ``--follow-tags`` /
+``--all`` / ``--mirror``, a computed refspec, a delete refspec, a glob, or
+several plain names (candidates the caller resolves against the checkout's
+tags). ``--follow-tags`` pushes annotated tags that point into the pushed
+history, so it can deliver a release tag and must never silently pass: it
+blocks as unreadable like ``--tags``. A ``possible`` push record denies only
+when it genuinely could deliver a tag -- a computed refspec, a many-tags
+flag, a ``refs/tags/`` destination, or no readable push record at all.
+
 Tag-push reading follows git: ``git push <remote> vX.Y.Z`` pushes the tag when
 a tag of that name exists (and a branch otherwise -- the caller resolves the
 local ref and refuses a name that is both), ``refs/tags/vX.Y.Z`` always names
@@ -62,10 +76,13 @@ def _computed(text):
 def _tag_from_refspec(spec):
     """The tag a push refspec delivers, or "" when it delivers a branch. A plain
     name (no colon) is returned as a candidate: the caller must resolve whether
-    it is a tag or a branch in the checkout."""
+    it is a tag or a branch in the checkout. A qualified ``refs/heads/``
+    destination proves branch delivery."""
     dst = spec.lstrip("+").split(":", 1)[-1] if ":" in spec else spec
     if dst.startswith("refs/tags/"):
         return dst[len("refs/tags/"):]
+    if dst.startswith("refs/heads/"):
+        return ""
     if ":" in spec:
         return ""
     return dst or ""
@@ -133,7 +150,10 @@ def _classify_tag_push(pushes):
     One push entry: ``--all``/``--mirror``/``--tags`` (follow_tags) push many refs and
     cannot be read as one tag. A ``refs/tags/`` destination is a proven tag push.
     A plain name is a candidate the caller must resolve (tag or branch); a name that
-    resolves to a branch only is not release delivery (None)."""
+    resolves to a branch only is not release delivery (None). A subtree push
+    delivers a split commit to a branch ref, never a tag, so it carries no tag
+    evidence (None) even when its branch name looks like a version."""
+    pushes = [info for info in pushes if not info.get("subtree")]
     if not pushes:
         return None
     if len(pushes) > 1:
@@ -164,6 +184,11 @@ def _classify_tag_push(pushes):
     for spec in refspecs:
         if not isinstance(spec, str):
             raise Deny("a push refspec is not text and cannot be read")
+        if info.get("delete") and ":" not in spec and not spec.startswith(":"):
+            # `--delete <name>` deletes the named ref: unreadable as one tag
+            # push when the name could be a tag (the caller cannot tell a
+            # branch delete from a tag delete here).
+            raise Deny("a push that deletes a ref is not a release tag push the gate can read")
         if spec.startswith(":"):
             raise Deny("a push that deletes a ref is not a release tag push the gate can read")
         if _computed(spec):
@@ -173,13 +198,25 @@ def _classify_tag_push(pushes):
         dst = spec.lstrip("+").split(":", 1)[-1] if ":" in spec else spec
         if dst.startswith("refs/tags/"):
             proven.append(dst[len("refs/tags/"):])
+        elif dst.startswith("refs/heads/"):
+            pass  # a qualified branch destination proves branch delivery
         elif ":" not in spec and dst:
             candidates.append(dst)
     tags = proven or candidates
     if not tags:
         return None
-    if len(set(tags)) > 1:
-        raise Deny("this command pushes more than one tag (%s); push exactly one tag" % ", ".join(sorted(set(tags))))
+    if proven:
+        # A proven refs/tags/ destination governs: branch refspecs riding in
+        # the same push are ordinary, but two proven tags still deny.
+        if len(set(proven)) > 1:
+            raise Deny("this command pushes more than one tag (%s); push exactly one tag" % ", ".join(sorted(set(proven))))
+    elif len(set(candidates)) > 1:
+        # Several plain names: at most one can be the tag, and the caller
+        # resolves each candidate against the checkout -- a candidate that is
+        # a branch only is ordinary branch delivery. Two or more distinct
+        # candidates can therefore not be read here (the gate blocks rather
+        # than guesses), but a single repeated name reads as one candidate.
+        raise Deny("this command pushes more than one tag (%s); push exactly one tag" % ", ".join(sorted(set(candidates))))
     tag = tags[0]
     return {"kind": "tag_push", "ok": bool(proven), "reason": "", "tag": tag,
             "version": tag[1:] if tag.startswith("v") else tag,
@@ -203,11 +240,40 @@ def _release_create_kind(result):
             "version": tag[1:] if tag.startswith("v") else tag, "remote": "", "tags": [tag] if tag else []}
 
 
+def _possible_push_unreadable(pushes, possible_entries):
+    """True when a ``possible`` push record genuinely could deliver a tag.
+
+    The walker records a possible push for wrapped or probed pushes (``su -c``,
+    ``ssh host 'git push'``) whose push record may be absent or may describe a
+    plain default push. That alone is no tag evidence: a default push with no
+    refspec and no many-tags flag cannot deliver a tag by itself. The record
+    is unreadable tag delivery only when a readable push record carries tag
+    evidence (a computed refspec, a ``refs/tags/`` destination, or a
+    ``--tags``/``--follow-tags``/``--all``/``--mirror`` flag), or when there is
+    no readable push record at all for a possible release-delivery entry."""
+    readable = [info for info in pushes if not info.get("subtree")]
+    for info in readable:
+        if info.get("all") or info.get("mirror") or info.get("follow_tags"):
+            return True
+        for spec in info.get("refspecs") or []:
+            if not isinstance(spec, str):
+                return True
+            if _computed(spec) or "*" in spec or spec.startswith(":"):
+                return True
+            dst = spec.lstrip("+").split(":", 1)[-1] if ":" in spec else spec
+            if dst.startswith("refs/tags/"):
+                return True
+    if not readable and any(d.get("action") == "release_delivery" for d in possible_entries):
+        return True
+    return False
+
+
 def release_delivery(result, base_dir=None, environ=None):
     """The release-delivery facts of an analysis result (see module docstring)."""
     push_entries = [d for d in result.get("delivery") or [] if d.get("action") == "release_delivery"]
     push_entries += [d for d in result.get("delivery") or [] if d.get("action") == "push"
                      and d.get("possible")]
+    possible_push_unreadable = _possible_push_unreadable(result.get("push") or [], push_entries)
     marketplace_entries = [d for d in result.get("delivery") or [] if d.get("action") == "marketplace_publish"]
     marketplace_entries += [d for d in result.get("delivery") or [] if d.get("action") == "marketplace_publish"
                               and d.get("possible")]
@@ -240,7 +306,7 @@ def release_delivery(result, base_dir=None, environ=None):
             tag = None
         if tag is not None:
             kinds.append(tag)
-        elif push_entries and not kinds:
+        elif possible_push_unreadable and push_entries and not kinds:
             kinds.append(_deny("tag_push", "the pushed tag cannot be read with certainty"))
     except Deny as exc:
         reason = str(exc)

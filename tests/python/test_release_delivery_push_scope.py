@@ -53,6 +53,12 @@ class OrdinaryPushScopeTest(unittest.TestCase):
         self.assertTrue(r["release_delivery"]["ok"], cmd)
         self.assertEqual(r["tier"], "intermediate", cmd)
 
+    def assert_tag_deny(self, cmd):
+        r = self.go(cmd)
+        self.assertEqual(r["release_delivery"]["kind"], "tag_push", cmd)
+        self.assertFalse(r["release_delivery"]["ok"], cmd)
+        self.assertTrue(r["release_delivery"]["reason"], cmd)
+
     def test_default_pushes_are_not_release_delivery(self):
         for cmd in ("git push", "git push origin", "bash -c 'git push'",
                     "su -c 'git push' deploy", "sudo git push", "timeout 60 git push"):
@@ -60,13 +66,21 @@ class OrdinaryPushScopeTest(unittest.TestCase):
                 self.assert_no_release_kind(cmd)
 
     def test_branch_pushes_are_not_release_delivery(self):
-        for cmd in ("git push origin feature-x", "git push origin HEAD",
-                    "git push origin HEAD:refs/heads/feature-x",
+        # Fully-qualified branch destinations and src:dst branch forms carry
+        # no tag evidence. (A single plain name is a candidate -- see
+        # test_plain_tag_name_stays_a_candidate -- so it is not listed here.)
+        for cmd in ("git push origin HEAD:refs/heads/feature-x",
                     "git push origin HEAD:feature-x", "git push origin refs/heads/feature-x",
-                    "git send-pack origin HEAD:refs/heads/main",
-                    "git push --delete origin feature-x"):
+                    "git send-pack origin HEAD:refs/heads/main"):
                 with self.subTest(cmd=cmd):
                     self.assert_no_release_kind(cmd)
+
+    def test_delete_push_still_blocks(self):
+        # A delete refspec or --delete <name> can delete a tag, so it blocks
+        # as unreadable release delivery even for a branch-looking name.
+        self.assert_tag_deny("git push origin :v1.2.3")
+        self.assert_tag_deny("git push --delete origin feature-x")
+        self.assert_tag_deny("git push --delete origin v1.2.3")
 
     def test_subtree_push_is_a_branch_push(self):
         # git subtree push <remote> <branch>: the positionals are a remote and a
