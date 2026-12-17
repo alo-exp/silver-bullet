@@ -29,6 +29,8 @@
 #   deploy-tier.sh 416-420   a decision failure emits the handoff block
 #   deploy-tier.sh 422-424   the decision helper missing blocks closed
 #   deploy-tier.sh 548-571   GitHub-mode /verify-tests freshness arms
+#   classify.sh 176/195/250  helper-unavailable skip; ok=false with a kind
+#   deploy-tier.sh 89-90/98/265/409/554-555  sections 13-17 below
 #
 # Dead code removed in the green commit (see that commit's body):
 #   deploy-tier.sh ca_release_project_gates (no caller anywhere) and
@@ -202,17 +204,17 @@ assert_contains "handoff names the release-create command" "$(message)" "gh rele
 # A staged hook without the file never boots (completion-audit.sh sources
 # it unconditionally at line 28), so drive the tier function through its
 # caller contract instead (the release-decision-coverage pattern): source
-# classify + deploy-tier, point _lib_dir at a lib with no release-decision
-# file, set the globals the tier reads, and let ca_run_deploy_tier_gate
-# run in a subshell (it exits 0 after emitting the block).
+# the real deploy-tier.sh (so coverage credits the shipped file), point
+# _lib_dir at a lib with no release-decision file, set the globals the tier
+# reads, and let ca_run_deploy_tier_gate run in a subshell (it exits 0
+# after emitting the block).
 new_ready cov10 "$(readme_green)"
 MISS_LIB="$TL_TMP/cov10-lib"
 mkdir -p "$MISS_LIB/completion-audit"
-cp "$TL_REPO_ROOT/hooks/lib/completion-audit/deploy-tier.sh" "$MISS_LIB/completion-audit/deploy-tier.sh"
 MISS_OUT="$(env -i PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" MISS_LIB="$MISS_LIB" PROJ="$PROJ" SB_RUNTIME_STATE_DIR="$SB_RUNTIME_STATE_DIR" SB_ENTERPRISE_HUMAN_DEPLOY_APPROVAL=1 SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$SILVER_BULLET_VERIFY_TESTS_STATE_FILE" SILVER_BULLET_STATE_FILE="$STATE" SILVER_BULLET_SKILL_ROOTS="$SILVER_BULLET_SKILL_ROOTS" GH_RUN_LIST_OVERRIDE="$GH_RUN_LIST_OVERRIDE" bash -c '
   set -euo pipefail
   cd "$PROJ" || exit 70
-  source "$MISS_LIB/completion-audit/deploy-tier.sh"
+  source "$TL_REPO_ROOT/hooks/lib/completion-audit/deploy-tier.sh"
   _lib_dir="$MISS_LIB"
   SB_IV_ROOT="$PROJ"
   project_root="$PROJ"
@@ -274,5 +276,163 @@ assert_block_contains "expired github marker (570)" "is expired"
 printf 'verified_epoch=%s\nrepo_root=%s\nmode=github\nsha=%s\nrepo=o/r\nmax_age_minutes=360\n' "$(date +%s)" "$PROJ" "$(git -C "$PROJ" rev-parse HEAD)" >"$SILVER_BULLET_VERIFY_TESTS_STATE_FILE"
 run_ca PreToolUse "gh pr create --fill"
 assert_allow "fresh github marker for HEAD passes (565-571 contrast)"
+
+# ── 13. classify 176/195/250: helper unavailable and unreadable facts ────────
+# With python3 hidden the analysis status is helper_unavailable: the
+# release-facts block (176-250) is skipped, ca_release_kind stays empty, and
+# the regex tier still gates delivery commands (the partial-install shape).
+NOPY_PYTHON="$(tl_path_without python3)"
+classify_nopy() { # cmd: classify directly with no python3 on PATH
+  tl_run env PATH="$NOPY_PYTHON" bash -c 'source "$1/tool-input.sh"; source "$2"; ca_classify_command "$3"; rc=$?; printf "rc=%s comp=%s inter=%s tier=%s status=%s kind=[%s] ok=%s first=%s\n" "$rc" "$is_completion" "$is_intermediate" "$ca_tier" "$ca_analysis_status" "$ca_release_kind" "$ca_release_ok" "$cmd_first_line"' _ "$TL_REPO_ROOT/hooks/lib" "$TL_REPO_ROOT/hooks/lib/completion-audit/classify.sh" "$1"
+}
+classify_nopy 'gh pr create --fill'
+assert_contains "no python3: delivery command is completion by the regex tier (176 skip)" "$TL_OUT" "rc=0 comp=true inter=false tier=completion status=helper_unavailable kind=[] ok=true"
+assert_contains "no python3: the delivery text reaches the deploy tier" "$TL_OUT" "first=gh pr create --fill"
+classify_nopy 'git status'
+assert_contains "no python3: a plain read-only command is not gated" "$TL_OUT" "rc=1 comp=false inter=false tier=none status=helper_unavailable kind=[]"
+new_ready cov13 "$(readme_green)"
+: >"$STATE"
+run_ca PreToolUse "gh pr create --fill" PATH="$NOPY_PYTHON"
+assert_block_contains "no python3 through the hook: delivery still blocks (176, 250)" "COMPLETION BLOCKED"
+assert_contains "no python3 through the hook: the missing skill is named" "$(message)" "/inst-a"
+# 195 false arm: release facts with ok=false and a kind present (unreadable
+# delivery) through the real hook.
+new_ready cov13b "$(readme_green)"
+run_ca PreToolUse "git push --tags origin"
+assert_block_contains "many-tags push is unreadable delivery (195 false arm)" "a push of many refs (--all/--mirror/--tags) cannot be read as one tag"
+run_ca PreToolUse 'git push origin "$TAG"'
+assert_block_contains "computed tag push is unreadable delivery (195 false arm)" "the pushed tag name is computed at run time"
+
+# ── 14. deploy-tier --target resolution (98): every ref form ─────────────────
+# No local v9.9.9 tag, so --target governs. Each form resolves the release
+# commit; the decision then blocks on the missing remote tag, which proves
+# the commit read succeeded (an unresolved target blocks earlier, section 6).
+new_ready cov14a "$(readme_green)"
+git -C "$PROJ" tag -d v1.0.0 >/dev/null
+git -C "$PROJ" update-ref refs/remotes/origin/main2 "$SHA"
+run_ca PreToolUse "gh release create v9.9.9 --target main2 --title x --notes y"
+assert_block_contains "--target via refs/remotes/origin/<target> resolves (96-98)" "the remote tag v9.9.9 does not exist on origin"
+new_ready cov14b "$(readme_green)"
+git -C "$PROJ" tag -d v1.0.0 >/dev/null
+git -C "$PROJ" branch topicbase "$SHA"
+run_ca PreToolUse "gh release create v9.9.9 --target topicbase --title x --notes y"
+assert_block_contains "--target via the bare ref name resolves (96-98)" "the remote tag v9.9.9 does not exist on origin"
+new_ready cov14c "$(readme_green)"
+git -C "$PROJ" tag -d v1.0.0 >/dev/null
+git -C "$PROJ" tag -f othertag "$SHA" >/dev/null
+run_ca PreToolUse "gh release create v9.9.9 --target othertag --title x --notes y"
+assert_block_contains "--target via refs/tags/<target> resolves (96-98)" "the remote tag v9.9.9 does not exist on origin"
+
+# ── 15. deploy-tier 89-90 / 265 / 409: direct caller-contract calls ──────────
+# ca_release_commit_sha's unreadable arm (89-90) and the tier's
+# "cannot determine release commit: <reason>" block (265) cannot be reached
+# through completion-audit.sh: an unreadable release scope makes
+# release_delivery.py deny with kind tag_push, which blocks at the tier's
+# unreadable arm (255) before the release_create commit read (262). They are
+# exercised through the documented caller contract instead (the cov10
+# pattern): source the real deploy-tier.sh, craft SB_SA_JSON / ca_release_*
+# globals, stub the emit/skill helpers, and assert the emitted block.
+new_ready cov15 "$(readme_green)"
+SRC_OUT="$(env -i PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" PROJ="$PROJ" SB_SA_JSON='{"release":{"ok":false,"reason":"the flag --bogus is not one Silver Bullet reads","tag":"","target":""}}' bash -c '
+  set -euo pipefail
+  source "$TL_REPO_ROOT/hooks/lib/completion-audit/deploy-tier.sh"
+  out="$(ca_release_commit_sha "$PROJ")" && rc=0 || rc=$?
+  printf "rc=%s out=%s\n" "$rc" "$out"
+' 2>/dev/null || true)"
+assert_contains "unreadable release scope: commit read fails with its reason (89-90)" "$SRC_OUT" "rc=1 out=the flag --bogus is not one Silver Bullet reads"
+new_ready cov15b "$(readme_green)"
+CC_OUT="$(env -i PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" MISS_LIB="$MISS_LIB" PROJ="$PROJ" SB_RUNTIME_STATE_DIR="$SB_RUNTIME_STATE_DIR" SB_ENTERPRISE_HUMAN_DEPLOY_APPROVAL=1 SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$SILVER_BULLET_VERIFY_TESTS_STATE_FILE" SILVER_BULLET_STATE_FILE="$STATE" SILVER_BULLET_SKILL_ROOTS="$SILVER_BULLET_SKILL_ROOTS" GH_RUN_LIST_OVERRIDE="$GH_RUN_LIST_OVERRIDE" SB_SA_JSON='{"release":{"ok":false,"reason":"the flag --bogus is not one Silver Bullet reads","tag":"","target":""}}' bash -c '
+  set -euo pipefail
+  cd "$PROJ" || exit 70
+  source "$TL_REPO_ROOT/hooks/lib/completion-audit/deploy-tier.sh"
+  _lib_dir="$MISS_LIB"
+  SB_IV_ROOT="$PROJ"
+  project_root="$PROJ"
+  cmd="gh release create v1.0.0 --title x --notes y"
+  cmd_first_line="$cmd"
+  on_main=false
+  active_workflow="full-dev-cycle"
+  config_file="$PROJ/.silver-bullet.json"
+  state_contents="$(printf "inst-a\ninst-b\nverify-tests\nsilver-create-release\n")"
+  verify_tests_state_file="${SILVER_BULLET_VERIFY_TESTS_STATE_FILE:-/nonexistent}"
+  required_deploy_cfg="inst-a inst-b verify-tests"
+  required_deploy_devops_cfg=""
+  SB_IV_REQUIRED_RELEASE="silver-create-release"
+  SB_IV_REQUIRED_RELEASE_DEVOPS=""
+  DEFAULT_REQUIRED="inst-a inst-b verify-tests"
+  DEVOPS_DEFAULT_REQUIRED="inst-a inst-b verify-tests"
+  DEFAULT_RELEASE_REQUIRED="silver-create-release"
+  DEVOPS_DEFAULT_RELEASE_REQUIRED="silver-create-release"
+  __SB_RS_FALLBACK="inst-a inst-b verify-tests"
+  has_skill() { grep -Fqx -- "$1" <<<"$state_contents"; }
+  sb_skill_is_installed() { return 0; }
+  run_enforcement_tier_delivery_gate() { :; }
+  run_workflow_strict_gate() { :; }
+  run_doc_scheme_delivery_gate() { :; }
+  run_evidence_schema_delivery_gate() { :; }
+  run_artifact_substance_delivery_gate() { :; }
+  emit_block() { printf "BLOCK %s\n" "$1"; }
+  sb_integrity_contract_drift() { return 1; }
+  ca_release_kind="release_create"; ca_release_ok=true; ca_release_tag="v1.0.0"; ca_release_reason=""
+  ca_run_deploy_tier_gate
+' 2>/dev/null || true)"
+assert_contains "unreadable commit read blocks with its reason (265)" "$CC_OUT" "cannot determine release commit: the flag --bogus is not one Silver Bullet reads"
+new_ready cov15c "$(readme_green)"
+HANDOFF_OUT="$(env -i PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" MISS_LIB="$MISS_LIB" PROJ="$PROJ" SB_RUNTIME_STATE_DIR="$SB_RUNTIME_STATE_DIR" SB_ENTERPRISE_HUMAN_DEPLOY_APPROVAL=1 SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$SILVER_BULLET_VERIFY_TESTS_STATE_FILE" SILVER_BULLET_STATE_FILE="$STATE" SILVER_BULLET_SKILL_ROOTS="$SILVER_BULLET_SKILL_ROOTS" GH_RUN_LIST_OVERRIDE="$GH_RUN_LIST_OVERRIDE" bash -c '
+  set -euo pipefail
+  cd "$PROJ" || exit 70
+  source "$TL_REPO_ROOT/hooks/lib/completion-audit/deploy-tier.sh"
+  ca_release_decision() { CA_RELEASE_DECISION_REASON="stubbed decision failure"; return 1; }
+  ca_release_handoff() { return 1; }
+  _lib_dir="$MISS_LIB"
+  SB_IV_ROOT="$PROJ"
+  project_root="$PROJ"
+  cmd="git push origin refs/tags/v1.0.0"
+  cmd_first_line="$cmd"
+  on_main=false
+  active_workflow="full-dev-cycle"
+  config_file="$PROJ/.silver-bullet.json"
+  state_contents="$(printf "inst-a\ninst-b\nverify-tests\nsilver-create-release\n")"
+  verify_tests_state_file="${SILVER_BULLET_VERIFY_TESTS_STATE_FILE:-/nonexistent}"
+  required_deploy_cfg="inst-a inst-b verify-tests"
+  required_deploy_devops_cfg=""
+  SB_IV_REQUIRED_RELEASE="silver-create-release"
+  SB_IV_REQUIRED_RELEASE_DEVOPS=""
+  DEFAULT_REQUIRED="inst-a inst-b verify-tests"
+  DEVOPS_DEFAULT_REQUIRED="inst-a inst-b verify-tests"
+  DEFAULT_RELEASE_REQUIRED="silver-create-release"
+  DEVOPS_DEFAULT_RELEASE_REQUIRED="silver-create-release"
+  __SB_RS_FALLBACK="inst-a inst-b verify-tests"
+  has_skill() { grep -Fqx -- "$1" <<<"$state_contents"; }
+  sb_skill_is_installed() { return 0; }
+  run_enforcement_tier_delivery_gate() { :; }
+  run_workflow_strict_gate() { :; }
+  run_doc_scheme_delivery_gate() { :; }
+  run_evidence_schema_delivery_gate() { :; }
+  run_artifact_substance_delivery_gate() { :; }
+  emit_block() { printf "BLOCK %s\n" "$1"; }
+  sb_integrity_contract_drift() { return 1; }
+  ca_release_kind="tag_push"; ca_release_ok=true; ca_release_tag="v1.0.0"; ca_release_reason=""
+  ca_run_deploy_tier_gate
+' 2>/dev/null || true)"
+assert_contains "decision failure is named when the handoff helper fails (409)" "$HANDOFF_OUT" "stubbed decision failure"
+assert_contains "handoff failure falls back to the plain push command (409-410)" "$HANDOFF_OUT" "git push origin v1.0.0"
+
+# ── 16. (deploy-tier 238-251 deleted as dead code; see the refactor commit) ──
+
+# ── 17. verify-tests marker: no HEAD (554) and non-numeric max_age (555) ────
+new_ready cov17 "$(readme_green)"
+EMPTY17="$TL_TMP/cov17-empty"
+mkdir -p "$EMPTY17"
+printf '# SB\n' >"$EMPTY17/silver-bullet.md"
+cp "$PROJ/.silver-bullet.json" "$EMPTY17/"
+printf 'mode=github\nsha=0000000000000000000000000000000000000000\nverified_epoch=%s\nmax_age_minutes=abc\n' "$(date +%s)" >"$SILVER_BULLET_VERIFY_TESTS_STATE_FILE"
+RUN_DIR="$EMPTY17" run_ca PreToolUse "gh pr create --fill"
+assert_block_contains "no HEAD and non-numeric max_age_minutes: marker is stale (554-555)" "was recorded for another commit"
+unset RUN_DIR
+printf 'verified_epoch=%s\nrepo_root=%s\nmode=github\nsha=%s\nrepo=o/r\nmax_age_minutes=abc\n' "$(date +%s)" "$PROJ" "$(git -C "$PROJ" rev-parse HEAD)" >"$SILVER_BULLET_VERIFY_TESTS_STATE_FILE"
+run_ca PreToolUse "gh pr create --fill"
+assert_allow "non-numeric max_age_minutes falls back and a fresh marker passes (555)"
+
 
 tl_results
