@@ -110,31 +110,59 @@ assert_eq "a pid that is not a number is never alive" "dead" "$TL_OUT"
 core "_enterprise_e2e_pid_is_ancestor x || echo no"
 assert_eq "a non-numeric ancestor never matches" "no" "$TL_OUT"
 
-# race NAME [SETUP]: 8 runs race for one stale lock and print how many took it. A run that takes it
-# stays alive until every run has tried (30 s at most), so a slow starter on a busy machine can never
-# find the winner gone and rightly take a lock that really is stale by then.
+# race NAME [SETUP]: 8 runs race for one stale lock and print how many took it, or 2 if the hang
+# guard trips. A run that takes it stays alive (polling for the release file; no wall-clock cap of
+# its own) until this parent sees all 8 runs have tried and releases it, so a slow starter on a busy
+# machine can never find the winner gone and rightly take a lock that really is stale by then. The
+# parent's generous poll budget is only a hang guard: tripping it releases and stops the contenders
+# and fails loudly (prints 2), never a silent second winner. RACE_HANG_POLLS shrinks it for the
+# hang case. (grep -c prints 0 and exits 1 on no match, hence `|| var=0` with no second echo.)
 race() {
-  local out="$TL_TMP/race-$1" setup="${2:-:}" wait_polls="${RACE_WAIT_POLLS:-300}" _
-  rm -f "$out.won" "$out.tried"
+  local out="$TL_TMP/race-$1" setup="${2:-:}" release="$TL_TMP/race-$1.release" _
+  local hang_polls="${RACE_HANG_POLLS:-6000}" tried_n=0 polls=0 winners=0
+  local -a race_pids=()
   printf '99999999\n' >"$LOCK"
+  rm -f "$out.won" "$out.tried" "$release"
   for _ in 1 2 3 4 5 6 7 8; do
     ( env -u SB_E2E_FIXTURE_RUN_LOCK RACE_I="$_" SB_TEST_ENTERPRISE_APP_ROOT="$APP" bash -c \
         "source '$CORE'; $setup; won=; enterprise_e2e_acquire_fixture_run_lock 2>/dev/null && won=1; echo tried >>'$out.tried'
-         if [[ -n \$won ]]; then echo won >>'$out.won'; w=0; until (( \$(grep -c . '$out.tried') >= 8 || w++ >= $wait_polls )); do sleep 0.1; done; fi" ) &
+         if [[ -n \$won ]]; then echo won >>'$out.won'; until [[ -e '$release' ]]; do sleep 0.1; done; fi" ) &
+    race_pids+=("$!")
   done
+  until (( tried_n >= 8 )); do
+    tried_n="$(grep -c . "$out.tried" 2>/dev/null)" || tried_n=0
+    if (( tried_n >= 8 )); then break; fi
+    polls=$((polls + 1))
+    if (( polls >= hang_polls )); then
+      echo "race $1: hang guard tripped after ${polls} polls with ${tried_n}/8 contenders tried ($out.tried); releasing and stopping the contenders so the suite fails loudly here, not by hanging" >&2
+      touch "$release"
+      kill "${race_pids[@]}" 2>/dev/null || true
+      wait
+      echo 2
+      return 2
+    fi
+    sleep 0.05
+  done
+  touch "$release"
   wait
-  grep -c won "$out.won" 2>/dev/null || echo 0
+  winners="$(grep -c won "$out.won" 2>/dev/null)" || winners=0
+  printf '%s\n' "$winners"
 }
 
 # racing runs that find the same stale lock: exactly one takes it
 assert_eq "racing runs on one stale lock: exactly one wins" 1 "$(race plain)"
 assert_file_absent "the race leaves no guard behind" "$LOCK.guard"
 
-# a starter delayed past the winner's wait (RACE_WAIT_POLLS polls): the winner's wait expires, it
-# exits, and the slow starter then rightly takes a lock that really is stale — two winners. The
-# winner must stay alive until every contender has tried, however slow a starter is.
-assert_eq "racing runs with a starter delayed past the winner's wait: exactly one wins" 1 "$(RACE_WAIT_POLLS=5 race slow '[[ $RACE_I == 8 ]] && sleep 2')"
+# a starter delayed long past any former winner wait: the winner stays alive until every contender
+# has tried (the parent releases it), so the slow starter meets a live holder and exactly one wins.
+# Under the old capped wait this starter rightly took a second lock once the winner exited.
+assert_eq "racing runs with a starter delayed past the old winner wait: exactly one wins" 1 "$(race slow '[[ $RACE_I == 8 ]] && sleep 2')"
 assert_file_absent "the slow-starter race leaves no guard behind" "$LOCK.guard"
+
+# a contender that never tries trips the hang guard: the race fails loudly (2), never a silent
+# second winner; the winner is released, so the suite does not hang.
+assert_eq "a race with a contender that never tries fails loudly via the hang guard" 2 "$(RACE_HANG_POLLS=20 race stuck '[[ $RACE_I == 8 ]] && sleep 30')"
+assert_file_absent "the hang-guard race leaves no guard behind" "$LOCK.guard"
 
 # `ps -o lstart=` is not a fixed identity on Linux: procps adds the process's start (in ticks since
 # boot) to /proc/stat's whole-second btime, and btime moves by a second when the wall clock is
