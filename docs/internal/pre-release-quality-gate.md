@@ -291,11 +291,14 @@ per-stage state. Restart never clears the ledger; a restored older ledger, a tam
 a forged HMAC, a different project or a deleted key all fail verification, and the recorder
 refuses to re-key silently over an existing ledger.
 
-The deploy tier (`hooks/lib/completion-audit/deploy-tier.sh`, owned by the release lane) is
-the consumer: it must replace its marker greps with a call to `sb_quality_gate_verify` for the
-current HEAD and treat the hand-written markers as insufficient on their own. Until that
-switch lands, the ledger is recorded and auditable alongside the markers; after it, the
-markers alone no longer satisfy the gate.
+The deploy tier is the consumer: its mandatory release decision (`ca_release_decision` in
+`hooks/lib/completion-audit/release-decision.sh`, called from
+`hooks/lib/completion-audit/deploy-tier.sh`) calls `sb_quality_gate_verify` for the release commit
+(the commit the tag points at) whenever the project enables the pre-release quality gate, and
+treats the hand-written markers as insufficient on their own. The markers are diagnostics only
+now: when the ledger does not verify for that sha the release is blocked even if every marker is
+present; the markers and the plugin validators are still required alongside the ledger when
+`require_pre_release_quality_gate` is on.
 
 ---
 

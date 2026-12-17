@@ -68,6 +68,30 @@ Twelve enforcement layers enforce compliance:
 12. **Redundant instructions + anti-rationalization** — Workflow file + silver-bullet.md both enforce;
     explicit rules against skipping, combining, or implicitly covering steps
 
+**Release decision (mandatory at every release-delivery stage).** `completion-audit.sh`
+runs one mandatory release decision (`ca_release_decision`) for three kinds, and
+each needs it before anything is delivered: a release-tag push
+(`git push origin vX.Y.Z`, `git push origin refs/tags/vX.Y.Z`,
+`git push origin HEAD:refs/tags/vX.Y.Z`), GitHub Release creation
+(`gh release create vX.Y.Z`, also `gh release new` and the `gh api` releases writes),
+and agent-plugins marketplace publication (`scripts/sync-release-marketplace-versions.sh`,
+`scripts/sync-marketplace-version.sh` and `scripts/sync-codex-marketplace-version.sh`
+with `--publish` and exactly one literal version). Only literal command shapes are
+judged: computed or ambiguous names (`"$TAG"`, `$(cat VERSION)`, `--tags`, `--all`,
+`--mirror`, several tags, or one name that is both a branch and a tag) block with
+`cannot determine`. For the commit the tag points at the shared checks are
+core-rules integrity, the installed plugin at the approved version (run `/sb:update`
+when stale), the `required_deploy` and `required_release` skills, owner approval,
+the configured runtime-matrix and RC gates, `sb_quality_gate_verify` for exactly
+that sha when the project enables the pre-release quality gate (hand-written markers
+alone no longer satisfy it), and green exact-SHA CI. Stage inputs: Release
+creation with `--verify-tag` also needs the remote tag at that sha; marketplace
+publication also needs the published (non-draft) Release at that sha
+(`target_commitish`). Local and remote tags that differ, and a foreign `origin`,
+block. When the cloud cannot sign or push, the block prints one single-paste
+command per stage for the Mac. See `docs/ENFORCEMENT.md` § Release Gates for the
+full literal shapes and stage table.
+
 Further gates run beside these layers: spec floor and UAT gates, phase archive and phase locks,
 orchestrator parent-mode guards, site-session gates, and the opt-in tool gates (§2g-i to §2g-iii). Silver
 Bullet's hook reference (`docs/HOOKS.md` in the plugin) lists every registered hook. The Silver Bullet reference docs named in this file (`docs/HOOKS.md`, `docs/RUNTIME-COMPATIBILITY.md`, `docs/CONSENT.md` and the tool guides) are part of the Silver Bullet plugin, not of your project: find them in the plugin's own `docs/` folder (a marketplace install has the full set; the offline fallback copies only part of it) or in the Silver Bullet source repository.
