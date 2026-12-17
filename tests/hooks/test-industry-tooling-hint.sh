@@ -45,7 +45,10 @@ run_hook() {
   local input
   input=$(jq -n --arg t "$tool" --arg c "$cmd" \
     '{hook_event_name: "PreToolUse", tool_name: $t, tool_input: {command: $c}}')
-  ( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null )
+  # A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+  # not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+  # can die of SIGPIPE and pipefail would report 141.
+  ( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
 }
 
 assert_hint() {

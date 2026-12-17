@@ -71,6 +71,8 @@ EOF
 
 run_session() {
   local source="${1:-startup}"
+  # A here-string, not a pipe: session-start only reads stdin when jq is present
+  # (hooks/session-start:33), so a piped printf can die of SIGPIPE under pipefail.
   (
     cd "$TMP"
     export HOME="$MOCK_HOME"
@@ -79,7 +81,7 @@ run_session() {
     export SILVER_BULLET_UPDATE_CHECK_LATEST="${SILVER_BULLET_UPDATE_CHECK_LATEST:-}"
     export SILVER_BULLET_UPDATE_CHECK_DISABLED="${SILVER_BULLET_UPDATE_CHECK_DISABLED:-}"
     export SILVER_BULLET_SESSION_SOURCE="$source"
-    printf '{"source":"%s"}' "$source" | bash "$SESSION" 2>/dev/null
+    bash "$SESSION" <<< "{\"source\":\"$source\"}" 2>/dev/null
   )
 }
 

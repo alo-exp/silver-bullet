@@ -68,7 +68,10 @@ run_bash_hook() {
   local input
   input=$(jq -n --arg c "$cmd" --argjson ec "$exit_code" \
     '{hook_event_name:"PostToolUse", tool_name:"Bash", tool_input:{command:$c}, tool_response:{exit_code:$ec}}')
-  (cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$RECORD_HOOK" 2>/dev/null)
+  # A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+  # not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+  # can die of SIGPIPE and pipefail would report 141.
+  (cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$RECORD_HOOK" < .hook-input.json 2>/dev/null)
 }
 
 echo "=== record-agentmemory-usage.sh tests ==="
@@ -119,7 +122,7 @@ run_mcp_hook() {
   local input
   input=$(jq -n \
     '{hook_event_name:"PostToolUse", tool_name:"MCP", tool_input:{server:"user-agentmemory", toolName:"memory_smart_search", arguments:{query:"test"}}}')
-  (cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$RECORD_HOOK" 2>/dev/null)
+  (cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$RECORD_HOOK" < .hook-input.json 2>/dev/null)
 }
 run_mcp_hook
 if [[ -f "$AM_STATE" ]] && grep -qE '^[0-9]+$' "$AM_STATE"; then
@@ -130,7 +133,7 @@ fi
 
 setup
 input=$(jq -n '{hook_event_name:"PostToolUse", tool_name:"mcp__agentmemory__memory_recall", tool_input:{}}')
-(cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$RECORD_HOOK" 2>/dev/null) || true
+(cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$RECORD_HOOK" < .hook-input.json 2>/dev/null) || true
 if [[ -f "$AM_STATE" ]] && grep -qE '^[0-9]+$' "$AM_STATE"; then
   pass "records epoch on mcp__agentmemory__memory_recall (#276)"
 else

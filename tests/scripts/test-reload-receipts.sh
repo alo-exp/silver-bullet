@@ -171,14 +171,19 @@ echo "$mpeval" | jq -e '.activation_status == "partial" and .valid == false and 
 # oversized stdin
 big="$(printf '%70000s' 'x')"
 big_rc=0
-printf '%s' "$big" | bash "$RECONCILE" --project-root "$TMP" --host claude --mode verify \
-  --host-evidence-stdin --format json 2>/dev/null || big_rc=$?
+# A file, not a pipe: the evidence reader takes only max+1 bytes (head -c in
+# scripts/lib/recommended-tools/receipts.sh rt_host_evidence_read_stdin), so a
+# piped writer holding more can die of SIGPIPE and pipefail would report 141.
+printf '%s' "$big" > "$TMP/oversized-evidence.txt"
+bash "$RECONCILE" --project-root "$TMP" --host claude --mode verify \
+  --host-evidence-stdin --format json < "$TMP/oversized-evidence.txt" 2>/dev/null || big_rc=$?
 [[ "$big_rc" -ne 0 ]] && pass "rejects oversized host evidence" || fail "rejects oversized host evidence"
 
 # trailing document
 trail_rc=0
-printf '{"schema":"v1"}{}\n' | bash "$RECONCILE" --project-root "$TMP" --host claude --mode verify \
-  --host-evidence-stdin --format json >/dev/null 2>&1 || trail_rc=$?
+printf '{"schema":"v1"}{}\n' > "$TMP/trailing-evidence.txt"
+bash "$RECONCILE" --project-root "$TMP" --host claude --mode verify \
+  --host-evidence-stdin --format json < "$TMP/trailing-evidence.txt" >/dev/null 2>&1 || trail_rc=$?
 [[ "$trail_rc" -ne 0 ]] && pass "rejects trailing host evidence" || fail "rejects trailing host evidence"
 
 # wrong nonce

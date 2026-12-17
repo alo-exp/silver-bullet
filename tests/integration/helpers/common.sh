@@ -401,19 +401,28 @@ _integ_session() {
 # cannot stand in for it (two runs with identical output share a key; the later one wins). A missing hook
 # is status 127.
 _run_hook() {
-  local hook="$1" input="$2" st=0 out key meta="${TMPDIR_TEST}.hookrun" errf
+  local hook="$1" input="$2" st=0 out key meta="${TMPDIR_TEST}.hookrun" errf in_f
   mkdir -p "$meta"
-  errf="$meta/err.pending"
+  # Per-call pending files: a caller running concurrently would otherwise
+  # overwrite the fixed payload/error pair before the hook reads it. The keyed
+  # status.<key>/err.<key> artifacts below stay shared on purpose (see above).
+  errf="$(mktemp "$meta/err.pending.XXXXXX")"
+  in_f="$(mktemp "$meta/input.pending.XXXXXX")"
   if [[ ! -f "${HOOKS_DIR}/${hook}" ]]; then
     out=""
     st=127
     printf 'hook not found: %s/%s\n' "$HOOKS_DIR" "$hook" >"$errf"
   else
-    out="$( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "${HOOKS_DIR}/${hook}" 2>"$errf" )" || st=$?
+    # A file, not a pipe: a hook can exit on a pre-read guard (missing prelude or
+    # jq, not an SB project) without reading stdin; a piped printf would then die
+    # of SIGPIPE and the recorded status would read 141 instead of the hook exit.
+    printf '%s' "$input" >"$in_f"
+    out="$( cd "$TMPDIR_TEST" && bash "${HOOKS_DIR}/${hook}" <"$in_f" 2>"$errf" )" || st=$?
   fi
   key="$(printf '%s' "$out" | cksum | cut -d' ' -f1)"
   echo "$st" >"$meta/status.$key"
   mv -f "$errf" "$meta/err.$key"
+  rm -f "$in_f"
   [[ -z "$out" ]] || printf '%s\n' "$out"
   return "$st"
 }

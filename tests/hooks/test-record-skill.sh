@@ -98,7 +98,10 @@ run_hook() {
   local input
   input=$(jq -n --arg s "$skill_name" \
     '{hook_event_name: "PostToolUse", tool_name: "Skill", tool_input: {skill: $s}}')
-  cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null
+  # A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+  # not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+  # can die of SIGPIPE and pipefail would report 141.
+  cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null
 }
 
 run_hook_bash() {
@@ -106,7 +109,7 @@ run_hook_bash() {
   local input
   input=$(jq -n --arg c "$command_str" \
     '{hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: {command: $c}}')
-  cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null
+  cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null
 }
 
 assert_in_state() {
@@ -300,7 +303,7 @@ teardown
 echo "--- Group 5: Non-skill input ---"
 setup
 input=$(jq -n '{hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: {file_path: "/src/app.js"}}')
-cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" >/dev/null 2>/dev/null || true
+cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json >/dev/null 2>/dev/null || true
 assert_not_in_state "Edit tool event does not record anything" "Edit"
 teardown
 
@@ -309,12 +312,12 @@ teardown
 setup
 for ev in PreToolUse UserPromptSubmit ""; do
   input=$(jq -n --arg e "$ev" '{hook_event_name: $e, tool_name: "Skill", tool_input: {skill: "silver-quality-gates"}}')
-  rc=0; (cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" >/dev/null 2>&1) || rc=$?
+  rc=0; (cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json >/dev/null 2>&1) || rc=$?
   if [[ "$rc" == 0 ]]; then echo "  ✅ event '${ev:-<none>}' exits 0"; PASS=$((PASS + 1)); else echo "  ❌ event '${ev:-<none>}' exited $rc"; FAIL=$((FAIL + 1)); fi
   assert_not_in_state "event '${ev:-<none>}' records no skill" "silver-quality-gates"
 done
 input=$(jq -n '{tool_name: "Skill", tool_input: {skill: "silver-quality-gates"}}')
-rc=0; (cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" >/dev/null 2>&1) || rc=$?
+rc=0; (cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json >/dev/null 2>&1) || rc=$?
 if [[ "$rc" == 0 ]]; then echo "  ✅ a payload without hook_event_name exits 0"; PASS=$((PASS + 1)); else echo "  ❌ missing event exited $rc"; FAIL=$((FAIL + 1)); fi
 assert_not_in_state "a payload without hook_event_name records no skill" "silver-quality-gates"
 run_hook "silver-quality-gates" >/dev/null
@@ -349,7 +352,7 @@ adapter_cmd="bash \"$REPO_ROOT/scripts/silver-bullet\" invoke-skill sb:quality-g
 (cd "$TMPDIR_TEST" && bash "$REPO_ROOT/scripts/silver-bullet" invoke-skill sb:quality-gates >/dev/null 2>/dev/null) || true
 input=$(jq -n --arg c "$adapter_cmd" \
   '{hook_event_name: "PostToolUse", tool_name: "exec_command", tool_input: {cmd: $c}, tool_response: {exit_code: 0}}')
-cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" >/dev/null
+cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json >/dev/null
 assert_in_state "Codex invoke-skill adapter records desktop exec_command cmd payloads" "silver-quality-gates"
 teardown
 
@@ -362,7 +365,7 @@ mkdir -p "$HOME/.codex/.silver-bullet/skill-invocations"
 ) || true
 input=$(jq -n --arg c "$adapter_cmd" \
   '{hook_event_name: "PostToolUse", tool_name: "exec_command", tool_input: {cmd: $c}, tool_response: {exit_code: 0}}')
-cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" >/dev/null
+cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json >/dev/null
 assert_in_state "repo hook records desktop exec_command when adapter receipt lives under ~/.codex" "silver-quality-gates"
 teardown
 

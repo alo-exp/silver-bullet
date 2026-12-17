@@ -89,7 +89,10 @@ write_full_config
 
 # Directly pipe the input with a generic prefix
 input=$(jq -n '{hook_event_name: "PostToolUse", tool_name: "Skill", tool_input: {skill: "external:silver-test"}}')
-( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "${HOOKS_DIR}/record-skill.sh" 2>/dev/null ) >/dev/null
+# A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+# not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+# can die of SIGPIPE and pipefail would report 141.
+( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "${HOOKS_DIR}/record-skill.sh" < .hook-input.json 2>/dev/null ) >/dev/null
 
 if ! grep -qx "silver-test" "$TMPSTATE" 2>/dev/null; then
   PASS=$((PASS + 1)); printf 'PASS: S4.1: external:silver-test does not become silver-test\n'
@@ -105,7 +108,7 @@ fi
 
 # positive control: the recorder works in this setup, so the absence above is the namespace rule, not a dead hook
 input=$(jq -n '{hook_event_name: "PostToolUse", tool_name: "Skill", tool_input: {skill: "silver-bullet:silver-test"}}')
-( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "${HOOKS_DIR}/record-skill.sh" 2>/dev/null ) >/dev/null
+( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "${HOOKS_DIR}/record-skill.sh" < .hook-input.json 2>/dev/null ) >/dev/null
 if grep -qx "silver-test" "$TMPSTATE" 2>/dev/null; then
   PASS=$((PASS + 1)); printf 'PASS: S4.3: control: silver-bullet:silver-test is recorded as silver-test\n'
 else
@@ -120,7 +123,7 @@ integration_setup
 write_full_config
 
 input=$(jq -n '{hook_event_name: "PostToolUse", tool_name: "Skill", tool_input: {skill: "testing-strategy"}}')
-( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "${HOOKS_DIR}/record-skill.sh" 2>/dev/null ) >/dev/null
+( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "${HOOKS_DIR}/record-skill.sh" < .hook-input.json 2>/dev/null ) >/dev/null
 
 if ! grep -qx "testing-strategy" "$TMPSTATE" 2>/dev/null; then
   PASS=$((PASS + 1)); printf 'PASS: S5.1: retired marker is not recorded by fresh defaults\n'
@@ -136,7 +139,7 @@ integration_setup
 write_full_config
 
 input=$(jq -n '{hook_event_name: "PostToolUse", tool_name: "Skill", tool_input: {skill: "silver-bullet:silver-bullet:silver-test"}}')
-( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "${HOOKS_DIR}/record-skill.sh" 2>/dev/null ) >/dev/null
+( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "${HOOKS_DIR}/record-skill.sh" < .hook-input.json 2>/dev/null ) >/dev/null
 
 if grep -qx "silver-test" "$TMPSTATE" 2>/dev/null; then
   PASS=$((PASS + 1)); printf 'PASS: S6.1: double namespace stripped to silver-test\n'

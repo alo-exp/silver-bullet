@@ -112,7 +112,10 @@ run_read() {
   local input
   input=$(jq -n --arg f "$target" \
     '{hook_event_name:"PreToolUse", tool_name:"Read", tool_input:{file_path:$f}}')
-  (cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null)
+  # A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+  # not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+  # can die of SIGPIPE and pipefail would report 141.
+  (cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null)
 }
 
 run_grep() {
@@ -120,7 +123,7 @@ run_grep() {
   local input
   input=$(jq -n --arg p "$target" \
     '{hook_event_name:"PreToolUse", tool_name:"Grep", tool_input:{pattern:"foo", path:$p, output_mode:"content"}}')
-  (cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null)
+  (cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null)
 }
 
 echo "=== context-mode-read-deny.sh tests ==="
