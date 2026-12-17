@@ -82,23 +82,45 @@ run_ca PreToolUse "git push origin HEAD:refs/tags/v1.0.0"
 assert_allow "HEAD:refs/tags push with every gate satisfied (195)"
 
 # ── 2. classify 218-231: Release creation beside a plain-name push ─────────
-# (a) the extra name is the release tag itself (221)
+# The plain-name rule (P13g, release_delivery.py _ok_extra) decides which
+# names reach this loop as extra_tags. A plain name that may be a tag (the
+# release tag, a version, or any dotted name) is denied first, with the
+# "one release delivery per command" rule, so the loop sees a name only
+# when it rides a proven refs/tags/ push or is undotted or a slash name.
+# Each condition gets its own fixture (no case reuses another's tags).
+# (a) the extra name is the release tag itself (221): an undotted release
+#     tag pushed beside its Release, carried by a proven refs/tags/ push.
 new_ready cov2a "$(readme_green)"
-git -C "$PROJ" branch feature/x "$SHA" 2>/dev/null || true
-git -C "$PROJ" push -q origin feature/x 2>/dev/null || true
-run_ca PreToolUse "gh release create v1.0.0 --title x --notes y && git push origin v1.0.0"
-assert_block_contains "release plus plain push of the release tag (221)" "the push of v1.0.0 beside the Release creation"
-# (b) the extra name is another existing local tag (222)
-git -C "$PROJ" tag -f v9.9.9 "$SHA" >/dev/null 2>&1 || git -C "$PROJ" tag v9.9.9 "$SHA"
-run_ca PreToolUse "gh release create v1.0.0 --title x --notes y && git push origin v9.9.9"
-assert_block_contains "release plus push of another local tag (222)" "the push of v9.9.9 beside the Release creation"
-# (c) the extra name exists nowhere but is dotted (223-224)
-run_ca PreToolUse "gh release create v1.0.0 --title x --notes y && git push origin v8.8.8"
-assert_block_contains "release plus dotted unknown push (223-224)" "the push of v8.8.8 beside the Release creation"
-# (d) the extra name is a plain branch: it rides the Release floor (loop
-# falls through with no block), and the Release itself is still gated.
+git -C "$PROJ" tag -f nightly "$SHA" >/dev/null 2>&1
+run_ca PreToolUse "gh release create nightly --title x --notes y && git push origin refs/tags/nightly nightly"
+assert_block_contains "release plus push of the undotted release tag (221)" "the push of nightly beside the Release creation"
+# (b) the extra name is another existing local tag (222): an undotted tag,
+#     carried by a proven push of the release tag v1.0.0.
+new_ready cov2b "$(readme_green)"
+git -C "$PROJ" tag -f nightly "$SHA" >/dev/null 2>&1
+run_ca PreToolUse "gh release create v1.0.0 --title x --notes y && git push origin refs/tags/v1.0.0 nightly"
+assert_block_contains "release plus push of another undotted local tag (222)" "the push of nightly beside the Release creation"
+# (c) a dotted name reaches the dot clause (223-224): a dotted slash name that
+#     is not a local branch is not proven a branch, so it blocks.
+new_ready cov2c "$(readme_green)"
+run_ca PreToolUse "gh release create v1.0.0 --title x --notes y && git push origin feature/x.y"
+assert_block_contains "release plus dotted slash name that is not a branch (223-224)" "the push of feature/x.y beside the Release creation"
+# (c2) the same dotted slash name that IS a local branch rides the Release
+#      (the refs/heads exemption): no block from the loop.
+new_ready cov2c2 "$(readme_green)"
+git -C "$PROJ" branch feature/x.y "$SHA"
+run_ca PreToolUse "gh release create v1.0.0 --title x --notes y && git push origin feature/x.y"
+assert_allow "release plus dotted slash name that is a local branch rides the Release (223 false)"
+# (d) the extra name is a plain branch shape: it rides the Release floor (the
+#     loop falls through with no block), and the Release itself is still gated.
+new_ready cov2d "$(readme_green)"
 run_ca PreToolUse "gh release create v1.0.0 --title x --notes y && git push origin feature/x"
 assert_allow "release plus plain branch push rides the Release (218-231 fallthrough)"
+# (e) a solo dotted plain name never reaches the loop: release_delivery.py
+#     denies it first with the one-delivery rule.
+new_ready cov2e "$(readme_green)"
+run_ca PreToolUse "gh release create v1.0.0 --title x --notes y && git push origin v8.8.8"
+assert_block_contains "release plus plain dotted push denies one release delivery per command" "one release delivery per command"
 
 # ── 3. classify 240-243 / deploy-tier 249-255: branch AND tag ──────────────
 new_ready cov3 "$(readme_green)"
