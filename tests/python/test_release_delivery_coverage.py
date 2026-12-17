@@ -552,8 +552,9 @@ class ReleaseCreateKindTest(unittest.TestCase):
 
 class MultiKindPairingTest(unittest.TestCase):
     """The pairing decision (355-383): a Release paired with its own proven
-    push, a Release with a plain-name push (extra_tags for classify.sh),
-    and every other combination denying as more than one delivery."""
+    push, a Release with a plain-name push whose shape proves a branch
+    (extra_tags for classify.sh), a plain name that may be a tag denying
+    as more than one delivery, and every other combination denying."""
 
     def _rel(self, tag="v1.0.0"):
         return _result(
@@ -570,20 +571,31 @@ class MultiKindPairingTest(unittest.TestCase):
         self.assertEqual(out.get("extra_tags"), [])
         self.assertNotIn("paired", out)
 
-    def test_release_with_plain_same_tag_push_pairs_with_extra(self):
+    def test_release_with_plain_same_tag_push_denies_one_per_command(self):
+        # P13g: a plain-name push of the release tag itself may be a tag
+        # push, so beside a Release it blocks (fail-closed) instead of
+        # riding as an extra_tags candidate. Only a proven
+        # refs/tags/<same-tag> push pairs.
         res = self._rel()
         res["push"] = [_push("origin", ["v1.0.0"])]
         out = rd.release_delivery(res)
         self.assertEqual(out["kind"], "release_create", out)
-        self.assertTrue(out["ok"], out)
-        self.assertEqual(out["extra_tags"], ["v1.0.0"])
+        self.assertFalse(out["ok"], out)
+        self.assertEqual(out["reason"],
+                         "this command performs more than one release delivery "
+                         "(release_create, tag_push); one release delivery per command")
 
-    def test_release_with_plain_other_tag_push_pairs_with_extra(self):
+    def test_release_with_plain_other_tag_push_denies_one_per_command(self):
+        # P13g: a plain version name beside a Release may be a second tag
+        # push and blocks, even when it is not the release tag.
         res = self._rel()
         res["push"] = [_push("origin", ["v9.9.9"])]
         out = rd.release_delivery(res)
-        self.assertTrue(out["ok"], out)
-        self.assertEqual(out["extra_tags"], ["v9.9.9"])
+        self.assertEqual(out["kind"], "release_create", out)
+        self.assertFalse(out["ok"], out)
+        self.assertEqual(out["reason"],
+                         "this command performs more than one release delivery "
+                         "(release_create, tag_push); one release delivery per command")
 
     def test_release_with_branch_plain_push_pairs_with_extra(self):
         res = self._rel()
@@ -591,6 +603,50 @@ class MultiKindPairingTest(unittest.TestCase):
         out = rd.release_delivery(res)
         self.assertTrue(out["ok"], out)
         self.assertEqual(out["extra_tags"], ["feature/x"])
+
+    def test_release_with_plain_undotted_push_pairs_with_extra(self):
+        # P13g: a plain undotted name that is not the release tag and not
+        # a version is handed on as an extra tag for classify.sh to
+        # resolve against the checkout.
+        res = self._rel()
+        res["push"] = [_push("origin", ["nightly"])]
+        out = rd.release_delivery(res)
+        self.assertEqual(out["kind"], "release_create", out)
+        self.assertTrue(out["ok"], out)
+        self.assertEqual(out["tag"], "v1.0.0")
+        self.assertEqual(out["extra_tags"], ["nightly"])
+
+    def test_extra_tags_deduplicated_for_repeated_plain_undotted_name(self):
+        # The repeated candidates the old same-tag dedup test fed through
+        # the pairing loop, now with a name the shape rule hands on.
+        res = self._rel()
+        res["push"] = [_push("origin", ["nightly", "nightly"])]
+        out = rd.release_delivery(res)
+        self.assertEqual(out["kind"], "release_create", out)
+        self.assertTrue(out["ok"], out)
+        self.assertEqual(out["tag"], "v1.0.0")
+        self.assertEqual(out["extra_tags"], ["nightly"])
+
+    def test_extra_tags_deduplicated_and_ordered_for_multiple_extras(self):
+        # Several distinct extras reach the pairing loop only as
+        # candidates riding a proven same-tag push (a push of two
+        # distinct plain candidates alone denies in _classify_tag_push).
+        # De-duplication preserves first-seen order, never sorts.
+        cases = [
+            (["refs/tags/v1.0.0", "nightly", "feature/x", "nightly"],
+             ["nightly", "feature/x"]),
+            (["refs/tags/v1.0.0", "feature/x", "nightly", "feature/x"],
+             ["feature/x", "nightly"]),
+        ]
+        for refspecs, expected in cases:
+            with self.subTest(refspecs=refspecs):
+                res = self._rel()
+                res["push"] = [_push("origin", refspecs)]
+                out = rd.release_delivery(res)
+                self.assertEqual(out["kind"], "release_create", out)
+                self.assertTrue(out["ok"], out)
+                self.assertEqual(out["tag"], "v1.0.0")
+                self.assertEqual(out["extra_tags"], expected)
 
     def test_release_with_proven_other_tag_push_denies(self):
         res = self._rel()
@@ -672,12 +728,20 @@ class MultiKindPairingTest(unittest.TestCase):
         out = rd.release_delivery(res)
         self.assertFalse(out["ok"], out)
 
-    def test_extra_tags_deduplicated_and_ordered(self):
+    def test_repeated_plain_same_tag_push_denies_one_per_command(self):
+        # P13g: the repeated plain release-tag name that used to dedupe
+        # into extra_tags ["v1.0.0"] now blocks as a second possible
+        # delivery. De-duplication of the extra_tags path itself is
+        # covered above with plain undotted names.
         res = self._rel()
         res["push"] = [_push("origin", ["v1.0.0", "v1.0.0"])]
         out = rd.release_delivery(res)
-        self.assertTrue(out["ok"], out)
-        self.assertEqual(out["extra_tags"], ["v1.0.0"])
+        self.assertEqual(out["kind"], "release_create", out)
+        self.assertFalse(out["ok"], out)
+        self.assertEqual(out["reason"],
+                         "this command performs more than one release delivery "
+                         "(release_create, tag_push); one release delivery per command")
+        self.assertNotIn("extra_tags", out)
 
 
 class WalkerLevelTest(unittest.TestCase):
@@ -710,16 +774,24 @@ class WalkerLevelTest(unittest.TestCase):
         self.assertEqual(r["release_delivery"]["kind"], "tag_push")
         self.assertTrue(r["release_delivery"]["ok"], r["release_delivery"])
 
-    def test_walker_release_plus_plain_same_tag(self):
+    def test_walker_release_plus_plain_same_tag_denies(self):
+        # P13g: the plain release-tag push beside its own Release blocks;
+        # only a proven refs/tags/<same-tag> push pairs.
         r = self.go("gh release create v0.1.0 --title x --notes y && git push origin v0.1.0")
         self.assertEqual(r["release_delivery"]["kind"], "release_create")
-        self.assertTrue(r["release_delivery"]["ok"], r["release_delivery"])
-        self.assertEqual(r["release_delivery"]["extra_tags"], ["v0.1.0"])
+        self.assertFalse(r["release_delivery"]["ok"], r["release_delivery"])
+        self.assertIn("one release delivery per command", r["release_delivery"]["reason"])
 
     def test_walker_release_plus_branch_push(self):
         r = self.go("gh release create v0.1.0 --title x --notes y && git push origin feature/x")
         self.assertTrue(r["release_delivery"]["ok"], r["release_delivery"])
         self.assertEqual(r["release_delivery"]["extra_tags"], ["feature/x"])
+
+    def test_walker_release_plus_plain_undotted_name(self):
+        r = self.go("gh release create v0.1.0 --title x --notes y && git push origin nightly")
+        self.assertEqual(r["release_delivery"]["kind"], "release_create")
+        self.assertTrue(r["release_delivery"]["ok"], r["release_delivery"])
+        self.assertEqual(r["release_delivery"]["extra_tags"], ["nightly"])
 
 
 class TagFromRefspecDeadTest(unittest.TestCase):
