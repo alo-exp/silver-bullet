@@ -129,9 +129,9 @@ race() {
     # RACE_NO_EXEC=1 adds a command after bash -c, so the subshell cannot exec it: the layout a
     # coverage-traced shell always has, and the one where killing the subshell leaves bash -c alive.
     if [[ -n "${RACE_NO_EXEC:-}" ]]; then
-      ( env -u SB_E2E_FIXTURE_RUN_LOCK RACE_I="$_" SB_TEST_ENTERPRISE_APP_ROOT="$APP" bash -c "$contender"; : ) &
+      ( env -u SB_E2E_FIXTURE_RUN_LOCK RACE_I="$_" RACE_RELEASE="$release" SB_TEST_ENTERPRISE_APP_ROOT="$APP" bash -c "$contender"; : ) &
     else
-      ( env -u SB_E2E_FIXTURE_RUN_LOCK RACE_I="$_" SB_TEST_ENTERPRISE_APP_ROOT="$APP" bash -c "$contender" ) &
+      ( env -u SB_E2E_FIXTURE_RUN_LOCK RACE_I="$_" RACE_RELEASE="$release" SB_TEST_ENTERPRISE_APP_ROOT="$APP" bash -c "$contender" ) &
     fi
     race_pids+=("$!")
   done
@@ -160,10 +160,10 @@ race() {
 # was never stopped sleeps far longer than the grace). It stops any it finds, so a failing check
 # cannot leave one to take the lock later.
 race_survivors() {
-  local n=0 f pid tries
+  local n=0 f pid _
   for f in "$TL_TMP/race-$1.pid".*; do
     read -r pid <"$f"
-    for tries in $(seq 1 30); do
+    for _ in $(seq 1 30); do
       kill -0 "$pid" 2>/dev/null || break
       sleep 0.1
     done
@@ -183,15 +183,17 @@ assert_eq "racing runs with a starter delayed past the old winner wait: exactly 
 assert_file_absent "the slow-starter race leaves no guard behind" "$LOCK.guard"
 
 # a contender that never tries trips the hang guard: the race fails loudly (2), never a silent
-# second winner; the winner is released, so the suite does not hang.
-assert_eq "a race with a contender that never tries fails loudly via the hang guard" 2 "$(RACE_HANG_POLLS=20 race stuck '[[ $RACE_I == 8 ]] && sleep 30')"
+# second winner; the winner is released, so the suite does not hang. The stuck contender waits for
+# the release file (RACE_RELEASE) and exits before trying, so it can never take the lock once the
+# race is over, whether or not the kill reaches it.
+assert_eq "a race with a contender that never tries fails loudly via the hang guard" 2 "$(RACE_HANG_POLLS=20 race stuck '[[ $RACE_I == 8 ]] && { until [[ -e $RACE_RELEASE ]]; do sleep 0.1; done; exit 0; }')"
 assert_file_absent "the hang-guard race leaves no guard behind" "$LOCK.guard"
 assert_eq "the hang-guard race leaves no contender alive" 0 "$(race_survivors stuck)"
 
 # the same with a subshell that cannot exec its bash: killing the subshell does not reach the
 # contender, so the case must stop the stuck contender itself, not rely on kill.
 # (output goes to a file: a contender that outlives the race would hold a command substitution's pipe open)
-RACE_NO_EXEC=1 RACE_HANG_POLLS=20 race stuck2 '[[ $RACE_I == 8 ]] && sleep 30' >"$TL_TMP/race-stuck2.out" 2>/dev/null || true
+RACE_NO_EXEC=1 RACE_HANG_POLLS=20 race stuck2 '[[ $RACE_I == 8 ]] && { until [[ -e $RACE_RELEASE ]]; do sleep 0.1; done; exit 0; }' >"$TL_TMP/race-stuck2.out" 2>/dev/null || true
 assert_eq "a hang-guard race with a non-exec wrapper still fails loudly" 2 "$(<"$TL_TMP/race-stuck2.out")"
 assert_eq "a hang-guard race with a non-exec wrapper leaves no contender alive" 0 "$(race_survivors stuck2)"
 
