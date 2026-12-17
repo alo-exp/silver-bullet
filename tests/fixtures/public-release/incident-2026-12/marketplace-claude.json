@@ -1,0 +1,17 @@
+{
+  "name": "alo-labs",
+  "plugins": [
+    {
+      "name": "silver-bullet",
+      "version": "0.51.7",
+      "source": {
+        "source": "github",
+        "repo": "alo-exp/silver-bullet",
+        "ref": "v0.51.5",
+        "sha": "6f453954c192dde27099d6c03738309a2f414320",
+        "path": "plugins/silver-bullet"
+      },
+      "description": "Agentic Process Orchestrator for AI-native Software Engineering & DevOps."
+    }
+  ]
+}
