@@ -4010,7 +4010,7 @@ class _Analysis:
                                             for t in _positionals(rest, "m"))):
             self.action("commit", argv)
         elif kind in _GIT_PUSH:
-            info, dry = self.git_push_info(rest)
+            info, dry = self.git_push_info(rest, subtree=sub == "subtree")
             if not dry:
                 self.action("push", argv)
                 self.push.append(info)
@@ -4098,7 +4098,26 @@ class _Analysis:
             "staged_paths": list(self.staged),
         }
 
-    def git_push_info(self, rest):
+    def git_push_info(self, rest, subtree=False):
+        # `git subtree push --prefix=<dir> <remote> <branch>`: the verb is a
+        # positional of the subtree form, and its two positionals are a remote
+        # and a branch ref (the subtree split commit lands on that branch; a
+        # subtree push never delivers a tag). Record them as such, with the
+        # branch as the single refspec, so the push record and the release
+        # reader agree that this shape carries no tag evidence.
+        if subtree:
+            positionals = _positionals(rest[1:], "", ("--prefix", "--squash", "--message", "--reason"))
+            flags = [t for t in (_lit(a) for a in rest) if t and t.startswith("-")]
+            info = {
+                "remote": _text(positionals[0]) if positionals else None,
+                "refspecs": [_text(a) for a in positionals[1:2]],
+                "dsts": [_text(positionals[1])] if len(positionals) > 1 else [],
+                "tags": False, "follow_tags": False, "all": False, "mirror": False,
+                "delete": False, "force": any(f == "-f" or f == "--force" for f in flags),
+                "default": not positionals,
+                "subtree": True,
+            }
+            return info, any(f == "-n" or f == "--dry-run" for f in flags)
         positionals = _positionals(rest, "o", ("--repo", "--receive-pack", "--exec", "--push-option"))
         flags = [t for t in (_lit(a) for a in rest) if t and t.startswith("-")]
 
@@ -4127,7 +4146,11 @@ class _Analysis:
         an explicit ``refs/tags/`` destination proves it; ``--tags``/``--all``/``--mirror``
         (many tags) and a computed refspec are POSSIBLE release delivery. A plain name
         (``git push origin v1.2.3``) stays a push here: release_delivery.py reads the name
-        and the deploy tier resolves it against the checkout's tags."""
+        and the deploy tier resolves it against the checkout's tags. A subtree push
+        delivers a split commit to a branch ref, never a tag, so it is never
+        release delivery here (``git_push_info`` records it branch-only)."""
+        if info.get("subtree"):
+            return
         if info.get("follow_tags") or info.get("all") or info.get("mirror"):
             self.action("release_delivery", argv)
             return
