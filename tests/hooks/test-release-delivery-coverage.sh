@@ -198,6 +198,21 @@ run_ca PreToolUse "gh release create v1.0.0 --title x --notes y"
 assert_block_contains "decision failure blocks with the Mac handoff (416-420)" "run this ONE command yourself on your Mac"
 assert_contains "handoff names the release-create command" "$(message)" "gh release create v1.0.0"
 
+# ── 9b. the decision library missing from an installed plugin must block ──
+# The docs (ENFORCEMENT.md, Release Gates) say a missing release validator
+# blocks the release. completion-audit.sh sources release-decision.sh
+# unconditionally (its library loop), so a copy of hooks/ without that file
+# must deny the release through the hook; it must not exit silently and let
+# the delivery pass. The staged copy lives in the test's temp dir only.
+new_ready cov9b "$(readme_green)"
+STG9B="$TL_TMP/cov9b-stage"
+mkdir -p "$STG9B/templates"
+cp -R "$TL_REPO_ROOT/hooks" "$STG9B/hooks"
+cp "$TL_REPO_ROOT/templates/silver-bullet.config.json.default" "$STG9B/templates/"
+rm -f "$STG9B/hooks/lib/completion-audit/release-decision.sh"
+tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"gh release create v1.0.0 --title x --notes y"}}')" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$STG9B/hooks/completion-audit.sh"
+assert_block_contains "release with the decision library missing is denied, not passed (9b)" "release decision helper is missing"
+
 # ── 10. deploy-tier 422-424: the decision helper missing blocks closed ─────
 # The deploy tier sources release-decision.sh itself when it exists (393-
 # 396) and blocks when ca_release_decision is still undefined (422-424).
