@@ -206,6 +206,28 @@ def _sig(words) -> str | None:
     return joined if len(joined) <= 150 else None
 
 
+def _assignment_sig(node, src: bytes) -> str | None:
+    """Signature ("name=value") of a variable_assignment with a plain literal value.
+
+    ``A && x=1 || x=2`` arms are told apart by their traced text, exactly like
+    literal command arguments: bash traces each assignment as ``name=value``.
+    An empty value has no literal child and signs as ``name=``; a value with a
+    substitution or expansion signs as None (the ``=name`` hit still credits it).
+    """
+    name = _assignment_name(node, src)
+    if name is None:
+        return None
+    values = [c for c in node.children if c.type not in ("variable_name", "=")]
+    if not values:
+        return _sig([f"{name}="])
+    if len(values) > 1:
+        return None
+    lit = _literal_arg(values[0], src)
+    if lit is None:
+        return None
+    return _sig([f"{name}={lit}"])
+
+
 def _command_statement(node, src: bytes) -> Statement:
     word = None
     names = set()
@@ -275,10 +297,14 @@ def _leaf_statement(node, src: bytes) -> Statement:
         return Statement(s, e, "test", "[")
     if t == "variable_assignment":
         n = _assignment_name(node, src)
-        return Statement(s, e, "assignment", "=", frozenset({n} if n else set()))
+        return Statement(s, e, "assignment", "=", frozenset({n} if n else set()), sig=_assignment_sig(node, src))
     if t == "variable_assignments":
         names = {_assignment_name(c, src) for c in node.children if c.type == "variable_assignment"}
-        return Statement(s, e, "assignment", "=", frozenset(n for n in names if n))
+        sigs = [_assignment_sig(c, src) for c in node.children if c.type == "variable_assignment"]
+        # A multi-assignment traces one record per name; a single signature cannot
+        # name them all, so only a one-literal-assignment node signs (see below).
+        sig = sigs[0] if len(sigs) == 1 else None
+        return Statement(s, e, "assignment", "=", frozenset(n for n in names if n), sig=sig)
     raise ValueError(t)
 
 
@@ -377,6 +403,58 @@ def analyze_bash(path: Path) -> BashAnalysis:
             stmt = _leaf_statement(node, src)
             if stmt.kind == "command" and stmt.word == "}" and node.named_child_count == 1:
                 return  # the closing brace of a misparsed `! { ...; }` group
+            if stmt.kind == "command" and stmt.word in ("then", "fi", "done") and node.named_child_count == 1 and _text(node, src).strip() == stmt.word:
+                return  # bare keyword left behind by a glued assignment line; bash never traces it
+            if stmt.kind == "command" and stmt.start < stmt.end:
+                # tree-sitter-bash glues a multi-assignment line to the command on
+                # the next line as one command node (``a=1 b=2`` LF ``echo hi``,
+                # even across a blank line or a comment, while a lone assignment
+                # stays its own node). It then names the statement after the next
+                # line's first word (``if``/``while``/``for``/``[[`` ...), and the
+                # following lines parse as bare ``then``/``fi``/``done`` commands
+                # bash never traces, so those phantom statements can never be
+                # credited. Split such a node back into its assignments -- which
+                # bash traces at the assignment line -- and the real command,
+                # which it traces at its own line -- but only when the assignments
+                # end before the command_name starts: a same-line or
+                # backslash-continued ``x=1 cmd`` is one real statement.
+                RESERVED = frozenset({"if", "then", "fi", "while", "until", "for", "do", "done", "else", "elif", "case", "esac", "{", "}", "!"})
+                if stmt.word in RESERVED and stmt.names:
+                    # Reserved words can never name a simple command, so a node whose
+                    # command_name is one is assignments glued to a compound construct
+                    # (``a=1 b=2`` LF ``if [[ ... ]]; then`` ...): tree-sitter swallowed
+                    # the keyword as the command name and the condition's words as its
+                    # arguments, then parsed then/fi/done as bare commands. bash traces
+                    # only the condition command there, so emit the assignments and, when
+                    # the swallowed words are a ``[[ ... ]]`` test, that test; the keyword
+                    # itself and its then/fi/done phantoms are skipped below.
+                    for a_node in [c for c in node.children if c.type == "variable_assignment"]:
+                        a_stmt = _leaf_statement(a_node, src)
+                        add(a_stmt)
+                        visit_substitutions(a_node, a_stmt.start, a_stmt.end)
+                    cname = next((c for c in node.children if c.type == "command_name"), None)
+                    if cname is not None:
+                        cline = cname.start_point[0] + 1
+                        tail = " ".join(_text(c, src) for c in node.children if c.start_byte >= cname.end_byte and c.type not in SKIP_CHILD_TYPES)
+                        if "[[" in tail:
+                            add(Statement(cline, cline, "test", "[["))
+                    return
+                split_at = None
+                for child in node.children:
+                    if child.type == "command_name":
+                        split_at = child.start_point[0] + 1
+                        break
+                assigns = [c for c in node.children if c.type == "variable_assignment"]
+                if split_at is not None and len(assigns) > 1 and assigns[-1].end_point[0] + 1 < split_at:
+                    for a_node in assigns:
+                        a_stmt = _leaf_statement(a_node, src)
+                        add(a_stmt)
+                        visit_substitutions(a_node, a_stmt.start, a_stmt.end)
+                    word = _literal_word(next(c for c in node.children if c.type == "command_name"), src)
+                    cmd_stmt = Statement(split_at, stmt.end, "command", word, frozenset(stmt.names), sig=stmt.sig, argc=stmt.argc)
+                    add(cmd_stmt)
+                    visit_substitutions(node, cmd_stmt.start, cmd_stmt.end)
+                    return
             add(stmt)
             visit_substitutions(node, stmt.start, stmt.end)
             return
@@ -861,7 +939,19 @@ def bash_file_coverage(analysis: BashAnalysis, line_words: dict) -> dict:
             if matches(i, w) and fn_ok(i, fn) and not (stmts[i].procsub and stmts[i].procsub[0])
         ]
         # A statement with a signature was credited by the signature pass if it ran.
-        cands = [i for i in cands if not (stmts[i].sig and stmts[i].word in sig_words.get(ln, ()))] or cands
+        # Assignment statements carry word "=" for every name, so their signature
+        # is matched by its name (the word before "="), not by the generic word;
+        # without this the word pass would credit the first same-name arm and
+        # leave the arm that actually ran (``x=false``) uncovered.
+        def sig_seen(i: int) -> bool:
+            st = stmts[i]
+            if not st.sig:
+                return False
+            if st.kind == "assignment":
+                return st.sig.split("=", 1)[0] in sig_words.get(ln, ())
+            return st.word in sig_words.get(ln, ())
+
+        cands = [i for i in cands if not sig_seen(i)] or cands
         if not cands:
             cands = [i for i in by_line.get(ln, []) if stmts[i].word is None and not w.startswith("=") and fn_ok(i, fn)]
         if not cands:

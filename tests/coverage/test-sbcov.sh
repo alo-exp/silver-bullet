@@ -115,9 +115,13 @@ cov="$TMP/and-or-arm"
 trace "$cov" "$TMP" "${REPO_ROOT}/${FIX_REL}/and-or-arm.sh" false
 check_eq "and-or-arm: '|| x=false' arm credited when it runs" \
   "7:= 10::" "$(field "$cov" "$FIX_REL/and-or-arm.sh" "$missing_expr")"
+cov="$TMP/and-or-arm-true"
 trace "$cov" "$TMP" "${REPO_ROOT}/${FIX_REL}/and-or-arm.sh" true
-check_eq "and-or-arm: '&& x=true' arm credited, '||' arm stays missing" \
+check_eq "and-or-arm: '||' arm stays missing when only the '&&' arm ran" \
   "7:= 10::" "$(field "$cov" "$FIX_REL/and-or-arm.sh" "$missing_expr")"
+trace "$cov" "$TMP" "${REPO_ROOT}/${FIX_REL}/and-or-arm.sh" false
+check_eq "and-or-arm: both arms credited once each has run" \
+  "10::" "$(field "$cov" "$FIX_REL/and-or-arm.sh" "$missing_expr")"
 check_eq "and-or-arm: never-called function stays missing" \
   "never_ran" "$(field "$cov" "$FIX_REL/and-or-arm.sh" "' '.join(f['name'] for f in d['missing_functions'])")"
 
