@@ -48,7 +48,7 @@
 # status 1 when the origin is not a github.com remote or cannot be read.
 ca_release_slug() {
   local root="$1" url="" rest="" owner="" repo=""
-  url="$(git -C "$root" config --get remote.origin.url 2>/dev/null || true)"
+  url="$(git -C "$root" config --get remote.origin.url 2>/dev/null)" || url=""
   [[ -n "$url" ]] || return 1
   case "$url" in
     https://github.com/*) rest="${url#https://github.com/}" ;;
@@ -86,9 +86,9 @@ ca_release_canonical_slug() {
   catalog="$(cd "${_lib_dir}/../.." 2>/dev/null && pwd || true)/scripts/lib/agent-plugins-catalog.json"
   if [[ -n "$catalog" && -f "$catalog" ]] && command -v jq >/dev/null 2>&1; then
     slug="$(jq -r '
-      .plugins[] | select(.name == "silver-bullet") | .repo // empty' "$catalog" 2>/dev/null | head -n 1 || true)"
+      .plugins[] | select(.name == "silver-bullet") | .repo // empty' "$catalog" 2>/dev/null | head -n 1)" || slug=""
     if [[ -n "$slug" ]]; then
-      pkg_repo="$(jq -r '.repository.url // .repository // "" | strings' "$root/package.json" 2>/dev/null | sed -E 's#.*github\.com[:/]##; s#\.git$##' || true)"
+      pkg_repo="$(jq -r '.repository.url // .repository // "" | strings' "$root/package.json" 2>/dev/null | sed -E 's#.*github\.com[:/]##; s#\.git$##')" || pkg_repo=""
       if [[ "$pkg_repo" == "$slug" ]]; then
         printf '%s' "$slug"
         return 0
@@ -165,7 +165,7 @@ ca_release_decision() {
 
   slug="$(ca_release_slug "$root" 2>/dev/null || true)"
   canonical="$(ca_release_canonical_slug "$root" 2>/dev/null || true)"
-  origin_url="$(git -C "$root" config --get remote.origin.url 2>/dev/null || true)"
+  origin_url="$(git -C "$root" config --get remote.origin.url 2>/dev/null)" || origin_url=""
   # A non-github origin (a test remote, an enterprise host) has no slug: it is
   # canonical for itself unless the verified config pins a canonical repo.
   if [[ -z "$canonical" ]]; then
@@ -230,7 +230,7 @@ ca_release_decision() {
     fi
     if declare -f sb_update_resolve_installed_version >/dev/null 2>&1; then
       local installed=""
-      installed="$(sb_update_resolve_installed_version "$(sb_update_registry_path 2>/dev/null || true)" 2>/dev/null || true)"
+      installed="$(sb_update_resolve_installed_version "$(sb_update_registry_path 2>/dev/null)" 2>/dev/null)" || installed=""
       if [[ -n "$installed" && "$installed" != "$approve_ver" ]]; then
         CA_RELEASE_DECISION_REASON="the installed Silver Bullet plugin is v${installed}, not the approved v${approve_ver} for ${tag}; update it first (/sb:update), then retry"
         return 1
