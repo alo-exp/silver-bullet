@@ -81,6 +81,7 @@ Called by skills and hooks while Silver Bullet runs in a project.
 | `validate-graphify-artifacts.sh` | Committed Graphify artifacts are present and valid |
 | `validate-launch-review.sh`, `validate-sentinel-skills-manifest.sh` | Release-gate exit criteria for the adversarial review and SENTINEL stages |
 | `validate-github-release-notes.sh` | A GitHub Release body meets the release-notes rules |
+| `verify-public-release.sh` | Read-only check that the public tag, release, marketplace manifests and site all match a released version |
 | `claims-audit.sh` | Homepage claims are registered in `docs/testing/claims-registry.json` |
 
 ## Release

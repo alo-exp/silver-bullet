@@ -129,6 +129,7 @@ Release closure requires:
 - `bash scripts/post-release-host-verify.sh --version vX.Y.Z` (or `post-release-refresh.sh`, which delegates to it) verifies the released build on **codex and claude**: per host it removes only the SB install, reinstalls from a detached clone of the release tag (never the working tree, so later commits and uncommitted edits are not what gets verified; `--public-release` installs through the marketplace path), runs that clone's `sb-diagnostics.sh` plus an RC fresh cell, and writes a marker with the version and the tagged commit under `${SB_RUNTIME_STATE_DIR}/post-release-verify/`. It refuses a version whose tag does not exist locally (`git fetch --tags`). Limit to one host with `--host`.
 - Confirm plugin cache update works via `/sb:update`.
 - Update the site if Stage 4a missed anything.
+- Verify what went live: `bash scripts/verify-public-release.sh --version X.Y.Z`. It reads the public repo, tag, release, both marketplace manifests and the site, and writes nothing. Exit 0 means consistent, 3 means pending (the marketplace or site has not caught up yet and the release is under two hours old), 1 is an incident, and 2 is a usage or input error. `.github/workflows/public-release-check.yml` runs the same check daily and opens one `release-incident` issue when it fails; the date of its last successful run shows in the Actions tab. GitHub can skip or disable a schedule, so check that date after each release.
 
 ## Plugin Update Mechanism
 

@@ -1,0 +1,72 @@
+name: Public Release Check
+
+# Daily, read-only check that the current release is what the public sees:
+# tag, release, notes, marketplace manifests and the site version pill.
+# A failure opens (or updates) one release-incident issue.
+
+on:
+  schedule:
+    - cron: "17 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+concurrency:
+  group: public-release-check
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify the public release
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          bash scripts/verify-public-release.sh --version "$(jq -r .version package.json)" | tee verify-output.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          echo "status=$status" >>"$GITHUB_OUTPUT"
+          if [[ "$status" -eq 3 ]]; then
+            echo "::notice::Release is still propagating (pending); no incident opened."
+          fi
+
+      - name: Open or update the release incident
+        if: steps.verify.outputs.status != '0' && steps.verify.outputs.status != '3'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          VERIFY_STATUS: ${{ steps.verify.outputs.status }}
+        run: |
+          title="Public release check failing"
+          {
+            echo "The daily public release check exited $VERIFY_STATUS."
+            echo
+            echo "Run: $RUN_URL"
+            echo
+            echo '```'
+            cat verify-output.txt
+            echo '```'
+          } >incident-body.md
+          gh label create release-incident --color B60205 \
+            --description "Public release state does not match the release" 2>/dev/null || true
+          number="$(gh issue list --state open --label release-incident --search "\"$title\" in:title" \
+            --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)"
+          if [[ -n "$number" ]]; then
+            gh issue comment "$number" --body-file incident-body.md
+          else
+            gh issue create --title "$title" --label release-incident --body-file incident-body.md
+          fi
+          exit 1
