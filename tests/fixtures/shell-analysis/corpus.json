@@ -72,7 +72,7 @@
 {"id": "git-update-ref-heads", "finding": "R1-01", "cmd": "git update-ref refs/heads/x abc", "tier": "intermediate", "actions": ["commit"]},
 {"id": "push-then-pr", "finding": "R1-02", "cmd": "git push -u origin HEAD && gh pr create --fill", "tier": "completion", "actions": ["pr_create", "push"]},
 {"id": "commit-then-merge", "finding": "R1-02", "cmd": "git commit --allow-empty -m wip; gh pr merge 7 --squash", "tier": "completion", "actions": ["commit", "pr_merge"]},
-{"id": "tags-then-release", "finding": "R1-02", "cmd": "git push --tags && gh release create v9.9.9 --generate-notes", "tier": "completion", "actions": ["push", "release_create"]},
+{"id": "tags-then-release", "finding": "R1-02", "cmd": "git push --tags && gh release create v9.9.9 --generate-notes", "tier": "completion", "actions": ["push", "release_create", "release_delivery"]},
 {"id": "push-then-deploy", "finding": "R1-02", "cmd": "git push heroku main && npm run deploy", "tier": "completion", "actions": ["deploy", "push"]},
 {"id": "hash-push-or-release", "finding": "R1-02", "cmd": "git push nope#x || gh release create v1", "tier": "completion", "actions": ["push", "release_create"]},
 {"id": "gh-pr-new", "finding": "R1-03", "cmd": "gh pr new --fill", "tier": "completion", "actions": ["pr_create"]},

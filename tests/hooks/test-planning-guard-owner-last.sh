@@ -108,6 +108,17 @@ reset; rec silver-plan
 write_as '"wa"'; if denied; then tl_fail "wa denied"; else tl_pass "concurrent worker wa allowed"; fi
 write_as '"wb"'; if denied; then tl_fail "wb denied"; else tl_pass "concurrent worker wb allowed"; fi
 write_as '"wc"'; if denied; then tl_pass "concurrent worker wc (plan) denied"; else tl_fail "wc allowed"; fi
+
+echo "--- concurrent tg2_run payloads stay separate ---"
+printf '#!/usr/bin/env bash\nsleep 0.5\ncat\n' >"$TL_TMP/tg2-echo-hook.sh"
+for n in 1 2 3; do
+  ( TG2_REPO="$TL_TMP" tg2_run tg2-echo-hook.sh "payload-$n"; printf '%s' "$TL_OUT" >"$TL_TMP/tg2-concurrent-$n.out" ) &
+done
+wait
+for n in 1 2 3; do
+  assert_eq "concurrent tg2_run keeps its own payload ($n)" "payload-$n" "$(cat "$TL_TMP/tg2-concurrent-$n.out")"
+done
+assert_eq "per-call tg2_run temp files are removed" "" "$(ls "$TL_TMP"/.tg2.in.* "$TL_TMP"/.tg2.out.* "$TL_TMP"/.tg2.err.* 2>/dev/null)"
 export SB_LAST_AGENT_RECORDS=3
 for n in 1 2 3 4 5; do sub_rec_as "p$n" silver-spec; sleep 1; done
 count="$(ls "$STATE".last.* 2>/dev/null | wc -l | tr -d ' ')"

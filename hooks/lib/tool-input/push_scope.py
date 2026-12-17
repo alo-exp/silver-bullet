@@ -1070,7 +1070,8 @@ def _shell_scope(script, result, base, environ, git, parse, logical_base):
     # S0 preconditions
     if not base or not os.path.isdir(base):
         raise Strict("the working directory of the command is unknown")
-    if result.get("status") != "ok" or script.error or result.get("opaque") or result.get("possible_actions") \
+    _possible = [a for a in (result.get("possible_actions") or []) if a not in ("release_delivery", "marketplace_publish")]
+    if result.get("status") != "ok" or script.error or result.get("opaque") or _possible \
             or result.get("unseen_reasons"):
         raise Strict("the command contains code Silver Bullet cannot read")
     pushes = len(result.get("push") or [])

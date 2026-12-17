@@ -20,6 +20,24 @@ source "$REPO_ROOT/tests/lib/testlib.sh"
 TL_TMP="$(mktemp -d "${TMPDIR:-/tmp}/ca-plugin.XXXXXX")"
 # the hook runs from a copy of the plugin: validators and the RC predicate are loaded from the plugin root
 HOOK="$(tl_fake_plugin_root)/hooks/completion-audit.sh"
+# P13c: every project gets a real bare remote holding v1.0.0 at its HEAD, so
+# allowed Release creations read a remote tag. setup() syncs it per project.
+CA_BARE="$TL_TMP/ca-bare.git"
+git init -q --bare "$CA_BARE"
+GIT_REAL_BIN="$(command -v git)"
+{
+  printf '#!/usr/bin/env bash\n'
+  printf 'if [[ "$*" == *"ls-remote"* ]]; then exec %q -C %q ls-remote . "${@: -1}"; fi\n' "$GIT_REAL_BIN" "$CA_BARE"
+  printf 'exec %q "$@"\n' "$GIT_REAL_BIN"
+} >"$TL_TMP/git-stub"
+mkdir -p "$TL_TMP/bin"
+mv "$TL_TMP/git-stub" "$TL_TMP/bin/git"
+chmod +x "$TL_TMP/bin/git"
+export PATH="$TL_TMP/bin:$PATH"
+ca_sync_release_tag() { # DIR: (re)tag v1.0.0 at DIR HEAD and push it to the bare remote
+  "$GIT_REAL_BIN" -C "$1" tag -f v1.0.0 HEAD
+  "$GIT_REAL_BIN" -C "$1" push -q -f "$CA_BARE" "refs/tags/v1.0.0:refs/tags/v1.0.0"
+}
 CURRENT_CONFIG_VERSION="$(jq -r '.config_version' "$REPO_ROOT/templates/silver-bullet.config.json.default")"
 PASS=0
 FAIL=0
@@ -49,6 +67,7 @@ cleanup_all() {
   rm -f "${SB_TEST_DIR}/test-state-${TEST_RUN_ID}" "${SB_TEST_DIR}/trivial-test-${TEST_RUN_ID}"
   rm -f "$RELEASE_LIVE_MATRIX_FILE"
   rm -f "$E2E_LIVE_MATRIX_FILE"
+  rm -f "$SB_RUNTIME_STATE_DIR/quality-gate-ledger.jsonl" "$SB_RUNTIME_STATE_DIR/quality-gate-ledger.key"
   rm -f "$INLINE_E2E_MATRIX_FILE"
   rm -f "$QUALITY_GATE_FILE"
   rm -f "$SESSION_START_FILE"
@@ -88,6 +107,29 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+  seed_quality_ledger
+}
+
+# Seed a real quality-gate ledger for the current test project (P13: the
+# release decision requires sb_quality_gate_verify; markers alone no longer pass).
+seed_quality_ledger() {
+  local sha
+  sha="$(git -C "$TMPDIR_TEST" rev-parse HEAD)"
+  (
+    cd "$TMPDIR_TEST" || exit 1
+    source "$REPO_ROOT/hooks/lib/quality-gate-ledger.sh"
+    local stg
+    for stg in 1 2 3 4a; do
+      QG_STAGE="$stg" QG_SHA="$sha" QG_PERFORMER="sess-seed" QG_TOOL="Bash" \
+        QG_COMMAND="seed" QG_EXIT=0 QG_ARTIFACTS='{}' sb_quality_gate_append >/dev/null || return 1
+    done
+    QG_STAGE=4a QG_SHA="$sha" QG_PERFORMER="sess-owner" QG_PREFIX="${sha:0:7}" \
+      sb_quality_gate_append_approval >/dev/null || return 1
+    QG_STAGE=manual-review QG_SHA="$sha" QG_PERFORMER="sess-owner" QG_PREFIX="${sha:0:7}" \
+      sb_quality_gate_append_approval >/dev/null || return 1
+    QG_STAGE=4b QG_SHA="$sha" QG_PERFORMER="sess-seed" QG_TOOL="Bash" \
+      QG_COMMAND="seed" QG_EXIT=0 QG_ARTIFACTS='{}' sb_quality_gate_append >/dev/null || return 1
+  )
 }
 
 write_verify_tests_state() {
@@ -301,6 +343,7 @@ EOF
   # an origin whose default branch is known locally: the push scope needs refs/remotes/origin/HEAD
   base_branch="$(git -C "$TMPGIT" symbolic-ref --short HEAD)"
   git -C "$TMPGIT" remote add origin https://example.test/acme/app.git
+  ca_sync_release_tag "$TMPGIT"
   git -C "$TMPGIT" update-ref "refs/remotes/origin/${base_branch}" HEAD
   git -C "$TMPGIT" symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/${base_branch}"
   git -C "$TMPGIT" checkout -q -b feature/test 2>/dev/null || true
@@ -339,7 +382,10 @@ run_hook() {
   local input
   input=$(jq -n --arg e "$event" --arg c "$cmd" '{hook_event_name: $e, tool_name: "Bash", tool_input: {command: $c}}')
   # Use subshell to prevent CWD leak into test script
-  ( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null )
+  # A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+  # not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+  # can die of SIGPIPE and pipefail would report 141.
+  ( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
 }
 
 run_hook_exec_command() {
@@ -348,7 +394,7 @@ run_hook_exec_command() {
   local input
   input=$(jq -n --arg e "$event" --arg c "$shell_cmd" \
     '{hook_event_name: $e, tool_name: "exec_command", tool_input: {command: ["bash", "-lc", $c]}}')
-  ( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null )
+  ( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
 }
 
 run_hook_exec_array() {
@@ -357,7 +403,7 @@ run_hook_exec_array() {
   local input
   input=$(jq -n --arg e "$event" --argjson c "$command_json" \
     '{hook_event_name: $e, tool_name: "exec_command", tool_input: {command: $c}}')
-  ( cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null )
+  ( cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
 }
 
 is_blocked() {
@@ -750,6 +796,7 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+seed_quality_ledger
 rm -f "$VERIFY_TESTS_FILE"
 out=$(run_hook "PreToolUse" "gh release create v1.0.0")
 assert_blocks "release blocked when verify-tests freshness marker is missing" "$out"
@@ -790,6 +837,7 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+seed_quality_ledger
 write_verify_tests_state
 out=$(run_hook "PreToolUse" "gh release create v1.0.0")
 assert_passes "release passes with all required workflow skills, live markers, and gate markers" "$out"
@@ -828,6 +876,7 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+seed_quality_ledger
 write_verify_tests_state
 out=$(run_hook "PreToolUse" "gh release create v1.0.0")
 assert_passes "release passes with codex-only live markers" "$out"
@@ -866,6 +915,7 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+seed_quality_ledger
 write_verify_tests_state
 out=$(run_hook "PreToolUse" "gh release create v1.0.0")
 assert_passes "release passes with claude-only live markers" "$out"
@@ -904,6 +954,7 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+seed_quality_ledger
 write_verify_tests_state
 export SB_ALLOW_CODEX_ONLY_LIVE_RELEASE=1
 out=$(run_hook "PreToolUse" "gh release create v1.0.0")
@@ -944,6 +995,7 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+seed_quality_ledger
 write_verify_tests_state
 out=$(run_hook "PreToolUse" "gh release create v1.0.0")
 assert_blocks "release blocked by the retired cursor-smoke live marker" "$out"
@@ -982,6 +1034,7 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+seed_quality_ledger
 write_verify_tests_state
 export GH_RUN_LIST_OVERRIDE
 GH_RUN_LIST_OVERRIDE=$(jq -n --arg sha "$(git -C "$TMPDIR_TEST" rev-parse HEAD 2>/dev/null || echo unknown)" '[

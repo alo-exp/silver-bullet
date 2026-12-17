@@ -19,14 +19,63 @@ case "$_ca_prefilter_tool" in
 esac
 
 _lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
+# jq-gate.sh is a required file too (it holds the missing-module and missing-jq gates), and it must be
+# checked before hook-bootstrap.sh sources it: an unreadable file would trip the ERR trap and exit 0.
+# Without it the hook cannot judge the payload with its libraries, so it decides on the raw text with
+# plain Bash: an SB project (a directory holding .silver-bullet.json and silver-bullet.md, found the way
+# the project gate walks: up from the cwd to the first .git, or SILVER_BULLET_PROJECT_ROOT), a shell tool
+# and a delivery verb anywhere in the payload (the pattern of jq-gate.sh's _SB_JQ_DELIVERY_RE; a JSON
+# "\n" counts as a line break) get a static deny, for the event the payload names.
+if [[ ! -r "${_lib_dir}/jq-gate.sh" ]]; then
+  # A directory is a project when it holds both contract files.
+  _ca_contract_files=(.silver-bullet.json silver-bullet.md)
+  _ca_has_contract() {
+    local f
+    for f in "${_ca_contract_files[@]}"; do [[ -f "${1}/${f}" ]] || return 1; done
+  }
+  _ca_dir="${PWD}"
+  _ca_in_project=false
+  _ca_root="${SILVER_BULLET_PROJECT_ROOT:-}"
+  [[ -n "$_ca_root" ]] && _ca_has_contract "${_ca_root%/}" && _ca_in_project=true
+  while [[ "$_ca_in_project" == false && -n "$_ca_dir" ]]; do
+    _ca_has_contract "$_ca_dir" && _ca_in_project=true
+    [[ -d "${_ca_dir}/.git" ]] && break
+    _ca_dir="${_ca_dir%/*}"
+  done
+  if [[ "$_ca_in_project" == true ]] &&
+    [[ "$input" =~ \"tool_name\"[[:space:]]*:[[:space:]]*\"(Bash|Shell|shell|exec_command)\" ]] &&
+    [[ "$input" =~ (^|[^[:alnum:]_-]|\\n)(git[[:space:]]+(commit|push|write-tree|commit-tree|update-ref|hash-object)|gh[[:space:]]+(pr[[:space:]]+(create|merge)|release[[:space:]]+create)|deploy)([^[:alnum:]_-]|$) ]]; then
+    _ca_reason='🛑 ENFORCEMENT BLOCKED — a required Silver Bullet module is missing (jq-gate.sh), so this delivery command cannot be verified.\n\nReinstall Silver Bullet (which restores jq-gate.sh), then retry. Read-only commands are not affected.'
+    if [[ "$input" =~ \"hook_event_name\"[[:space:]]*:[[:space:]]*\"PostToolUse\" ]]; then
+      printf '{"decision":"block","reason":"%s"}' "$_ca_reason"
+    else
+      printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}' "$_ca_reason"
+    fi
+  fi
+  exit 0
+fi
 # shellcheck source=lib/hook-bootstrap.sh
 source "${_lib_dir}/hook-bootstrap.sh"
 # shellcheck source=lib/trivial-bypass.sh
 source "${_lib_dir}/trivial-bypass.sh"
-for _ca_mod in classify gates state-helpers planning-tier change-class deploy-tier; do
-  # shellcheck source=/dev/null
-  source "${_lib_dir}/completion-audit/${_ca_mod}.sh"
+# A missing module (a partial plugin copy, a staged install, a bad upgrade) must
+# fail closed, like a missing jq: sourcing it would fail, trip the ERR trap, and
+# exit 0 — letting every delivery command through. Check every module first; on
+# a gap, source what is present (so classify.sh can still classify), then block
+# delivery in an initiated project with a reinstall message, naming the file.
+_ca_missing_mod=""
+for _ca_mod in classify gates state-helpers planning-tier change-class release-decision deploy-tier; do
+  if [[ -r "${_lib_dir}/completion-audit/${_ca_mod}.sh" ]]; then
+    # shellcheck source=/dev/null
+    source "${_lib_dir}/completion-audit/${_ca_mod}.sh" || _ca_missing_mod="${_ca_missing_mod:+${_ca_missing_mod} }completion-audit/${_ca_mod}.sh"
+  else
+    _ca_missing_mod="${_ca_missing_mod:+${_ca_missing_mod} }completion-audit/${_ca_mod}.sh"
+  fi
 done
+if [[ -n "$_ca_missing_mod" ]]; then
+  sb_missing_module_delivery_gate "completion-audit" "$_ca_missing_mod" "$input" ca_classify_command
+  exit 0
+fi
 
 if declare -f sb_hook_exit_on_cert_run >/dev/null 2>&1; then
   sb_hook_exit_on_cert_run

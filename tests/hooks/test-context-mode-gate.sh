@@ -129,7 +129,10 @@ run_edit() {
   local input
   input=$(jq -n --arg f "$TMPFILE" \
     '{hook_event_name:"PreToolUse", tool_name:"Edit", tool_input:{file_path:$f, old_string:"a", new_string:"b"}}')
-  (cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$GATE_HOOK" 2>/dev/null)
+  # A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+  # not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+  # can die of SIGPIPE and pipefail would report 141.
+  (cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$GATE_HOOK" < .hook-input.json 2>/dev/null)
 }
 
 echo "=== context-mode-gate.sh tests ==="

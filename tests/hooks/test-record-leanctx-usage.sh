@@ -62,7 +62,10 @@ run_bash_hook() {
   local input
   input=$(jq -n --arg c "$cmd" --argjson ec "$exit_code" \
     '{hook_event_name:"PostToolUse", tool_name:"Bash", tool_input:{command:$c}, tool_response:{exit_code:$ec}}')
-  (cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$RECORD_HOOK" 2>/dev/null)
+  # A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+  # not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+  # can die of SIGPIPE and pipefail would report 141.
+  (cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$RECORD_HOOK" < .hook-input.json 2>/dev/null)
 }
 
 run_mcp_hook() {
@@ -70,7 +73,7 @@ run_mcp_hook() {
   local input
   input=$(jq -n --arg s "$server" --arg t "$tool" \
     '{hook_event_name:"PostToolUse", tool_name:"MCP", tool_input:{server:$s, toolName:$t}}')
-  (cd "$TMPDIR_TEST" && printf '%s' "$input" | bash "$RECORD_HOOK" 2>/dev/null)
+  (cd "$TMPDIR_TEST" && printf '%s' "$input" > .hook-input.json && bash "$RECORD_HOOK" < .hook-input.json 2>/dev/null)
 }
 
 echo "=== record-leanctx-usage.sh tests ==="

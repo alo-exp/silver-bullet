@@ -68,8 +68,10 @@ teardown() {
 }
 
 run_hook() {
-  # compliance-status discards stdin — send empty input
-  ( cd "$TMPDIR_TEST" && printf '{}' | bash "$HOOK" 2>/dev/null )
+  # compliance-status discards stdin — send empty input. A file, not a pipe:
+  # the hook exits on its jq gate (hooks/compliance-status.sh:43) before
+  # consuming stdin, so a piped printf can die of SIGPIPE under pipefail.
+  ( cd "$TMPDIR_TEST" && printf '{}' > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
 }
 
 assert_contains() {

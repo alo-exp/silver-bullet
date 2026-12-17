@@ -164,6 +164,7 @@ write_inline_e2e_matrix_marker
 write_quality_gate_state_marker
 write_release_ci_runs_marker
 run_record_skill "silver-create-release" >/dev/null
+ca_sync_release_tag "$TMPDIR_TEST"
 out=$(run_completion_audit "PreToolUse" "gh release create v1.0.0")
 assert_allowed "S7.1: release allowed with all skills" "$out"
 

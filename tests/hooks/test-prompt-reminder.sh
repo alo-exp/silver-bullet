@@ -97,9 +97,12 @@ run_hook() {
   local input
   if [[ -n "$prompt" ]]; then
     input=$(jq -n --arg p "$prompt" '{hook_event_name:"UserPromptSubmit", prompt:$p}')
-    ( cd "$TMPDIR_TEST" && SB_RUNTIME_PRESERVE_STATE_DIR=1 SB_RUNTIME_STATE_DIR="${SB_TEST_DIR}" SILVER_BULLET_STATE_FILE="$TMPSTATE" printf '%s' "$input" | bash "$HOOK" 2>/dev/null )
+    # A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+    # not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+    # can die of SIGPIPE and pipefail would report 141.
+    ( cd "$TMPDIR_TEST" && SB_RUNTIME_PRESERVE_STATE_DIR=1 SB_RUNTIME_STATE_DIR="${SB_TEST_DIR}" SILVER_BULLET_STATE_FILE="$TMPSTATE" printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
   else
-    ( cd "$TMPDIR_TEST" && SB_RUNTIME_PRESERVE_STATE_DIR=1 SB_RUNTIME_STATE_DIR="${SB_TEST_DIR}" SILVER_BULLET_STATE_FILE="$TMPSTATE" printf '{}' | bash "$HOOK" 2>/dev/null )
+    ( cd "$TMPDIR_TEST" && SB_RUNTIME_PRESERVE_STATE_DIR=1 SB_RUNTIME_STATE_DIR="${SB_TEST_DIR}" SILVER_BULLET_STATE_FILE="$TMPSTATE" printf '{}' > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null )
   fi
 }
 

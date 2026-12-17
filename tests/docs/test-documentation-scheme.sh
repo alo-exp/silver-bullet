@@ -367,6 +367,75 @@ for f in help-center-guidelines.md site-content-audit.md site-qa-report.md; do
   fi
 done
 
+# ─── Section 16: Release decision documented ───
+
+section "Mandatory release decision in the rule files"
+
+for f in silver-bullet.md templates/silver-bullet.md.base; do
+  if grep -qF "mandatory release decision" "$f"; then
+    pass "$f names the mandatory release decision"
+  else
+    fail "$f missing mandatory release decision rule"
+  fi
+  if grep -qF 'git push origin vX.Y.Z' "$f" && grep -qF 'refs/tags/vX.Y.Z' "$f"; then
+    pass "$f names the literal tag-push shapes"
+  else
+    fail "$f missing literal tag-push shapes"
+  fi
+  if grep -qF 'gh release create' "$f" && grep -qF 'sync-release-marketplace-versions.sh' "$f" && grep -qF 'sync-marketplace-version.sh' "$f" && grep -qF 'sync-codex-marketplace-version.sh' "$f"; then
+    pass "$f names all three release-delivery kinds"
+  else
+    fail "$f missing a release-delivery kind (tag push, Release create or marketplace publish)"
+  fi
+  if grep -qF '"$TAG"' "$f" && grep -qF '$(cat VERSION)' "$f" && grep -qF -- '--tags' "$f"; then
+    pass "$f names computed tag names as blocked"
+  else
+    fail "$f does not name computed tag names as blocked"
+  fi
+  if grep -qF 'sb_quality_gate_verify' "$f" && grep -qF 'required_deploy' "$f" && grep -qF 'required_release' "$f" && grep -qF '/sb:update' "$f"; then
+    pass "$f lists the shared release-decision inputs"
+  else
+    fail "$f missing shared release-decision inputs"
+  fi
+  if grep -qF -- '--verify-tag' "$f" && grep -qF 'target_commitish' "$f" && grep -qF 'non-draft' "$f"; then
+    pass "$f lists the stage-specific release-decision inputs"
+  else
+    fail "$f missing stage-specific release-decision inputs"
+  fi
+  if grep -qF 'docs/ENFORCEMENT.md' "$f" && grep -qF 'Release Gates' "$f"; then
+    pass "$f links to the ENFORCEMENT.md Release Gates section"
+  else
+    fail "$f does not link to docs/ENFORCEMENT.md Release Gates"
+  fi
+done
+
+rd_line="$(awk '/\*\*Release decision/{print NR; exit}' silver-bullet.md)"
+ci_line="$(awk '/CI status check/{print NR; exit}' silver-bullet.md)"
+further_line="$(awk '/Further gates run beside these layers/{print NR; exit}' silver-bullet.md)"
+if [[ -n "$rd_line" && -n "$ci_line" && -n "$further_line" ]] && (( rd_line > ci_line && rd_line < further_line )); then
+  pass "release decision rule sits with the delivery gates in section 1"
+else
+  fail "release decision rule is not placed with the delivery gates in section 1"
+fi
+
+section "Pre-release quality gate deploy-tier state"
+
+if grep -qF "Until that" docs/internal/pre-release-quality-gate.md; then
+  fail "pre-release-quality-gate.md still has the stale until-that-switch paragraph"
+else
+  pass "pre-release-quality-gate.md stale until-that-switch paragraph removed"
+fi
+if grep -qF "must replace its marker greps" docs/internal/pre-release-quality-gate.md; then
+  fail "pre-release-quality-gate.md still tells the deploy tier to replace its marker greps"
+else
+  pass "pre-release-quality-gate.md no longer tells the deploy tier to replace its marker greps"
+fi
+if grep -qF 'calls `sb_quality_gate_verify` for the release commit' docs/internal/pre-release-quality-gate.md && grep -qF 'diagnostics only' docs/internal/pre-release-quality-gate.md && grep -qF 'ca_release_decision' docs/internal/pre-release-quality-gate.md; then
+  pass "pre-release-quality-gate.md states the deploy tier release decision calls sb_quality_gate_verify"
+else
+  fail "pre-release-quality-gate.md missing release-decision sb_quality_gate_verify state"
+fi
+
 # ─── Results ───
 
 printf "\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"

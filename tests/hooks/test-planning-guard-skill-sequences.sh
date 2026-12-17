@@ -33,7 +33,10 @@ new_project() { # $1 = dir, $2 = active (1) or fresh (0)
 guard_write() { # $1 = project dir, $2 = path relative to project
   local input
   input="$(jq -n --arg p "$1/$2" '{hook_event_name:"PreToolUse",tool_name:"Write",tool_input:{file_path:$p}}')"
-  (cd "$1" && printf '%s' "$input" | bash "$HOOK" 2>/dev/null)
+  # A file, not a pipe: a hook that exits on a pre-read guard (missing prelude/jq,
+  # not an SB project, cert/trivial bypass) never reads stdin, so a piped printf
+  # can die of SIGPIPE and pipefail would report 141.
+  (cd "$1" && printf '%s' "$input" > .hook-input.json && bash "$HOOK" < .hook-input.json 2>/dev/null)
 }
 
 assert_allowed() {
