@@ -121,6 +121,8 @@ ACTION_TIER = {
     "pr_create": "completion",
     "pr_merge": "completion",
     "release_create": "completion",
+    "release_delivery": "completion",
+    "marketplace_publish": "completion",
     "deploy": "completion",
     "remote_write": "completion",
     "unseen": "completion",
@@ -135,6 +137,8 @@ CANONICAL_PREFIX = {
     "pr_create": "gh pr create",
     "pr_merge": "gh pr merge",
     "release_create": "gh release create",
+    "release_delivery": "gh release create",
+    "marketplace_publish": "gh release create",
     "deploy": "deploy",
     "remote_write": "gh pr merge",
     "unseen": "deploy",
@@ -3064,6 +3068,9 @@ class _Analysis:
                 self.scripts.append(path)
         if _deploy_path(target) and not _dry_run(argv[1:]):
             self.action("deploy", argv)
+        if os.path.basename(target) in _MARKETPLACE_SCRIPTS and "--publish" in [_lit(a) for a in argv[1:]]:
+            self.action("marketplace_publish", argv,
+                        possible=any(_lit(a) is None for a in argv[1:]))
 
     # -- read-only programs ---------------------------------------------------------
     def h_read_only(self, argv, env, prefix, stdin):
@@ -3519,6 +3526,9 @@ class _Analysis:
             return None
         if rest and not stdin_mode:
             self.run_script(rest[0], argv, env, "runs a shell script", stdin=stdin)
+            if _lit(rest[0]) is not None and os.path.basename(_lit(rest[0])) in _MARKETPLACE_SCRIPTS \
+                    and "--publish" in [_lit(a) for a in args]:
+                self.action("marketplace_publish", argv)
         else:
             self.shell_input(None, stdin, env)
         return None
@@ -4004,6 +4014,7 @@ class _Analysis:
             if not dry:
                 self.action("push", argv)
                 self.push.append(info)
+                self._release_push_action(info, argv)
         if sub == "reset" and ("--soft" in literal or "--mixed" in literal) and any(
                 isinstance(t, Dyn) or _EXEC_TEXT.search(_text(t)) for t in _positionals(rest)):
             self.action("commit", argv, possible=True)
@@ -4101,7 +4112,8 @@ class _Analysis:
             "remote": _text(positionals[0]) if positionals else None,
             "refspecs": refspecs,
             "dsts": dsts,
-            "tags": has("--tags", "--follow-tags") or any(d.startswith("refs/tags/") for d in dsts),
+            "tags": any(d.startswith("refs/tags/") for d in dsts),
+            "follow_tags": has("--tags", "--follow-tags"),
             "all": has("--all", "--branches"),
             "mirror": has("--mirror"),
             "delete": has("-d", "--delete") or any(r.startswith(":") for r in refspecs),
@@ -4109,6 +4121,25 @@ class _Analysis:
         }
         info["default"] = not (refspecs or info["all"] or info["mirror"] or info["tags"])
         return info, has("-n", "--dry-run")
+
+    def _release_push_action(self, info, argv):
+        """A push that delivers a tag is release delivery (P13), not an intermediate push:
+        an explicit ``refs/tags/`` destination proves it; ``--tags``/``--all``/``--mirror``
+        (many tags) and a computed refspec are POSSIBLE release delivery. A plain name
+        (``git push origin v1.2.3``) stays a push here: release_delivery.py reads the name
+        and the deploy tier resolves it against the checkout's tags."""
+        if info.get("follow_tags") or info.get("all") or info.get("mirror"):
+            self.action("release_delivery", argv)
+            return
+        refspecs = info.get("refspecs") or []
+        if any("$" in r or "`" in r for r in refspecs):
+            self.action("release_delivery", argv, possible=True)
+            return
+        if any(r.lstrip("+").split(":", 1)[-1].startswith("refs/tags/") for r in refspecs):
+            self.action("release_delivery", argv)
+            return
+        if any(r.startswith(":") for r in refspecs):
+            self.action("release_delivery", argv)
 
     def git_config(self, rest, env):
         literal = set(_lit(a) for a in rest)
@@ -4664,6 +4695,20 @@ def _push_scope(analysis, script, result, scope_base, environ, scope_logical=Non
     result["push_scope"] = push_scope.shell_scope(script, result, scope_base, env, None, parse, scope_logical)
 
 
+_MARKETPLACE_SCRIPTS = {"sync-release-marketplace-versions.sh", "sync-marketplace-version.sh",
+                      "sync-codex-marketplace-version.sh"}
+
+
+def _attach_release_delivery(result):
+    """Record the release-delivery facts (tag_push / release_create / marketplace_publish)."""
+    helper = _sibling("release_delivery")
+    if helper is None:
+        result["release_delivery"] = {"kind": "", "ok": False, "reason": "release delivery helper missing",
+                                      "tag": "", "version": "", "remote": "", "tags": []}
+        return
+    result["release_delivery"] = helper.release_delivery(result)
+
+
 def _attach_release(result, mcp_tool, fields, scope_base, environ, lookups, command):
     """When the command creates a release, record how its tag and target read (release_scope.py)."""
     if not any(d.get("action") == "release_create" for d in result["delivery"]):
@@ -4762,6 +4807,7 @@ def analyze_command(command, base_dir=None, lookups=True, environ=None, scope_ba
     if lookups and analysis.push:
         _push_scope(analysis, script, result, scope_dir, environ, scope_logical)
     _attach_release(result, None, {}, scope_dir, environ, lookups, text)
+    _attach_release_delivery(result)
     return result
 
 
@@ -4784,6 +4830,7 @@ def analyze_argv(argv, base_dir=None, lookups=True, environ=None, scope_base=Non
     if lookups and analysis.push:
         _push_scope(analysis, script, result, scope_dir, environ, scope_logical)
     _attach_release(result, None, {}, scope_dir, environ, lookups, text)
+    _attach_release_delivery(result)
     return result
 
 
@@ -4910,6 +4957,7 @@ def analyze_payload(text, base_dir=None, lookups=True, environ=None):
                                     "remote": "", "branches": []} if pusher is None else \
                 pusher.mcp_scope(tool, arguments, scope_base or None, os.environ if environ is None else environ)
         _attach_release(result, tool, arguments, scope_base or None, environ, lookups, "")
+        _attach_release_delivery(result)
     if kind == "mcp" and result["actions"]:
         result["tier"] = _tier(result["actions"])
         result["legacy_first_line"] = " ; ".join(

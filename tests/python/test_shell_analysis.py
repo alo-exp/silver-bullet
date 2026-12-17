@@ -702,5 +702,72 @@ class HelperFunctionsTest(unittest.TestCase):
         self.assertTrue(sa._git_config_safe("pager.log", "false"))
 
 
+class ReleaseDeliveryClassificationTest(unittest.TestCase):
+    """P13: tag pushes and marketplace publications are release delivery, not intermediate."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = str(Path(self._tmp.name).resolve())
+        self.addCleanup(self._tmp.cleanup)
+
+    def go(self, cmd):
+        return sa.analyze_command(cmd, base_dir=self.base, lookups=False)
+
+    def test_literal_tag_pushes_are_completion(self):
+        # a proven tag push (refs/tags/ destination, --tags/--follow-tags) is completion
+        for cmd in ("git push origin refs/tags/v1.2.3",
+                    "git push origin HEAD:refs/tags/v1.2.3", "git push --tags origin",
+                    "git push origin --tags", "git push --follow-tags origin"):
+            r = self.go(cmd)
+            self.assertEqual(r["tier"], "completion", cmd)
+            self.assertIn("release_delivery", r["actions"] + r["possible_actions"], cmd)
+        # a plain name is a candidate: the deploy tier resolves it against the
+        # checkout's tags (a branch of that name stays intermediate)
+        r = self.go("git push origin v1.2.3")
+        self.assertEqual(r["release_delivery"]["kind"], "tag_push")
+        self.assertEqual(r["release_delivery"]["tag"], "v1.2.3")
+        self.assertFalse(r["release_delivery"]["ok"])
+
+    def test_computed_tag_push_is_possible_release_delivery(self):
+        for cmd in ('git push origin "$TAG"', 'git push origin "v$(cat VERSION)"',
+                    "git push origin $TAG"):
+            r = self.go(cmd)
+            self.assertIn("release_delivery", r["possible_actions"] + r["actions"], cmd)
+            self.assertEqual(r["possible_tier"], "completion", cmd)
+            self.assertFalse(r["release_delivery"]["ok"], cmd)
+
+    def test_feature_branch_push_stays_intermediate(self):
+        r = self.go("git push origin feature/x")
+        self.assertEqual(r["tier"], "intermediate")
+        self.assertNotIn("release_delivery", r["actions"])
+
+    def test_marketplace_publish_is_release_delivery(self):
+        for cmd in ("bash scripts/sync-release-marketplace-versions.sh --publish 1.2.3",
+                    "./scripts/sync-release-marketplace-versions.sh --publish v1.2.3",
+                    "bash scripts/sync-marketplace-version.sh --publish 1.2.3",
+                    "bash scripts/sync-codex-marketplace-version.sh --publish 1.2.3"):
+            r = self.go(cmd)
+            self.assertEqual(r["tier"], "completion", cmd)
+            self.assertIn("marketplace_publish", r["actions"], cmd)
+            self.assertTrue(r.get("release_delivery", {}).get("ok"), cmd)
+
+    def test_marketplace_without_publish_is_not_delivery(self):
+        r = self.go("bash scripts/sync-release-marketplace-versions.sh 1.2.3")
+        self.assertNotIn("marketplace_publish", r["actions"])
+
+    def test_marketplace_computed_version_still_completion(self):
+        r = self.go('bash scripts/sync-release-marketplace-versions.sh --publish "$VER"')
+        self.assertEqual(r["tier"], "completion")
+        self.assertIn("marketplace_publish", r["actions"] + r["possible_actions"])
+
+    def test_marketplace_bad_args_marked_not_ok(self):
+        for cmd in ("bash scripts/sync-release-marketplace-versions.sh --publish",
+                    "bash scripts/sync-release-marketplace-versions.sh --publish 1.2.3 extra",
+                    "bash scripts/sync-release-marketplace-versions.sh --publish 1.2.3 --publish 1.2.4"):
+            r = self.go(cmd)
+            self.assertIn("marketplace_publish", r["actions"], cmd)
+            self.assertFalse(r.get("release_delivery", {}).get("ok", True), cmd)
+
+
 if __name__ == "__main__":
     unittest.main()

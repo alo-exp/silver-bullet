@@ -49,6 +49,7 @@ cleanup_all() {
   rm -f "${SB_TEST_DIR}/test-state-${TEST_RUN_ID}" "${SB_TEST_DIR}/trivial-test-${TEST_RUN_ID}"
   rm -f "$RELEASE_LIVE_MATRIX_FILE"
   rm -f "$E2E_LIVE_MATRIX_FILE"
+  rm -f "$SB_RUNTIME_STATE_DIR/quality-gate-ledger.jsonl" "$SB_RUNTIME_STATE_DIR/quality-gate-ledger.key"
   rm -f "$INLINE_E2E_MATRIX_FILE"
   rm -f "$QUALITY_GATE_FILE"
   rm -f "$SESSION_START_FILE"
@@ -88,6 +89,29 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+  seed_quality_ledger
+}
+
+# Seed a real quality-gate ledger for the current test project (P13: the
+# release decision requires sb_quality_gate_verify; markers alone no longer pass).
+seed_quality_ledger() {
+  local sha
+  sha="$(git -C "$TMPDIR_TEST" rev-parse HEAD)"
+  (
+    cd "$TMPDIR_TEST" || exit 1
+    source "$REPO_ROOT/hooks/lib/quality-gate-ledger.sh"
+    local stg
+    for stg in 1 2 3 4a; do
+      QG_STAGE="$stg" QG_SHA="$sha" QG_PERFORMER="sess-seed" QG_TOOL="Bash" \
+        QG_COMMAND="seed" QG_EXIT=0 QG_ARTIFACTS='{}' sb_quality_gate_append >/dev/null || return 1
+    done
+    QG_STAGE=4a QG_SHA="$sha" QG_PERFORMER="sess-owner" QG_PREFIX="${sha:0:7}" \
+      sb_quality_gate_append_approval >/dev/null || return 1
+    QG_STAGE=manual-review QG_SHA="$sha" QG_PERFORMER="sess-owner" QG_PREFIX="${sha:0:7}" \
+      sb_quality_gate_append_approval >/dev/null || return 1
+    QG_STAGE=4b QG_SHA="$sha" QG_PERFORMER="sess-seed" QG_TOOL="Bash" \
+      QG_COMMAND="seed" QG_EXIT=0 QG_ARTIFACTS='{}' sb_quality_gate_append >/dev/null || return 1
+  )
 }
 
 write_verify_tests_state() {
@@ -753,6 +777,7 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+seed_quality_ledger
 rm -f "$VERIFY_TESTS_FILE"
 out=$(run_hook "PreToolUse" "gh release create v1.0.0")
 assert_blocks "release blocked when verify-tests freshness marker is missing" "$out"
@@ -793,6 +818,7 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+seed_quality_ledger
 write_verify_tests_state
 out=$(run_hook "PreToolUse" "gh release create v1.0.0")
 assert_passes "release passes with all required workflow skills, live markers, and gate markers" "$out"
@@ -831,6 +857,7 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+seed_quality_ledger
 write_verify_tests_state
 out=$(run_hook "PreToolUse" "gh release create v1.0.0")
 assert_passes "release passes with codex-only live markers" "$out"
@@ -869,6 +896,7 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+seed_quality_ledger
 write_verify_tests_state
 out=$(run_hook "PreToolUse" "gh release create v1.0.0")
 assert_passes "release passes with claude-only live markers" "$out"
@@ -907,6 +935,7 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+seed_quality_ledger
 write_verify_tests_state
 export SB_ALLOW_CODEX_ONLY_LIVE_RELEASE=1
 out=$(run_hook "PreToolUse" "gh release create v1.0.0")
@@ -947,6 +976,7 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+seed_quality_ledger
 write_verify_tests_state
 out=$(run_hook "PreToolUse" "gh release create v1.0.0")
 assert_blocks "release blocked by the retired cursor-smoke live marker" "$out"
@@ -985,6 +1015,7 @@ sentinel-skills-clean
 quality-gate-stage-3
 full-test-suite-rerun
 EOF
+seed_quality_ledger
 write_verify_tests_state
 export GH_RUN_LIST_OVERRIDE
 GH_RUN_LIST_OVERRIDE=$(jq -n --arg sha "$(git -C "$TMPDIR_TEST" rev-parse HEAD 2>/dev/null || echo unknown)" '[

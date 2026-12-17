@@ -114,6 +114,18 @@ Validate the notes file **before** `gh release create`: publishing starts the an
 
 On `gh release create`, `completion-audit.sh` requires all `required_deploy` skills, the `required_release` skills, and the release gates enabled in `.silver-bullet.json` (`release.require_plugin_runtime_matrix`, `release.require_pre_release_quality_gate`, `release.require_rc_matrix`) — see [ENFORCEMENT.md](ENFORCEMENT.md#release-gates). Downstream projects choose their own release settings; this repository enables all three because Silver Bullet is itself a multi-host plugin.
 
+The release decision is mandatory at **every** delivery stage (tag push, Release creation, marketplace publication), each with the literal shapes and stage boundaries in [ENFORCEMENT.md](ENFORCEMENT.md#release-gates): the tag push needs the full shared checks (integrity, approved installed version, deploy+release skills, owner approval, quality-gate ledger, configured matrices, green exact-SHA CI); Release creation additionally needs the remote tag at that sha when `--verify-tag` is given; marketplace publication additionally needs the published Release. Computed tag names (`git push origin "$TAG"`, `gh release create "v$(cat VERSION)"`, a computed `--publish` version) block with `cannot determine` — use the literal spellings below.
+
+### Mac single-paste handoff
+
+When the cloud session cannot sign or has no write access to the remote, the release block prints exactly one command to run yourself on your Mac (single paste, from the release checkout):
+
+- Tag push: `git push origin vX.Y.Z`
+- Release creation: `gh release create vX.Y.Z --verify-tag --title "vX.Y.Z" --notes-file notes.md`
+- Marketplace publication: `bash scripts/sync-release-marketplace-versions.sh --publish X.Y.Z`
+
+Run only that one command per stage, in order (push the tag, publish the Release, then the marketplace); re-running the cloud session afterwards re-checks the same gates against the now-current remote state (tag-only resume).
+
 ## 8. Publish the Unified Marketplace
 
 ```bash

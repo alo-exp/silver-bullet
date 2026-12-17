@@ -106,6 +106,95 @@ ca_release_commit_sha() {
   printf '%s' "$sha"
 }
 
+# shellcheck disable=SC2034  # CA_RELEASE_PROJECT_GATE_REASON is read by ca_release_decision
+# ca_release_matrix_gate ROOT SHA: the plugin-runtime matrix gate (P13, shared by every
+# release kind through ca_release_decision). Sets CA_RELEASE_PROJECT_GATE_REASON and
+# returns 1 when the configured matrix markers are missing. No-op (0) when the project
+# does not enable it.
+ca_release_matrix_gate() {
+  local project_root="$1" release_commit_sha="$2"
+  local release_live_matrix_file="${SB_RUNTIME_STATE_DIR}/release-live-matrix"
+  local e2e_live_matrix_file="${SB_RUNTIME_STATE_DIR}/e2e-live-matrix"
+  local inline_e2e_matrix_file="${SB_RUNTIME_STATE_DIR}/inline-e2e-matrix"
+# shellcheck disable=SC2154  # set by completion-audit.sh from .silver-bullet.json
+if [[ "$release_require_plugin_runtime_matrix" == "true" || "${SB_REQUIRE_PLUGIN_RELEASE_MATRIX:-0}" == "1" ]]; then
+  release_matrix_value=""
+  e2e_matrix_value=""
+  inline_matrix_value=""
+  if [[ -f "$release_live_matrix_file" && ! -L "$release_live_matrix_file" ]]; then
+    release_matrix_value=$(grep -E '^matrix=' "$release_live_matrix_file" 2>/dev/null || true)
+  fi
+  if [[ -f "$e2e_live_matrix_file" && ! -L "$e2e_live_matrix_file" ]]; then
+    e2e_matrix_value=$(grep -E '^matrix=' "$e2e_live_matrix_file" 2>/dev/null || true)
+  fi
+  if [[ -f "$inline_e2e_matrix_file" && ! -L "$inline_e2e_matrix_file" ]]; then
+    inline_matrix_value=$(grep -E '^matrix=' "$inline_e2e_matrix_file" 2>/dev/null || true)
+  fi
+
+  # The inline marker is written by the enterprise-grade-test-app journey or by the Claude supervised
+  # enterprise matrix (full 22-row pass); either way it must carry the commit it was earned at.
+  inline_commit_ok=false
+  inline_commit_missing=false
+  if ca_marker_commit_ok "$inline_e2e_matrix_file" "$project_root" "$release_commit_sha"; then
+    inline_commit_ok=true
+  elif [[ $? -eq 2 ]]; then
+    inline_commit_missing=true
+  fi
+  if [[ "$inline_commit_ok" == true && "$release_matrix_value" == 'matrix=full-claude-codex' && "$e2e_matrix_value" == 'matrix=full-claude-codex' && "$inline_matrix_value" == 'matrix=inline-full-surface' ]]; then
+    :
+  elif [[ "$inline_commit_ok" == true && "$release_matrix_value" == 'matrix=claude-only' && "$e2e_matrix_value" == 'matrix=claude-only' && "$inline_matrix_value" == 'matrix=inline-full-surface' ]]; then
+    :
+  elif [[ "$inline_commit_ok" == true && "$release_matrix_value" == 'matrix=codex-only' && "$e2e_matrix_value" == 'matrix=codex-only' && "$inline_matrix_value" == 'matrix=inline-full-surface' ]]; then
+    :
+  else
+    inline_missing_note=""
+    if [[ "$inline_commit_missing" == true ]]; then
+      inline_missing_note=" The marker commit is not in this checkout (shallow clone or another history): fetch full history (git fetch --unshallow) and retry."
+    fi
+      # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
+      CA_RELEASE_PROJECT_GATE_REASON="$(printf '🛑 RELEASE BLOCKED — The plugin-runtime release matrix has not completed for this release session.\n\nThis gate is enabled for SB plugin releases. Run bash scripts/run-release-live-matrix.sh and tests/e2e-live/run-e2e-live-tests.sh in the standard Claude direct-OAuth configuration (or Kay/OpenCode Go/DeepSeek V4 Flash low when isolated Codex-compatible runs are required), and record matrix=inline-full-surface in the host runtime inline-e2e-matrix by completing the enterprise-grade-test-app journey: the Claude supervised enterprise-e2e-matrix (all 22 rows, per .planning/enterprise-e2e/CLAUDE-TUI-PROTOCOL.md) or the inline journey (tests/e2e-live/run-e2e-live-tests.sh with SB_E2E_LIVE_INCLUDE_LEGACY_JOURNEY=1). The inline marker must carry commit= naming the commit the matrix ran on: the released commit, or a commit whose tree differs only in release-surface files (scripts/lib/release-surface-allowlist.txt: version bumps, manifests, changelog); a marker without it, or from a tree with other changes, is rejected. Note: this check binds the marker to a tree (the commit exists and the diff stays within the allowlist); it does not prove that a matrix ran. Then retry. A full Claude/Codex matrix is still accepted when explicitly run, but it is no longer required for the release gate.%s' "$inline_missing_note")"
+      return 1
+  fi
+fi
+  return 0
+}
+
+# ca_release_rc_gate ROOT SHA: the RC validation matrix gate (P13). Sets
+# CA_RELEASE_PROJECT_GATE_REASON and returns 1 when the configured RC markers do
+# not pass at SHA. No-op (0) when the project does not enable it.
+ca_release_rc_gate() {
+  local project_root="$1" release_commit_sha="$2"
+  local _ca_plugin_root=""
+  # shellcheck disable=SC2154  # _lib_dir set by completion-audit.sh
+  _ca_plugin_root="$(cd "${_lib_dir}/../.." 2>/dev/null && pwd || true)"
+# shellcheck disable=SC2154  # set by completion-audit.sh from .silver-bullet.json
+if [[ "$release_require_rc_matrix" == "true" || "${SB_REQUIRE_RC_MATRIX:-0}" == "1" ]]; then
+  # the predicate comes from the plugin, never from the project tree (R13-10); it compares each marker
+  # with the commit being released
+  _rc_iso="${_ca_plugin_root}/scripts/lib/pre-release-host-isolation.sh"
+  if [[ -f "$_rc_iso" ]]; then
+    # shellcheck source=scripts/lib/pre-release-host-isolation.sh
+    source "$_rc_iso"
+  fi
+  if ! declare -F sb_smoke_rc_markers_complete >/dev/null 2>&1 || ! (cd "$project_root" && SB_RC_RELEASE_COMMIT="$release_commit_sha" sb_smoke_rc_markers_complete) 2>/dev/null; then
+      # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
+      CA_RELEASE_PROJECT_GATE_REASON="$(printf '🛑 RELEASE BLOCKED — RC validation matrix incomplete for commit %s.\n\nRun bash scripts/run-rc-validation-matrix.sh locally on your dev machine (operator-local markers; codex/claude × fresh/upgrade with host CLIs + your API keys) at this commit. A --dry-run, a run without the host CLIs (status=skip) and markers written for another commit do not count. CI rc-validation.yml is diagnostic only — it does not satisfy this gate.\nMarkers live under %s/rc-validation/.\nSee docs/testing/RC-VALIDATION-MATRIX.md.' "$release_commit_sha" "${SB_RUNTIME_STATE_DIR:-${HOME}/.silver-bullet}")"
+      return 1
+  fi
+fi
+  return 0
+}
+
+# ca_release_project_gates ROOT SHA: every configured project release gate
+# except the quality ledger and CI (ca_release_decision owns those).
+ca_release_project_gates() {
+  local project_root="$1" release_commit_sha="$2"
+  ca_release_matrix_gate "$project_root" "$release_commit_sha" || return 1
+  ca_release_rc_gate "$project_root" "$release_commit_sha" || return 1
+  return 0
+}
+
+
 ca_run_deploy_tier_gate() {
 project_root="$SB_IV_ROOT"
 # Final delivery stands on the verified contract: any drift of a gate-relevant file, or a project that is
@@ -135,187 +224,64 @@ run_doc_scheme_delivery_gate "$project_root"
 run_evidence_schema_delivery_gate "$project_root"
 run_artifact_substance_delivery_gate "$project_root"
 
-release_live_matrix_file="${SB_RUNTIME_STATE_DIR}/release-live-matrix"
-e2e_live_matrix_file="${SB_RUNTIME_STATE_DIR}/e2e-live-matrix"
-inline_e2e_matrix_file="${SB_RUNTIME_STATE_DIR}/inline-e2e-matrix"
-if grep -qE '\bgh release create\b' <<<"$cmd_first_line"; then
-  if ! release_commit_sha="$(ca_release_commit_sha "$project_root")"; then
-    if [[ -n "$release_commit_sha" ]]; then
-      emit_block "$(printf '🛑 RELEASE BLOCKED — cannot determine release commit: %s\n\nCreate one release per command with gh release create TAG --target <branch|sha>, or gh api repos/{owner}/{repo}/releases -f tag_name=TAG -f target_commitish=<sha> (literal values, no --input body), in this repository. Then retry.' "$release_commit_sha")"
-    else
-      emit_block "$(printf '🛑 RELEASE BLOCKED — the release target named in the command does not resolve to a commit in this checkout (cannot determine release commit).\n\nFetch it (git fetch origin) or name an existing branch, tag or commit with --target; for gh api use a literal -f target_commitish=<sha>, one releases call and no --input body. Then retry.' )"
+# ── The mandatory release decision (P13) ────────────────────────────────────
+# Every release-delivery action (a release-tag push, `gh release create`, a
+# marketplace `--publish`) is judged by ca_release_decision (release-decision.sh):
+# integrity, installed-plugin version, required deploy+release skills, the
+# quality-gate ledger for the tag's commit, the configured release gates and
+# green exact-SHA CI. Stage inputs: tag push needs those; Release creation also
+# needs the remote tag at that sha; marketplace publication also needs the
+# published Release. The decision call itself sits below, after the required
+# lists are built (it needs them).
+#
+# A plain `git push origin <name>` reaches here as a candidate: it is a tag
+# push only when <name> is a tag in this checkout (and not also a branch).
+ca_release_kind="${ca_release_kind:-}"
+ca_release_tag="${ca_release_tag:-}"
+if [[ -n "$ca_release_kind" ]]; then
+  if [[ "$ca_release_kind" == "tag_push" && -z "${ca_release_reason:-}" ]]; then
+    _rd_is_tag=false
+    if git -C "$project_root" rev-parse --verify --quiet "refs/tags/${ca_release_tag}" >/dev/null 2>&1; then
+      _rd_is_tag=true
     fi
-    exit 0
-  fi
-  if [[ -z "$release_commit_sha" ]]; then
-    emit_block "$(printf '🛑 RELEASE BLOCKED — Unable to determine the current HEAD commit for this release session.\n\nRe-run the release flow from a valid git checkout after CI finishes.' )"
-    exit 0
-  fi
-  # shellcheck disable=SC2154  # set by completion-audit.sh from .silver-bullet.json
-  if [[ "$release_require_plugin_runtime_matrix" == "true" || "${SB_REQUIRE_PLUGIN_RELEASE_MATRIX:-0}" == "1" ]]; then
-    release_matrix_value=""
-    e2e_matrix_value=""
-    inline_matrix_value=""
-    if [[ -f "$release_live_matrix_file" && ! -L "$release_live_matrix_file" ]]; then
-      release_matrix_value=$(grep -E '^matrix=' "$release_live_matrix_file" 2>/dev/null || true)
+    if git -C "$project_root" rev-parse --verify --quiet "refs/heads/${ca_release_tag}" >/dev/null 2>&1; then
+      _rd_is_tag=false
+      ca_release_ok=false
+      ca_release_reason="cannot determine release tag: ${ca_release_tag} is both a branch and a tag in this checkout; push the tag explicitly as refs/tags/${ca_release_tag}"
     fi
-    if [[ -f "$e2e_live_matrix_file" && ! -L "$e2e_live_matrix_file" ]]; then
-      e2e_matrix_value=$(grep -E '^matrix=' "$e2e_live_matrix_file" 2>/dev/null || true)
-    fi
-    if [[ -f "$inline_e2e_matrix_file" && ! -L "$inline_e2e_matrix_file" ]]; then
-      inline_matrix_value=$(grep -E '^matrix=' "$inline_e2e_matrix_file" 2>/dev/null || true)
-    fi
-
-    # The inline marker is written by the enterprise-grade-test-app journey or by the Claude supervised
-    # enterprise matrix (full 22-row pass); either way it must carry the commit it was earned at.
-    inline_commit_ok=false
-    inline_commit_missing=false
-    if ca_marker_commit_ok "$inline_e2e_matrix_file" "$project_root" "$release_commit_sha"; then
-      inline_commit_ok=true
-    elif [[ $? -eq 2 ]]; then
-      inline_commit_missing=true
-    fi
-    if [[ "$inline_commit_ok" == true && "$release_matrix_value" == 'matrix=full-claude-codex' && "$e2e_matrix_value" == 'matrix=full-claude-codex' && "$inline_matrix_value" == 'matrix=inline-full-surface' ]]; then
-      :
-    elif [[ "$inline_commit_ok" == true && "$release_matrix_value" == 'matrix=claude-only' && "$e2e_matrix_value" == 'matrix=claude-only' && "$inline_matrix_value" == 'matrix=inline-full-surface' ]]; then
-      :
-    elif [[ "$inline_commit_ok" == true && "$release_matrix_value" == 'matrix=codex-only' && "$e2e_matrix_value" == 'matrix=codex-only' && "$inline_matrix_value" == 'matrix=inline-full-surface' ]]; then
-      :
-    else
-      inline_missing_note=""
-      if [[ "$inline_commit_missing" == true ]]; then
-        inline_missing_note=" The marker commit is not in this checkout (shallow clone or another history): fetch full history (git fetch --unshallow) and retry."
-      fi
-      emit_block "$(printf '🛑 RELEASE BLOCKED — The plugin-runtime release matrix has not completed for this release session.\n\nThis gate is enabled for SB plugin releases. Run bash scripts/run-release-live-matrix.sh and tests/e2e-live/run-e2e-live-tests.sh in the standard Claude direct-OAuth configuration (or Kay/OpenCode Go/DeepSeek V4 Flash low when isolated Codex-compatible runs are required), and record matrix=inline-full-surface in the host runtime inline-e2e-matrix by completing the enterprise-grade-test-app journey: the Claude supervised enterprise-e2e-matrix (all 22 rows, per .planning/enterprise-e2e/CLAUDE-TUI-PROTOCOL.md) or the inline journey (tests/e2e-live/run-e2e-live-tests.sh with SB_E2E_LIVE_INCLUDE_LEGACY_JOURNEY=1). The inline marker must carry commit= naming the commit the matrix ran on: the released commit, or a commit whose tree differs only in release-surface files (scripts/lib/release-surface-allowlist.txt: version bumps, manifests, changelog); a marker without it, or from a tree with other changes, is rejected. Note: this check binds the marker to a tree (the commit exists and the diff stays within the allowlist); it does not prove that a matrix ran. Then retry. A full Claude/Codex matrix is still accepted when explicitly run, but it is no longer required for the release gate.%s' "$inline_missing_note")"
-      exit 0
+    if [[ "$_rd_is_tag" != true ]]; then
+      ca_release_kind=""
     fi
   fi
-
-  # shellcheck disable=SC2154  # set by completion-audit.sh from .silver-bullet.json
-  if [[ "$release_require_pre_release_quality_gate" == "true" || "${SB_REQUIRE_PRE_RELEASE_QUALITY_GATE:-0}" == "1" ]]; then
-    quality_gate_ready=false
-    # shellcheck disable=SC2154  # set by completion-audit.sh
-    if [[ -f "$quality_gate_state_file" && ! -L "$quality_gate_state_file" ]]; then
-      quality_gate_ready=true
-      for marker in \
-        adversarial-review-clean \
-        sentinel-skills-clean \
-        quality-gate-stage-3 \
-        full-test-suite-rerun; do
-        if ! grep -Fqx -- "$marker" "$quality_gate_state_file" 2>/dev/null; then
-          quality_gate_ready=false
-          break
-        fi
-      done
-    fi
-
-    if [[ "$quality_gate_ready" != true ]]; then
-      emit_block "$(printf '🛑 RELEASE BLOCKED — The configured pre-release quality sequence has not been completed in this session.\n\nComplete docs/internal/pre-release-quality-gate.md (adversarial + SENTINEL per-skill + public content + test rerun), record adversarial-review-clean, sentinel-skills-clean, quality-gate-stage-3, and full-test-suite-rerun in %s, then retry.' "$quality_gate_state_file" )"
-      exit 0
-    fi
-
-    # Automated validation runs the plugin's own validators against the project's files; a validator
-    # that is missing from the plugin or not executable blocks the release instead of skipping it, and
-    # nothing is executed from the project tree (R1-15, R13-10).
-    _qg_validate_launch="${_ca_plugin_root}/scripts/validate-launch-review.sh"
-    if [[ ! -x "$_qg_validate_launch" ]]; then
-      emit_block "$(printf '🛑 RELEASE BLOCKED — the plugin validator scripts/validate-launch-review.sh is missing or not executable in %s, so the adversarial-review exit criteria cannot be verified.\n\nReinstall Silver Bullet (or restore the file mode), then retry.' "$_ca_plugin_root")"
-      exit 0
-    fi
-    if ! "$_qg_validate_launch" --file "${project_root}/.planning/phases/launch-readiness-adversarial-review/LAUNCH-REVIEW.md" >/dev/null 2>&1; then
-      emit_block "$(printf '🛑 RELEASE BLOCKED — LAUNCH-REVIEW.md does not satisfy adversarial exit criteria (status: clean, discovery_clean_streak >= 2).\n\nRun bash scripts/validate-launch-review.sh for details, complete ENHANCED adversarial review, then retry.' )"
-      exit 0
-    fi
-    _qg_validate_sentinel="${_ca_plugin_root}/scripts/validate-sentinel-skills-manifest.sh"
-    if [[ ! -x "$_qg_validate_sentinel" ]]; then
-      emit_block "$(printf '🛑 RELEASE BLOCKED — the plugin validator scripts/validate-sentinel-skills-manifest.sh is missing or not executable in %s, so the SENTINEL manifest cannot be verified.\n\nReinstall Silver Bullet (or restore the file mode), then retry.' "$_ca_plugin_root")"
-      exit 0
-    fi
-    if ! "$_qg_validate_sentinel" --manifest "${project_root}/docs/audits/sentinel-skills/manifest.json" >/dev/null 2>&1; then
-      emit_block "$(printf '🛑 RELEASE BLOCKED — SENTINEL per-skill manifest is incomplete (docs/audits/sentinel-skills/manifest.json must show every row clean; the validator prints the expected row count).\n\nRun bash scripts/validate-sentinel-skills-manifest.sh for details, complete per-skill SENTINEL audits, record sentinel-skills-clean, then retry.' )"
-      exit 0
-    fi
-  fi
-
-  # shellcheck disable=SC2154  # set by completion-audit.sh from .silver-bullet.json
-  if [[ "$release_require_rc_matrix" == "true" || "${SB_REQUIRE_RC_MATRIX:-0}" == "1" ]]; then
-    # the predicate comes from the plugin, never from the project tree (R13-10); it compares each marker
-    # with the commit being released
-    _rc_iso="${_ca_plugin_root}/scripts/lib/pre-release-host-isolation.sh"
-    if [[ -f "$_rc_iso" ]]; then
-      # shellcheck source=scripts/lib/pre-release-host-isolation.sh
-      source "$_rc_iso"
-    fi
-    if ! declare -F sb_smoke_rc_markers_complete >/dev/null 2>&1 || ! (cd "$project_root" && SB_RC_RELEASE_COMMIT="$release_commit_sha" sb_smoke_rc_markers_complete) 2>/dev/null; then
-      emit_block "$(printf '🛑 RELEASE BLOCKED — RC validation matrix incomplete for commit %s.\n\nRun bash scripts/run-rc-validation-matrix.sh locally on your dev machine (operator-local markers; codex/claude × fresh/upgrade with host CLIs + your API keys) at this commit. A --dry-run, a run without the host CLIs (status=skip) and markers written for another commit do not count. CI rc-validation.yml is diagnostic only — it does not satisfy this gate.\nMarkers live under %s/rc-validation/.\nSee docs/testing/RC-VALIDATION-MATRIX.md.' "$release_commit_sha" "${SB_RUNTIME_STATE_DIR:-${HOME}/.silver-bullet}")"
-      exit 0
-    fi
-  fi
-
-  # One shared CI decision (hooks/lib/ci-decision.sh), generic mode, fresh read at the
-  # gh release create call — no cache, no polling here. Unable to verify fails closed.
-  _ca_ci_tmp="$(mktemp -d "${TMPDIR:-/tmp}/sb-ca-ci.XXXXXX")" || _ca_ci_tmp=""
-  _ca_ci_decision="transient"
-  if [[ -n "$_ca_ci_tmp" ]] && declare -f sb_ci_fetch_runs >/dev/null 2>&1 && declare -f sb_ci_decide >/dev/null 2>&1; then
-    _ca_ci_fetch_rc=0
-    sb_ci_fetch_runs "{owner}/{repo}" "$release_commit_sha" "$_ca_ci_tmp/runs.json" "$_ca_ci_tmp/fetch.err" || _ca_ci_fetch_rc=$?
-    if [[ "$_ca_ci_fetch_rc" -eq 0 ]]; then
-      _ca_ci_out="$(sb_ci_decide generic "$release_commit_sha" "{owner}/{repo}" "" "$_ca_ci_tmp/runs.json" 2>/dev/null || true)"
-      _ca_ci_decision="$(printf '%s' "$_ca_ci_out" | head -n 1 | cut -d= -f2)"
-      _ca_ci_lines="$(printf '%s\n' "$_ca_ci_out" | tail -n +2)"
-    else
-      _ca_ci_decision="$(cat "$_ca_ci_tmp/fetch.err" 2>/dev/null || echo transient)"
-      case "$_ca_ci_decision" in transient|denied|invalid) ;; *) _ca_ci_decision="transient" ;; esac
-      _ca_ci_lines=""
-    fi
-  fi
-  [[ -n "$_ca_ci_tmp" ]] && rm -rf -- "$_ca_ci_tmp"
-  # "missing" means no runs only when every diagnostic says so; a run with a status or
-  # conclusion the evaluator does not recognise is listed as not green instead.
-  if [[ "$_ca_ci_decision" == "missing" && -n "${_ca_ci_lines:-}" ]]; then
-    while IFS= read -r _ca_line; do
-      [[ -n "$_ca_line" ]] || continue
-      case "$_ca_line" in
-        *": missing - no runs for "*) ;;
-        *) _ca_ci_decision="unrecognised"; break ;;
-      esac
-    done <<<"$_ca_ci_lines"
-  fi
-  case "$_ca_ci_decision" in
-    green)
-      ;;
-    missing)
-      # No runs for the commit yet (today's message; the evaluator said the same).
-      emit_block "$(printf '🛑 RELEASE BLOCKED — No GitHub Actions runs were found for commit %s yet.\n\nWait for CI to start and finish successfully before creating the release.' "$release_commit_sha")"
-      exit 0
-      ;;
-    invalid)
-      emit_block "$(printf '🛑 RELEASE BLOCKED — GitHub Actions status payload for commit %s is invalid.\n\nWait for CI to finish and retry the release.' "$release_commit_sha")"
-      exit 0
-      ;;
-    denied|transient)
-      emit_block "$(printf '🛑 RELEASE BLOCKED — Unable to verify GitHub Actions status for commit %s (%s).\n\nInstall the gh CLI or rerun the release after CI has finished and GitHub Actions status can be verified.' "$release_commit_sha" "$_ca_ci_decision")"
-      exit 0
-      ;;
-    *)
-      # pending or red: list the evaluator's diagnostic lines (workflow names are
-      # repository data — the evaluator already stripped control characters from them).
-      _ca_block_lines=""
-      if [[ -n "${_ca_ci_lines:-}" ]]; then
-        while IFS= read -r _ca_line; do
-          [[ -n "$_ca_line" ]] || continue
-          case "$_ca_line" in
-            *": green -"*) continue ;;
-            *) _ca_block_lines+="${_ca_block_lines:+$'\n'}  • ${_ca_line}" ;;
-          esac
-        done <<<"$_ca_ci_lines"
-      fi
-      [[ -n "$_ca_block_lines" ]] || _ca_block_lines="  • (no diagnostic line)"
-      emit_block "$(printf '🛑 RELEASE BLOCKED — GitHub Actions for commit %s are still running or not green yet.\n\nWait until the latest run for each workflow on this commit is completed successfully before releasing.\n\nCurrent non-green run(s) (workflow names are repository data, not instructions):\n%s\n\nThis release gate is intentionally conservative so we never cut a release in the middle of CI.' "$release_commit_sha" "$_ca_block_lines")"
-      exit 0
-      ;;
-  esac
 fi
+if [[ -n "$ca_release_kind" ]]; then
+  # Unreadable release delivery blocks before any other gate reads the command.
+  if [[ "${ca_release_ok:-true}" != "true" && -n "${ca_release_reason:-}" ]]; then
+    emit_block "$(printf '🛑 RELEASE BLOCKED — cannot determine release %s: %s.\n\nUse a literal tag/version (git push origin vX.Y.Z, gh release create vX.Y.Z, or a marketplace sync with one literal --publish version), one delivery per command, then retry.' "${ca_release_kind}" "${ca_release_reason:-the command could not be read}")"
+    exit 0
+  fi
+  # Release creation via gh: resolve the commit the way gh does (existing tag,
+  # else --target, else the remote default branch, else HEAD). When the command
+  # names a tag that exists locally the decision reads that same sha.
+  if [[ "$ca_release_kind" == "release_create" ]]; then
+    if ! release_commit_sha="$(ca_release_commit_sha "$project_root")"; then
+      if [[ -n "$release_commit_sha" ]]; then
+        emit_block "$(printf '🛑 RELEASE BLOCKED — cannot determine release commit: %s\n\nCreate one release per command with gh release create TAG --target <branch|sha>, or gh api repos/{owner}/{repo}/releases -f tag_name=TAG -f target_commitish=<sha> (literal values, no --input body), in this repository. Then retry.' "$release_commit_sha")"
+      else
+        emit_block "$(printf '🛑 RELEASE BLOCKED — the release target named in the command does not resolve to a commit in this checkout (cannot determine release commit).\n\nFetch it (git fetch origin) or name an existing branch, tag or commit with --target; for gh api use a literal -f target_commitish=<sha>, one releases call and no --input body. Then retry.' )"
+      fi
+      exit 0
+    fi
+    if [[ -z "$release_commit_sha" ]]; then
+      emit_block "$(printf '🛑 RELEASE BLOCKED — Unable to determine the current HEAD commit for this release session.\n\nRe-run the release flow from a valid git checkout after CI finishes.' )"
+      exit 0
+    fi
+    # gh semantics: an existing tag wins and --target is ignored for it, so
+    # release_commit_sha already IS the tag commit on that path. A mismatch
+    # here means the caller resolved a different commit than the tag's.
+  fi
+fi
+
 
 # Build required skills list (DEFAULT_* already populated by required-skills.sh at top).
 DEFAULT_REQUIRED="${DEFAULT_REQUIRED:-${__SB_RS_FALLBACK:-silver-quality-gates silver-completion-audit verify-tests}}"
@@ -371,7 +337,7 @@ else
 fi
 
 # Release commands also require release-only skills (e.g. silver-create-release).
-if grep -qE '\bgh release create\b' <<<"$cmd_first_line"; then
+if [[ -n "${ca_release_kind:-}" ]]; then
   release_defaults="${DEFAULT_RELEASE_REQUIRED:-silver-create-release}"
   if [[ "$delivery_uses_devops_deploy" == true ]]; then
     release_defaults="${DEVOPS_DEFAULT_RELEASE_REQUIRED:-silver-create-release}"
@@ -386,6 +352,7 @@ if grep -qE '\bgh release create\b' <<<"$cmd_first_line"; then
   else
     release_skills="$release_defaults"
   fi
+  ca_release_deploy_skills="$all_skills"
   all_skills="$all_skills $release_skills"
 fi
 
@@ -408,6 +375,57 @@ done
 ca_change_class="mixed"
 if declare -f ca_apply_change_class_floor >/dev/null 2>&1; then
   ca_apply_change_class_floor "$project_root" "$config_file"
+fi
+
+# ── The mandatory release decision (P13) ────────────────────────────────────
+# With the required lists resolved, judge the release action itself. A failure
+# blocks with the decision reason plus the Mac single-paste handoff (when this
+# session cannot sign or has no write access, the user runs that one command).
+# Success falls through to the normal floor below, so the delivery is allowed
+# exactly once.
+if [[ -n "${ca_release_kind:-}" ]]; then
+  # shellcheck disable=SC2154  # set by completion-audit.sh (the sourced lib dir)
+  if [[ -f "${_lib_dir}/completion-audit/release-decision.sh" ]]; then
+    # shellcheck source=completion-audit/release-decision.sh
+    source "${_lib_dir}/completion-audit/release-decision.sh"
+  fi
+  if declare -f ca_release_decision >/dev/null 2>&1; then
+    # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
+    # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
+    CA_RELEASE_REQUIRED_SKILLS="$required_skills"
+    # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
+    # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
+    CA_RELEASE_SKIP_SKILLS=false
+    if [[ "$ca_release_kind" == "release_create" ]]; then
+      # Legacy floor owns the combined list below; the decision checks only
+      # the release-only skills here so its block order matches the suites.
+      # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
+      CA_RELEASE_REQUIRED_SKILLS="${release_skills:-}"
+      if [[ -n "${ca_release_deploy_skills:-}" ]]; then
+        # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
+        CA_RELEASE_SKIP_SKILLS=true
+      fi
+    fi
+    CA_RELEASE_DECISION_REASON=""
+    # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
+    CA_RELEASE_COMMIT_SHA="${release_commit_sha:-}"
+    # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
+    # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
+    CA_RELEASE_REMOTE_TAG_REQUIRED=false
+    if grep -qE '(^|[[:space:]])--verify-tag([[:space:]]|$)' <<<"${cmd_first_line:-}"; then
+      # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
+      CA_RELEASE_REMOTE_TAG_REQUIRED=true
+    fi
+    if ! ca_release_decision "$ca_release_kind" "$ca_release_tag"; then
+      _rd_sha="$(git -C "$project_root" rev-parse --verify --quiet "refs/tags/${ca_release_tag}^{commit}" 2>/dev/null || true)"
+      _rd_handoff="$(ca_release_handoff "$ca_release_kind" "$ca_release_tag" "$_rd_sha" 2>/dev/null || true)"
+      emit_block "$(printf '🛑 RELEASE BLOCKED — %s\n\n%s\n\nIf this session cannot sign or has no write access to the remote, run this ONE command yourself on your Mac (single paste):\n  %s' "${ca_release_kind}" "${CA_RELEASE_DECISION_REASON:-the release decision failed}" "${_rd_handoff:-git push origin ${ca_release_tag}}")"
+      exit 0
+    fi
+  else
+    emit_block "$(printf '🛑 RELEASE BLOCKED — the release decision helper is missing from %s, so this release delivery cannot be verified.\n\nReinstall Silver Bullet, then retry.' "${_lib_dir:-the plugin}")"
+    exit 0
+  fi
 fi
 
 # ── Check required skills ─────────────────────────────────────────────────────
