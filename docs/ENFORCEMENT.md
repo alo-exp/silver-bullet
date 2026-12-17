@@ -249,6 +249,8 @@ On `gh release create`, `completion-audit.sh` adds the release gates the project
 - **RC validation matrix** (`require_rc_matrix`) — four operator-local `status=pass` markers (codex and claude, each fresh and upgrade) written by `scripts/run-rc-validation-matrix.sh` at the commit being released. A `--dry-run` (`status=dry-run`), a skipped cell, or a marker for another commit does not count; skips are accepted only for one commit when a human writes `commit=<sha>` into `rc-validation/skip-waiver`.
 - **Green CI** on the release commit (always).
 
+A completion-audit library (`hooks/lib/completion-audit/*.sh`) that is missing or cannot be loaded likewise blocks every delivery command in an SB project (`SILVER BULLET INCOMPLETE`, naming the library); non-delivery commands and repositories outside an SB project are unaffected.
+
 The stages behind these markers, and the order to run them in, are described in [RELEASE.md](RELEASE.md). The quality-gate state file is cleared on session start, so markers cannot carry over from an earlier session. The full-suite rerun runs through `verify-tests`, which also writes `${SB_RUNTIME_HOME_ROOT}/.silver-bullet/verify-tests-state` so final delivery can detect stale source changes.
 
 ## Environment Variables

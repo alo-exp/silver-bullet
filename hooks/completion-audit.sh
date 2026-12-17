@@ -23,9 +23,24 @@ _lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
 source "${_lib_dir}/hook-bootstrap.sh"
 # shellcheck source=lib/trivial-bypass.sh
 source "${_lib_dir}/trivial-bypass.sh"
+# Source each completion-audit library recording the first that is missing, unreadable or
+# fails to load, instead of exiting under the early `exit 0` ERR trap: without this, a staged
+# copy of hooks/ lacking one library let every delivery command through with no gate checked.
+# The gate below (after emit_block exists) fails closed for delivery when this is set.
+_ca_lib_missing=""
+_ca_lib_missing_status=0
 for _ca_mod in classify gates state-helpers planning-tier change-class deploy-tier; do
-  # shellcheck source=/dev/null
-  source "${_lib_dir}/completion-audit/${_ca_mod}.sh"
+  _ca_lib_file="${_lib_dir}/completion-audit/${_ca_mod}.sh"
+  if [[ -f "$_ca_lib_file" && -r "$_ca_lib_file" ]]; then
+    # shellcheck source=/dev/null
+    source "$_ca_lib_file" || _ca_lib_missing_status=$?
+  else
+    _ca_lib_missing_status=1
+  fi
+  if [[ "$_ca_lib_missing_status" != 0 && -z "$_ca_lib_missing" ]]; then
+    _ca_lib_missing="$_ca_mod"
+  fi
+  _ca_lib_missing_status=0
 done
 # release-decision.sh is optional at source time: deploy-tier.sh blocks a release
 # closed when ca_release_decision is undefined, so a missing or unreadable copy must
@@ -68,6 +83,18 @@ if ! command -v jq >/dev/null 2>&1; then
   # calls delivery (it emits the deny for the payload's event and exits); jq installs,
   # other commands, other tools and non-SB repositories pass.
   sb_jq_missing_delivery_gate "completion-audit" "" "$input" ca_classify_command
+  exit 0
+fi
+
+# A completion-audit library failed to load (recorded in the loop above): delivery cannot be
+# verified without it, so fail closed for a delivery command in an SB project, naming the
+# library; anything else exits 0 as before. jq is present here (the jq-missing gate above
+# exits), so emit_block can encode the reason. Delivery is judged by ca_classify_command when
+# classify.sh loaded, else by jq-gate.sh's built-in delivery pattern.
+if [[ -n "$_ca_lib_missing" ]]; then
+  if _sb_jq_in_sb_project && _sb_jq_payload_is_delivery "$input" ca_classify_command; then
+    emit_block "🛑 SILVER BULLET INCOMPLETE — the completion-audit library ${_ca_lib_missing}.sh is missing or cannot be loaded from ${_lib_dir}/completion-audit, so this delivery command cannot be verified and is blocked. Reinstall Silver Bullet, then retry."
+  fi
   exit 0
 fi
 

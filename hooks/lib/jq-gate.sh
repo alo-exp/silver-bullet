@@ -22,6 +22,10 @@
 #   sb_jq_missing_delivery_gate HOOK [EMIT_FN] PAYLOAD [CLASSIFY_FN]
 #       delivery policy: in an SB project block (exit 0) a shell command that CLASSIFY_FN
 #       (default: the built-in delivery pattern) classifies as delivery. Returns 0 otherwise.
+#   _sb_jq_payload_is_delivery PAYLOAD [CLASSIFY_FN]
+#       0 when PAYLOAD is a shell tool call whose command is delivery (CLASSIFY_FN when
+#       defined, else the built-in pattern); no jq precondition, for callers that already
+#       read the payload with jq.
 
 _sb_jq_gate_dir="${BASH_SOURCE[0]:-$0}"
 _sb_jq_gate_dir="${_sb_jq_gate_dir%/*}"
@@ -170,16 +174,25 @@ sb_jq_enforcement_block_sb_initiated() {
   sb_jq_enforcement_block "$hook_name" "$emit_fn" "$(_sb_jq_payload_field "$payload" hook_event_name)"
 }
 
-sb_jq_missing_delivery_gate() {
-  local hook_name="${1:-hook}" emit_fn="${2:-}" payload="${3:-}" classify_fn="${4:-}" cmd
-  command -v jq >/dev/null 2>&1 && return 0
-  _sb_jq_in_sb_project || return 0
-  _sb_jq_shell_tool "$(_sb_jq_payload_field "$payload" tool_name)" || return 0
+# _sb_jq_payload_is_delivery PAYLOAD [CLASSIFY_FN]: 0 when PAYLOAD is a shell tool call whose
+# command CLASSIFY_FN calls delivery; a CLASSIFY_FN that is not defined falls back to the
+# built-in delivery pattern on the command's first line. No jq precondition (the jq-missing
+# gate below adds its own): callers that already parsed the payload with jq reuse this.
+_sb_jq_payload_is_delivery() {
+  local payload="${1:-}" classify_fn="${2:-}" cmd
+  _sb_jq_shell_tool "$(_sb_jq_payload_field "$payload" tool_name)" || return 1
   cmd="$(_sb_jq_payload_field "$payload" command)"
   if [[ -n "$classify_fn" ]] && declare -f "$classify_fn" >/dev/null 2>&1; then
-    "$classify_fn" "$cmd" || return 0
+    "$classify_fn" "$cmd"
   else
-    [[ "${cmd%%$'\n'*}" =~ $_SB_JQ_DELIVERY_RE ]] || return 0
+    [[ "${cmd%%$'\n'*}" =~ $_SB_JQ_DELIVERY_RE ]]
   fi
+}
+
+sb_jq_missing_delivery_gate() {
+  local hook_name="${1:-hook}" emit_fn="${2:-}" payload="${3:-}" classify_fn="${4:-}"
+  command -v jq >/dev/null 2>&1 && return 0
+  _sb_jq_in_sb_project || return 0
+  _sb_jq_payload_is_delivery "$payload" "$classify_fn" || return 0
   sb_jq_enforcement_block "$hook_name" "$emit_fn" "$(_sb_jq_payload_field "$payload" hook_event_name)"
 }
