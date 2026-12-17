@@ -25,7 +25,8 @@
 #   deploy-tier.sh 249-255   both-branch-and-tag recheck in the deploy tier
 #   deploy-tier.sh 272-283   release-commit resolution blocks and the
 #                            empty-sha (no HEAD) block
-#   deploy-tier.sh 393-396   the release-decision library is sourced
+#   deploy-tier.sh 368-369   (P13o removed the tier re-source; the
+#                            decision is preloaded by completion-audit.sh)
 #   deploy-tier.sh 416-420   a decision failure emits the handoff block
 #   deploy-tier.sh 422-424   the decision helper missing blocks closed
 #   deploy-tier.sh 548-571   GitHub-mode /verify-tests freshness arms
@@ -79,7 +80,7 @@ assert_block_contains() { # name needle
 # ── 1. a proven tag push is completion at classify (195) and allowed ───────
 new_ready cov1 "$(readme_green)"
 run_ca PreToolUse "git push origin refs/tags/v1.0.0"
-assert_allow "proven refs/tags push with every gate satisfied (195, 393-396)"
+assert_allow "proven refs/tags push with every gate satisfied (195)"
 run_ca PreToolUse "git push origin HEAD:refs/tags/v1.0.0"
 assert_allow "HEAD:refs/tags push with every gate satisfied (195)"
 
@@ -323,8 +324,8 @@ tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_inpu
 assert_block_contains "release with a decision library defining no helper is denied by the tier (9h, retrospective)" "the release decision helper is missing"
 
 # ── 10. deploy-tier 422-424: the decision helper missing blocks closed ─────
-# The deploy tier sources release-decision.sh itself when it exists (393-
-# 396) and blocks when ca_release_decision is still undefined (422-424).
+# The deploy tier blocks when ca_release_decision is still undefined
+# (the declare -f check); it no longer re-sources the library (P13o).
 # A staged hook without the file never boots (completion-audit.sh sources
 # it unconditionally at line 28), so drive the tier function through its
 # caller contract instead (the release-decision-coverage pattern): source
@@ -564,6 +565,103 @@ unset RUN_DIR
 printf 'verified_epoch=%s\nrepo_root=%s\nmode=github\nsha=%s\nrepo=o/r\nmax_age_minutes=abc\n' "$(date +%s)" "$PROJ" "$(git -C "$PROJ" rev-parse HEAD)" >"$SILVER_BULLET_VERIFY_TESTS_STATE_FILE"
 run_ca PreToolUse "gh pr create --fill"
 assert_allow "non-numeric max_age_minutes falls back and a fresh marker passes (555)"
+
+# ── 18. P13o characterization: the deploy tier needs no re-source ──────────
+# Retrospective pins (labelled as such), written before the removal of the
+# deploy tier's own re-source of release-decision.sh and passing both
+# before and after it. They pin the three shapes that make that re-source
+# dead duplication: the preloaded decision decides through the real hook
+# (18a), a copy that fails to load at tier time with nothing preloaded
+# blocks closed instead of passing (18b), and a preloaded decision runs
+# with no file staged at the tier's _lib_dir at all (18c, the shape
+# section 15's handoff case drives, restated here beside 18b so the pair
+# cannot drift apart).
+new_ready cov18a "$(readme_green)"
+# Section 17 left a GitHub-mode verify-tests marker naming its own project;
+# rewrite it for this project (the fresh-marker shape section 17 ends on),
+# or the tier blocks on the stale marker before the decision is reached.
+printf 'verified_epoch=%s\nrepo_root=%s\nmode=github\nsha=%s\nrepo=o/r\nmax_age_minutes=360\n' "$(date +%s)" "$PROJ" "$(git -C "$PROJ" rev-parse HEAD)" >"$SILVER_BULLET_VERIFY_TESTS_STATE_FILE"
+run_ca PreToolUse "git push origin refs/tags/v1.0.0"
+assert_allow "decision library preloaded by the hook: a ready tag push is allowed (18a)"
+new_ready cov18b "$(readme_green)"
+RD18_LIB="$TL_TMP/cov18-lib"
+mkdir -p "$RD18_LIB/completion-audit"
+printf 'return 1\n' >"$RD18_LIB/completion-audit/release-decision.sh"
+RD18_OUT="$(env PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" RD18_LIB="$RD18_LIB" PROJ="$PROJ" SB_RUNTIME_STATE_DIR="$SB_RUNTIME_STATE_DIR" SB_ENTERPRISE_HUMAN_DEPLOY_APPROVAL=1 SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$SILVER_BULLET_VERIFY_TESTS_STATE_FILE" SILVER_BULLET_STATE_FILE="$STATE" SILVER_BULLET_SKILL_ROOTS="$SILVER_BULLET_SKILL_ROOTS" GH_RUN_LIST_OVERRIDE="$GH_RUN_LIST_OVERRIDE" bash -c '
+  set -euo pipefail
+  cd "$PROJ" || exit 70
+  source "$TL_REPO_ROOT/hooks/lib/completion-audit/deploy-tier.sh"
+  _lib_dir="$RD18_LIB"
+  SB_IV_ROOT="$PROJ"
+  project_root="$PROJ"
+  cmd="git push origin refs/tags/v1.0.0"
+  cmd_first_line="$cmd"
+  on_main=false
+  active_workflow="full-dev-cycle"
+  config_file="$PROJ/.silver-bullet.json"
+  state_contents="$(printf "inst-a\ninst-b\nverify-tests\nsilver-create-release\n")"
+  verify_tests_state_file="${SILVER_BULLET_VERIFY_TESTS_STATE_FILE:-/nonexistent}"
+  required_deploy_cfg="inst-a inst-b verify-tests"
+  required_deploy_devops_cfg=""
+  SB_IV_REQUIRED_RELEASE="silver-create-release"
+  SB_IV_REQUIRED_RELEASE_DEVOPS=""
+  DEFAULT_REQUIRED="inst-a inst-b verify-tests"
+  DEVOPS_DEFAULT_REQUIRED="inst-a inst-b verify-tests"
+  DEFAULT_RELEASE_REQUIRED="silver-create-release"
+  DEVOPS_DEFAULT_RELEASE_REQUIRED="silver-create-release"
+  __SB_RS_FALLBACK="inst-a inst-b verify-tests"
+  has_skill() { grep -Fqx -- "$1" <<<"$state_contents"; }
+  sb_skill_is_installed() { return 0; }
+  run_enforcement_tier_delivery_gate() { :; }
+  run_workflow_strict_gate() { :; }
+  run_doc_scheme_delivery_gate() { :; }
+  run_evidence_schema_delivery_gate() { :; }
+  run_artifact_substance_delivery_gate() { :; }
+  emit_block() { printf "BLOCK %s\n" "$1"; }
+  sb_integrity_contract_drift() { return 1; }
+  ca_release_kind="tag_push"; ca_release_ok=true; ca_release_tag="v1.0.0"; ca_release_reason=""
+  ca_run_deploy_tier_gate
+' 2>/dev/null || true)"
+assert_contains "decision library failing to load at tier time blocks closed (18b)" "$RD18_OUT" "the release decision helper is missing"
+RD18C_OUT="$(env PATH="$PATH" HOME="$HOME" TL_REPO_ROOT="$TL_REPO_ROOT" MISS_LIB="$MISS_LIB" PROJ="$PROJ" SB_RUNTIME_STATE_DIR="$SB_RUNTIME_STATE_DIR" SB_ENTERPRISE_HUMAN_DEPLOY_APPROVAL=1 SILVER_BULLET_VERIFY_TESTS_STATE_FILE="$SILVER_BULLET_VERIFY_TESTS_STATE_FILE" SILVER_BULLET_STATE_FILE="$STATE" SILVER_BULLET_SKILL_ROOTS="$SILVER_BULLET_SKILL_ROOTS" GH_RUN_LIST_OVERRIDE="$GH_RUN_LIST_OVERRIDE" bash -c '
+  set -euo pipefail
+  cd "$PROJ" || exit 70
+  source "$TL_REPO_ROOT/hooks/lib/completion-audit/deploy-tier.sh"
+  ca_release_decision() { CA_RELEASE_DECISION_REASON="preloaded stub decision failure (18c)"; return 1; }
+  ca_release_handoff() { return 1; }
+  _lib_dir="$MISS_LIB"
+  SB_IV_ROOT="$PROJ"
+  project_root="$PROJ"
+  cmd="git push origin refs/tags/v1.0.0"
+  cmd_first_line="$cmd"
+  on_main=false
+  active_workflow="full-dev-cycle"
+  config_file="$PROJ/.silver-bullet.json"
+  state_contents="$(printf "inst-a\ninst-b\nverify-tests\nsilver-create-release\n")"
+  verify_tests_state_file="${SILVER_BULLET_VERIFY_TESTS_STATE_FILE:-/nonexistent}"
+  required_deploy_cfg="inst-a inst-b verify-tests"
+  required_deploy_devops_cfg=""
+  SB_IV_REQUIRED_RELEASE="silver-create-release"
+  SB_IV_REQUIRED_RELEASE_DEVOPS=""
+  DEFAULT_REQUIRED="inst-a inst-b verify-tests"
+  DEVOPS_DEFAULT_REQUIRED="inst-a inst-b verify-tests"
+  DEFAULT_RELEASE_REQUIRED="silver-create-release"
+  DEVOPS_DEFAULT_RELEASE_REQUIRED="silver-create-release"
+  __SB_RS_FALLBACK="inst-a inst-b verify-tests"
+  has_skill() { grep -Fqx -- "$1" <<<"$state_contents"; }
+  sb_skill_is_installed() { return 0; }
+  run_enforcement_tier_delivery_gate() { :; }
+  run_workflow_strict_gate() { :; }
+  run_doc_scheme_delivery_gate() { :; }
+  run_evidence_schema_delivery_gate() { :; }
+  run_artifact_substance_delivery_gate() { :; }
+  emit_block() { printf "BLOCK %s\n" "$1"; }
+  sb_integrity_contract_drift() { return 1; }
+  ca_release_kind="tag_push"; ca_release_ok=true; ca_release_tag="v1.0.0"; ca_release_reason=""
+  ca_run_deploy_tier_gate
+' 2>/dev/null || true)"
+assert_contains "preloaded decision runs with no decision file staged (18c)" "$RD18C_OUT" "preloaded stub decision failure (18c)"
+assert_not_contains "preloaded decision is not reported missing (18c)" "$RD18C_OUT" "the release decision helper is missing"
 
 
 tl_results
