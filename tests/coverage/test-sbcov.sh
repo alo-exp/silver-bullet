@@ -93,6 +93,34 @@ trace "$cov" "$TMP" "${REPO_ROOT}/${FIX_REL}/procsub.sh"
 check_eq "procsub: only statements that did not run are missing" \
   "11:true 13:= 16:: 21:local 22:read 23:: 24:emit 24:true 29:= 32:= 36::" "$(field "$cov" "$FIX_REL/procsub.sh" "$missing_expr")"
 
+# 2g. A multi-assignment line before an if without else (classify.sh 175-176/250
+#     shape): tree-sitter merges the assignments into the if line, inventing
+#     then/fi command statements bash never traces. The false arm credits the
+#     condition and the assignments, the if body stays missing while it never
+#     runs, and no statement word is then/fi (guard: never credit unrun code).
+cov="$TMP/if-false-arm"
+trace "$cov" "$TMP" "${REPO_ROOT}/${FIX_REL}/if-false-arm.sh" helper_unavailable
+check_eq "if-false-arm: false condition credits condition, body stays missing" \
+  "14::" "$(field "$cov" "$FIX_REL/if-false-arm.sh" "$missing_expr")"
+check_eq "if-false-arm: no phantom then/fi statements are reported" \
+  "0" "$(field "$cov" "$FIX_REL/if-false-arm.sh" "sum(1 for m in d['missing_statements'] if m['word'] in ('then', 'fi'))")"
+trace "$cov" "$TMP" "${REPO_ROOT}/${FIX_REL}/if-false-arm.sh" ok
+check_eq "if-false-arm: taken condition credits the whole if" \
+  "" "$(field "$cov" "$FIX_REL/if-false-arm.sh" "$missing_expr")"
+
+# 2h. A && x=1 || x=2 with literal arms (classify.sh 195 shape): each run credits
+#     the arm it took by its traced literal text; the arm that never ran and a
+#     never-called function stay missing (guard: never credit unrun code).
+cov="$TMP/and-or-arm"
+trace "$cov" "$TMP" "${REPO_ROOT}/${FIX_REL}/and-or-arm.sh" false
+check_eq "and-or-arm: '|| x=false' arm credited when it runs" \
+  "7:= 10::" "$(field "$cov" "$FIX_REL/and-or-arm.sh" "$missing_expr")"
+trace "$cov" "$TMP" "${REPO_ROOT}/${FIX_REL}/and-or-arm.sh" true
+check_eq "and-or-arm: '&& x=true' arm credited, '||' arm stays missing" \
+  "7:= 10::" "$(field "$cov" "$FIX_REL/and-or-arm.sh" "$missing_expr")"
+check_eq "and-or-arm: never-called function stays missing" \
+  "never_ran" "$(field "$cov" "$FIX_REL/and-or-arm.sh" "' '.join(f['name'] for f in d['missing_functions'])")"
+
 # 2e. bash reports the `|| true` after a multi-line program inside $(...) several
 #     lines late, at another function's `true`; and a pipeline-stage printf and
 #     its fallback printf run in different processes. Both are credited.
