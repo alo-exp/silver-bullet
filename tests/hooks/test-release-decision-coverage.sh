@@ -482,6 +482,12 @@ CA_RELEASE_COMMIT_SHA="$SHA"
 run_decision marketplace_publish v0.1.0
 assert_deny "remote lightweight tag peels to nothing (197-201)" "the remote tag v0.1.0 on origin does not point at the release commit $SHA"
 assert_contains "peeled sha named for a lightweight tag" "$RD_REASON" "(it points at $SHA2)"
+# Lightweight remote tag at the release commit, no local tag: the gate
+# falls back to the ref itself (P13c _rd_peeled), which IS the commit.
+git -C "$BARE" update-ref refs/tags/v0.1.0 "$SHA"
+run_decision marketplace_publish v0.1.0
+assert_allow "lightweight remote tag at the release commit, no local tag (197-201 pass)"
+git -C "$BARE" update-ref refs/tags/v0.1.0 "$SHA2"
 # Annotated remote tag at another commit: the peeled sha is named.
 git -C "$PROJ" push -q -f "$BARE" "vother:refs/tags/v0.1.0"
 run_decision marketplace_publish v0.1.0
