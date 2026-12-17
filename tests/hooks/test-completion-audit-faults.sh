@@ -223,4 +223,68 @@ else
 fi
 unset OTHER PLAIN NOJQ RUN_DIR
 
+# ── more missing-module shapes (P13i review) ─────────────────────────────────
+MODMSG() { # FILES...: the exact deny text for the missing module names
+  printf '🛑 ENFORCEMENT BLOCKED — a required Silver Bullet module is missing (%s), so this delivery command cannot be verified.\n\nReinstall Silver Bullet (which restores %s), then retry. Read-only commands are not affected.' "$*" "$*"
+}
+# classify.sh missing: nothing classifies, so the jq-gate fallback pattern decides.
+stage s7a
+rm -f "$STG/hooks/lib/completion-audit/classify.sh"
+mkproj c7a
+run_ca PreToolUse "$PUSH"
+assert_eq "missing classify: push is denied" "deny" "$(decision)"
+assert_contains "missing classify: the deny names the file" "$(message)" "completion-audit/classify.sh"
+run_ca PreToolUse "$REL_FULL"
+assert_eq "missing classify: release create is denied" "deny" "$(decision)"
+run_ca PreToolUse 'git status'
+assert_eq "missing classify: git status passes" "none" "$(decision)"
+assert_eq "missing classify: git status exit status 0" 0 "$TL_STATUS"
+unstage
+# an unreadable module (root ignores the mode: skipped there)
+if [[ "$(id -u)" == 0 ]]; then
+  echo "NOTE: running as root: the unreadable module case is skipped (chmod 000 does not stop root)"
+else
+  stage s7b
+  chmod 000 "$STG/hooks/lib/completion-audit/release-decision.sh"
+  mkproj c7b
+  run_ca PreToolUse "$REL_FULL"
+  assert_eq "unreadable module: release create is denied" "deny" "$(decision)"
+  assert_contains "unreadable module: the deny names the file" "$(message)" "completion-audit/release-decision.sh"
+  run_ca PreToolUse 'git status'
+  assert_eq "unreadable module: read-only commands pass" "none" "$(decision)"
+  chmod 644 "$STG/hooks/lib/completion-audit/release-decision.sh"
+  unstage
+fi
+# a module that is readable but fails to load counts as missing too
+stage s7c
+printf 'return 1\n' >"$STG/hooks/lib/completion-audit/change-class.sh"
+mkproj c7c
+run_ca PreToolUse "$PUSH"
+assert_eq "module that fails to load: push is denied" "deny" "$(decision)"
+assert_contains "module that fails to load: the deny names the file" "$(message)" "completion-audit/change-class.sh"
+unstage
+# two modules missing: the message names both, exactly
+stage s7d
+rm -f "$STG/hooks/lib/completion-audit/release-decision.sh" "$STG/hooks/lib/completion-audit/deploy-tier.sh"
+mkproj c7d
+run_ca PreToolUse "$REL_FULL"
+assert_eq "two modules missing: release create is denied" "deny" "$(decision)"
+assert_contains "two modules missing: the deny names the first" "$(message)" "completion-audit/release-decision.sh"
+assert_contains "two modules missing: the deny names the second" "$(message)" "completion-audit/deploy-tier.sh"
+assert_eq "two modules missing: the deny is exact" "$(shape "$(jq -cn --arg r "$(MODMSG completion-audit/release-decision.sh completion-audit/deploy-tier.sh)" '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}')")" "$(shape "$TL_OUT")"
+unstage
+# PostToolUse: the event's own shape (decision/reason, no hookSpecificOutput), asserted exactly
+stage s7e
+rm -f "$STG/hooks/lib/completion-audit/deploy-tier.sh"
+mkproj c7e
+run_ca PostToolUse "$PUSH"
+assert_eq "PostToolUse, module missing: the block is exact" "$(shape "$(jq -cn --arg r "$(MODMSG completion-audit/deploy-tier.sh)" '{decision:"block",reason:$r}')")" "$(shape "$TL_OUT")"
+run_ca PostToolUse 'git status'
+assert_eq "PostToolUse, module missing: read-only commands pass" "" "$TL_OUT"
+# a non-shell tool passes, whatever its text says
+tl_run_stdin "$(jq -cn --arg c "$PUSH" '{hook_event_name:"PreToolUse",tool_name:"Edit",tool_input:{file_path:"x",new_string:$c}}')" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$HOOK"
+assert_eq "module missing: a non-Bash tool (Edit) passes" "" "$TL_OUT"
+assert_eq "module missing: the Edit exit status is 0" 0 "$TL_STATUS"
+unstage
+
 tl_results
