@@ -121,12 +121,18 @@ race() {
   local out="$TL_TMP/race-$1" setup="${2:-:}" release="$TL_TMP/race-$1.release" _
   local hang_polls="${RACE_HANG_POLLS:-6000}" tried_n=0 polls=0 winners=0
   local -a race_pids=()
+  local contender="source '$CORE'; echo \$\$ >'$out.pid.'\$RACE_I; $setup; won=; enterprise_e2e_acquire_fixture_run_lock 2>/dev/null && won=1; echo tried >>'$out.tried'
+         if [[ -n \$won ]]; then echo won >>'$out.won'; until [[ -e '$release' ]]; do sleep 0.1; done; fi"
   printf '99999999\n' >"$LOCK"
-  rm -f "$out.won" "$out.tried" "$release"
+  rm -f "$out.won" "$out.tried" "$out.pid".* "$release"
   for _ in 1 2 3 4 5 6 7 8; do
-    ( env -u SB_E2E_FIXTURE_RUN_LOCK RACE_I="$_" SB_TEST_ENTERPRISE_APP_ROOT="$APP" bash -c \
-        "source '$CORE'; $setup; won=; enterprise_e2e_acquire_fixture_run_lock 2>/dev/null && won=1; echo tried >>'$out.tried'
-         if [[ -n \$won ]]; then echo won >>'$out.won'; until [[ -e '$release' ]]; do sleep 0.1; done; fi" ) &
+    # RACE_NO_EXEC=1 adds a command after bash -c, so the subshell cannot exec it: the layout a
+    # coverage-traced shell always has, and the one where killing the subshell leaves bash -c alive.
+    if [[ -n "${RACE_NO_EXEC:-}" ]]; then
+      ( env -u SB_E2E_FIXTURE_RUN_LOCK RACE_I="$_" SB_TEST_ENTERPRISE_APP_ROOT="$APP" bash -c "$contender"; : ) &
+    else
+      ( env -u SB_E2E_FIXTURE_RUN_LOCK RACE_I="$_" SB_TEST_ENTERPRISE_APP_ROOT="$APP" bash -c "$contender" ) &
+    fi
     race_pids+=("$!")
   done
   until (( tried_n >= 8 )); do
@@ -149,6 +155,23 @@ race() {
   printf '%s\n' "$winners"
 }
 
+# race_survivors NAME: how many of race NAME's contenders are still alive after a grace period
+# (each wrote its pid when it started; a released winner needs up to 0.1 s to notice, and one that
+# was never stopped sleeps far longer than the grace). It stops any it finds, so a failing check
+# cannot leave one to take the lock later.
+race_survivors() {
+  local n=0 f pid tries
+  for f in "$TL_TMP/race-$1.pid".*; do
+    read -r pid <"$f"
+    for tries in $(seq 1 30); do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 0.1
+    done
+    if kill -0 "$pid" 2>/dev/null; then n=$((n + 1)); kill "$pid" 2>/dev/null || true; fi
+  done
+  printf '%s\n' "$n"
+}
+
 # racing runs that find the same stale lock: exactly one takes it
 assert_eq "racing runs on one stale lock: exactly one wins" 1 "$(race plain)"
 assert_file_absent "the race leaves no guard behind" "$LOCK.guard"
@@ -163,6 +186,14 @@ assert_file_absent "the slow-starter race leaves no guard behind" "$LOCK.guard"
 # second winner; the winner is released, so the suite does not hang.
 assert_eq "a race with a contender that never tries fails loudly via the hang guard" 2 "$(RACE_HANG_POLLS=20 race stuck '[[ $RACE_I == 8 ]] && sleep 30')"
 assert_file_absent "the hang-guard race leaves no guard behind" "$LOCK.guard"
+assert_eq "the hang-guard race leaves no contender alive" 0 "$(race_survivors stuck)"
+
+# the same with a subshell that cannot exec its bash: killing the subshell does not reach the
+# contender, so the case must stop the stuck contender itself, not rely on kill.
+# (output goes to a file: a contender that outlives the race would hold a command substitution's pipe open)
+RACE_NO_EXEC=1 RACE_HANG_POLLS=20 race stuck2 '[[ $RACE_I == 8 ]] && sleep 30' >"$TL_TMP/race-stuck2.out" 2>/dev/null || true
+assert_eq "a hang-guard race with a non-exec wrapper still fails loudly" 2 "$(<"$TL_TMP/race-stuck2.out")"
+assert_eq "a hang-guard race with a non-exec wrapper leaves no contender alive" 0 "$(race_survivors stuck2)"
 
 # `ps -o lstart=` is not a fixed identity on Linux: procps adds the process's start (in ticks since
 # boot) to /proc/stat's whole-second btime, and btime moves by a second when the wall clock is
