@@ -163,6 +163,30 @@ assert_contains "no hook-output library: static warning" "$(jq -r .systemMessage
 tl_run env PATH="$NOJQ" bash -c 'cd "$1"; source "$2"; sb_jq_enforcement_block_sb_initiated h "" "{}"; echo ALLOWED' _ "$SB" "$SOLO/jq-gate.sh"
 assert_eq "no project-gate library: fail open" allow "$(verdict)"
 
+# ---- missing-module delivery gate (sb_missing_module_delivery_gate) ------------
+# Unlike the jq gate it does not depend on jq being absent: a partial install is the common case.
+modgate() { # DIR LIB PAYLOAD [CLASSIFY]
+  tl_run bash -c 'cd "$1"; source "$2"; sb_missing_module_delivery_gate t completion-audit/x.sh "$3" ${4:-}; echo ALLOWED' _ "$1" "$2" "$3" "${4:-}"
+}
+modgate "$SB" "$GATE" "$(payload PreToolUse Bash 'git push origin main')"
+assert_eq "module gate: delivery is denied (jq present)" deny "$(verdict)"
+assert_contains "module gate: the deny names the file and says reinstall" "$(reason)" "(completion-audit/x.sh)"
+assert_contains "module gate: the deny says to reinstall" "$(reason)" "Reinstall Silver Bullet"
+modgate "$SB" "$GATE" "$(payload PostToolUse Bash 'git push origin main')"
+assert_eq "module gate: the event's own emitter (PostToolUse blocks)" block "$(verdict)"
+modgate "$SB" "$GATE" "$(payload PreToolUse Bash 'git status')"
+assert_eq "module gate: a read-only command is allowed" allow "$(verdict)"
+modgate "$SB" "$GATE" "$(payload PreToolUse Edit)"
+assert_eq "module gate: other tools are allowed" allow "$(verdict)"
+modgate "$OTHER" "$GATE" "$(payload PreToolUse Bash 'git push origin main')"
+assert_eq "module gate: never blocks outside an SB project" allow "$(verdict)"
+modgate "$SB" "$GATE" "$(payload PreToolUse Bash 'make ship')" 'ship_cls'
+assert_eq "module gate: an unknown classifier falls back to the delivery pattern (no match)" allow "$(verdict)"
+tl_run bash -c 'cd "$1"; source "$2"; ship_cls(){ [[ $1 == *ship* ]]; }; sb_missing_module_delivery_gate t x.sh "$3" ship_cls; echo ALLOWED' _ "$SB" "$GATE" "$(payload PreToolUse Bash 'make ship')"
+assert_eq "module gate: the caller's classifier decides" deny "$(verdict)"
+tl_run bash -c 'cd "$1"; source "$2"; ship_cls(){ [[ $1 == *ship* ]]; }; sb_missing_module_delivery_gate t x.sh "$3" ship_cls; echo ALLOWED' _ "$SB" "$GATE" "$(payload PreToolUse Bash 'git push')"
+assert_eq "module gate: the caller's classifier can also allow" allow "$(verdict)"
+
 # ---- real hooks without jq --------------------------------------------------
 run_hook_nojq() { # hook payload
   tl_run_stdin "$2" env PATH="$NOJQ" bash -c 'cd "$1" && exec bash "$2"' _ "$SB" "$TL_REPO_ROOT/hooks/$1"
