@@ -473,14 +473,15 @@ assert_deny "Release target differs from release commit (418-419)" "has target_c
 jq -cn --arg sha "$SHA" '{tag_name:"v0.1.0",target_commitish:$sha,draft:false,prerelease:false}' >"$TL_TMP/gh-release.json"
 
 # Remote peeled-tag stage (197-201): no local tag, release sha supplied.
-# Lightweight remote tag at another commit: no peeled line exists.
+# Lightweight remote tag at another commit: no peeled line exists, so the
+# gate falls back to the ref itself (for a lightweight tag the ref IS the commit).
 git -C "$PROJ" tag -d v0.1.0 >/dev/null
 git -C "$PROJ" push -q "$BARE" "$SHA2:refs/heads/topic"
 git -C "$BARE" update-ref refs/tags/v0.1.0 "$SHA2"
 CA_RELEASE_COMMIT_SHA="$SHA"
 run_decision marketplace_publish v0.1.0
 assert_deny "remote lightweight tag peels to nothing (197-201)" "the remote tag v0.1.0 on origin does not point at the release commit $SHA"
-assert_not_contains "no peeled sha named for a lightweight tag" "$RD_REASON" "(it points at"
+assert_contains "peeled sha named for a lightweight tag" "$RD_REASON" "(it points at $SHA2)"
 # Annotated remote tag at another commit: the peeled sha is named.
 git -C "$PROJ" push -q -f "$BARE" "vother:refs/tags/v0.1.0"
 run_decision marketplace_publish v0.1.0
