@@ -413,6 +413,7 @@ if [[ -n "${ca_release_kind:-}" ]]; then
     # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
     CA_RELEASE_REMOTE_TAG_REQUIRED=false
     if grep -qE '(^|[[:space:]])--verify-tag([[:space:]]|$)' <<<"${cmd_first_line:-}"; then
+      # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
       CA_RELEASE_REMOTE_TAG_REQUIRED=true
     fi
     if ! ca_release_decision "$ca_release_kind" "$ca_release_tag"; then

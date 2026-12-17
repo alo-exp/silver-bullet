@@ -34,7 +34,7 @@ gh_stub() {
   {
     printf '#!/usr/bin/env bash\n'
     printf 'printf "%%s\\n" "$*" >>%q\n' "$GHLOG"
-    printf 'if [[ -f %q && " $* " == *" "*$(cat %q)*" "* ]]; then printf "gh stubbed failure\\n" >&2; exit 1; fi\n' "$GHFAIL"
+    printf 'if [[ -f %q && " $* " == *" "*$(cat %q)*" "* ]]; then printf "gh stubbed failure\\n" >&2; exit 1; fi\n' "$GHFAIL" "$GHFAIL"
     printf 'if [[ "$*" == *"releases/tags/"* ]]; then cat %q; exit 0; fi\n' "$TL_TMP/gh-release.json"
     printf 'if [[ "$*" == *"actions/runs"* ]]; then python3 %q %q; exit 0; fi\n' "$TL_TMP/gh-runs.py" "$TL_TMP/gh-runs.json"
     printf 'exit 7\n'
