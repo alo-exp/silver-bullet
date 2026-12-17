@@ -239,6 +239,11 @@ run_artifact_substance_delivery_gate "$project_root"
 ca_release_kind="${ca_release_kind:-}"
 ca_release_tag="${ca_release_tag:-}"
 if [[ -n "$ca_release_kind" ]]; then
+  if [[ "$ca_release_kind" == "tag_push" && -z "${ca_release_reason:-}" && -n "${cmd:-}" ]] \
+    && [[ "$(printf '%s' "$cmd" | grep -o 'refs/tags/' | wc -l | tr -d ' ')" -ge 2 ]]; then
+    ca_release_ok=false
+    ca_release_reason="this command pushes more than once; one release delivery per command"
+  fi
   if [[ "$ca_release_kind" == "tag_push" && -z "${ca_release_reason:-}" ]]; then
     _rd_is_tag=false
     if git -C "$project_root" rev-parse --verify --quiet "refs/tags/${ca_release_tag}" >/dev/null 2>&1; then
@@ -391,9 +396,7 @@ if [[ -n "${ca_release_kind:-}" ]]; then
   fi
   if declare -f ca_release_decision >/dev/null 2>&1; then
     # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
-    # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
     CA_RELEASE_REQUIRED_SKILLS="$required_skills"
-    # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
     # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
     CA_RELEASE_SKIP_SKILLS=false
     if [[ "$ca_release_kind" == "release_create" ]]; then
@@ -406,16 +409,10 @@ if [[ -n "${ca_release_kind:-}" ]]; then
         CA_RELEASE_SKIP_SKILLS=true
       fi
     fi
+    # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
     CA_RELEASE_DECISION_REASON=""
     # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
     CA_RELEASE_COMMIT_SHA="${release_commit_sha:-}"
-    # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
-    # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
-    CA_RELEASE_REMOTE_TAG_REQUIRED=false
-    if grep -qE '(^|[[:space:]])--verify-tag([[:space:]]|$)' <<<"${cmd_first_line:-}"; then
-      # shellcheck disable=SC2034  # read by ca_release_decision (release-decision.sh)
-      CA_RELEASE_REMOTE_TAG_REQUIRED=true
-    fi
     if ! ca_release_decision "$ca_release_kind" "$ca_release_tag"; then
       _rd_sha="$(git -C "$project_root" rev-parse --verify --quiet "refs/tags/${ca_release_tag}^{commit}" 2>/dev/null || true)"
       _rd_handoff="$(ca_release_handoff "$ca_release_kind" "$ca_release_tag" "$_rd_sha" 2>/dev/null || true)"

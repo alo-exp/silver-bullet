@@ -143,8 +143,8 @@ expect "plain commit is an intermediate commit" allow "Intermediate commit allow
 expect "push then PR is final delivery" deny "COMPLETION BLOCKED" 'git push -u origin HEAD && gh pr create --fill'
 assert_not_contains "push then PR: not waved through as a commit" "$(reason)" "Intermediate commit allowed"
 expect "commit then merge" deny "COMPLETION BLOCKED" 'git commit --allow-empty -m wip; gh pr merge 7 --squash'
-expect "tag push then release" deny "COMPLETION BLOCKED" 'git push --tags && gh release create v9.9.9 --generate-notes'
-expect "release named with gh release new still needs release skills" deny "silver-create-release" \
+expect "tag push then release" deny "one release delivery per command" 'git push --tags && gh release create v9.9.9 --generate-notes'
+expect "release named with gh release new still needs release skills" deny "one release delivery per command" \
   'git push --tags && gh release new v9.9.9'
 state inst-a inst-b silver-create-release
 expect "all skills: chained PR passes" allow "" 'git push -u origin HEAD && gh pr create --fill'
