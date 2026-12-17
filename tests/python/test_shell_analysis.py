@@ -790,6 +790,29 @@ class ReleaseDeliveryClassificationTest(unittest.TestCase):
         self.assertEqual(r["release_delivery"]["kind"], "release_create")
         self.assertTrue(r["release_delivery"]["ok"], r["release_delivery"])
 
+    def test_release_create_with_plain_version_push_blocks(self):
+        # A plain name that is not proven to be a branch is another possible
+        # release delivery beside a Release creation (P13g fix 3): a version
+        # name, a dotted name, and the release tag itself in plain form block.
+        for cmd in ("gh release create v0.1.0 --title v0.1.0 --notes x && git push origin v9.9.9",
+                    "gh release create v0.1.0 --title v0.1.0 --notes x && git push origin release-1.2",
+                    "gh release create v0.1.0 --title v0.1.0 --notes x && git push origin v0.1.0"):
+            r = self.go(cmd)
+            self.assertEqual(r["tier"], "completion", cmd)
+            self.assertEqual(r["release_delivery"]["kind"], "release_create", cmd)
+            self.assertFalse(r["release_delivery"]["ok"], cmd)
+            self.assertIn("one release delivery per command", r["release_delivery"]["reason"], cmd)
+
+    def test_release_create_with_plain_branch_name_stays_readable(self):
+        # A plain name without a dot cannot be told apart from a branch in the
+        # text alone and is left to the checkout resolution in classify.sh;
+        # it does not block here (the proven-branch shape is feature/x above).
+        for cmd in ("gh release create v0.1.0 --title v0.1.0 --notes x && git push origin main",
+                    "gh release create v0.1.0 --title v0.1.0 --notes x && git push origin feature-x"):
+            r = self.go(cmd)
+            self.assertEqual(r["release_delivery"]["kind"], "release_create", cmd)
+            self.assertTrue(r["release_delivery"]["ok"], cmd)
+
 
 if __name__ == "__main__":
     unittest.main()

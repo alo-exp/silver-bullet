@@ -155,6 +155,34 @@ class OrdinaryPushScopeTest(unittest.TestCase):
         self.assertEqual(out["kind"], "tag_push")
         self.assertFalse(out["ok"])
 
+    def test_plain_version_push_beside_release_blocks(self):
+        # Direct facts (no walker): a readable Release creation plus an
+        # unpaired plain-name push of a version name is a second delivery.
+        result = _result(
+            pushes=[_push("origin", ["v9.9.9"])],
+            delivery=[{"action": "release_create", "argv": ["gh", "release", "create", "v0.1.0"]}],
+            commands=[{"argv": ["gh", "release", "create", "v0.1.0", "--notes", "x"]}],
+        )
+        result["release"] = {"ok": True, "tag": "v0.1.0"}
+        out = rd.release_delivery(result)
+        self.assertEqual(out["kind"], "release_create")
+        self.assertFalse(out["ok"])
+        self.assertIn("one release delivery per command", out["reason"])
+
+    def test_plain_branch_push_beside_release_stays_readable(self):
+        # Direct facts: a plain branch name (no dot) beside a Release stays
+        # readable and is handed to the checkout resolution as an extra.
+        result = _result(
+            pushes=[_push("origin", ["feature-x"])],
+            delivery=[{"action": "release_create", "argv": ["gh", "release", "create", "v0.1.0"]}],
+            commands=[{"argv": ["gh", "release", "create", "v0.1.0", "--notes", "x"]}],
+        )
+        result["release"] = {"ok": True, "tag": "v0.1.0"}
+        out = rd.release_delivery(result)
+        self.assertEqual(out["kind"], "release_create")
+        self.assertTrue(out["ok"])
+        self.assertEqual(out.get("extra_tags"), ["feature-x"])
+
     def test_subtree_push_record_alone_is_branch_only(self):
         # Even read directly (no walker), a subtree-shaped push record whose
         # remote read is the subtree branch ref is branch delivery only.
