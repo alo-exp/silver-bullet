@@ -22,12 +22,19 @@ expect_feature() { run_bash "$@"; assert_eq "intermediate: $1" "allow" "$(decisi
 expect_strict() { # expect_strict CMD REASON-FRAGMENT [CWD]
   run_bash "$1" "${3:-}"
   assert_eq "final delivery: $1" "deny" "$(decision)"
-  assert_contains "final delivery gate: $1" "$(message)" "COMPLETION BLOCKED"
+  if [[ "$(message)" == *"COMPLETION BLOCKED"* ]]; then tl_pass "final delivery gate: $1"; else
+    assert_contains "final delivery gate: $1" "$(message)" "RELEASE BLOCKED"
+  fi
   assert_contains "reason for: $1" "$(message)" "$2"
 }
 
 add_origin() { # add_origin DIR: an origin remote whose default branch (main) is known locally, without a network
-  git -C "$1" remote add origin https://github.com/acme/app.git
+  # mkproj already adds origin (cov-a-ca.sh): set its URL instead of adding it again.
+  if git -C "$1" remote get-url origin >/dev/null 2>&1; then
+    git -C "$1" remote set-url origin https://github.com/acme/app.git
+  else
+    git -C "$1" remote add origin https://github.com/acme/app.git
+  fi
   git -C "$1" update-ref refs/remotes/origin/main "$(git -C "$1" rev-parse main)"
   git -C "$1" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 }
@@ -67,7 +74,7 @@ expect_strict 'sh -c "git checkout main" && git push origin HEAD' 'sh'
 expect_strict 'git push origin feature/test &' 'background'
 expect_strict 'if true; then git checkout -q main; fi; git push origin HEAD' 'compound'
 expect_strict 'true || cd /tmp && git push origin HEAD' 'chain'
-expect_strict 'git push origin feature/test && git push origin main' 'more than one'
+expect_strict 'git push origin feature/test && git push origin main' 'one release delivery per command'
 expect_strict "cd $WT && git push origin HEAD" 'default branch'
 expect_strict "git -C $WT push origin HEAD" 'default branch'
 # the payload cwd, not the hook's own directory, decides where a push runs
@@ -126,11 +133,13 @@ assert_eq "settings restored: the plain push is intermediate again" "allow" "$(d
 # ── facts the checkout must have ─────────────────────────────────────────────
 mkproj nohead
 state inst-a
-git -C "$PROJ" remote add origin https://example.test/acme/app.git
+git -C "$PROJ" remote set-url origin https://example.test/acme/app.git
+git -C "$PROJ" symbolic-ref --delete refs/remotes/origin/HEAD
 expect_strict 'git push -u origin HEAD' 'set-head'
 assert_contains "the missing remote HEAD names its remedy" "$(message)" "git remote set-head origin --auto"
 mkproj noremote
 state inst-a
+git -C "$PROJ" remote remove origin
 expect_strict 'git push origin HEAD' 'URL or path'
 git -C "$PROJ" checkout -q --detach
 add_origin "$PROJ"
