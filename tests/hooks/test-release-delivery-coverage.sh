@@ -235,17 +235,73 @@ assert_allow "non-release delivery is not blocked by the missing decision librar
 # itself fails (`source ... || true`): the hook must boot with
 # ca_release_decision undefined rather than exiting 0 under the early ERR
 # trap, which would let the release pass with no gate checked. Restore the
-# staged copy's file as a failing body and assert only the deny: with the
-# load guarded, deploy-tier.sh re-sources the same failing body unguarded
-# (its line 372), the deploy subshell fails, and the hook's internal-error
-# handler denies (R1-09) -- fail-closed, but not the tier's helper-missing
-# message. That exact message is pinned by 9b (missing file) and case 10
-# (caller contract); making a corrupt library produce it too needs the
-# one-word guard at deploy-tier line 372, which is outside this lane's
-# files and reported to the Orchestrator instead of changed here.
+# staged copy's file as a failing body: deploy-tier.sh re-sources the same
+# file itself (its line 372), so that re-source is guarded (`|| true`) too,
+# the failing body leaves ca_release_decision undefined, and the tier emits
+# its helper-missing message -- the same message 9b pins for a missing
+# file. Pin that message here, not only the deny.
 printf '#!/usr/bin/env bash\nfalse\n' >"$STG9B/hooks/lib/completion-audit/release-decision.sh"
 tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"gh release create v1.0.0 --title x --notes y"}}')" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$STG9B/hooks/completion-audit.sh"
-assert_eq "release with a decision library that fails to load is denied, not passed (9d)" "deny" "$(decision)"
+assert_block_contains "release with a decision library that fails to load is denied, not passed (9d)" "release decision helper is missing"
+
+# ── 9e. any other completion-audit library missing must block delivery ──
+# completion-audit.sh sources classify/gates/state-helpers/planning-tier/
+# change-class/deploy-tier in a loop while the ERR trap is still
+# `trap 'exit 0' ERR`, so a staged copy of hooks/ without any one of them
+# let `gh release create v1.0.0` through with no gate checked (the 9b root
+# cause, for each library). Each staged copy lives in the test's temp dir
+# only, with that one library removed. The release must be denied with a
+# reason naming the missing library and saying to reinstall Silver Bullet;
+# a non-delivery command must still be allowed (no deny: the hook exits 0
+# with no output, decision "none", exactly as today for an ungated
+# command); outside an SB project nothing is denied.
+new_ready cov9e "$(readme_green)"
+for _sb_lib in classify gates state-helpers planning-tier change-class deploy-tier; do
+  STG_LIB="$TL_TMP/cov9e-stage-$_sb_lib"
+  mkdir -p "$STG_LIB/templates" "$TL_TMP/cov9e-outside"
+  cp -R "$TL_REPO_ROOT/hooks" "$STG_LIB/hooks"
+  cp "$TL_REPO_ROOT/templates/silver-bullet.config.json.default" "$STG_LIB/templates/"
+  rm -f "$STG_LIB/hooks/lib/completion-audit/${_sb_lib}.sh"
+  tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"gh release create v1.0.0 --title x --notes y"}}')" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$STG_LIB/hooks/completion-audit.sh"
+  assert_block_contains "release with the ${_sb_lib} library missing is denied (9e ${_sb_lib})" "SILVER BULLET INCOMPLETE"
+  assert_contains "release with the ${_sb_lib} library missing names the library (9e ${_sb_lib})" "$(message)" "${_sb_lib}.sh"
+  assert_contains "release with the ${_sb_lib} library missing says to reinstall (9e ${_sb_lib})" "$(message)" "Reinstall Silver Bullet"
+  tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"ls"}}')" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$STG_LIB/hooks/completion-audit.sh"
+  assert_eq "non-delivery ls is not denied with the ${_sb_lib} library missing (9e ${_sb_lib})" "none" "$(decision)"
+  tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"git status"}}')" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$STG_LIB/hooks/completion-audit.sh"
+  assert_eq "non-delivery git status is not denied with the ${_sb_lib} library missing (9e ${_sb_lib})" "none" "$(decision)"
+  tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"gh release create v1.0.0 --title x --notes y"}}')" bash -c 'cd "$1" && exec bash "$2"' _ "$TL_TMP/cov9e-outside" "$STG_LIB/hooks/completion-audit.sh"
+  assert_eq "outside an SB project a release is not denied with the ${_sb_lib} library missing (9e ${_sb_lib})" "none" "$(decision)"
+done
+
+# ── 9f. a missing library must block ordinary delivery too ───────────────
+# The same fail-closed shape for a non-release delivery: with deploy-tier.sh
+# removed from the staged copy, `gh pr create` in an SB project is denied
+# with the same library-naming, reinstall message (one library is enough
+# to pin this; 9e pins the release shape for every library).
+STG_PR="$TL_TMP/cov9f-stage"
+mkdir -p "$STG_PR/templates"
+cp -R "$TL_REPO_ROOT/hooks" "$STG_PR/hooks"
+cp "$TL_REPO_ROOT/templates/silver-bullet.config.json.default" "$STG_PR/templates/"
+rm -f "$STG_PR/hooks/lib/completion-audit/deploy-tier.sh"
+tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"gh pr create --fill"}}')" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$STG_PR/hooks/completion-audit.sh"
+assert_block_contains "pr create with the deploy-tier library missing is denied (9f)" "SILVER BULLET INCOMPLETE"
+assert_contains "pr create with the deploy-tier library missing names the library (9f)" "$(message)" "deploy-tier.sh"
+assert_contains "pr create with the deploy-tier library missing says to reinstall (9f)" "$(message)" "Reinstall Silver Bullet"
+
+# ── 9g. a library that fails to load must block delivery too ─────────────
+# A readable gates.sh whose body fails while loading is the same shape as
+# a missing copy: the loop must record it without exiting, and the release
+# must be denied naming gates.sh.
+STG_CORRUPT="$TL_TMP/cov9g-stage"
+mkdir -p "$STG_CORRUPT/templates"
+cp -R "$TL_REPO_ROOT/hooks" "$STG_CORRUPT/hooks"
+cp "$TL_REPO_ROOT/templates/silver-bullet.config.json.default" "$STG_CORRUPT/templates/"
+printf '#!/usr/bin/env bash\nfalse\n' >"$STG_CORRUPT/hooks/lib/completion-audit/gates.sh"
+tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"gh release create v1.0.0 --title x --notes y"}}')" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$STG_CORRUPT/hooks/completion-audit.sh"
+assert_block_contains "release with a library that fails to load is denied (9g)" "SILVER BULLET INCOMPLETE"
+assert_contains "release with a library that fails to load names the library (9g)" "$(message)" "gates.sh"
+assert_contains "release with a library that fails to load says to reinstall (9g)" "$(message)" "Reinstall Silver Bullet"
 
 # ── 10. deploy-tier 422-424: the decision helper missing blocks closed ─────
 # The deploy tier sources release-decision.sh itself when it exists (393-
