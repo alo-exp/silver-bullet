@@ -14,7 +14,37 @@ _ca_tpl() {
     tl_git_repo "$_CA_TPL"
     _CA_SHA="$(git -C "$_CA_TPL" rev-parse HEAD)"
     GH_OK="$(jq -cn --arg sha "$_CA_SHA" '[{id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$sha,created_at:"2026-05-07T00:00:01Z",run_attempt:1,repository:{full_name:"o/r"}}]')"
+    # P13c: a real bare remote so Release creation can read its remote tag.
+    # The template tags HEAD (v1.0.0) and pushes main + the tag; projects copy
+    # it and re-point origin below. A git stub on PATH redirects only
+    # ls-remote at the bare repo (the github origin URL stays readable).
+    _CA_BARE="$TL_TMP/.tpl-bare.git"
+    git init -q --bare "$_CA_BARE"
+    git -C "$_CA_TPL" tag -a v1.0.0 -m "release v1.0.0"
+    git -C "$_CA_TPL" push -q "$_CA_BARE" main v1.0.0
+    git -C "$_CA_TPL" tag -d v1.0.0 >/dev/null
+    local _git_real=""
+    _git_real="$(command -v git)"
+    {
+      printf '#!/usr/bin/env bash\n'
+      printf 'if [[ "$*" == *"ls-remote"* ]]; then exec %q -C %q ls-remote . "${@: -1}"; fi\n' "$_git_real" "$_CA_BARE"
+      printf 'exec %q "$@"\n' "$_git_real"
+    } >"$TL_BIN/git"
+    chmod +x "$TL_BIN/git"
   fi
+}
+# ca_sync_remote_tag DIR TAG: make the bare remote's TAG the same object as
+# the local one (P13c fixture sync for Release-creation allows).
+ca_sync_remote_tag() {
+  if ! git -C "$1" rev-parse --verify --quiet "refs/tags/$2" >/dev/null 2>&1; then
+    git -C "$1" tag "$2" HEAD
+  fi
+  git -C "$1" push -q -f "$_CA_BARE" "refs/tags/$2:refs/tags/$2"
+}
+# ca_tag_at DIR TAG COMMIT: point the local tag at COMMIT and sync it (P13c).
+ca_tag_at() {
+  git -C "$1" tag -f "$2" "$3"
+  ca_sync_remote_tag "$1" "$2"
 }
 mkproj() {
   PROJ="$TL_TMP/$1"
@@ -23,6 +53,10 @@ mkproj() {
   rm -rf "$PROJ"
   cp -a "$_CA_TPL" "$PROJ"
   printf '# Silver Bullet\n' >"$PROJ/silver-bullet.md"
+  git -C "$PROJ" remote add origin "$_CA_BARE"
+  git -C "$PROJ" config remote.origin.url "https://github.com/acme/app.git"
+  git -C "$PROJ" update-ref refs/remotes/origin/main "$(git -C "$PROJ" rev-parse HEAD)"
+  git -C "$PROJ" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
   jq -n --arg v "$CFG_VERSION" "{config_version:\$v, sb_initiated:true,
       project:{active_workflow:\"full-dev-cycle\"},
       skills:{required_planning:[\"inst-a\"], required_deploy:[\"inst-a\",\"inst-b\"]}} | ${2:-.}" >"$PROJ/.silver-bullet.json"
@@ -93,6 +127,7 @@ seed_quality_ledger() {
   )
 }
 release_ready() {
+  ca_sync_remote_tag "$PROJ" v1.0.0
   printf 'matrix=claude-only\n' >"$SB_RUNTIME_STATE_DIR/release-live-matrix"
   printf 'matrix=claude-only\n' >"$SB_RUNTIME_STATE_DIR/e2e-live-matrix"
   printf 'matrix=inline-full-surface\ncommit=%s\n' "$(git -C "$PROJ" rev-parse HEAD)" >"$SB_RUNTIME_STATE_DIR/inline-e2e-matrix"

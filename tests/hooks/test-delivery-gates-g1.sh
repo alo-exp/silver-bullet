@@ -30,11 +30,36 @@ run_tool() { # run_tool EVENT TOOL INPUT-JSON [env...]
 # add_origin DIR: an origin remote whose default branch (main) is known locally, without a network (the push
 # scope needs refs/remotes/origin/HEAD: a checkout that does not know its remote's default branch is strict)
 add_origin() {
-  git -C "$1" remote add origin https://github.com/acme/app.git
+  if git -C "$1" remote get-url origin >/dev/null 2>&1; then
+    git -C "$1" remote set-url origin https://github.com/acme/app.git
+  else
+    git -C "$1" remote add origin https://github.com/acme/app.git
+  fi
   git -C "$1" update-ref refs/remotes/origin/main "$(git -C "$1" rev-parse main)"
   git -C "$1" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 }
 
+# ca_bare_sync DIR TAG: a bare remote + ls-remote redirect so Release creation
+# reads a real remote tag (P13c). DIR keeps its github origin URL.
+ca_bare_sync() {
+  local _bare="" _real=""
+  _bare="$TL_TMP/bare-$(basename "$1").git"
+  _real="$(command -v git)"
+  if [[ "$_real" == "$TL_BIN/git" ]]; then
+    _real="${CA_REAL_GIT:-}"
+  fi
+  [[ -n "$_real" ]] || _real="$(command -v git)"
+  CA_REAL_GIT="$_real"
+  git init -q --bare "$_bare"
+  "$_real" -C "$1" push -q -f "$_bare" "refs/tags/$2:refs/tags/$2" 2>/dev/null || true
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf 'if [[ "$*" == *"ls-remote"* ]]; then exec %q -C %q ls-remote . "${@: -1}"; fi\n' "$_real" "$_bare"
+    printf 'exec %q "$@"\n' "$_real"
+  } >"$TL_BIN/git"
+  chmod +x "$TL_BIN/git"
+  printf '%s' "$_bare"
+}
 approve() { : >"$SD/enterprise-human-deploy-approved"; }
 unapprove() { rm -f "$SD/enterprise-human-deploy-approved"; }
 
@@ -203,15 +228,24 @@ GREEN_OLD="$(jq -cn --arg s "$SHA" '[{id:101,name:"CI",path:".github/workflows/c
 run_ca PreToolUse "gh release create v9 --target main --notes x" GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
 assert_eq "HEAD is red/unknown but an old commit is green: --target main (HEAD) checks HEAD's CI" "deny" "$(decision)"
 assert_contains "no runs for the real release commit" "$(message)" "$SHA2"
+ca_bare_sync "$PROJ" v9 >/dev/null
+git -C "$PROJ" tag -f v9 "$SHA"
+git -C "$PROJ" push -q -f "$TL_TMP/bare-$(basename "$PROJ").git" "refs/tags/v9:refs/tags/v9"
 run_ca PreToolUse "gh release create v9 --target oldgreen --notes x" GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
 assert_eq "--target a green older commit: CI is checked for that commit" "allow" "$(decision)"
+ca_sync_again() { git -C "$PROJ" push -q -f "$TL_TMP/bare-$(basename "$PROJ").git" "refs/tags/$1:refs/tags/$1"; }
 run_ca PreToolUse "gh release create v9 --target=oldgreen -t Title" GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
 assert_eq "--target=<ref> form is resolved too" "allow" "$(decision)"
 run_ca PreToolUse "gh release create -t 'Big one' v9 --target $SHA" GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
 assert_eq "--target <sha> with a title flag before the tag" "allow" "$(decision)"
+git -C "$PROJ" tag -d v9 >/dev/null 2>&1 || true
+git -C "$TL_TMP/bare-$(basename "$PROJ").git" update-ref -d refs/tags/v9
 run_ca PreToolUse "gh release create v9 --target no-such-branch" GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
 assert_contains "an unresolvable --target blocks with a way forward" "$(message)" "does not resolve to a commit"
+git -C "$PROJ" tag -f v9 "$SHA"
+git -C "$PROJ" push -q -f "$TL_TMP/bare-$(basename "$PROJ").git" "refs/tags/v9:refs/tags/v9"
 git -C "$PROJ" tag v8 "$SHA"
+ca_sync_again v8
 run_ca PreToolUse "gh release create v8 --target main" GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
 assert_eq "an existing tag wins over --target (gh ignores --target for it)" "allow" "$(decision)"
 run_ca PreToolUse "gh release create v10" GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
@@ -219,6 +253,8 @@ assert_contains "no tag, no target: HEAD is released and checked" "$(message)" "
 git -C "$PROJ" update-ref refs/remotes/origin/HEAD "$SHA"
 git -C "$PROJ" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main 2>/dev/null || true
 git -C "$PROJ" update-ref refs/remotes/origin/main "$SHA"
+git -C "$PROJ" tag -f v11 "$SHA"
+ca_sync_again v11
 run_ca PreToolUse "gh release create v11" GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
 assert_eq "no tag, no target: the remote default branch commit is what gh releases" "allow" "$(decision)"
 git -C "$PROJ" update-ref -d refs/remotes/origin/main
@@ -444,18 +480,28 @@ SHA="$(git -C "$PROJ" rev-parse HEAD)"
 echo two >"$PROJ/two.txt"; git -C "$PROJ" add two.txt; git -C "$PROJ" commit -q -m two
 SHA2="$(git -C "$PROJ" rev-parse HEAD)"
 git -C "$PROJ" update-ref refs/remotes/origin/main "$SHA2"
+ca_bare_sync "$PROJ" v9 >/dev/null
+git -C "$PROJ" tag -f v9 "$SHA"
+git -C "$PROJ" push -q -f "$TL_TMP/bare-$(basename "$PROJ").git" "refs/tags/v9:refs/tags/v9"
 GREEN_OLD="$(jq -cn --arg s "$SHA" '[{id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$s,created_at:"1",run_attempt:1,repository:{full_name:"o/r"}}]')"
 run_ca PreToolUse "gh api repos/{owner}/{repo}/releases -f tag_name=v9 -f target_commitish=$SHA" GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
 assert_eq "gh api releases with target_commitish: CI is checked for that commit" "allow" "$(decision)"
 run_ca PreToolUse "gh api repos/{owner}/{repo}/releases --raw-field target_commitish=$SHA -f tag_name=v9" GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
 assert_eq "gh api releases with --raw-field" "allow" "$(decision)"
+git -C "$PROJ" tag -d v9 >/dev/null 2>&1 || true
+git -C "$TL_TMP/bare-$(basename "$PROJ").git" update-ref -d refs/tags/v9
 run_ca PreToolUse "gh api repos/{owner}/{repo}/releases -f tag_name=v9 -f target_commitish=no-such-ref" GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
 assert_contains "gh api releases with an unresolvable target denies" "$(message)" "does not resolve to a commit"
+git -C "$PROJ" tag -d v9 >/dev/null 2>&1 || true
+git -C "$TL_TMP/bare-$(basename "$PROJ").git" update-ref -d refs/tags/v9
 run_ca PreToolUse "gh api repos/{owner}/{repo}/releases -f tag_name=v9" GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
 assert_contains "gh api releases without a target: the default branch commit (no CI for it) denies" "$(message)" "$SHA2"
-git -C "$PROJ" remote add origin https://github.com/acme/app.git
+git -C "$PROJ" remote set-url origin https://github.com/acme/app.git
+git -C "$PROJ" tag -f v9 "$SHA"
+git -C "$PROJ" push -q -f "$TL_TMP/bare-$(basename "$PROJ").git" "refs/tags/v9:refs/tags/v9"
 run_tool PreToolUse mcp__github__create_release "{\"owner\":\"acme\",\"repo\":\"app\",\"tag_name\":\"v9\",\"target_commitish\":\"$SHA\"}" GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
 assert_eq "MCP create_release with target_commitish: CI is checked for that commit" "allow" "$(decision)"
+git -C "$PROJ" tag -d v9 >/dev/null 2>&1 || true
 run_tool PreToolUse mcp__github__create_release '{"owner":"acme","repo":"app","tag_name":"v9","target_commitish":"no-such-ref"}' GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
 assert_contains "MCP create_release with an unresolvable target denies" "$(message)" "does not resolve to a commit"
 run_tool PreToolUse mcp__github__create_release '{"owner":"other","repo":"lib","tag_name":"v9","target_commitish":"main"}' GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
@@ -607,13 +653,15 @@ assert_eq "no getent and no python3: unknown home, no failure" "[0]" "$TL_OUT"
 
 # ── review repair r3: release target in every gh api spelling; unreadable targets deny ──
 mkproj relapi2 '.release={}'
-git -C "$PROJ" remote add origin https://github.com/acme/app.git
+git -C "$PROJ" remote set-url origin https://github.com/acme/app.git
 state inst-a inst-b verify-tests silver-create-release
 approve
 SHA="$(git -C "$PROJ" rev-parse HEAD)"
 echo three >"$PROJ/three.txt"; git -C "$PROJ" add three.txt; git -C "$PROJ" commit -q -m three
 git -C "$PROJ" update-ref refs/remotes/origin/main "$(git -C "$PROJ" rev-parse HEAD)"
 GREEN_OLD="$(jq -cn --arg s "$SHA" '[{id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$s,created_at:"1",run_attempt:1,repository:{full_name:"o/r"}}]')"
+git -C "$PROJ" tag -f v9 "$SHA"
+ca_bare_sync "$PROJ" v9 >/dev/null
 for sp in "-f tag_name=v9 --field=target_commitish=$SHA" "-f tag_name=v9 -ftarget_commitish=$SHA" "-f tag_name=v9 -Ftarget_commitish=$SHA" "--raw-field=target_commitish=$SHA -f tag_name=v9" "-X POST -f tag_name=v9 --field target_commitish=$SHA"; do
   run_ca PreToolUse "gh api $sp repos/{owner}/{repo}/releases" GH_RUN_LIST_OVERRIDE="$GREEN_OLD"
   assert_eq "gh api spelling resolves the target: $sp" "allow" "$(decision)"
@@ -625,11 +673,15 @@ done
 # the release is read the way gh reads it (release_scope.py): preview flag, clusters, trailing slash, one release
 RED="$(jq -cn --arg s "$(git -C "$PROJ" rev-parse HEAD)" '[{id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"failure",head_branch:"main",head_sha:$s,created_at:"1",run_attempt:1,repository:{full_name:"o/r"}}]')"
 GREEN_RED="$(jq -cn --arg s "$SHA" --arg r "$(git -C "$PROJ" rev-parse HEAD)" '[{id:101,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"success",head_branch:"main",head_sha:$s,created_at:"1",run_attempt:1,repository:{full_name:"o/r"}},{id:102,name:"CI",path:".github/workflows/ci.yml",event:"push",status:"completed",conclusion:"failure",head_branch:"main",head_sha:$r,created_at:"2",run_attempt:1,repository:{full_name:"o/r"}}]')"
+git -C "$PROJ" tag -d v9 >/dev/null 2>&1 || true
+git -C "$TL_TMP/bare-$(basename "$PROJ").git" update-ref -d refs/tags/v9
 HEADSHA="$(git -C "$PROJ" rev-parse HEAD)"
 for sp in "-p corsair repos/{owner}/{repo}/releases -f tag_name=v9 -f target_commitish=$HEADSHA" "--preview corsair repos/{owner}/{repo}/releases -f tag_name=v9 -f target_commitish=$HEADSHA" "-pcorsair repos/{owner}/{repo}/releases -f tag_name=v9 -f target_commitish=$HEADSHA" "repos/{owner}/{repo}/releases -p corsair -f target_commitish=$HEADSHA -f tag_name=v9" "repos/{owner}/{repo}/releases/ -f target_commitish=$HEADSHA -f tag_name=v9" "-if target_commitish=$HEADSHA repos/{owner}/{repo}/releases -f tag_name=v9" "-XPOST repos/{owner}/{repo}/releases -f tag_name=v9 -f target_commitish=$HEADSHA" "https://api.github.com/repos/acme/app/releases -f tag_name=v9 -f target_commitish=$HEADSHA"; do
   run_ca PreToolUse "gh api $sp" GH_RUN_LIST_OVERRIDE="$GREEN_RED"
   assert_contains "release commit is the red one in spelling: $sp" "$(message)" "not green"
 done
+git -C "$PROJ" tag -f v9 "$SHA"
+git -C "$PROJ" push -q -f "$TL_TMP/bare-$(basename "$PROJ").git" "refs/tags/v9:refs/tags/v9"
 run_ca PreToolUse "gh release create v9 --target $SHA -p" GH_RUN_LIST_OVERRIDE="$GREEN_RED"
 assert_eq "-p is prerelease for release create: the green --target commit is checked" "allow" "$(decision)"
 for sp in "gh release create v9 --target $SHA && gh api repos/{owner}/{repo}/releases -f tag_name=v10 -f target_commitish=$HEADSHA" "gh release create v9 --target $SHA && gh release create v10 --target $HEADSHA" "gh api repos/{owner}/{repo}/releases -f tag_name=v9 -f target_commitish=$SHA -f target_commitish=$HEADSHA" "gh api repos/{owner}/{repo}/releases -f tag_name=v9 -f target_commitish=$SHA -F target_commitish=$HEADSHA" "gh release create v9 --target $HEADSHA --target $SHA" "gh release create v9 -R other/repo --target $SHA" "gh release create v9 --bogus x" "gh api repos/{owner}/{repo}/releases -f tag_name=v9 -F target_commitish={branch}" "gh api repos/{owner}/{repo}/releases -f tag_name=v9 -F target_commitish=@f" "gh api repos/{owner}/{repo}/releases -f tag_name=v9 -f 'target_commitish[]=x'" "hub release create -t $SHA v9"; do

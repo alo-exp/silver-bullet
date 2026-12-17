@@ -179,6 +179,7 @@ printf 'matrix=inline-full-surface\ncommit=%s\n' "${OLD_SHA:0:12}" >"$INL"
 run_ca PreToolUse "$REL"; assert_eq "abbreviated commit= is rejected" "deny" "$(decision)"
 printf 'matrix=inline-full-surface\ncommit=%s\n' "$OLD_SHA" >"$INL"
 green() { printf '[{"id":101,"name":"CI","path":".github/workflows/ci.yml","event":"push","status":"completed","conclusion":"success","head_branch":"%s","head_sha":"%s","created_at":"1","run_attempt":1,"repository":{"full_name":"o/r"}}]' "$(git -C "$PROJ" symbolic-ref --short HEAD 2>/dev/null || echo main)" "$(git -C "$PROJ" rev-parse HEAD)"; }
+ca_sync_remote_tag "$PROJ" v1.0.0
 run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="$(green)"; assert_eq "commit= equal to the released commit is accepted" "allow" "$(decision)"
 # variant NAME EXPECT SETUP: a release commit on a throw-away branch from the matrix commit, judged by the real gate
 # The branch name is a counter, never $RANDOM: 15 random bits collide among 20 variants about once in 170 runs
@@ -190,6 +191,7 @@ variant() {
   git -C "$PROJ" checkout -q -b "$vb" "$OLD_SHA"
   ( cd "$PROJ" && eval "$setup" )
   "${GC[@]}" add -A; "${GC[@]}" commit -q -m "variant" --allow-empty
+  ca_tag_at "$PROJ" v1.0.0 HEAD
   printf 'matrix=inline-full-surface\ncommit=%s\n' "$OLD_SHA" >"$INL"
   run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="$(green)"
   assert_eq "$name" "$expect" "$(decision)"
@@ -247,7 +249,10 @@ run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="$(green)"; assert_eq "an unreadab
 rm -f "$TL_BIN/git"
 # a squash/rebase equivalent: a new commit with the same tree and no ancestry is accepted
 SQ="$("${GC[@]}" commit-tree "HEAD^{tree}" -m squash)"
+git -C "$PROJ" update-ref refs/tags/v1.0.0 "$SQ"
+ca_sync_remote_tag "$PROJ" v1.0.0
 git -C "$PROJ" checkout -q --detach "$SQ"
+ca_sync_remote_tag "$PROJ" v1.0.0
 run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="$(green)"; assert_eq "a squash-equivalent commit (same tree, no ancestry) is accepted" "allow" "$(decision)"
 git -C "$PROJ" checkout -q -f "$BASE_BRANCH"
 # a marker from an unrelated history (different code) is rejected
@@ -270,11 +275,14 @@ set_matrix claude-only claude-only inline-full-surface
 set_matrix claude-only claude-only inline-full-surface
 set_matrix claude-only claude-only inline-full-surface
 SHA="$(git -C "$PROJ" rev-parse HEAD)"
+git -C "$PROJ" tag -f v1.0.0 HEAD
+ca_sync_remote_tag "$PROJ" v1.0.0
 run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="[{\"id\":101,\"name\":\"CI\",\"path\":\".github/workflows/ci.yml\",\"event\":\"push\",\"status\":\"in_progress\",\"conclusion\":null,\"head_branch\":\"main\",\"head_sha\":\"$SHA\",\"created_at\":\"1\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}},{\"id\":102,\"name\":\"Lint\",\"path\":\".github/workflows/lint.yml\",\"event\":\"push\",\"status\":\"completed\",\"conclusion\":\"failure\",\"head_branch\":\"main\",\"head_sha\":\"$SHA\",\"created_at\":\"2\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}},{\"id\":103,\"name\":\"Old\",\"path\":\".github/workflows/old.yml\",\"event\":\"push\",\"status\":\"completed\",\"conclusion\":\"failure\",\"head_branch\":\"main\",\"head_sha\":\"other\",\"created_at\":\"3\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}}]"
 assert_contains "several non-green workflows are all listed" "$(message)" ".github/workflows/lint.yml [push@main]: red"
 assert_contains "first non-green workflow listed" "$(message)" ".github/workflows/ci.yml [push@main]: pending"
 assert_not_contains "runs for other commits are ignored" "$(message)" "• Old"
 run_ca PreToolUse "$REL" GH_RUN_LIST_OVERRIDE="[{\"id\":101,\"name\":\"CI\",\"path\":\".github/workflows/ci.yml\",\"event\":\"push\",\"status\":\"completed\",\"conclusion\":\"failure\",\"head_branch\":\"main\",\"head_sha\":\"$SHA\",\"created_at\":\"1\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}},{\"id\":102,\"name\":\"CI\",\"path\":\".github/workflows/ci.yml\",\"event\":\"push\",\"status\":\"completed\",\"conclusion\":\"success\",\"head_branch\":\"main\",\"head_sha\":\"$SHA\",\"created_at\":\"2\",\"run_attempt\":1,\"repository\":{\"full_name\":\"o/r\"}}]"
+ca_sync_remote_tag "$PROJ" v1.0.0
 assert_eq "only the latest run per workflow counts" "allow" "$(decision)"
 
 

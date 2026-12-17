@@ -62,6 +62,20 @@ integration_setup() {
   rm -f "$TMPSTATE"
   # Git repo required for branch detection
   git -C "$TMPDIR_TEST" init -q
+  # P13c: a bare remote holding v1.0.0 at HEAD, so allowed Release creations
+  # read a real remote tag; CA_BARE is synced by ca_sync_release_tag below.
+  CA_BARE="$TMPDIR_TEST.bare.git"
+  git init -q --bare "$CA_BARE"
+  local _git_real=""
+  _git_real="$(command -v git)"
+  mkdir -p "${TMPDIR_TEST}.bin"
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf 'if [[ "$*" == *"ls-remote"* ]]; then exec %q -C %q ls-remote . "${@: -1}"; fi\n' "$_git_real" "$CA_BARE"
+    printf 'exec %q "$@"\n' "$_git_real"
+  } >"${TMPDIR_TEST}.bin/git"
+  chmod +x "${TMPDIR_TEST}.bin/git"
+  export PATH="${TMPDIR_TEST}.bin:$PATH"
   git -C "$TMPDIR_TEST" config user.email "test@test.com"
   git -C "$TMPDIR_TEST" config user.name "Test"
   touch "$TMPDIR_TEST/.gitkeep"
@@ -137,9 +151,16 @@ EOF
   rm -f "$LEGACY_CI_TRIVIAL_FILE" "$LEGACY_CI_OVERRIDE_FILE"
 }
 
+ca_sync_release_tag() { # DIR: (re)tag v1.0.0 at DIR HEAD and push it to CA_BARE
+  git -C "$1" tag -f v1.0.0 HEAD
+  git -C "$1" push -q -f "$CA_BARE" "refs/tags/v1.0.0:refs/tags/v1.0.0"
+}
 integration_teardown() {
+  PATH="${PATH//${TMPDIR_TEST}.bin:/}"
+  PATH="${PATH//${TMPDIR_TEST}.bin/}"
+  export PATH
   local _isolated_dir="$SB_RUNTIME_STATE_DIR"
-  rm -rf "$TMPDIR_TEST" "${TMPDIR_TEST}.hookrun"
+  rm -rf "$TMPDIR_TEST" "${TMPDIR_TEST}.hookrun" "${TMPDIR_TEST}.bin" "$CA_BARE"
   rm -f "$TMPSTATE" "${SB_TEST_DIR}/trivial-test-${TEST_RUN_ID}" "${SB_TEST_DIR}/test-branch-${TEST_RUN_ID}"
   rm -f "$RELEASE_LIVE_MATRIX_FILE"
   rm -f "$E2E_LIVE_MATRIX_FILE"
