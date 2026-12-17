@@ -23,10 +23,52 @@ _lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
 source "${_lib_dir}/hook-bootstrap.sh"
 # shellcheck source=lib/trivial-bypass.sh
 source "${_lib_dir}/trivial-bypass.sh"
+# A missing module (a partial plugin copy, a staged install, a bad upgrade) must
+# fail closed, like a missing jq: sourcing it would fail, trip the ERR trap, and
+# exit 0 — letting every delivery command through. Check every module first; on
+# a gap, source what is present (so classify.sh can still classify), then block
+# delivery in an initiated project with a reinstall message, naming the file.
+_ca_missing_mod=""
 for _ca_mod in classify gates state-helpers planning-tier change-class release-decision deploy-tier; do
-  # shellcheck source=/dev/null
-  source "${_lib_dir}/completion-audit/${_ca_mod}.sh"
+  if [[ -r "${_lib_dir}/completion-audit/${_ca_mod}.sh" ]]; then
+    # shellcheck source=/dev/null
+    source "${_lib_dir}/completion-audit/${_ca_mod}.sh" || _ca_missing_mod="${_ca_missing_mod:+${_ca_missing_mod} }completion-audit/${_ca_mod}.sh"
+  else
+    _ca_missing_mod="${_ca_missing_mod:+${_ca_missing_mod} }completion-audit/${_ca_mod}.sh"
+  fi
 done
+if [[ -n "$_ca_missing_mod" ]]; then
+  if declare -f sb_missing_module_delivery_gate >/dev/null 2>&1; then
+    sb_missing_module_delivery_gate "completion-audit" "$_ca_missing_mod" "" "$input" ca_classify_command
+  else
+    # jq-gate.sh itself is gone: the hook cannot judge the payload, so block
+    # delivery in an SB project by the plain shell-tool + project checks it can
+    # still make (jq when present, else the python3/sed field reader).
+    if declare -f _sb_jq_in_sb_project >/dev/null 2>&1 && _sb_jq_in_sb_project &&
+      declare -f _sb_jq_shell_tool >/dev/null 2>&1 && declare -f _sb_jq_payload_field >/dev/null 2>&1 &&
+      _sb_jq_shell_tool "$(_sb_jq_payload_field "$input" tool_name)"; then
+      _ca_cmd="$(_sb_jq_payload_field "$input" command)"
+      if declare -f ca_classify_command >/dev/null 2>&1; then
+        _ca_is_delivery=false
+        ca_classify_command "$_ca_cmd" && _ca_is_delivery=true
+      else
+        _ca_is_delivery=false
+        [[ "${_ca_cmd%%$'\n'*}" =~ (^|[^[:alnum:]_-])(git[[:space:]]+(commit|push|write-tree|commit-tree|update-ref|hash-object)|gh[[:space:]]+(pr[[:space:]]+(create|merge)|release[[:space:]]+create)|deploy)([^[:alnum:]_-]|$) ]] && _ca_is_delivery=true
+      fi
+      if [[ "$_ca_is_delivery" == true ]]; then
+        if declare -f sb_emit_hook_decision >/dev/null 2>&1; then
+          sb_emit_hook_decision PreToolUse deny "🛑 ENFORCEMENT BLOCKED — a required Silver Bullet module is missing (${_ca_missing_mod}), so this delivery command cannot be verified.
+
+Reinstall Silver Bullet (which restores ${_ca_missing_mod}), then retry. Read-only commands are not affected."
+        else
+          printf '%s' "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Silver Bullet module missing (${_ca_missing_mod}) — reinstall Silver Bullet\"}}"
+        fi
+        exit 0
+      fi
+    fi
+  fi
+  exit 0
+fi
 
 if declare -f sb_hook_exit_on_cert_run >/dev/null 2>&1; then
   sb_hook_exit_on_cert_run

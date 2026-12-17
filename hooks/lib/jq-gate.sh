@@ -22,6 +22,12 @@
 #   sb_jq_missing_delivery_gate HOOK [EMIT_FN] PAYLOAD [CLASSIFY_FN]
 #       delivery policy: in an SB project block (exit 0) a shell command that CLASSIFY_FN
 #       (default: the built-in delivery pattern) classifies as delivery. Returns 0 otherwise.
+#   sb_missing_module_message FILE   recovery text naming a missing hook module file
+#   sb_missing_module_delivery_gate HOOK FILE [EMIT_FN] PAYLOAD [CLASSIFY_FN]
+#       missing-module policy: in an SB project block (exit 0) a shell command that
+#       CLASSIFY_FN (default: the built-in delivery pattern) classifies as delivery,
+#       naming FILE as the module that must be restored. Works with jq present or
+#       absent. Returns 0 otherwise.
 
 _sb_jq_gate_dir="${BASH_SOURCE[0]:-$0}"
 _sb_jq_gate_dir="${_sb_jq_gate_dir%/*}"
@@ -182,4 +188,34 @@ sb_jq_missing_delivery_gate() {
     [[ "${cmd%%$'\n'*}" =~ $_SB_JQ_DELIVERY_RE ]] || return 0
   fi
   sb_jq_enforcement_block "$hook_name" "$emit_fn" "$(_sb_jq_payload_field "$payload" hook_event_name)"
+}
+
+# sb_missing_module_message FILE: recovery text for a hook whose own module is gone.
+sb_missing_module_message() {
+  printf '🛑 ENFORCEMENT BLOCKED — a required Silver Bullet module is missing (%s), so this delivery command cannot be verified.\n\nReinstall Silver Bullet (which restores %s), then retry. Read-only commands are not affected.' "$1" "$1"
+}
+
+# sb_missing_module_delivery_gate HOOK FILE [EMIT_FN] PAYLOAD [CLASSIFY_FN]
+# The missing-module mirror of sb_jq_missing_delivery_gate: the classifier is the
+# caller's own when it is loaded, else the built-in delivery pattern. The gate
+# does not depend on jq being absent (a partial install is the common case).
+sb_missing_module_delivery_gate() {
+  local hook_name="${1:-hook}" mod_file="${2:-}" emit_fn="${3:-}" payload="${4:-}" classify_fn="${5:-}" cmd msg
+  _sb_jq_in_sb_project || return 0
+  _sb_jq_shell_tool "$(_sb_jq_payload_field "$payload" tool_name)" || return 0
+  cmd="$(_sb_jq_payload_field "$payload" command)"
+  if [[ -n "$classify_fn" ]] && declare -f "$classify_fn" >/dev/null 2>&1; then
+    "$classify_fn" "$cmd" || return 0
+  else
+    [[ "${cmd%%$'\n'*}" =~ $_SB_JQ_DELIVERY_RE ]] || return 0
+  fi
+  msg="$(sb_missing_module_message "$mod_file")"
+  if [[ -n "$emit_fn" ]] && declare -f "$emit_fn" >/dev/null 2>&1; then
+    "$emit_fn" "$msg"
+  elif declare -f sb_emit_hook_decision >/dev/null 2>&1; then
+    sb_emit_hook_decision "$(_sb_jq_payload_field "$payload" hook_event_name)" deny "$msg"
+  else
+    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Silver Bullet module missing (%s) for %s — reinstall Silver Bullet"}}' "${mod_file//[^A-Za-z0-9_/.-]/}" "${hook_name//[^A-Za-z0-9_.-]/}"
+  fi
+  exit 0
 }
