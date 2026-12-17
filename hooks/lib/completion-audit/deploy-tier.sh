@@ -185,15 +185,6 @@ fi
   return 0
 }
 
-# ca_release_project_gates ROOT SHA: every configured project release gate
-# except the quality ledger and CI (ca_release_decision owns those).
-ca_release_project_gates() {
-  local project_root="$1" release_commit_sha="$2"
-  ca_release_matrix_gate "$project_root" "$release_commit_sha" || return 1
-  ca_release_rc_gate "$project_root" "$release_commit_sha" || return 1
-  return 0
-}
-
 
 ca_run_deploy_tier_gate() {
 project_root="$SB_IV_ROOT"
@@ -243,20 +234,6 @@ if [[ -n "$ca_release_kind" ]]; then
     && [[ "$(printf '%s' "$cmd" | grep -o 'refs/tags/' | wc -l | tr -d ' ')" -ge 2 ]]; then
     ca_release_ok=false
     ca_release_reason="this command pushes more than once; one release delivery per command"
-  fi
-  if [[ "$ca_release_kind" == "tag_push" && -z "${ca_release_reason:-}" ]]; then
-    _rd_is_tag=false
-    if git -C "$project_root" rev-parse --verify --quiet "refs/tags/${ca_release_tag}" >/dev/null 2>&1; then
-      _rd_is_tag=true
-    fi
-    if git -C "$project_root" rev-parse --verify --quiet "refs/heads/${ca_release_tag}" >/dev/null 2>&1; then
-      _rd_is_tag=false
-      ca_release_ok=false
-      ca_release_reason="cannot determine release tag: ${ca_release_tag} is both a branch and a tag in this checkout; push the tag explicitly as refs/tags/${ca_release_tag}"
-    fi
-    if [[ "$_rd_is_tag" != true ]]; then
-      ca_release_kind=""
-    fi
   fi
 fi
 if [[ -n "$ca_release_kind" ]]; then

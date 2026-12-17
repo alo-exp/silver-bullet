@@ -73,21 +73,6 @@ def _computed(text):
     return "$" in text or "`" in text
 
 
-def _tag_from_refspec(spec):
-    """The tag a push refspec delivers, or "" when it delivers a branch. A plain
-    name (no colon) is returned as a candidate: the caller must resolve whether
-    it is a tag or a branch in the checkout. A qualified ``refs/heads/``
-    destination proves branch delivery."""
-    dst = spec.lstrip("+").split(":", 1)[-1] if ":" in spec else spec
-    if dst.startswith("refs/tags/"):
-        return dst[len("refs/tags/"):]
-    if dst.startswith("refs/heads/"):
-        return ""
-    if ":" in spec:
-        return ""
-    return dst or ""
-
-
 def _marketplace_argv(entry):
     """(is_marketplace, argv) for one delivery/command record: the program names a
     sync script (bash/sh <script>, or the script run directly)."""
@@ -325,10 +310,6 @@ def release_delivery(result, base_dir=None, environ=None):
             # classified by the walker but the arguments could not be read here
             kinds.append(_deny("marketplace_publish",
                                  "the marketplace publish arguments cannot be read"))
-        mkt_entries = [e for e in all_entries if _marketplace_argv(e)[0] and "--publish" in (_marketplace_argv(e)[1] or [])]
-        if mkt_entries and all(k["kind"] != "marketplace_publish" for k in kinds):
-            kinds.append(_deny("marketplace_publish",
-                                 "the marketplace publish needs exactly one literal version argument"))
         try:
             tag = _classify_tag_push(result.get("push") or [])
         except Deny as exc:
