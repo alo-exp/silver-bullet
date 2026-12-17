@@ -200,7 +200,7 @@ sb_missing_module_message() {
 # caller's own when it is loaded, else the built-in delivery pattern. The gate
 # does not depend on jq being absent (a partial install is the common case).
 sb_missing_module_delivery_gate() {
-  local hook_name="${1:-hook}" mod_file="${2:-}" payload="${3:-}" classify_fn="${4:-}" cmd msg
+  local hook_name="${1:-hook}" mod_file="${2:-}" payload="${3:-}" classify_fn="${4:-}" cmd msg event safe_file safe_hook
   _sb_jq_in_sb_project || return 0
   _sb_jq_shell_tool "$(_sb_jq_payload_field "$payload" tool_name)" || return 0
   cmd="$(_sb_jq_payload_field "$payload" command)"
@@ -210,10 +210,20 @@ sb_missing_module_delivery_gate() {
     [[ "${cmd%%$'\n'*}" =~ $_SB_JQ_DELIVERY_RE ]] || return 0
   fi
   msg="$(sb_missing_module_message "$mod_file")"
+  event="$(_sb_jq_payload_field "$payload" hook_event_name)"
   if declare -f sb_emit_hook_decision >/dev/null 2>&1; then
-    sb_emit_hook_decision "$(_sb_jq_payload_field "$payload" hook_event_name)" deny "$msg"
+    sb_emit_hook_decision "$event" deny "$msg"
   else
-    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Silver Bullet module missing (%s) for %s — reinstall Silver Bullet"}}' "${mod_file//[^A-Za-z0-9_/.-]/}" "${hook_name//[^A-Za-z0-9_.-]/}"
+    # No emitter library: a static document for the two events a delivery command can reach. The names are
+    # reduced to safe characters through variables (a "/" inside a ${x//[...]/} pattern ends the pattern).
+    safe_file='[^A-Za-z0-9_/. -]'
+    safe_hook='[^A-Za-z0-9_.-]'
+    msg="Silver Bullet module missing (${mod_file//$safe_file/}) for ${hook_name//$safe_hook/} — reinstall Silver Bullet"
+    if [[ "$event" == PostToolUse ]]; then
+      printf '{"decision":"block","reason":"%s"}' "$msg"
+    else
+      printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}' "$msg"
+    fi
   fi
   exit 0
 }
