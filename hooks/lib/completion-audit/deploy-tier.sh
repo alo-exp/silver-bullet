@@ -185,15 +185,6 @@ fi
   return 0
 }
 
-# ca_release_project_gates ROOT SHA: every configured project release gate
-# except the quality ledger and CI (ca_release_decision owns those).
-ca_release_project_gates() {
-  local project_root="$1" release_commit_sha="$2"
-  ca_release_matrix_gate "$project_root" "$release_commit_sha" || return 1
-  ca_release_rc_gate "$project_root" "$release_commit_sha" || return 1
-  return 0
-}
-
 
 ca_run_deploy_tier_gate() {
 project_root="$SB_IV_ROOT"
