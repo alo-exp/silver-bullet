@@ -213,6 +213,39 @@ rm -f "$STG9B/hooks/lib/completion-audit/release-decision.sh"
 tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"gh release create v1.0.0 --title x --notes y"}}')" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$STG9B/hooks/completion-audit.sh"
 assert_block_contains "release with the decision library missing is denied, not passed (9b)" "release decision helper is missing"
 
+# ── 9c. the decision library missing must not block a non-release delivery ──
+# The fix for 9b makes release-decision.sh optional-at-source: the hook must
+# still boot, and a delivery that is not a release (no ca_release_kind) must
+# pass or fail on its own gates exactly as it does with the library present.
+# A ready project proves the allow: the same `gh pr create` is allowed with
+# the full library set (case 12's fresh-marker contrast), so with the file
+# removed here it must still be allowed -- not blocked over a library the
+# command never uses. (A failing project would block either way and could
+# not tell allow-into-block-expected from crash-into-block.) A fresh github
+# marker for HEAD (case 12's shape) plus a full-library control run first
+# prove this project allows the command; only then is the library removed.
+printf 'verified_epoch=%s\nrepo_root=%s\nmode=github\nsha=%s\nrepo=o/r\nmax_age_minutes=360\n' "$(date +%s)" "$PROJ" "$(git -C "$PROJ" rev-parse HEAD)" >"$SILVER_BULLET_VERIFY_TESTS_STATE_FILE"
+run_ca PreToolUse "gh pr create --fill"
+assert_allow "non-release delivery is allowed with the full library set (9c control)"
+tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"gh pr create --fill"}}')" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$STG9B/hooks/completion-audit.sh"
+assert_allow "non-release delivery is not blocked by the missing decision library (9c)"
+
+# ── 9d. a release-decision library that fails to load must still block ──
+# The brief's fix shape guards the missing/unreadable case (9b/9c). A
+# readable file whose body dies while loading is the neighbouring shape: if
+# the load is guarded only for absence, the failing body runs under the
+# early ERR trap ('exit 0', before the blocking trap is installed around
+# line 117), the hook exits 0 with no output, and the release is allowed
+# with no gate checked. Restore the staged copy's file as a failing body
+# and assert the same 9b block -- the decision helper is missing, so the
+# release cannot be verified. Guarding the load itself lets the hook boot
+# with ca_release_decision undefined and the tier emits exactly this block;
+# without it, this case stays red and the fix is incomplete for a
+# corrupt/incompatible decision library.
+printf '#!/usr/bin/env bash\nfalse\n' >"$STG9B/hooks/lib/completion-audit/release-decision.sh"
+tl_run_stdin "$(jq -cn '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"gh release create v1.0.0 --title x --notes y"}}')" bash -c 'cd "$1" && exec bash "$2"' _ "$PROJ" "$STG9B/hooks/completion-audit.sh"
+assert_block_contains "release with a decision library that fails to source is denied, not passed (9d)" "release decision helper is missing"
+
 # ── 10. deploy-tier 422-424: the decision helper missing blocks closed ─────
 # The deploy tier sources release-decision.sh itself when it exists (393-
 # 396) and blocks when ca_release_decision is still undefined (422-424).
